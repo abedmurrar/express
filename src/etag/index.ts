@@ -1,0 +1,155 @@
+/*!
+ * etag
+ * Copyright(c) 2014-2016 Douglas Christopher Wilson
+ * MIT Licensed
+ */
+
+'use strict'
+
+/**
+ * Module dependencies.
+ *
+ * Loaded with `require` and typed with `typeof import(...)`, so the compiled
+ * output calls them directly, with no interop helpers in between.
+ * @private
+ */
+
+var Buffer = (require('node:buffer') as typeof import('node:buffer')).Buffer
+var hash = (require('node:crypto') as typeof import('node:crypto')).hash
+var Stats = (require('node:fs') as typeof import('node:fs')).Stats
+
+import type { Buffer as NodeBuffer } from 'node:buffer'
+
+/** Options for `etag()`. */
+export interface Options {
+  /** A weak (`W/`) tag. The default is weak for stats and strong otherwise. */
+  weak?: boolean | undefined
+}
+
+/** What `etag()` accepts as a stats object: an `fs.Stats`, or an object with its four fields. */
+export interface StatsLike {
+  ctime: Date
+  mtime: Date
+  ino: number
+  size: number
+}
+
+/** The type of the `etag` function this module exports. */
+export type ETag = (entity: string | NodeBuffer | StatsLike, options?: Options) => string
+
+/**
+ * Module exports.
+ * @public
+ */
+
+module.exports = etag
+
+/**
+ * Module variables.
+ * @private
+ */
+
+var toString = Object.prototype.toString
+
+/**
+ * Generate an entity tag: the byte length in hex and the first 27
+ * characters of the base64 SHA-1 of the entity, in quotes.
+ *
+ * Node's one-shot crypto.hash() replaces 1.8.1's
+ * createHash().update().digest(), with the same output. A string is hashed
+ * as it is: crypto.hash encodes it as UTF-8, as update(entity, 'utf8') did.
+ *
+ * @param {Buffer|string} entity
+ * @return {string}
+ * @private
+ */
+
+function entitytag(entity: string | NodeBuffer): string {
+  if (entity.length === 0) {
+    // fast-path empty
+    return '"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"'
+  }
+
+  // compute length of entity
+  var len = typeof entity === 'string' ? Buffer.byteLength(entity, 'utf8') : entity.length
+
+  return '"' + len.toString(16) + '-' + hash('sha1', entity, 'base64').substring(0, 27) + '"'
+}
+
+/**
+ * Create a simple ETag.
+ *
+ * @param {string|Buffer|Stats} entity
+ * @param {object} [options]
+ * @param {boolean} [options.weak]
+ * @return {String}
+ * @public
+ */
+
+function etag(entity: string | NodeBuffer | StatsLike, options?: Options): string {
+  if (entity == null) {
+    throw new TypeError('argument entity is required')
+  }
+
+  // support fs.Stats object
+  var isStats = isstats(entity)
+  var weak = options && typeof options.weak === 'boolean' ? options.weak : isStats
+
+  // validate argument
+  if (!isStats && typeof entity !== 'string' && !Buffer.isBuffer(entity)) {
+    throw new TypeError('argument entity must be string, Buffer, or fs.Stats')
+  }
+
+  // generate entity tag
+  var tag = isStats ? stattag(entity as StatsLike) : entitytag(entity as string | NodeBuffer)
+
+  return weak ? 'W/' + tag : tag
+}
+
+/**
+ * Determine if object is a Stats object.
+ *
+ * @param {object} obj
+ * @return {boolean}
+ * @api private
+ */
+
+function isstats(obj: unknown): boolean {
+  // genuine fs.Stats
+  if (typeof Stats === 'function' && obj instanceof Stats) {
+    return true
+  }
+
+  // quack quack
+  if (!obj || typeof obj !== 'object') {
+    return false
+  }
+
+  var o = obj as Record<string, unknown>
+
+  return (
+    'ctime' in o &&
+    toString.call(o.ctime) === '[object Date]' &&
+    'mtime' in o &&
+    toString.call(o.mtime) === '[object Date]' &&
+    'ino' in o &&
+    typeof o.ino === 'number' &&
+    'size' in o &&
+    typeof o.size === 'number'
+  )
+}
+
+/**
+ * Generate a tag for a stat.
+ *
+ * @param {object} stat
+ * @return {string}
+ * @private
+ */
+
+function stattag(stat: StatsLike): string {
+  var mtime = stat.mtime.getTime().toString(16)
+  var size = stat.size.toString(16)
+
+  return '"' + size + '-' + mtime + '"'
+}

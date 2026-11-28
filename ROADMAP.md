@@ -177,14 +177,14 @@ The goal is that nothing slips: every behaviour Express has is pinned by a test,
 
 Each dependency is moved to its latest release once it is outside the 7-day npm release-age window, or replaced, or vendored. Any change in behaviour found by the harness sends that upgrade to 6.x.
 
-**ES-module-only releases stay off the compatible line.** Jest (and other CommonJS module loaders) can't `require()` an ES module, so an ESM-only dependency makes Express fail to load under Jest. The middleware suites check found this when content-type 3, encodeurl 3 and content-disposition 3 were tried (closed PR #21): 206 of express-rate-limit's 245 tests stopped passing. These packages stay on their last CommonJS release until our forks of them ship CommonJS builds (Forks section), or until 6.x.
+**ES-module-only releases stay off the compatible line.** Jest (and other CommonJS module loaders) can't `require()` an ES module, so an ESM-only dependency makes Express fail to load under Jest. The middleware suites check found this when content-type 3, encodeurl 3 and content-disposition 3 were tried (closed PR #21): 206 of express-rate-limit's 245 tests stopped passing. etag 2 and range-parser 2 are ESM-only too. These packages stay on their last CommonJS release until our forks of them ship CommonJS builds (Forks section), or until 6.x.
 
 | Status | Package | Now | Latest (published) | Plan | Line |
 |---|---|---|---|---|---|
 | [~] | `accepts` | vendored 2.0.0 | 2.0.0 | Vendored, with `negotiator` 1.1.0 (Forks section); `content-type` goes to `^2.1.0`, which negotiator 1.1.0 needs | master |
 | [~] | `body-parser` | vendored 2.4.0 | 2.4.0 (2026-10-22) | Vendored ([#58](https://github.com/abedmurrar/express/pull/58)) on our `qs`; its `bytes`, `iconv-lite` and `raw-body` became Express dependencies. The JSON `__proto__` check stays on 6.x | master |
 | [ ] | `bytes` | ^3.1.2 | 3.1.2 | Keep (body-parser's `limit` parser) | master |
-| [ ] | `content-disposition` | ^2.0.1 | 3.1.0 (2026-11-18, inside the window until 2026-11-25) | Stays on 2.x: 3.x is ESM-only and breaks Jest users (#21). Our fork ships a CommonJS build (never ESM-only, on either line) | master |
+| [ ] | `content-disposition` | ^2.0.1 | 3.1.0 (2026-11-18) | Stays on 2.x: 3.x is ESM-only and breaks Jest users (#21). Our fork ships a CommonJS build (never ESM-only, on either line) | master |
 | [ ] | `content-type` | ^2.0.0 | 3.1.1 (2026-09-17) | Stays on 2.x: 3.x is ESM-only and breaks Jest users (#21). Our fork ships a CommonJS build (never ESM-only, on either line) | master |
 | [ ] | `cookie` | ^0.7.1 | 2.0.2 (2026-11-05) | Update on 6.x (supersedes the `cookie@1` item); serialisation changes | 6.x |
 | [x] | `cookie-signature` | ^1.2.2 | 1.2.2 | Updated ([#91](https://github.com/abedmurrar/express/pull/91)): the range starts at 1.2.2, which installed already, so the production tree is unchanged. Its `index.js` is the same as 1.2.1's | master |
@@ -192,7 +192,7 @@ Each dependency is moved to its latest release once it is outside the 7-day npm 
 | [ ] | `depd` | ^2.0.0 | 2.0.0 | Replace with `util.deprecate` | 6.x |
 | [ ] | `encodeurl` | ^2.0.0 | 3.0.1 (2026-11-12) | Stays on 2.x: 3.x is ESM-only and breaks Jest users (#21). Our fork ships a CommonJS build (never ESM-only, on either line) | master |
 | [ ] | `escape-html` | ^1.0.3 | 1.0.3 | Keep (Node has no built-in) | master |
-| [ ] | `etag` | ^1.8.1 | 2.0.0 (2026-11-21, inside the window until 2026-11-28) | Update after the window, harness-checked | master |
+| [ ] | `etag` | ^1.8.1 | 2.0.0 (2026-11-21) | Stays on 1.x: 2.0.0 is ESM-only (`"type": "module"`, one ESM entry), which breaks Jest users (#21). Our fork ships a CommonJS build (never ESM-only, on either line) | master |
 | [~] | `finalhandler` | ^2.1.1 | 2.1.1 | Updated on master ([#91](https://github.com/abedmurrar/express/pull/91)): the range starts at 2.1.1, which installed already; its `index.js` is the same as 2.1.0's. Still to do: vendor on 6.x for the 4xx logging change | both |
 | [ ] | `fresh` | ^2.0.0 | 2.0.0 | Keep | master |
 | [x] | `http-errors` | ^2.0.1 | 2.0.1 | Updated ([#91](https://github.com/abedmurrar/express/pull/91)): the range starts at 2.0.1, which installed already. Against 2.0.0 only a `substr` became `slice`, and it asks for `statuses` `~2.0.2` | master |
@@ -204,7 +204,7 @@ Each dependency is moved to its latest release once it is outside the 7-day npm 
 | [ ] | `parseurl` | ^1.3.3 | 1.3.3 | Keep (WHATWG `URL` parses differently) | master |
 | [ ] | `proxy-addr` | ^2.0.8 | 2.0.8 | Keep | master |
 | [x] | `qs` | vendored 6.17.1 | 6.17.1 | Vendored ([#57](https://github.com/abedmurrar/express/pull/57)), with no dependencies. With body-parser vendored on it ([#58](https://github.com/abedmurrar/express/pull/58)), the npm `qs` and its 18 packages are no longer installed in production | master |
-| [ ] | `range-parser` | ^1.2.1 | 2.0.0 (2026-11-18, inside the window until 2026-11-25) | Update after the window, harness-checked | master |
+| [ ] | `range-parser` | ^1.2.1 | 2.0.0 (2026-11-18) | Stays on 1.x (1.3.0 installs): 2.0.0 is ESM-only (`"type": "module"`, one ESM entry), which breaks Jest users (#21). Our fork ships a CommonJS build (never ESM-only, on either line) | master |
 | [ ] | `raw-body` | ^3.0.2 | 4.0.0 (2026-07-12) | Stays on 3.x, the range body-parser 2.4.0 uses; 4.0.0 not yet checked, so it goes through the harness first | master |
 | [x] | `router` | vendored 2.3.0 | 2.3.0 (2026-11-17) | Re-synced ([#94](https://github.com/abedmurrar/express/pull/94)) | master |
 | [ ] | `send` | vendored 1.2.1 | 1.2.1 | Vendored | master |

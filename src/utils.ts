@@ -16,13 +16,13 @@
  */
 
 import { Buffer } from 'node:buffer'
+import { hash } from 'node:crypto'
 import { METHODS } from 'node:http'
 import querystring from 'node:querystring'
 
 const contentType = require('content-type') as typeof import('content-type')
 const mime = require('mime-types') as typeof import('mime-types')
 const proxyaddr = require('proxy-addr') as typeof import('proxy-addr')
-const etag = require('./etag') as import('./etag').ETag
 const qs = require('./qs') as import('./qs').Qs
 const { withCode } = require('./error-code') as typeof import('./error-code')
 
@@ -425,18 +425,40 @@ function remember<V>(cache: Map<string, V>, key: string, value: V): V {
  */
 
 function createETagGenerator(options: { weak: boolean }): ETagFunction {
-  var etagOptions = { weak: options.weak }
+  var prefix = options.weak ? 'W/' : ''
 
   return function generateETag(body, encoding) {
-    // UTF-8 strings go to etag() as they are: it hashes them without copying
-    // them into a Buffer (crypto.hash encodes strings as UTF-8, as Buffer.from
-    // does). Other encodings, and other binary bodies, go through a Buffer.
+    // UTF-8 strings are hashed as they are, which skips copying them into a
+    // Buffer first; crypto.hash encodes strings as UTF-8 exactly as
+    // Buffer.from does. Other encodings still go through a Buffer.
     if (typeof body === 'string' && (encoding === undefined || encoding === 'utf8' || encoding === 'utf-8')) {
-      return etag(body, etagOptions)
+      return prefix + entityTag(body, Buffer.byteLength(body, 'utf8'))
     }
 
-    return etag(!Buffer.isBuffer(body) ? Buffer.from(body, encoding) : body, etagOptions)
+    var buf = !Buffer.isBuffer(body) ? Buffer.from(body, encoding) : body
+
+    return prefix + entityTag(buf, buf.length)
   }
+}
+
+/**
+ * The entity tag of `etag` 1.8.1 for a body: its byte length in hex and the
+ * first 27 characters of its base64 SHA-1, in quotes. The same output, through
+ * Node's one-shot crypto.hash() instead of createHash().update().digest().
+ *
+ * @param {String|Buffer} entity
+ * @param {Number} length the entity's length in bytes
+ * @return {String}
+ * @private
+ */
+
+function entityTag(entity: string | Buffer, length: number): string {
+  if (length === 0) {
+    // the SHA-1 of an empty body
+    return '"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"'
+  }
+
+  return '"' + length.toString(16) + '-' + hash('sha1', entity, 'base64').substring(0, 27) + '"'
 }
 
 /**

@@ -3,6 +3,7 @@
 const assert = require('node:assert')
 const AsyncLocalStorage = require('node:async_hooks').AsyncLocalStorage
 const { Buffer } = require('node:buffer')
+const http = require('node:http')
 
 const express = require('..')
 const request = require('supertest')
@@ -119,6 +120,43 @@ describe('express.json()', function () {
   })
 
   describe('with limit option', function () {
+    it('should read off the whole body before passing the 413 on', function (done) {
+      // the length is over the limit, so the error comes before any of the
+      // body is read; body-parser then reads the rest of the request
+      // before calling next(err), so the error handler sees it complete
+      const app = express()
+      app.use(express.json({ limit: '1kb' }))
+      app.use(function (err, req, res, next) {
+        res.status(err.status).send(String(req.complete))
+      })
+
+      const server = app.listen(0, function () {
+        const req = http.request({
+          port: server.address().port,
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Content-Length': '2048' }
+        })
+        req.on('response', function (res) {
+          let body = ''
+          res.setEncoding('utf8')
+          res.on('data', function (chunk) {
+            body += chunk
+          })
+          res.on('end', function () {
+            server.close()
+            assert.strictEqual(res.statusCode, 413)
+            assert.strictEqual(body, 'true')
+            done()
+          })
+        })
+        req.on('error', done)
+        req.write(Buffer.alloc(1024, ' '))
+        setTimeout(function () {
+          req.end(Buffer.alloc(1024, ' '))
+        }, 100)
+      })
+    })
+
     it('should 413 when over limit with Content-Length', function (done) {
       const buf = Buffer.alloc(1024, '.')
       request(createApp({ limit: '1kb' }))

@@ -203,12 +203,12 @@ export interface NextFunction {
   (err?: any): void
   /**
    * "Break-out" of a router by calling {next('router')};
-   * @see {https://expressjs.com/en/guide/using-middleware.html#middleware.router}
+   * @see {https://abedmurrar.github.io/express/guide/using-middleware#router-level-middleware}
    */
   (deferToNext: 'router'): void
   /**
    * "Break-out" of a route by calling {next('route')};
-   * @see {https://expressjs.com/en/guide/using-middleware.html#middleware.application}
+   * @see {https://abedmurrar.github.io/express/guide/using-middleware#application-level-middleware}
    */
   (deferToNext: 'route'): void
 }
@@ -493,7 +493,7 @@ export interface IRouter extends RequestHandler {
   head: IRouterMatcher<this, 'head'>
   /**
    * Requires Node.js >=20.19.3 <21 || >=22.2.0
-   * @see https://expressjs.com/en/5x/api/application/#appquery
+   * @see https://abedmurrar.github.io/express/api/application#appquery
    */
   query?: IRouterMatcher<this, 'query'>
 
@@ -617,7 +617,7 @@ export interface RouterWithErrorHandlers extends Router {
 
 /**
  * Options passed down into `res.cookie`
- * @link https://expressjs.com/en/api.html#res.cookie
+ * @link https://abedmurrar.github.io/express/api/response#rescookie
  */
 export interface CookieOptions {
   /** Convenient option for setting the expiry time relative to the current time in **milliseconds**. */
@@ -984,7 +984,7 @@ export interface Response<
 
   /**
    * Set the response HTTP status code to `statusCode` and send its string representation as the response body.
-   * @link http://expressjs.com/4x/api.html#res.sendStatus
+   * @link https://abedmurrar.github.io/express/api/response#ressendstatus
    *
    * Examples:
    *

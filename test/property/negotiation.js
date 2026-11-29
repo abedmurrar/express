@@ -166,7 +166,7 @@ describe('property: content negotiation', function () {
 // of clears, they must return exactly what the uncached functions return,
 // and throw on every call for an invalid type.
 describe('property: remembered content types match the uncached functions', function () {
-  const contentType = require('content-type')
+  const contentType = require('content-type-2.1.0')
   const mime = require('mime-types')
   const utils = require('../../lib/utils')
 

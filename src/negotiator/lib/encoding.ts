@@ -18,7 +18,7 @@
 
 const parseAccept = require('./accept') as ParseAcceptHeader
 
-import type { ContentType } from 'content-type'
+import type { ContentType } from '../../content-type'
 import type { ParseAcceptHeader } from './accept'
 
 /** A coding from an Accept-Encoding header, as negotiation compares it. */

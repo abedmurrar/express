@@ -19,8 +19,9 @@ import { Buffer } from 'node:buffer'
 import { hash } from 'node:crypto'
 import { METHODS } from 'node:http'
 import querystring from 'node:querystring'
+import type { Format, Parse } from './content-type'
 
-const contentType = require('content-type') as typeof import('content-type')
+const contentType = require('./content-type') as { format: Format; parse: Parse }
 const mime = require('mime-types') as typeof import('mime-types')
 const proxyaddr = require('proxy-addr') as typeof import('proxy-addr')
 const qs = require('./qs') as import('./qs').Qs

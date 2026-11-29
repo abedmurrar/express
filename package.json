@@ -47,7 +47,6 @@
   "dependencies": {
     "bytes": "^3.1.2",
     "content-disposition": "^2.0.1",
-    "content-type": "^2.1.0",
     "cookie": "^0.7.1",
     "cookie-signature": "^1.2.2",
     "debug": "^4.4.0",
@@ -74,7 +73,6 @@
     "@arethetypeswrong/cli": "0.18.5",
     "@biomejs/biome": "2.6.7",
     "@types/bytes": "^3.1.5",
-    "@types/content-type": "^1.1.9",
     "@types/cookie": "^0.6.0",
     "@types/cookie-signature": "^1.1.2",
     "@types/debug": "^4.1.13",
@@ -100,6 +98,7 @@
     "body-parser": "2.4.0",
     "compression": "^1.8.2",
     "connect-redis": "^10.0.0",
+    "content-type-2.1.0": "npm:content-type@2.1.0",
     "cookie-parser": "1.4.7",
     "cookie-session": "2.1.1",
     "cors": "^2.8.6",

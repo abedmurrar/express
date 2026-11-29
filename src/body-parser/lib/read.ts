@@ -20,11 +20,12 @@ const iconv = require('iconv-lite') as typeof import('iconv-lite')
 const onFinished = require('on-finished') as typeof import('on-finished')
 const zlib = require('node:zlib') as typeof import('node:zlib')
 const hasBody = (require('type-is') as typeof import('type-is')).hasBody
-const contentType = require('content-type') as typeof import('content-type')
+const contentType = require('../../content-type') as { parse: Parse }
 
 import type { Buffer } from 'node:buffer'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Transform } from 'node:stream'
+import type { Parse } from '../../content-type'
 import type { Debugger } from 'debug'
 import type { HttpError } from 'http-errors'
 import type { Options as RawBodyOptions } from 'raw-body'

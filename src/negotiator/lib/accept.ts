@@ -14,9 +14,9 @@
  * @private
  */
 
-const contentType = require('content-type') as typeof import('content-type')
+const contentType = require('../../content-type') as { parse: Parse }
 
-import type { ContentType } from 'content-type'
+import type { ContentType, Parse } from '../../content-type'
 
 /** `parseAccept` itself, as the parsers that require this file call it. */
 export type ParseAcceptHeader = (header: string) => ContentType[]

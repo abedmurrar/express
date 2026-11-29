@@ -1,5 +1,5 @@
-var app = require('../../examples/hello-world')
-var request = require('supertest')
+const app = require('../../examples/hello-world')
+const request = require('supertest')
 
 describe('hello-world', function () {
   describe('GET /', function () {

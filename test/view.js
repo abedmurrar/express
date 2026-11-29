@@ -1,7 +1,7 @@
 'use strict'
 
-var assert = require('node:assert')
-var View = require('../lib/view')
+const assert = require('node:assert')
+const View = require('../lib/view')
 
 describe('View', function () {
   it('should handle missing options object', function () {

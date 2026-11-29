@@ -6,11 +6,11 @@
 // including the skipped ones, with REGRESSIONS_ALL=1 (they must all fail on
 // an unfixed tree).
 
-var http = require('node:http')
-var { Buffer } = require('node:buffer')
+const http = require('node:http')
+const { Buffer } = require('node:buffer')
 
 function bug(title, item, fn) {
-  var name = title + ' (roadmap: ' + item + ')'
+  const name = title + ' (roadmap: ' + item + ')'
   return process.env.REGRESSIONS_ALL ? it(name, fn) : it.skip(name, fn)
 }
 
@@ -20,8 +20,8 @@ function bug(title, item, fn) {
 function request(app, opts) {
   opts = opts || {}
   return new Promise(function (resolve) {
-    var server = http.createServer(app).listen(0, '127.0.0.1', function () {
-      var req = http.request(
+    const server = http.createServer(app).listen(0, '127.0.0.1', function () {
+      const req = http.request(
         {
           host: '127.0.0.1',
           port: server.address().port,
@@ -31,7 +31,7 @@ function request(app, opts) {
           setHost: opts.setHost !== false
         },
         function (res) {
-          var chunks = []
+          const chunks = []
           res.on('data', function (c) {
             chunks.push(c)
           })

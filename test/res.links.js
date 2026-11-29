@@ -1,12 +1,12 @@
 'use strict'
 
-var express = require('..')
-var request = require('supertest')
+const express = require('..')
+const request = require('supertest')
 
 describe('res', function () {
   describe('.links(obj)', function () {
     it('should set Link header field', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.links({
@@ -26,7 +26,7 @@ describe('res', function () {
     })
 
     it('should set Link header field for multiple calls', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.links({
@@ -51,7 +51,7 @@ describe('res', function () {
     })
 
     it('should set multiple links for single rel', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.links({

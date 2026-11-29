@@ -1,6 +1,6 @@
 'use strict'
 
-var express = require('../'),
+const express = require('../'),
   request = require('supertest')
 
 describe('req', function () {
@@ -8,7 +8,7 @@ describe('req', function () {
     describe('when X-Forwarded-For is present', function () {
       describe('when "trust proxy" is enabled', function () {
         it('should return an array of the specified addresses', function (done) {
-          var app = express()
+          const app = express()
 
           app.enable('trust proxy')
 
@@ -20,7 +20,7 @@ describe('req', function () {
         })
 
         it('should stop at first untrusted', function (done) {
-          var app = express()
+          const app = express()
 
           app.set('trust proxy', 2)
 
@@ -34,7 +34,7 @@ describe('req', function () {
 
       describe('when "trust proxy" is disabled', function () {
         it('should return an empty array', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res, next) {
             res.send(req.ips)
@@ -47,7 +47,7 @@ describe('req', function () {
 
     describe('when X-Forwarded-For is not present', function () {
       it('should return []', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res, next) {
           res.send(req.ips)

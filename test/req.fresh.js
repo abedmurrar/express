@@ -1,14 +1,14 @@
 'use strict'
 
-var express = require('../'),
+const express = require('../'),
   request = require('supertest')
-var shouldSkipQuery = require('./support/utils').shouldSkipQuery
+const shouldSkipQuery = require('./support/utils').shouldSkipQuery
 
 describe('req', function () {
   describe('.fresh', function () {
     it('should return true when the resource is not modified', function (done) {
-      var app = express()
-      var etag = '"12345"'
+      const app = express()
+      const etag = '"12345"'
 
       app.use(function (req, res) {
         res.set('ETag', etag)
@@ -19,7 +19,7 @@ describe('req', function () {
     })
 
     it('should return false when the resource is modified', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set('ETag', '"123"')
@@ -30,7 +30,7 @@ describe('req', function () {
     })
 
     it('should return false without response headers', function (done) {
-      var app = express()
+      const app = express()
 
       app.disable('x-powered-by')
       app.use(function (req, res) {
@@ -44,8 +44,8 @@ describe('req', function () {
       if (shouldSkipQuery(process.versions.node)) {
         this.skip()
       }
-      var app = express()
-      var etag = '"12345"'
+      const app = express()
+      const etag = '"12345"'
 
       app.use(function (req, res) {
         res.set('ETag', etag)
@@ -63,7 +63,7 @@ describe('req', function () {
       if (shouldSkipQuery(process.versions.node)) {
         this.skip()
       }
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set('ETag', '"123"')
@@ -78,7 +78,7 @@ describe('req', function () {
     })
 
     it('should ignore "If-Modified-Since" when "If-None-Match" is present', function (done) {
-      var app = express()
+      const app = express()
       const etag = '"FooBar"'
       const now = Date.now()
 

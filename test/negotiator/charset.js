@@ -1,5 +1,5 @@
-var assert = require('assert')
-var Negotiator = require('../../lib/negotiator')
+const assert = require('assert')
+const Negotiator = require('../../lib/negotiator')
 
 describe('negotiator.charset()', function () {
   whenAcceptCharset(undefined, function () {
@@ -312,7 +312,7 @@ describe('negotiator.charsets(array)', function () {
 })
 
 function createRequest(headers) {
-  var request = {
+  const request = {
     headers: {}
   }
 
@@ -326,7 +326,7 @@ function createRequest(headers) {
 }
 
 function whenAcceptCharset(acceptCharset, func) {
-  var description = !acceptCharset ? 'when no Accept-Charset' : 'when Accept-Charset: ' + acceptCharset
+  const description = !acceptCharset ? 'when no Accept-Charset' : 'when Accept-Charset: ' + acceptCharset
 
   describe(description, function () {
     before(function () {

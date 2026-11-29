@@ -5,20 +5,20 @@
 // one, and renders the first that has a file (expressjs/express#2708,
 // #3485, PR #3569).
 
-var assert = require('node:assert')
-var fs = require('node:fs')
-var os = require('node:os')
-var path = require('node:path')
-var express = require('..')
-var request = require('supertest')
+const assert = require('node:assert')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const express = require('..')
+const request = require('supertest')
 
 // a views directory with the given files (paths may have folders), removed
 // after the file's tests
-var dirs = []
+const dirs = []
 function viewsWith(files) {
-  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'express-fork-view-engines-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'express-fork-view-engines-'))
   Object.keys(files).forEach(function (name) {
-    var file = path.join(dir, name)
+    const file = path.join(dir, name)
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, files[name])
   })
@@ -44,7 +44,7 @@ function tagged(tag) {
 
 // an app with the "html" and "tmpl" engines and the given views
 function createApp(views) {
-  var app = express()
+  const app = express()
   app.engine('html', tagged('html'))
   app.engine('tmpl', tagged('tmpl'))
   app.set('views', views)
@@ -70,7 +70,7 @@ function failsWith(app, name, message, done) {
 describe('app.set("view engines") (fork)', function () {
   describe('when not set', function () {
     it('should still throw without "view engine", whatever engines are registered', function () {
-      var app = createApp(viewsWith({ 'page.tmpl': 'p' }))
+      const app = createApp(viewsWith({ 'page.tmpl': 'p' }))
 
       assert.throws(function () {
         app.render('page', function () {})
@@ -78,8 +78,8 @@ describe('app.set("view engines") (fork)', function () {
     })
 
     it('should still only try the "view engine" extension', function (done) {
-      var views = viewsWith({ 'page.tmpl': 'p' })
-      var app = createApp(views)
+      const views = viewsWith({ 'page.tmpl': 'p' })
+      const app = createApp(views)
       app.set('view engine', 'html')
 
       app.render('page', function (err) {
@@ -90,7 +90,7 @@ describe('app.set("view engines") (fork)', function () {
     })
 
     it('should be off for an empty list or false', function () {
-      var app = createApp(viewsWith({ 'page.tmpl': 'p' }))
+      const app = createApp(viewsWith({ 'page.tmpl': 'p' }))
 
       app.set('view engines', [])
       assert.throws(function () {
@@ -104,8 +104,8 @@ describe('app.set("view engines") (fork)', function () {
     })
 
     it('should give a custom "view" class the same options as before', function (done) {
-      var app = createApp(viewsWith({}))
-      var seen = []
+      const app = createApp(viewsWith({}))
+      const seen = []
 
       function CustomView(name, options) {
         seen.push(Object.keys(options))
@@ -133,14 +133,14 @@ describe('app.set("view engines") (fork)', function () {
 
   describe('order', function () {
     it('should render without "view engine"', function (done) {
-      var app = createApp(viewsWith({ 'page.tmpl': 'p' }))
+      const app = createApp(viewsWith({ 'page.tmpl': 'p' }))
       app.set('view engines', ['html', 'tmpl'])
 
       rendersTo(app, 'page', 'tmpl:p', done)
     })
 
     it('should take the first listed extension that has a file', function (done) {
-      var app = createApp(viewsWith({ 'page.html': 'h', 'page.tmpl': 't' }))
+      const app = createApp(viewsWith({ 'page.html': 'h', 'page.tmpl': 't' }))
       app.set('view engines', ['tmpl', 'html'])
 
       rendersTo(app, 'page', 'tmpl:t', function (err) {
@@ -151,7 +151,7 @@ describe('app.set("view engines") (fork)', function () {
     })
 
     it('should try "view engine" first, even when listed later', function (done) {
-      var app = createApp(viewsWith({ 'page.html': 'h', 'page.tmpl': 't' }))
+      const app = createApp(viewsWith({ 'page.html': 'h', 'page.tmpl': 't' }))
       app.set('view engine', 'html')
       app.set('view engines', ['tmpl', 'html'])
 
@@ -163,7 +163,7 @@ describe('app.set("view engines") (fork)', function () {
     })
 
     it('should fall back from "view engine" to the listed extensions', function (done) {
-      var app = createApp(viewsWith({ 'page.tmpl': 't' }))
+      const app = createApp(viewsWith({ 'page.tmpl': 't' }))
       app.set('view engine', 'html')
       app.set('view engines', 'tmpl')
 
@@ -171,21 +171,21 @@ describe('app.set("view engines") (fork)', function () {
     })
 
     it('should accept extensions with a leading dot and a single string', function (done) {
-      var app = createApp(viewsWith({ 'page.tmpl': 't' }))
+      const app = createApp(viewsWith({ 'page.tmpl': 't' }))
       app.set('view engines', '.tmpl')
 
       rendersTo(app, 'page', 'tmpl:t', done)
     })
 
     it('should find a folder index, for each extension in turn', function (done) {
-      var app = createApp(viewsWith({ 'page/index.tmpl': 't' }))
+      const app = createApp(viewsWith({ 'page/index.tmpl': 't' }))
       app.set('view engines', ['html', 'tmpl'])
 
       rendersTo(app, 'page', 'tmpl:t', done)
     })
 
     it('should match the engine in another case, keeping the file name', function (done) {
-      var app = createApp(viewsWith({ 'page.TMPL': 'T' }))
+      const app = createApp(viewsWith({ 'page.TMPL': 'T' }))
       app.set('view engines', ['TMPL'])
 
       app.render('page', function (err, str) {
@@ -197,7 +197,7 @@ describe('app.set("view engines") (fork)', function () {
     })
 
     it('should load the module of a listed extension with no engine, once found', function (done) {
-      var app = createApp(viewsWith({ 'user.ejs': '<p><%= user.name %></p>' }))
+      const app = createApp(viewsWith({ 'user.ejs': '<p><%= user.name %></p>' }))
       app.set('view engines', ['missing-engine-module', 'ejs'])
       app.locals.user = { name: 'tobi' }
 
@@ -211,7 +211,7 @@ describe('app.set("view engines") (fork)', function () {
     })
 
     it('should throw as "view engine" does when the module of the found file is missing', function () {
-      var app = createApp(viewsWith({ 'page.missing-engine-module': 'p' }))
+      const app = createApp(viewsWith({ 'page.missing-engine-module': 'p' }))
       app.set('view engines', ['missing-engine-module'])
 
       assert.throws(function () {
@@ -222,18 +222,18 @@ describe('app.set("view engines") (fork)', function () {
 
   describe('several "views" folders', function () {
     it('should try each extension in every folder before the next extension', function (done) {
-      var first = viewsWith({ 'page.html': 'first' })
-      var second = viewsWith({ 'page.tmpl': 'second' })
-      var app = createApp([first, second])
+      const first = viewsWith({ 'page.html': 'first' })
+      const second = viewsWith({ 'page.tmpl': 'second' })
+      const app = createApp([first, second])
       app.set('view engines', ['tmpl', 'html'])
 
       rendersTo(app, 'page', 'tmpl:second', done)
     })
 
     it('should keep the "view engine" file in a later folder', function (done) {
-      var first = viewsWith({ 'page.tmpl': 'first' })
-      var second = viewsWith({ 'page.html': 'second' })
-      var app = createApp([first, second])
+      const first = viewsWith({ 'page.tmpl': 'first' })
+      const second = viewsWith({ 'page.html': 'second' })
+      const app = createApp([first, second])
       app.set('view engine', 'html')
       app.set('view engines', ['tmpl'])
 
@@ -243,9 +243,9 @@ describe('app.set("view engines") (fork)', function () {
 
   describe('sub apps', function () {
     it('should inherit the setting and the engines', function (done) {
-      var views = viewsWith({ 'page.tmpl': 't' })
-      var app = createApp(views)
-      var sub = express()
+      const views = viewsWith({ 'page.tmpl': 't' })
+      const app = createApp(views)
+      const sub = express()
       // "views" has a default, so a sub app has its own
       sub.set('views', views)
       app.set('view engines', ['html', 'tmpl'])
@@ -259,9 +259,9 @@ describe('app.set("view engines") (fork)', function () {
     })
 
     it('should use its own setting and its own engines first', function (done) {
-      var views = viewsWith({ 'page.html': 'h', 'page.md': 'm' })
-      var app = createApp(views)
-      var sub = express()
+      const views = viewsWith({ 'page.html': 'h', 'page.md': 'm' })
+      const app = createApp(views)
+      const sub = express()
       sub.set('views', views)
       app.set('view engines', ['html'])
       sub.set('view engines', ['md', 'html'])
@@ -286,35 +286,35 @@ describe('app.set("view engines") (fork)', function () {
 
   describe('names with a dot', function () {
     it('should treat an extension with no engine as part of the name', function (done) {
-      var app = createApp(viewsWith({ 'user.profile.tmpl': 't' }))
+      const app = createApp(viewsWith({ 'user.profile.tmpl': 't' }))
       app.set('view engines', ['tmpl'])
 
       rendersTo(app, 'user.profile', 'tmpl:t', done)
     })
 
     it('should keep a registered extension as it is', function (done) {
-      var app = createApp(viewsWith({ 'page.html': 'h', 'page.html.tmpl': 't' }))
+      const app = createApp(viewsWith({ 'page.html': 'h', 'page.html.tmpl': 't' }))
       app.set('view engines', ['tmpl'])
 
       rendersTo(app, 'page.html', 'html:h', done)
     })
 
     it('should keep a registered extension in another case as it is', function (done) {
-      var app = createApp(viewsWith({ 'page.HTML': 'H', 'page.HTML.tmpl': 't' }))
+      const app = createApp(viewsWith({ 'page.HTML': 'H', 'page.HTML.tmpl': 't' }))
       app.set('view engines', ['tmpl'])
 
       rendersTo(app, 'page.HTML', 'html:H', done)
     })
 
     it('should keep a listed extension with no engine as it is', function (done) {
-      var app = createApp(viewsWith({ 'user.ejs': '<p>ejs</p>', 'user.ejs.tmpl': 't' }))
+      const app = createApp(viewsWith({ 'user.ejs': '<p>ejs</p>', 'user.ejs.tmpl': 't' }))
       app.set('view engines', ['tmpl', 'EJS'])
 
       rendersTo(app, 'user.ejs', '<p>ejs</p>', done)
     })
 
     it('should keep the "view engine" extension as it is', function (done) {
-      var app = express()
+      const app = express()
       app.set('views', viewsWith({ 'user.ejs': '<p>ejs</p>', 'user.ejs.html': 'h' }))
       app.engine('html', tagged('html'))
       app.set('view engine', 'ejs')
@@ -324,15 +324,15 @@ describe('app.set("view engines") (fork)', function () {
     })
 
     it('should add the extension to a name ending in "."', function (done) {
-      var app = createApp(viewsWith({ 'page..tmpl': 't' }))
+      const app = createApp(viewsWith({ 'page..tmpl': 't' }))
       app.set('view engines', ['tmpl'])
 
       rendersTo(app, 'page.', 'tmpl:t', done)
     })
 
     it('should give the lookup error, not load a module, when nothing matches', function (done) {
-      var views = viewsWith({})
-      var app = createApp(views)
+      const views = viewsWith({})
+      const app = createApp(views)
       app.set('view engines', ['tmpl'])
 
       app.render('hello.world', function (err) {
@@ -349,8 +349,8 @@ describe('app.set("view engines") (fork)', function () {
 
   describe('when nothing is found', function () {
     it('should list the extensions tried, "view engine" first', function (done) {
-      var views = viewsWith({})
-      var app = createApp(views)
+      const views = viewsWith({})
+      const app = createApp(views)
       app.set('view engine', 'md')
       app.set('view engines', ['tmpl', 'md', 'html'])
 
@@ -367,9 +367,9 @@ describe('app.set("view engines") (fork)', function () {
     })
 
     it('should list several folders and extensions', function (done) {
-      var first = viewsWith({})
-      var second = viewsWith({})
-      var app = createApp([first, second])
+      const first = viewsWith({})
+      const second = viewsWith({})
+      const app = createApp([first, second])
       app.set('view engines', ['tmpl', 'html'])
 
       failsWith(
@@ -385,15 +385,15 @@ describe('app.set("view engines") (fork)', function () {
     })
 
     it('should give the usual message for a name with a known extension', function (done) {
-      var views = viewsWith({})
-      var app = createApp(views)
+      const views = viewsWith({})
+      const app = createApp(views)
       app.set('view engines', ['tmpl'])
 
       failsWith(app, 'page.html', 'Failed to lookup view "page.html" in views directory "' + views + '"', done)
     })
 
     it('should reach the error handler through res.render', function (done) {
-      var app = createApp(viewsWith({}))
+      const app = createApp(viewsWith({}))
       app.set('view engines', ['tmpl'])
 
       app.get('/', function (req, res) {
@@ -411,8 +411,8 @@ describe('app.set("view engines") (fork)', function () {
 
   describe('view cache', function () {
     it('should keep the view it found while the cache is on', function (done) {
-      var views = viewsWith({ 'page.tmpl': 't' })
-      var app = createApp(views)
+      const views = viewsWith({ 'page.tmpl': 't' })
+      const app = createApp(views)
       app.enable('view cache')
       app.set('view engines', ['html', 'tmpl'])
 
@@ -425,8 +425,8 @@ describe('app.set("view engines") (fork)', function () {
     })
 
     it('should look up again while the cache is off', function (done) {
-      var views = viewsWith({ 'page.tmpl': 't' })
-      var app = createApp(views)
+      const views = viewsWith({ 'page.tmpl': 't' })
+      const app = createApp(views)
       app.disable('view cache')
       app.set('view engines', ['html', 'tmpl'])
 
@@ -439,8 +439,8 @@ describe('app.set("view engines") (fork)', function () {
     })
 
     it('should not cache a failed lookup', function (done) {
-      var views = viewsWith({})
-      var app = createApp(views)
+      const views = viewsWith({})
+      const app = createApp(views)
       app.enable('view cache')
       app.set('view engines', ['tmpl'])
 

@@ -4,10 +4,10 @@
  * Module dependencies.
  */
 
-var express = require('../../')
-var app = (module.exports = express())
-var logger = require('morgan')
-var cookieParser = require('cookie-parser')
+const express = require('../../')
+const app = (module.exports = express())
+const logger = require('morgan')
+const cookieParser = require('cookie-parser')
 
 // custom log format
 if (process.env.NODE_ENV !== 'test') app.use(logger(':method :url'))
@@ -39,7 +39,7 @@ app.get('/forget', function (req, res) {
 })
 
 app.post('/', function (req, res) {
-  var minute = 60000
+  const minute = 60000
 
   if (req.body && req.body.remember) {
     res.cookie('remember', 1, { maxAge: minute })

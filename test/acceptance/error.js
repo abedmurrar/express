@@ -1,4 +1,4 @@
-var app = require('../../examples/error'),
+const app = require('../../examples/error'),
   request = require('supertest')
 
 describe('error', function () {

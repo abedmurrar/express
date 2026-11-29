@@ -4,12 +4,12 @@
  * Module dependencies.
  */
 
-var express = require('../..')
-var hash = require('pbkdf2-password')()
-var path = require('node:path')
-var session = require('express-session')
+const express = require('../..')
+const hash = require('pbkdf2-password')()
+const path = require('node:path')
+const session = require('express-session')
 
-var app = (module.exports = express())
+const app = (module.exports = express())
 
 // config
 
@@ -30,8 +30,8 @@ app.use(
 // Session-persisted message middleware
 
 app.use(function (req, res, next) {
-  var err = req.session.error
-  var msg = req.session.success
+  const err = req.session.error
+  const msg = req.session.success
   delete req.session.error
   delete req.session.success
   res.locals.message = ''
@@ -42,7 +42,7 @@ app.use(function (req, res, next) {
 
 // placeholder database
 
-var users = {
+const users = {
   tj: { name: 'tj' }
 }
 
@@ -62,7 +62,7 @@ function authenticate(name, pass, fn) {
   if (require.main === module) console.log('authenticating %s:%s', name, pass)
   // query the db for the given username. Own properties only, so that
   // '__proto__' or 'constructor' is not a user
-  var user = Object.hasOwn(users, name) ? users[name] : undefined
+  const user = Object.hasOwn(users, name) ? users[name] : undefined
   if (!user) return fn(null, null)
   // apply the same algorithm to the POSTed password, applying
   // the hash against the pass / salt, if there is a match we

@@ -1,10 +1,10 @@
 'use strict'
 
-var after = require('after')
-var assert = require('node:assert')
-var methods = require('node:http').METHODS
-var express = require('../')
-var request = require('supertest')
+const after = require('after')
+const assert = require('node:assert')
+const methods = require('node:http').METHODS
+const express = require('../')
+const request = require('supertest')
 
 // The tests of expressjs/express#7531 (by bjohansebas, open). There an entry's
 // `router` for a sub-app is the sub-app's router, created to list it; here it
@@ -15,14 +15,14 @@ var request = require('supertest')
 
 describe('app.listRoutes()', function () {
   it('should return an empty array for a new application', function () {
-    var app = express()
+    const app = express()
 
     assert.deepStrictEqual(app.listRoutes(), [])
   })
 
   it('should not capture routing settings when inspecting an empty application', function (done) {
-    var app = express()
-    var cb = after(2, done)
+    const app = express()
+    const cb = after(2, done)
 
     assert.deepStrictEqual(app.listRoutes(), [])
 
@@ -37,7 +37,7 @@ describe('app.listRoutes()', function () {
   })
 
   it('should list routes registered through the application APIs', function () {
-    var app = express()
+    const app = express()
 
     app.get('/users', noop)
     app.route('/posts').get(noop).all(noop).post(noop)
@@ -51,7 +51,7 @@ describe('app.listRoutes()', function () {
   })
 
   it('should list the individual HTTP methods registered by app.all()', function () {
-    var app = express()
+    const app = express()
 
     app.all('/all', noop)
     app.route('/wildcard').all(noop)
@@ -63,20 +63,20 @@ describe('app.listRoutes()', function () {
   })
 
   it('should expose mounted routers for separate inspection', function () {
-    var app = express()
-    var router = express.Router()
+    const app = express()
+    const router = express.Router()
 
     router.all('/users', noop)
     app.use('/api', router)
 
-    var routes = app.listRoutes()
+    const routes = app.listRoutes()
 
     assert.deepStrictEqual(routes, [{ path: '/api', methods: undefined, router: router }])
     assert.deepStrictEqual(routes[0].router.listRoutes(), [{ path: '/users', methods: ['*'], router: undefined }])
   })
 
   it('should omit plain middleware', function () {
-    var app = express()
+    const app = express()
 
     app.use(noop)
     app.use('/admin', noop)
@@ -86,13 +86,13 @@ describe('app.listRoutes()', function () {
   })
 
   it('should expose a mounted sub-application', function () {
-    var app = express()
-    var admin = express()
+    const app = express()
+    const admin = express()
 
     admin.get('/users', noop)
     app.use('/admin', admin)
 
-    var routes = app.listRoutes()
+    const routes = app.listRoutes()
 
     assert.deepStrictEqual(routes, [{ path: '/admin', methods: undefined, router: admin }])
     assert.deepStrictEqual(app.router.listRoutes(), routes)
@@ -102,9 +102,9 @@ describe('app.listRoutes()', function () {
   })
 
   it('should preserve registration order and the paths of sub-application mounts', function () {
-    var app = express()
-    var admin = express()
-    var path = /^\/admin/
+    const app = express()
+    const admin = express()
+    const path = /^\/admin/
 
     app.get('/before', noop)
     app.use(admin)
@@ -123,15 +123,15 @@ describe('app.listRoutes()', function () {
   })
 
   it('should allow inspection of nested sub-applications', function () {
-    var app = express()
-    var api = express()
-    var admin = express()
+    const app = express()
+    const api = express()
+    const admin = express()
 
     app.use('/api', api)
     api.use('/admin', admin)
     admin.get('/users', noop)
 
-    var apiRouter = app.listRoutes()[0].router
+    const apiRouter = app.listRoutes()[0].router
     assert.strictEqual(apiRouter, api)
     assert.deepStrictEqual(apiRouter.listRoutes(), [{ path: '/admin', methods: undefined, router: admin }])
     assert.deepStrictEqual(apiRouter.listRoutes()[0].router.listRoutes(), [
@@ -140,9 +140,9 @@ describe('app.listRoutes()', function () {
   })
 
   it('should expose sub-applications mounted directly on an express.Router()', function () {
-    var app = express()
-    var router = express.Router()
-    var admin = express()
+    const app = express()
+    const router = express.Router()
+    const admin = express()
 
     app.use('/api', router)
     router.use('/admin', admin)
@@ -154,12 +154,12 @@ describe('app.listRoutes()', function () {
   })
 
   it('should reflect routes added after inspecting an empty mounted sub-application', function () {
-    var app = express()
-    var admin = express()
+    const app = express()
+    const admin = express()
 
     app.use('/admin', admin)
 
-    var mountedRouter = app.listRoutes()[0].router
+    const mountedRouter = app.listRoutes()[0].router
     assert.strictEqual(mountedRouter, admin)
     assert.deepStrictEqual(mountedRouter.listRoutes(), [])
 
@@ -171,9 +171,9 @@ describe('app.listRoutes()', function () {
   })
 
   it('should not capture routing settings when inspecting an empty mounted sub-application', function (done) {
-    var app = express()
-    var admin = express()
-    var cb = after(2, done)
+    const app = express()
+    const admin = express()
+    const cb = after(2, done)
 
     app.use('/admin', admin)
     assert.strictEqual(app.listRoutes().length, 1)
@@ -189,9 +189,9 @@ describe('app.listRoutes()', function () {
   })
 
   it('should defer router creation until after mounting and configuration', function (done) {
-    var app = express()
-    var admin = express()
-    var cb = after(3, done)
+    const app = express()
+    const admin = express()
+    const cb = after(3, done)
 
     admin.on('mount', function () {
       this.enable('case sensitive routing')
@@ -212,8 +212,8 @@ describe('app.listRoutes()', function () {
   })
 
   it('should preserve sub-application dispatch and restore the parent application', function (done) {
-    var app = express()
-    var admin = express()
+    const app = express()
+    const admin = express()
 
     app.request.scope = function () {
       return 'parent'
@@ -251,9 +251,9 @@ describe('app.listRoutes()', function () {
   })
 
   it('should restore the parent application when a sub-application rejects a promise', function (done) {
-    var app = express()
-    var admin = express()
-    var error = new Error('sub-application failure')
+    const app = express()
+    const admin = express()
+    const error = new Error('sub-application failure')
 
     admin.get('/users', function (req, res) {
       assert.strictEqual(req.app, admin)

@@ -1,5 +1,5 @@
-var assert = require('assert')
-var Negotiator = require('../../lib/negotiator')
+const assert = require('assert')
+const Negotiator = require('../../lib/negotiator')
 
 describe('negotiator.language()', function () {
   whenAcceptLanguage(undefined, function () {
@@ -430,7 +430,7 @@ describe('negotiator.languages(array)', function () {
 })
 
 function createRequest(headers) {
-  var request = {
+  const request = {
     headers: {}
   }
 
@@ -444,7 +444,7 @@ function createRequest(headers) {
 }
 
 function whenAcceptLanguage(acceptLanguage, func) {
-  var description = !acceptLanguage ? 'when no Accept-Language' : 'when Accept-Language: ' + acceptLanguage
+  const description = !acceptLanguage ? 'when no Accept-Language' : 'when Accept-Language: ' + acceptLanguage
 
   describe(description, function () {
     before(function () {

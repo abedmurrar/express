@@ -16,10 +16,10 @@
  * @private
  */
 
-var preferredCharsets = require('./lib/charset') as PreferredCharsets
-var preferredEncodings = require('./lib/encoding') as PreferredEncodings
-var preferredLanguages = require('./lib/language') as PreferredLanguages
-var preferredMediaTypes = require('./lib/mediaType') as PreferredMediaTypes
+const preferredCharsets = require('./lib/charset') as PreferredCharsets
+const preferredEncodings = require('./lib/encoding') as PreferredEncodings
+const preferredLanguages = require('./lib/language') as PreferredLanguages
+const preferredMediaTypes = require('./lib/mediaType') as PreferredMediaTypes
 
 import type { IncomingHttpHeaders } from 'node:http'
 import type { PreferredCharsets } from './lib/charset'
@@ -96,7 +96,7 @@ function Negotiator(this: Negotiator, request: NegotiatorRequest): Negotiator | 
 const proto = Negotiator.prototype as Negotiator
 
 proto.charset = function charset(available) {
-  var set = this.charsets(available)
+  const set = this.charsets(available)
   return set && set[0]
 }
 
@@ -105,17 +105,17 @@ proto.charsets = function charsets(available) {
 }
 
 proto.encoding = function encoding(available, opts) {
-  var set = this.encodings(available, opts)
+  const set = this.encodings(available, opts)
   return set && set[0]
 }
 
 proto.encodings = function encodings(available, options) {
-  var opts = options || {}
+  const opts = options || {}
   return preferredEncodings(this.request.headers['accept-encoding'], available, opts.preferred)
 }
 
 proto.language = function language(available) {
-  var set = this.languages(available)
+  const set = this.languages(available)
   return set && set[0]
 }
 
@@ -124,7 +124,7 @@ proto.languages = function languages(available) {
 }
 
 proto.mediaType = function mediaType(available) {
-  var set = this.mediaTypes(available)
+  const set = this.mediaTypes(available)
   return set && set[0]
 }
 

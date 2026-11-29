@@ -7,13 +7,13 @@
 // Two servers (one per side) stay up for the whole run, and each scenario
 // swaps in a freshly built app, so a few thousand scenarios take seconds.
 
-var assert = require('node:assert')
-var http = require('node:http')
-var util = require('node:util')
-var baseline = require('express-baseline')
-var ours = require('../..')
-var { scenarios, groups, allowed } = require('./generated')
-var { sequence, close, useFixedClock } = require('./support')
+const assert = require('node:assert')
+const http = require('node:http')
+const util = require('node:util')
+const baseline = require('express-baseline')
+const ours = require('../..')
+const { scenarios, groups, allowed } = require('./generated')
+const { sequence, close, useFixedClock } = require('./support')
 
 // res.cookie({ maxAge }) sets Expires to "now + maxAge", so the two servers
 // stamp it a few milliseconds apart and it can fall on different seconds.
@@ -22,15 +22,15 @@ var { sequence, close, useFixedClock } = require('./support')
 // Expires still shows up as a difference.
 function normalise(name, value) {
   if (name !== 'set-cookie') return value
-  var maxAge = /Max-Age=(-?\d+)/.exec(value)
-  var expires = /Expires=([^;]+)/.exec(value)
+  const maxAge = /Max-Age=(-?\d+)/.exec(value)
+  const expires = /Expires=([^;]+)/.exec(value)
   if (!maxAge || !expires) return value
-  var drift = Date.parse(expires[1]) - (Date.now() + maxAge[1] * 1000)
+  const drift = Date.parse(expires[1]) - (Date.now() + maxAge[1] * 1000)
   return Math.abs(drift) <= 2000 ? value.replace(expires[0], 'Expires=<now + Max-Age>') : value
 }
 
 function listen() {
-  var side = { app: null }
+  const side = { app: null }
   side.server = http.createServer(function (req, res) {
     side.app(req, res)
   })
@@ -54,17 +54,18 @@ function listen() {
 // setImmediate scheduled just before the error page is sent, so the capture
 // stays on for one more turn of the event loop after the response.
 async function respond(side, express, scenario) {
-  var logged = []
-  var log = console.error
-  var limit = Error.stackTraceLimit
+  const logged = []
+  const log = console.error
+  const limit = Error.stackTraceLimit
   console.error = function (message) {
     logged.push(String(message).split('\n')[0])
   }
   Error.stackTraceLimit = 0
+  let response
   try {
     side.app = express()
     scenario.setup(side.app, express)
-    var response = (await sequence(side.server, [scenario.req], normalise))[0]
+    response = (await sequence(side.server, [scenario.req], normalise))[0]
     await new Promise(setImmediate)
   } finally {
     console.error = log
@@ -77,10 +78,10 @@ async function respond(side, express, scenario) {
 describe('differential: generated scenarios match Express 5.3.0', function () {
   useFixedClock()
 
-  var a
-  var b
+  let a
+  let b
   // allowed calls whose responses differed
-  var differed = new Set()
+  const differed = new Set()
 
   before(async function () {
     a = await listen()
@@ -94,9 +95,9 @@ describe('differential: generated scenarios match Express 5.3.0', function () {
 
   scenarios.forEach(function (scenario) {
     it(scenario.name, async function () {
-      var expected = await respond(a, baseline, scenario)
-      var actual = await respond(b, ours, scenario)
-      var call = scenario.name.split(' | ')[0]
+      const expected = await respond(a, baseline, scenario)
+      const actual = await respond(b, ours, scenario)
+      const call = scenario.name.split(' | ')[0]
 
       if (Object.hasOwn(allowed, call)) {
         if (!util.isDeepStrictEqual(actual, expected)) differed.add(call)
@@ -122,7 +123,7 @@ describe('differential: generated scenarios match Express 5.3.0', function () {
   })
 
   it('generates 1,000+ scenarios with unique names', function () {
-    var names = scenarios.map(function (s) {
+    const names = scenarios.map(function (s) {
       return s.name
     })
     assert.ok(names.length >= 1000, 'only ' + names.length + ' scenarios')
@@ -131,12 +132,12 @@ describe('differential: generated scenarios match Express 5.3.0', function () {
 
   it('covers every pair of values in every group', function () {
     groups.forEach(function (g) {
-      var sizes = g.factors.map(function (f) {
+      const sizes = g.factors.map(function (f) {
         return f.length
       })
-      for (var i = 0; i < sizes.length; i++) {
-        for (var j = i + 1; j < sizes.length; j++) {
-          var seen = new Set(
+      for (let i = 0; i < sizes.length; i++) {
+        for (let j = i + 1; j < sizes.length; j++) {
+          const seen = new Set(
             g.rows.map(function (row) {
               return row[i] * sizes[j] + row[j]
             })

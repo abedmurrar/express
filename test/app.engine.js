@@ -1,10 +1,10 @@
 'use strict'
 
-var assert = require('node:assert')
-var express = require('../'),
+const assert = require('node:assert')
+const express = require('../'),
   fs = require('node:fs')
-var os = require('node:os')
-var path = require('node:path')
+const os = require('node:os')
+const path = require('node:path')
 
 function render(path, options, fn) {
   fs.readFile(path, 'utf8', function (err, str) {
@@ -17,7 +17,7 @@ function render(path, options, fn) {
 describe('app', function () {
   describe('.engine(ext, fn)', function () {
     it('should map a template engine', function (done) {
-      var app = express()
+      const app = express()
 
       app.set('views', path.join(__dirname, 'fixtures'))
       app.engine('.html', render)
@@ -31,14 +31,14 @@ describe('app', function () {
     })
 
     it('should throw when the callback is missing', function () {
-      var app = express()
+      const app = express()
       assert.throws(function () {
         app.engine('.html', null)
       }, /callback function required/)
     })
 
     it('should work without leading "."', function (done) {
-      var app = express()
+      const app = express()
 
       app.set('views', path.join(__dirname, 'fixtures'))
       app.engine('html', render)
@@ -52,7 +52,7 @@ describe('app', function () {
     })
 
     it('should work "view engine" setting', function (done) {
-      var app = express()
+      const app = express()
 
       app.set('views', path.join(__dirname, 'fixtures'))
       app.engine('html', render)
@@ -67,7 +67,7 @@ describe('app', function () {
     })
 
     it('should work "view engine" with leading "."', function (done) {
-      var app = express()
+      const app = express()
 
       app.set('views', path.join(__dirname, 'fixtures'))
       app.engine('.html', render)
@@ -85,11 +85,11 @@ describe('app', function () {
     // ignoring case (#4594). File names keep their case, so lookups don't
     // depend on whether the file system ignores case.
     describe('extension case (fork)', function () {
-      var dirs = []
+      const dirs = []
 
       // a views directory holding one file with the given name
       function viewsWith(name) {
-        var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'express-engine-case-'))
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'express-engine-case-'))
         fs.writeFileSync(path.join(dir, name), 'x')
         dirs.push(dir)
         return dir
@@ -109,7 +109,7 @@ describe('app', function () {
       })
 
       it('should match an engine registered in uppercase', function (done) {
-        var app = express()
+        const app = express()
 
         app.set('views', path.join(__dirname, 'fixtures'))
         app.engine('HTML', render)
@@ -123,7 +123,7 @@ describe('app', function () {
       })
 
       it('should match a file extension in uppercase, keeping the file name', function (done) {
-        var app = express()
+        const app = express()
 
         app.set('views', viewsWith('page.HTML'))
         app.engine('html', named('html'))
@@ -136,7 +136,7 @@ describe('app', function () {
       })
 
       it('should match "view engine" set in another case than the engine', function (done) {
-        var app = express()
+        const app = express()
 
         app.set('views', path.join(__dirname, 'fixtures'))
         app.engine('Html', render)
@@ -151,7 +151,7 @@ describe('app', function () {
       })
 
       it('should add "view engine" to the file name in its own case', function (done) {
-        var app = express()
+        const app = express()
 
         app.set('views', viewsWith('page.Html'))
         app.engine('html', named('html'))
@@ -165,7 +165,7 @@ describe('app', function () {
       })
 
       it('should prefer the engine registered in the same case', function (done) {
-        var app = express()
+        const app = express()
 
         app.set('views', [path.join(__dirname, 'fixtures'), viewsWith('page.HTML')])
         app.engine('html', named('lower'))
@@ -184,7 +184,7 @@ describe('app', function () {
       })
 
       it('should not add the extension to app.engines', function (done) {
-        var app = express()
+        const app = express()
 
         app.set('views', path.join(__dirname, 'fixtures'))
         app.engine('HTML', named('upper'))
@@ -197,9 +197,9 @@ describe('app', function () {
       })
 
       it('should match an engine a sub app inherits, after its own', function (done) {
-        var app = express()
-        var blog = express()
-        var admin = express()
+        const app = express()
+        const blog = express()
+        const admin = express()
 
         blog.set('views', path.join(__dirname, 'fixtures'))
         admin.set('views', path.join(__dirname, 'fixtures'))
@@ -221,7 +221,7 @@ describe('app', function () {
       })
 
       it('should skip an empty entry in another case', function (done) {
-        var app = express()
+        const app = express()
 
         app.set('views', path.join(__dirname, 'fixtures'))
         app.engines['.HTML'] = undefined
@@ -235,7 +235,7 @@ describe('app', function () {
       })
 
       it('should still load the module when no engine matches', function (done) {
-        var app = express()
+        const app = express()
 
         app.set('views', path.join(__dirname, 'fixtures'))
         app.engine('tmpl', named('tmpl'))

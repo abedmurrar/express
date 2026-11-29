@@ -9,21 +9,21 @@
 // Express 5.3.0 (whose res.sendFile and express.static use the npm send and
 // serve-static).
 
-var assert = require('node:assert')
-var fs = require('node:fs')
-var http = require('node:http')
-var path = require('node:path')
-var util = require('node:util')
-var express = require('..')
-var baseline = require('express-baseline')
-var send = require('../lib/send')
-var baselineSend = require('send')
-var request = require('supertest')
-var tmpl = require('./support/tmpl')
+const assert = require('node:assert')
+const fs = require('node:fs')
+const http = require('node:http')
+const path = require('node:path')
+const util = require('node:util')
+const express = require('..')
+const baseline = require('express-baseline')
+const send = require('../lib/send')
+const baselineSend = require('send')
+const request = require('supertest')
+const tmpl = require('./support/tmpl')
 
-var FIXTURES = path.join(__dirname, 'fixtures')
-var SEND_FIXTURES = path.join(__dirname, 'send', 'fixtures')
-var FILE = path.join(FIXTURES, 'name.txt')
+const FIXTURES = path.join(__dirname, 'fixtures')
+const SEND_FIXTURES = path.join(__dirname, 'send', 'fixtures')
+const FILE = path.join(FIXTURES, 'name.txt')
 
 // The error `fn` throws.
 function thrown(fn) {
@@ -40,13 +40,13 @@ function thrown(fn) {
 // `done`).
 function caught(lib, setup, url, headers) {
   return new Promise(function (resolve, reject) {
-    var app = lib()
+    const app = lib()
     setup(app, resolve)
     app.use(function (err, req, res, next) {
       resolve(err)
       res.end()
     })
-    var test = request(app).get(url || '/')
+    const test = request(app).get(url || '/')
     Object.keys(headers || {}).forEach(function (name) {
       test.set(name, headers[name])
     })
@@ -72,7 +72,7 @@ function handled(lib, handler, url, headers) {
 // with the error it emits.
 function emitted(sendFn, url, options, before) {
   return new Promise(function (resolve, reject) {
-    var server = http.createServer(function (req, res) {
+    const server = http.createServer(function (req, res) {
       if (before) before(res)
       sendFn(req, url, options)
         .on('error', function (err) {
@@ -99,8 +99,8 @@ function frames(err) {
     .slice(1)
     .map(function (line) {
       line = line.trim().replace(/ \(.*\)$/, '')
-      var alias = /\[as ([^\]]+)\]$/.exec(line)
-      var name = alias ? alias[1] : line.split(' ').pop()
+      const alias = /\[as ([^\]]+)\]$/.exec(line)
+      const name = alias ? alias[1] : line.split(' ').pop()
       // an anonymous function's frame is only its position
       if (/:\d+:\d+$/.test(name)) return '<anonymous>'
       return name.slice(name.lastIndexOf('.') + 1)
@@ -109,7 +109,7 @@ function frames(err) {
 
 // Each code, what raises it, and how to get the error from an Express:
 // get(lib, sendFn) resolves with the error.
-var CASES = [
+const CASES = [
   // application
   ['EXPRESS_ERR_MIDDLEWARE_REQUIRED', 'app.use() without a function', (lib) => thrown(() => lib().use('/'))],
   [
@@ -241,7 +241,7 @@ var CASES = [
     'EXPRESS_ERR_ROUTER_MOUNTS_ITSELF',
     'router.use() mounting the router on itself at "/" (fork only: 5.3.0 accepts it and loops)',
     (lib) => {
-      var router = lib.Router()
+      const router = lib.Router()
       return thrown(() => router.use(router))
     },
     { forkOnly: true }
@@ -375,8 +375,8 @@ var CASES = [
     'send for a file path with a trailing separator that stats as a file',
     (lib, sendFn) => {
       // Linux and macOS answer ENOTDIR for "file/"; Windows stats the file.
-      var file = path.join(SEND_FIXTURES, 'name.txt')
-      var realStat = fs.stat
+      const file = path.join(SEND_FIXTURES, 'name.txt')
+      const realStat = fs.stat
       fs.stat = function (p, cb) {
         return p === file + path.sep ? realStat.call(fs, file, cb) : realStat.apply(fs, arguments)
       }
@@ -406,14 +406,14 @@ var CASES = [
 ]
 
 // Every code, in the order the docs list them.
-var CODES = CASES.map((c) => c[0]).filter((code, i, all) => all.indexOf(code) === i)
+const CODES = CASES.map((c) => c[0]).filter((code, i, all) => all.indexOf(code) === i)
 
 // The own properties an app could see, other than `stack` and `code`.
 function visible(err) {
-  var out = {}
+  const out = {}
   Object.getOwnPropertyNames(err).forEach(function (name) {
     if (name === 'stack' || name === 'code' || name === 'view') return
-    var desc = Object.getOwnPropertyDescriptor(err, name)
+    const desc = Object.getOwnPropertyDescriptor(err, name)
     out[name] = [desc.enumerable, desc.writable, desc.value]
   })
   return out
@@ -421,12 +421,12 @@ function visible(err) {
 
 describe('error codes (fork)', function () {
   CASES.forEach(function (c) {
-    var code = c[0]
-    var when = c[1]
-    var get = c[2]
-    var forkOnly = c[3] && c[3].forkOnly
-    var addedFrame = c[3] && c[3].addedFrame
-    var added = (c[3] && c[3].added) || {}
+    const code = c[0]
+    const when = c[1]
+    const get = c[2]
+    const forkOnly = c[3] && c[3].forkOnly
+    const addedFrame = c[3] && c[3].addedFrame
+    const added = (c[3] && c[3].added) || {}
 
     describe(code + ': ' + when, function () {
       it('has the code, as an own property that is writable and configurable but not enumerable', function () {
@@ -447,8 +447,8 @@ describe('error codes (fork)', function () {
 
       it('keeps the message, class, properties, serialisation and first frames of Express 5.3.0', function () {
         return Promise.all([get(express, send), get(baseline, baselineSend)]).then(function (errs) {
-          var ours = errs[0]
-          var theirs = errs[1]
+          const ours = errs[0]
+          const theirs = errs[1]
           assert.ok(!('code' in theirs), '5.3.0 has a code')
           Object.keys(added).forEach(function (name) {
             assert.ok(!(name in theirs), '5.3.0 has ' + name)
@@ -468,7 +468,7 @@ describe('error codes (fork)', function () {
               util.inspect(theirs).replace(theirs.stack, '')
             )
           }
-          var ourFrames = frames(ours)
+          const ourFrames = frames(ours)
           if (addedFrame) assert.strictEqual(ourFrames.shift(), addedFrame)
           assert.deepStrictEqual(ourFrames.slice(0, 2), frames(theirs).slice(0, 2))
         })
@@ -487,7 +487,7 @@ describe('error codes (fork)', function () {
 
   describe('errors that already have a code keep it', function () {
     it('ENOENT from res.sendFile() of a missing file', function () {
-      var missing = (lib) => handled(lib, (req, res) => res.sendFile(path.join(FIXTURES, 'missing.txt')))
+      const missing = (lib) => handled(lib, (req, res) => res.sendFile(path.join(FIXTURES, 'missing.txt')))
       return Promise.all([missing(express), missing(baseline)]).then(function (errs) {
         assert.strictEqual(errs[0].code, 'ENOENT')
         assert.deepStrictEqual(
@@ -500,7 +500,7 @@ describe('error codes (fork)', function () {
 
     it('EISDIR from res.sendFile() of a directory', function () {
       // without a callback, res.sendFile() calls next() with no error for EISDIR
-      var dir = (lib) =>
+      const dir = (lib) =>
         caught(lib, function (app, done) {
           app.get('/', (req, res) => res.sendFile(path.join(FIXTURES, 'users'), done))
         })
@@ -514,7 +514,7 @@ describe('error codes (fork)', function () {
     })
 
     it("ERR_HTTP_HEADERS_SENT from Node's response", function () {
-      var twice = (lib) =>
+      const twice = (lib) =>
         caught(lib, function (app, done) {
           app.get('/', function (req, res) {
             res.send('first')
@@ -536,9 +536,9 @@ describe('error codes (fork)', function () {
   })
 
   it("send's error() still emits an error without a code when it is given none", function () {
-    var bare = (sendFn) =>
+    const bare = (sendFn) =>
       new Promise(function (resolve) {
-        var stream = sendFn({ headers: {}, url: '/' }, '/name.txt', { root: SEND_FIXTURES })
+        const stream = sendFn({ headers: {}, url: '/' }, '/name.txt', { root: SEND_FIXTURES })
         stream.on('error', resolve)
         stream.error(404)
       })
@@ -551,23 +551,23 @@ describe('error codes (fork)', function () {
 
   describe('the list of codes', function () {
     it('is the list in docs/api/errors.md, in order', function () {
-      var doc = fs.readFileSync(path.join(__dirname, '..', 'docs', 'api', 'errors.md'), 'utf8')
-      var listed = doc.match(/^\| `EXPRESS_ERR_[A-Z_]+`/gm).map((row) => row.slice(3, -1))
+      const doc = fs.readFileSync(path.join(__dirname, '..', 'docs', 'api', 'errors.md'), 'utf8')
+      const listed = doc.match(/^\| `EXPRESS_ERR_[A-Z_]+`/gm).map((row) => row.slice(3, -1))
       assert.deepStrictEqual(listed, CODES)
     })
 
     it('is the ErrorCode type in typings/index.d.ts', function () {
-      var types = fs.readFileSync(path.join(__dirname, '..', 'typings', 'index.d.ts'), 'utf8')
-      var union = types.slice(types.indexOf('type ErrorCode ='))
+      const types = fs.readFileSync(path.join(__dirname, '..', 'typings', 'index.d.ts'), 'utf8')
+      let union = types.slice(types.indexOf('type ErrorCode ='))
       union = union.slice(0, union.indexOf('\n\n'))
       assert.deepStrictEqual(union.match(/EXPRESS_ERR_[A-Z_]+/g).sort(), CODES.slice().sort())
     })
 
     it('is every code the source gives an error', function () {
-      var found = new Set()
+      const found = new Set()
       fs.readdirSync(path.join(__dirname, '..', 'src'), { recursive: true }).forEach(function (file) {
         if (!/\.ts$/.test(file)) return
-        var text = fs.readFileSync(path.join(__dirname, '..', 'src', file), 'utf8')
+        const text = fs.readFileSync(path.join(__dirname, '..', 'src', file), 'utf8')
         ;(text.match(/'EXPRESS_ERR_[A-Z_]+'/g) || []).forEach((code) => found.add(code.slice(1, -1)))
       })
       assert.deepStrictEqual([...found].sort(), CODES.slice().sort())

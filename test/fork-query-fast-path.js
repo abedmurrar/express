@@ -5,34 +5,34 @@
 // same values, prototypes and key order), and the fast path must leave qs
 // out exactly when the string is flat. test/property/query.js fuzzes the same.
 
-var assert = require('node:assert')
-var qs = require('qs')
-var request = require('supertest')
-var express = require('../')
-var { parserCalls, shape } = require('./support/query-fast-path')
+const assert = require('node:assert')
+const qs = require('qs')
+const request = require('supertest')
+const express = require('../')
+const { parserCalls, shape } = require('./support/query-fast-path')
 
-var parse = express().set('query parser', 'extended').get('query parser fn')
+const parse = express().set('query parser', 'extended').get('query parser fn')
 
 // Parse `str`, check it against qs and return the result and whether qs ran.
 function parsed(str) {
-  var calls = parserCalls()
-  var actual = parse(str)
-  var used = calls.stop()
-  var expected = qs.parse(str, { allowPrototypes: true })
+  const calls = parserCalls()
+  const actual = parse(str)
+  const used = calls.stop()
+  const expected = qs.parse(str, { allowPrototypes: true })
   assert.deepStrictEqual(actual, expected)
   assert.deepStrictEqual(shape(actual), shape(expected))
   return { value: actual, qs: used > 0 }
 }
 
 function fast(str, expected) {
-  var result = parsed(str)
+  const result = parsed(str)
   assert.strictEqual(result.qs, false, 'expected the fast path for ' + JSON.stringify(str))
   assert.deepStrictEqual(result.value, expected)
   return result.value
 }
 
 function slow(str, expected) {
-  var result = parsed(str)
+  const result = parsed(str)
   assert.strictEqual(result.qs, true, 'expected qs for ' + JSON.stringify(str))
   assert.deepStrictEqual(result.value, expected)
   return result.value
@@ -47,18 +47,18 @@ function repeat(n, fn) {
 describe('extended query parser fast path', function () {
   describe('the result', function () {
     it('is a plain object, like qs gives with allowPrototypes', function () {
-      var query = fast('a=1&b=two', { a: '1', b: 'two' })
+      const query = fast('a=1&b=two', { a: '1', b: 'two' })
       assert.strictEqual(Object.getPrototypeOf(query), Object.prototype)
       assert.strictEqual(typeof query.hasOwnProperty, 'function')
     })
 
     it('is a new {} for an empty string, null and undefined', function () {
-      var empty = fast('', {})
+      const empty = fast('', {})
       assert.strictEqual(Object.getPrototypeOf(empty), Object.prototype)
       assert.notStrictEqual(parse(''), parse(''))
       ;[null, undefined].forEach(function (value) {
-        var calls = parserCalls()
-        var query = parse(value)
+        const calls = parserCalls()
+        const query = parse(value)
         assert.strictEqual(calls.stop(), 0)
         assert.deepStrictEqual(query, qs.parse(value, { allowPrototypes: true }))
         assert.strictEqual(Object.getPrototypeOf(query), Object.prototype)
@@ -67,14 +67,14 @@ describe('extended query parser fast path', function () {
     })
 
     it('keeps keys in the order qs gives, integer keys first', function () {
-      var query = fast('b=1&2=x&a=2&1=y&b=3&01=z', { b: ['1', '3'], 2: 'x', a: '2', 1: 'y', '01': 'z' })
+      const query = fast('b=1&2=x&a=2&1=y&b=3&01=z', { b: ['1', '3'], 2: 'x', a: '2', 1: 'y', '01': 'z' })
       assert.deepStrictEqual(Object.keys(query), ['1', '2', 'b', 'a', '01'])
     })
 
     it('leaves non-string input to qs', function () {
-      var input = { a: 'b', c: ['d'] }
-      var calls = parserCalls()
-      var query = parse(input)
+      const input = { a: 'b', c: ['d'] }
+      const calls = parserCalls()
+      const query = parse(input)
       assert.strictEqual(calls.stop(), 1)
       assert.deepStrictEqual(query, { a: 'b', c: ['d'] })
     })
@@ -86,7 +86,7 @@ describe('extended query parser fast path', function () {
     })
 
     it('stay an array of 20 values on the fast path', function () {
-      var query = fast(
+      const query = fast(
         repeat(20, String)
           .map((i) => 'a=' + i)
           .join('&'),
@@ -96,7 +96,7 @@ describe('extended query parser fast path', function () {
     })
 
     it('go to qs past qs`s arrayLimit of 20, which gives an object with numeric keys', function () {
-      var query = slow(
+      const query = slow(
         repeat(21, String)
           .map((i) => 'a=' + i)
           .join('&'),
@@ -117,9 +117,9 @@ describe('extended query parser fast path', function () {
 
   describe("qs's parameterLimit of 1,000", function () {
     it('drops every part after the first 1,000', function () {
-      var parts = repeat(999, (i) => 'k' + i + '=' + i)
-      var expected = Object.fromEntries(repeat(999, (i) => ['k' + i, String(i)]).concat([['last', '1']]))
-      var query = fast(parts.concat('last=1', 'after=1').join('&'), expected)
+      const parts = repeat(999, (i) => 'k' + i + '=' + i)
+      const expected = Object.fromEntries(repeat(999, (i) => ['k' + i, String(i)]).concat([['last', '1']]))
+      const query = fast(parts.concat('last=1', 'after=1').join('&'), expected)
       assert.strictEqual(Object.keys(query).length, 1000)
       assert.strictEqual(query.last, '1')
       assert.ok(!('after' in query))
@@ -130,7 +130,7 @@ describe('extended query parser fast path', function () {
     })
 
     it('counts parts that qs drops for their key', function () {
-      var dropped = repeat(500, () => '=x').concat(repeat(499, () => '__proto__=1'))
+      const dropped = repeat(500, () => '=x').concat(repeat(499, () => '__proto__=1'))
       fast(dropped.join('&') + '&a=1&b=1', { a: '1' })
     })
   })
@@ -191,13 +191,13 @@ describe('extended query parser fast path', function () {
 
   describe('prototype names', function () {
     it('drop a __proto__ key, however it is spelled, as qs does', function () {
-      var query = fast('__proto__=1&%5F_proto__=2&__proto__&a=1', { a: '1' })
+      const query = fast('__proto__=1&%5F_proto__=2&__proto__&a=1', { a: '1' })
       assert.strictEqual(Object.getPrototypeOf(query), Object.prototype)
       assert.ok(!Object.hasOwn(query, '__proto__'))
     })
 
     it('keep constructor, prototype and Object.prototype method names as own keys', function () {
-      var query = fast('constructor=1&prototype=2&toString=3&hasOwnProperty&valueOf=4&valueOf=5', {
+      const query = fast('constructor=1&prototype=2&toString=3&hasOwnProperty&valueOf=4&valueOf=5', {
         constructor: '1',
         prototype: '2',
         toString: '3',
@@ -243,7 +243,7 @@ describe('extended query parser fast path', function () {
 
   describe('through req.query', function () {
     function app() {
-      var app = express()
+      const app = express()
       app.set('query parser', 'extended')
       app.get('/', function (req, res) {
         res.json({ query: req.query, proto: Object.getPrototypeOf(req.query) === Object.prototype })

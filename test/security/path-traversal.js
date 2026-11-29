@@ -12,17 +12,17 @@
 // `root` option is not protected, because path.join resolves ".." before
 // Express sees the path. Only the `root` option gives the traversal check.
 
-var assert = require('node:assert')
-var fs = require('node:fs')
-var path = require('node:path')
-var express = require('../../')
-var { serve } = require('./support')
+const assert = require('node:assert')
+const fs = require('node:fs')
+const path = require('node:path')
+const express = require('../../')
+const { serve } = require('./support')
 
-var FIXTURES = path.join(__dirname, '..', 'send', 'fixtures')
-var ROOT = path.join(FIXTURES, 'name.d')
+const FIXTURES = path.join(__dirname, '..', 'send', 'fixtures')
+const ROOT = path.join(FIXTURES, 'name.d')
 
 // Everything outside ROOT, and every dotfile, that a request might reach.
-var PRIVATE = [
+const PRIVATE = [
   'name.html',
   'nums.txt',
   'tobi.html',
@@ -41,11 +41,11 @@ function onError(res) {
 
 // The ways an app can hand a request path to the file senders, in the
 // column order of the tables below.
-var SERVERS = [
+const SERVERS = [
   {
     name: 'res.sendFile(req.path, { root })',
     build: function (root) {
-      var app = express()
+      const app = express()
       app.get('/{*file}', function (req, res) {
         res.sendFile(req.path, { root: root }, onError(res))
       })
@@ -55,7 +55,7 @@ var SERVERS = [
   {
     name: 'res.sendFile(decoded param, { root })',
     build: function (root) {
-      var app = express()
+      const app = express()
       app.get('/{*file}', function (req, res) {
         res.sendFile(req.params.file.join('/'), { root: root }, onError(res))
       })
@@ -65,7 +65,7 @@ var SERVERS = [
   {
     name: 'res.download(decoded param, { root })',
     build: function (root) {
-      var app = express()
+      const app = express()
       app.get('/{*file}', function (req, res) {
         res.download(req.params.file.join('/'), { root: root }, onError(res))
       })
@@ -75,7 +75,7 @@ var SERVERS = [
   {
     name: 'express.static(root)',
     build: function (root) {
-      var app = express()
+      const app = express()
       app.use(express.static(root))
       return app
     }
@@ -83,7 +83,7 @@ var SERVERS = [
   {
     name: 'express.static(root, { fallthrough: false })',
     build: function (root) {
-      var app = express()
+      const app = express()
       app.use(express.static(root, { fallthrough: false }))
       app.use(function (err, req, res, next) {
         res.status(err.status).send('error ' + err.status)
@@ -95,7 +95,7 @@ var SERVERS = [
     name: "app.use('/static', express.static(root))",
     prefix: '/static',
     build: function (root) {
-      var app = express()
+      const app = express()
       app.use('/static', express.static(root))
       return app
     }
@@ -103,7 +103,7 @@ var SERVERS = [
 ]
 
 // Requests against ROOT. Only /name.txt is inside it.
-var TRAVERSAL = {
+const TRAVERSAL = {
   '/name.txt': [200, 200, 200, 200, 200, 200],
   '/../name.html': [403, 403, 403, 404, 403, 404],
   '/..%2fname.html': [404, 403, 403, 404, 403, 404],
@@ -138,7 +138,7 @@ var TRAVERSAL = {
 
 // Requests against FIXTURES for its dotfiles, with the default
 // `dotfiles: 'ignore'`.
-var DOTFILES = {
+const DOTFILES = {
   '/.hidden.txt': [404, 404, 404, 404, 404, 404],
   '/%2ehidden.txt': [404, 404, 404, 404, 404, 404],
   '/%2Ehidden.txt': [404, 404, 404, 404, 404, 404],
@@ -157,7 +157,7 @@ var DOTFILES = {
 
 // Absolute paths. Their status depends on the platform's path rules, so
 // only "not served" is asserted.
-var ABSOLUTE = [
+const ABSOLUTE = [
   '/' + path.join(FIXTURES, 'name.html'),
   '/' + encodeURIComponent(path.join(FIXTURES, 'name.html')),
   '//' + path.join(FIXTURES, 'name.html').replace(/^[\\/]+/, ''),
@@ -168,7 +168,7 @@ var ABSOLUTE = [
 function table(label, root, cases) {
   SERVERS.forEach(function (server, column) {
     describe(label + ': ' + server.name, function () {
-      var send
+      let send
       before(function () {
         send = serve(server.build(root))
       })
@@ -178,7 +178,7 @@ function table(label, root, cases) {
 
       Object.keys(cases).forEach(function (reqPath) {
         it(JSON.stringify(reqPath) + ' answers ' + cases[reqPath][column], async function () {
-          var r = await send((server.prefix || '') + reqPath)
+          const r = await send((server.prefix || '') + reqPath)
           PRIVATE.forEach(function (content) {
             assert.notStrictEqual(r.body, content, 'served a private file')
           })
@@ -198,8 +198,8 @@ describe('security: path traversal', function () {
     SERVERS.forEach(function (server) {
       ABSOLUTE.forEach(function (reqPath) {
         it(server.name + ' ' + JSON.stringify(reqPath.replace(FIXTURES, '<fixtures>')), async function () {
-          var send = serve(server.build(ROOT))
-          var r = await send((server.prefix || '') + reqPath)
+          const send = serve(server.build(ROOT))
+          const r = await send((server.prefix || '') + reqPath)
           await send.close()
           assert.notStrictEqual(r.status, 200)
           PRIVATE.forEach(function (content) {
@@ -212,52 +212,52 @@ describe('security: path traversal', function () {
 
   describe('dotfiles option', function () {
     it("dotfiles: 'deny' answers 403", async function () {
-      var app = express()
+      const app = express()
       app.get('/{*file}', function (req, res) {
         res.sendFile(req.params.file.join('/'), { root: FIXTURES, dotfiles: 'deny' }, onError(res))
       })
-      var send = serve(app)
-      var file = await send('/.hidden.txt')
-      var dir = await send('/.mine/name.txt')
+      const send = serve(app)
+      const file = await send('/.hidden.txt')
+      const dir = await send('/.mine/name.txt')
       await send.close()
       assert.strictEqual(file.status + ' ' + dir.status, '403 403')
     })
 
     it("dotfiles: 'allow' serves them (so the tests above can tell the difference)", async function () {
-      var app = express()
+      const app = express()
       app.use(express.static(FIXTURES, { dotfiles: 'allow' }))
-      var send = serve(app)
-      var r = await send('/.hidden.txt')
+      const send = serve(app)
+      const r = await send('/.hidden.txt')
       await send.close()
       assert.strictEqual(r.status + ' ' + r.body, '200 secret')
     })
 
     it("dotfiles: 'allow' still keeps a '..' inside the root", async function () {
-      var app = express()
+      const app = express()
       app.get('/{*file}', function (req, res) {
         res.sendFile(req.params.file.join('/'), { root: ROOT, dotfiles: 'allow' }, onError(res))
       })
-      var send = serve(app)
-      var r = await send('/..%2f.hidden.txt')
+      const send = serve(app)
+      const r = await send('/..%2f.hidden.txt')
       await send.close()
       assert.strictEqual(r.status, 403)
     })
   })
 
   it('pinned: res.sendFile(path.join(root, input)) without the root option serves files outside it (dangerous)', async function () {
-    var app = express()
+    const app = express()
     app.get('/{*file}', function (req, res) {
       res.sendFile(path.join(ROOT, req.params.file.join('/')), onError(res))
     })
-    var send = serve(app)
-    var r = await send('/..%2fname.html')
+    const send = serve(app)
+    const r = await send('/..%2fname.html')
     await send.close()
     assert.strictEqual(r.status + ' ' + r.body, '200 <p>tobi</p>')
   })
 
   it('res.sendFile rejects a relative path without a root', async function () {
-    var app = express()
-    var seen
+    const app = express()
+    let seen
     app.get('/{*file}', function (req, res) {
       try {
         res.sendFile(req.params.file.join('/'))
@@ -266,7 +266,7 @@ describe('security: path traversal', function () {
         res.status(500).end()
       }
     })
-    var send = serve(app)
+    const send = serve(app)
     await send('/../name.html')
     await send.close()
     assert.strictEqual(seen, 'path must be absolute or specify root to res.sendFile')

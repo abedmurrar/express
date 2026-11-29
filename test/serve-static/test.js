@@ -1,18 +1,18 @@
-var assert = require('assert')
-var { Buffer } = require('node:buffer')
-var http = require('http')
-var path = require('path')
-var request = require('supertest')
-var serveStatic = require('../../lib/serve-static')
+const assert = require('assert')
+const { Buffer } = require('node:buffer')
+const http = require('http')
+const path = require('path')
+const request = require('supertest')
+const serveStatic = require('../../lib/serve-static')
 
-var fixtures = path.join(__dirname, '/fixtures')
-var relative = path.relative(process.cwd(), fixtures)
+const fixtures = path.join(__dirname, '/fixtures')
+const relative = path.relative(process.cwd(), fixtures)
 
-var skipRelative = ~relative.indexOf('..') || path.resolve(relative) === relative
+const skipRelative = ~relative.indexOf('..') || path.resolve(relative) === relative
 
 describe('serveStatic()', function () {
   describe('basic operations', function () {
-    var server
+    let server
     before(function () {
       server = createServer()
     })
@@ -99,13 +99,13 @@ describe('serveStatic()', function () {
   })
 
   ;(skipRelative ? describe.skip : describe)('current dir', function () {
-    var server
+    let server
     before(function () {
       server = createServer('.')
     })
 
     it('should be served with "."', function (done) {
-      var dest = relative.split(path.sep).join('/')
+      const dest = relative.split(path.sep).join('/')
       request(server)
         .get('/' + dest + '/todo.txt')
         .expect(200, '- groceries', done)
@@ -179,31 +179,31 @@ describe('serveStatic()', function () {
 
   describe('extensions', function () {
     it('should be not be enabled by default', function (done) {
-      var server = createServer(fixtures)
+      const server = createServer(fixtures)
 
       request(server).get('/todo').expect(404, done)
     })
 
     it('should be configurable', function (done) {
-      var server = createServer(fixtures, { extensions: 'txt' })
+      const server = createServer(fixtures, { extensions: 'txt' })
 
       request(server).get('/todo').expect(200, '- groceries', done)
     })
 
     it('should support disabling extensions', function (done) {
-      var server = createServer(fixtures, { extensions: false })
+      const server = createServer(fixtures, { extensions: false })
 
       request(server).get('/todo').expect(404, done)
     })
 
     it('should support fallbacks', function (done) {
-      var server = createServer(fixtures, { extensions: ['htm', 'html', 'txt'] })
+      const server = createServer(fixtures, { extensions: ['htm', 'html', 'txt'] })
 
       request(server).get('/todo').expect(200, '<li>groceries</li>', done)
     })
 
     it('should 404 if nothing found', function (done) {
-      var server = createServer(fixtures, { extensions: ['htm', 'html', 'txt'] })
+      const server = createServer(fixtures, { extensions: ['htm', 'html', 'txt'] })
 
       request(server).get('/bob').expect(404, done)
     })
@@ -232,7 +232,7 @@ describe('serveStatic()', function () {
       })
 
       it('should fall-through when URL too long', function (done) {
-        var root = fixtures + Array(10000).join('/foobar')
+        const root = fixtures + Array(10000).join('/foobar')
 
         request(createServer(root, { fallthrough: true }))
           .get('/')
@@ -292,7 +292,7 @@ describe('serveStatic()', function () {
       })
 
       it('should 404 when URL too long', function (done) {
-        var root = fixtures + Array(10000).join('/foobar')
+        const root = fixtures + Array(10000).join('/foobar')
 
         request(createServer(root, { fallthrough: false }))
           .get('/')
@@ -338,7 +338,7 @@ describe('serveStatic()', function () {
   })
 
   describe('hidden files', function () {
-    var server
+    let server
     before(function () {
       server = createServer(fixtures, { dotfiles: 'allow' })
     })
@@ -401,7 +401,7 @@ describe('serveStatic()', function () {
   })
 
   describe('redirect', function () {
-    var server
+    let server
     before(function () {
       server = createServer(fixtures, null, function (req, res) {
         req.url = req.url.replace(/\/snow(\/|$)/, '/snow \u2603$1')
@@ -444,7 +444,7 @@ describe('serveStatic()', function () {
     })
 
     describe('when false', function () {
-      var server
+      let server
       before(function () {
         server = createServer(fixtures, { redirect: false })
       })
@@ -461,7 +461,7 @@ describe('serveStatic()', function () {
     })
 
     it('should get called when sending file', function (done) {
-      var server = createServer(fixtures, {
+      const server = createServer(fixtures, {
         setHeaders: function (res) {
           res.setHeader('x-custom', 'set')
         }
@@ -471,7 +471,7 @@ describe('serveStatic()', function () {
     })
 
     it('should not get called on 404', function (done) {
-      var server = createServer(fixtures, {
+      const server = createServer(fixtures, {
         setHeaders: function (res) {
           res.setHeader('x-custom', 'set')
         }
@@ -481,7 +481,7 @@ describe('serveStatic()', function () {
     })
 
     it('should not get called on redirect', function (done) {
-      var server = createServer(fixtures, {
+      const server = createServer(fixtures, {
         setHeaders: function (res) {
           res.setHeader('x-custom', 'set')
         }
@@ -492,7 +492,7 @@ describe('serveStatic()', function () {
   })
 
   describe('when non-existent root path', function () {
-    var server
+    let server
     before(function () {
       server = createServer(fixtures + '/does_not_exist')
     })
@@ -521,7 +521,7 @@ describe('serveStatic()', function () {
   })
 
   describe('when request has "Range" header', function () {
-    var server
+    let server
     before(function () {
       server = createServer()
     })
@@ -586,7 +586,7 @@ describe('serveStatic()', function () {
   })
 
   describe('when index at mount point', function () {
-    var server
+    let server
     before(function () {
       server = createServer(fixtures + '/users', null, function (req) {
         req.originalUrl = req.url
@@ -600,7 +600,7 @@ describe('serveStatic()', function () {
   })
 
   describe('when mounted', function () {
-    var server
+    let server
     before(function () {
       server = createServer(fixtures, null, function (req) {
         req.originalUrl = req.url
@@ -624,7 +624,7 @@ describe('serveStatic()', function () {
   //       regressions around this use-case.
   //
   describe('when mounted "root" as a file', function () {
-    var server
+    let server
     before(function () {
       server = createServer(fixtures + '/todo.txt', null, function (req) {
         req.originalUrl = req.url
@@ -642,9 +642,9 @@ describe('serveStatic()', function () {
   })
 
   describe('when responding non-2xx or 304', function () {
-    var server
+    let server
     before(function () {
-      var n = 0
+      let n = 0
       server = createServer(fixtures, null, function (req, res) {
         if (n++) res.statusCode = 500
       })
@@ -662,7 +662,7 @@ describe('serveStatic()', function () {
   })
 
   describe('when index file serving disabled', function () {
-    var server
+    let server
     before(function () {
       server = createServer(fixtures, { index: false }, function (req) {
         // mimic express/connect mount
@@ -692,7 +692,7 @@ describe('serveStatic()', function () {
 function createServer(dir, opts, fn) {
   dir = dir || fixtures
 
-  var _serve = serveStatic(dir, opts)
+  const _serve = serveStatic(dir, opts)
 
   return http.createServer(function (req, res) {
     fn && fn(req, res)
@@ -705,7 +705,7 @@ function createServer(dir, opts, fn) {
 
 function shouldHaveBody(buf) {
   return function (res) {
-    var body = !Buffer.isBuffer(res.body) ? Buffer.from(res.text) : res.body
+    const body = !Buffer.isBuffer(res.body) ? Buffer.from(res.text) : res.body
     assert.ok(body, 'response has body')
     assert.strictEqual(body.toString('hex'), buf.toString('hex'))
   }

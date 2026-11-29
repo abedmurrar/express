@@ -12,24 +12,24 @@
 // FUZZ_SEED=$RANDOM npm test. A failure prints the seed and path that
 // reproduce it.
 
-var http = require('node:http')
-var { Buffer } = require('node:buffer')
-var fc = require('fast-check')
+const http = require('node:http')
+const { Buffer } = require('node:buffer')
+const fc = require('fast-check')
 
-var DEFAULT_SEED = 20261121
+const DEFAULT_SEED = 20261121
 
 function envInt(name, fallback, min) {
-  var value = process.env[name]
+  const value = process.env[name]
   if (value === undefined || value === '') return fallback
-  var n = Number(value)
+  const n = Number(value)
   if (!Number.isSafeInteger(n) || n < min) {
     throw new TypeError(name + ' must be an integer of at least ' + min + ', got ' + JSON.stringify(value))
   }
   return n
 }
 
-var PROPERTY = { numRuns: envInt('PROPERTY_RUNS', 300, 1), seed: envInt('PROPERTY_SEED', DEFAULT_SEED, -(2 ** 31)) }
-var FUZZ = { numRuns: envInt('FUZZ_RUNS', 300, 1), seed: envInt('FUZZ_SEED', DEFAULT_SEED, -(2 ** 31)) }
+const PROPERTY = { numRuns: envInt('PROPERTY_RUNS', 300, 1), seed: envInt('PROPERTY_SEED', DEFAULT_SEED, -(2 ** 31)) }
+const FUZZ = { numRuns: envInt('FUZZ_RUNS', 300, 1), seed: envInt('FUZZ_SEED', DEFAULT_SEED, -(2 ** 31)) }
 
 // Run an (async) property with the shared settings.
 function check(property, options) {
@@ -46,10 +46,10 @@ function timeout(runs, perRunMs) {
 // { status, headers, body } with `body` a Buffer.
 function listen(app) {
   return new Promise(function (resolve) {
-    var server = http.createServer(app)
-    var agent = new http.Agent({ keepAlive: true, maxSockets: 1 })
+    const server = http.createServer(app)
+    const agent = new http.Agent({ keepAlive: true, maxSockets: 1 })
     server.listen(0, '127.0.0.1', function () {
-      var port = server.address().port
+      const port = server.address().port
       resolve({
         request: function (opts) {
           return send(agent, port, opts)
@@ -68,7 +68,7 @@ function listen(app) {
 
 function send(agent, port, opts) {
   return new Promise(function (resolve, reject) {
-    var req = http.request(
+    const req = http.request(
       {
         agent: agent,
         host: '127.0.0.1',
@@ -78,7 +78,7 @@ function send(agent, port, opts) {
         headers: opts.headers || {}
       },
       function (res) {
-        var chunks = []
+        const chunks = []
         res.on('data', function (c) {
           chunks.push(c)
         })
@@ -94,12 +94,12 @@ function send(agent, port, opts) {
 
 // Every printable ASCII character, which is what a request target can carry
 // unencoded through Node's HTTP client and parser.
-var URL_CHARS = []
-for (var c = 0x21; c <= 0x7e; c++) URL_CHARS.push(String.fromCharCode(c))
+const URL_CHARS = []
+for (let c = 0x21; c <= 0x7e; c++) URL_CHARS.push(String.fromCharCode(c))
 
 // Query strings: half built from qs-style keys (brackets, indexes,
 // prototype names, percent-escapes), half any printable characters.
-var queryPiece = fc.constantFrom(
+const queryPiece = fc.constantFrom(
   'a',
   'b',
   'Z',
@@ -130,19 +130,19 @@ var queryPiece = fc.constantFrom(
   'toString',
   'hasOwnProperty'
 )
-var queryWord = fc.array(queryPiece, { maxLength: 4 }).map(function (parts) {
+const queryWord = fc.array(queryPiece, { maxLength: 4 }).map(function (parts) {
   return parts.join('')
 })
-var queryBracket = fc.oneof(
+const queryBracket = fc.oneof(
   fc.constantFrom('[]', '[0]', '[1]', '[21]', '[__proto__]', '[constructor]', '[', ']', '.x'),
   queryWord.map(function (w) {
     return '[' + w + ']'
   })
 )
-var queryKey = fc.tuple(queryWord, fc.array(queryBracket, { maxLength: 3 })).map(function (t) {
+const queryKey = fc.tuple(queryWord, fc.array(queryBracket, { maxLength: 3 })).map(function (t) {
   return t[0] + t[1].join('')
 })
-var queryPair = fc.oneof(
+const queryPair = fc.oneof(
   queryKey,
   fc.tuple(queryKey, queryWord).map(function (t) {
     return t[0] + '=' + t[1]
@@ -151,16 +151,16 @@ var queryPair = fc.oneof(
     return t[0] + '=' + t[1] + '=' + t[2]
   })
 )
-var structuredQuery = fc.array(queryPair, { maxLength: 8 }).map(function (pairs) {
+const structuredQuery = fc.array(queryPair, { maxLength: 8 }).map(function (pairs) {
   return pairs.join('&')
 })
 // "#" starts the fragment, which is not part of the query (see the fragment
 // property in query.js).
-var QUERY_CHARS = URL_CHARS.filter(function (ch) {
+const QUERY_CHARS = URL_CHARS.filter(function (ch) {
   return ch !== '#'
 })
-var rawQuery = fc.string({ unit: fc.constantFrom.apply(fc, QUERY_CHARS), maxLength: 40 })
-var queryString = fc.oneof(structuredQuery, rawQuery)
+const rawQuery = fc.string({ unit: fc.constantFrom.apply(fc, QUERY_CHARS), maxLength: 40 })
+const queryString = fc.oneof(structuredQuery, rawQuery)
 
 module.exports = {
   check: check,

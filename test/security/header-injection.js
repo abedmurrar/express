@@ -8,25 +8,25 @@
 // without going through Node's checks, as the uWebSockets.js forks had to
 // add back by hand (research/forks.md), fails here.
 
-var assert = require('node:assert')
-var path = require('node:path')
-var express = require('../../')
-var { request } = require('./support')
+const assert = require('node:assert')
+const path = require('node:path')
+const express = require('../../')
+const { request } = require('./support')
 
-var CRLF = 'x\r\nX-Injected: 1\r\n\r\n<script>alert(1)</script>'
-var FILE = path.join(__dirname, '..', 'fixtures', 'name.txt')
+const CRLF = 'x\r\nX-Injected: 1\r\n\r\n<script>alert(1)</script>'
+const FILE = path.join(__dirname, '..', 'fixtures', 'name.txt')
 
 // Run `handler` and return the raw response, after checking that nothing
 // injected reached the client. `handler` answers GET / unless `mount` is set,
 // in which case it is mounted with app.use and sees every path.
 async function respond(handler, reqPath, mount) {
-  var app = express()
+  const app = express()
   if (mount) app.use(handler)
   else app.get('/', handler)
   app.use(function (err, req, res, next) {
     res.status(500).send('rejected: ' + (err.code || err.name))
   })
-  var r = await request(app, reqPath || '/')
+  const r = await request(app, reqPath || '/')
   r.lines.forEach(function (line) {
     assert.ok(!/^x-injected/i.test(line), 'an injected header reached the client: ' + line)
     assert.ok(!/[\r\n]/.test(line), 'a raw CR or LF reached a header line')
@@ -43,7 +43,7 @@ function rejected(code) {
   }
 }
 
-var CASES = [
+const CASES = [
   {
     name: 'res.set value with CR LF',
     handler: function (req, res) {
@@ -226,7 +226,7 @@ var CASES = [
       res.redirect('/a' + CRLF)
     },
     check: async function (r) {
-      var encoded = '/ax%0D%0AX-Injected:%201%0D%0A%0D%0A%3Cscript%3Ealert(1)%3C/script%3E'
+      const encoded = '/ax%0D%0AX-Injected:%201%0D%0A%0D%0A%3Cscript%3Ealert(1)%3C/script%3E'
       assert.strictEqual(r.status, 302)
       assert.strictEqual(r.headers.location, encoded)
       assert.strictEqual(r.body, 'Found. Redirecting to ' + encoded)
@@ -335,7 +335,7 @@ describe('security: header injection and response splitting', function () {
   // The headers option is applied from send's file-stat callback. A bad value
   // used to throw there, outside any try/catch, and end the process.
   it('res.sendFile with a bad headers value passes the error to the callback', async function () {
-    var r = await respond(function (req, res, next) {
+    const r = await respond(function (req, res, next) {
       res.sendFile(FILE, { headers: { 'X-A': CRLF } }, function (err) {
         if (err) next(err)
       })
@@ -344,14 +344,14 @@ describe('security: header injection and response splitting', function () {
   })
 
   it('res.sendFile with a bad headers value and no callback goes to next(err)', async function () {
-    var r = await respond(function (req, res) {
+    const r = await respond(function (req, res) {
       res.sendFile(FILE, { headers: { 'X-A': CRLF } })
     })
     await rejected('ERR_INVALID_CHAR')(r)
   })
 
   it('res.download with a bad headers value passes the error to the callback', async function () {
-    var r = await respond(function (req, res, next) {
+    const r = await respond(function (req, res, next) {
       res.download(FILE, 'name.txt', { headers: { 'X-A': CRLF } }, function (err) {
         if (err) next(err)
       })
@@ -360,7 +360,7 @@ describe('security: header injection and response splitting', function () {
   })
 
   it('res.sendFile with an invalid header name passes the error on', async function () {
-    var r = await respond(function (req, res) {
+    const r = await respond(function (req, res) {
       res.sendFile(FILE, { headers: { 'Bad Name': 'x' } })
     })
     await rejected('ERR_INVALID_HTTP_TOKEN')(r)
@@ -370,7 +370,7 @@ describe('security: header injection and response splitting', function () {
   // the `headers` event of our send (it used serve-static's own copy of send,
   // which had no try/catch there).
   it('express.static with a throwing setHeaders passes the error to the error handler', async function () {
-    var r = await respond(
+    const r = await respond(
       express.static(path.dirname(FILE), {
         setHeaders() {
           throw Object.assign(new Error('boom'), { code: 'EBOOM' })
@@ -383,7 +383,7 @@ describe('security: header injection and response splitting', function () {
   })
 
   it('express.static with a CR LF value set in setHeaders passes the error to the error handler', async function () {
-    var r = await respond(
+    const r = await respond(
       express.static(path.dirname(FILE), {
         setHeaders(res) {
           res.setHeader('X-A', CRLF)
@@ -396,13 +396,13 @@ describe('security: header injection and response splitting', function () {
   })
 
   it('a request header with a raw LF is rejected by Node before routing', async function () {
-    var app = express()
-    var ran = false
+    const app = express()
+    let ran = false
     app.use(function (req, res) {
       ran = true
       res.send('ok')
     })
-    var r = await request(app, { headers: { 'X-A': 'x\nX-Injected: 1' } })
+    const r = await request(app, { headers: { 'X-A': 'x\nX-Injected: 1' } })
     assert.strictEqual(r.status, 400)
     assert.strictEqual(ran, false)
   })

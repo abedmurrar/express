@@ -2,37 +2,37 @@
 
 // Properties of req.fresh and req.stale.
 
-var assert = require('node:assert')
-var http = require('node:http')
-var fc = require('fast-check')
-var fresh = require('fresh')
-var express = require('../../')
-var { check, timeout, listen, PROPERTY } = require('./support')
+const assert = require('node:assert')
+const http = require('node:http')
+const fc = require('fast-check')
+const fresh = require('fresh')
+const express = require('../../')
+const { check, timeout, listen, PROPERTY } = require('./support')
 
-var METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS'].concat(
+const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS'].concat(
   http.METHODS.includes('QUERY') ? ['QUERY'] : []
 )
-var STATUSES = [200, 201, 204, 206, 299, 300, 301, 304, 400, 404, 412, 500]
-var TAGS = ['"a"', '"b"', 'W/"a"', 'W/"b"', '"abc-123"', '""']
+const STATUSES = [200, 201, 204, 206, 299, 300, 301, 304, 400, 404, 412, 500]
+const TAGS = ['"a"', '"b"', 'W/"a"', 'W/"b"', '"abc-123"', '""']
 
-var date = fc.date({
+const date = fc.date({
   min: new Date('2000-01-01T00:00:00Z'),
   max: new Date('2030-01-01T00:00:00Z'),
   noInvalidDate: true
 })
-var httpDate = fc.oneof(
+const httpDate = fc.oneof(
   { weight: 9, arbitrary: date.map((d) => d.toUTCString()) },
   { weight: 1, arbitrary: fc.constantFrom('not a date', '0', 'Thu, 01 Jan 1970 00:00:00 GMT') }
 )
-var ifNoneMatch = fc.oneof(
+const ifNoneMatch = fc.oneof(
   fc.constant('*'),
   fc.array(fc.constantFrom.apply(fc, TAGS), { minLength: 1, maxLength: 3 }).map((t) => t.join(', ')),
   fc.array(fc.constantFrom.apply(fc, TAGS), { minLength: 1, maxLength: 3 }).map((t) => t.join(','))
 )
-var cacheControl = fc.constantFrom('no-cache', 'max-age=0', 'public, no-cache', 'no-store', 'no-cachex', 'private')
-var opt = (a) => fc.option(a, { nil: undefined })
+const cacheControl = fc.constantFrom('no-cache', 'max-age=0', 'public, no-cache', 'no-store', 'no-cachex', 'private')
+const opt = (a) => fc.option(a, { nil: undefined })
 
-var exchange = fc.record({
+const exchange = fc.record({
   method: fc.constantFrom.apply(fc, METHODS),
   status: fc.constantFrom.apply(fc, STATUSES),
   etag: opt(fc.constantFrom.apply(fc, TAGS)),
@@ -49,12 +49,12 @@ function defined(obj) {
 describe('property: req.fresh', function () {
   this.timeout(timeout(PROPERTY.numRuns, 4))
 
-  var client
-  var current
-  var seen
+  let client
+  let current
+  let seen
 
   before(async function () {
-    var app = express()
+    const app = express()
     app.all('/', function (req, res) {
       res.status(current.status)
       if (current.etag !== undefined) res.set('ETag', current.etag)
@@ -86,10 +86,10 @@ describe('property: req.fresh', function () {
   it('agrees with the fresh package for GET, HEAD and QUERY with a 2xx or 304, and is false otherwise', async function () {
     await check(
       fc.asyncProperty(exchange, async function (x) {
-        var r = await run(x)
-        var conditional = ['GET', 'HEAD', 'QUERY'].includes(x.method)
-        var cacheable = (x.status >= 200 && x.status < 300) || x.status === 304
-        var expected = conditional && cacheable && fresh(r.headers, { etag: x.etag, 'last-modified': x.lastModified })
+        const r = await run(x)
+        const conditional = ['GET', 'HEAD', 'QUERY'].includes(x.method)
+        const cacheable = (x.status >= 200 && x.status < 300) || x.status === 304
+        const expected = conditional && cacheable && fresh(r.headers, { etag: x.etag, 'last-modified': x.lastModified })
         assert.strictEqual(r.fresh, expected)
         assert.strictEqual(r.stale, !expected)
       })
@@ -97,7 +97,7 @@ describe('property: req.fresh', function () {
   })
 
   it('a GET whose If-None-Match lists the ETag is fresh, unless Cache-Control says no-cache', async function () {
-    var listing = fc.record({
+    const listing = fc.record({
       etag: fc.constantFrom.apply(fc, TAGS),
       others: fc.array(fc.constantFrom.apply(fc, TAGS)),
       at: fc.nat(),
@@ -105,9 +105,9 @@ describe('property: req.fresh', function () {
     })
     await check(
       fc.asyncProperty(listing, async function (o) {
-        var list = o.others.slice()
+        const list = o.others.slice()
         list.splice(o.at % (list.length + 1), 0, o.etag)
-        var r = await run({
+        const r = await run({
           method: 'GET',
           status: 200,
           etag: o.etag,
@@ -122,9 +122,14 @@ describe('property: req.fresh', function () {
   it('a GET is fresh by date exactly when Last-Modified is not after If-Modified-Since', async function () {
     await check(
       fc.asyncProperty(date, date, async function (modified, since) {
-        var lastModified = modified.toUTCString()
-        var ifModifiedSince = since.toUTCString()
-        var r = await run({ method: 'GET', status: 200, lastModified: lastModified, ifModifiedSince: ifModifiedSince })
+        const lastModified = modified.toUTCString()
+        const ifModifiedSince = since.toUTCString()
+        const r = await run({
+          method: 'GET',
+          status: 200,
+          lastModified: lastModified,
+          ifModifiedSince: ifModifiedSince
+        })
         assert.strictEqual(r.fresh, Date.parse(lastModified) <= Date.parse(ifModifiedSince))
       })
     )
@@ -133,7 +138,7 @@ describe('property: req.fresh', function () {
   it('a request with no conditional headers is never fresh', async function () {
     await check(
       fc.asyncProperty(exchange, async function (x) {
-        var r = await run(Object.assign({}, x, { ifNoneMatch: undefined, ifModifiedSince: undefined }))
+        const r = await run(Object.assign({}, x, { ifNoneMatch: undefined, ifModifiedSince: undefined }))
         assert.strictEqual(r.fresh, false)
       })
     )

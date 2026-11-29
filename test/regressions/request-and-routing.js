@@ -4,37 +4,37 @@
 // pin today's behaviour where the roadmap keeps it on this line. See
 // test/regressions/support.js.
 
-var assert = require('node:assert')
-var path = require('node:path')
-var express = require('../../')
-var { request } = require('./support')
+const assert = require('node:assert')
+const path = require('node:path')
+const express = require('../../')
+const { request } = require('./support')
 
 describe('regressions: request, app and routing', function () {
   it('#7532 req.subdomains is empty for an IPv6 host', async function () {
-    var app = express()
+    const app = express()
     app.get('/', function (req, res) {
       res.json(req.subdomains)
     })
-    var r = await request(app, { headers: { Host: '[::ffff:127.0.0.1]:3000' } })
+    const r = await request(app, { headers: { Host: '[::ffff:127.0.0.1]:3000' } })
     assert.deepStrictEqual(JSON.parse(r.body), [])
   })
 
   it('PR #7331 req.subdomains ignores a trailing root dot', async function () {
-    var app = express()
+    const app = express()
     app.get('/', function (req, res) {
       res.json(req.subdomains)
     })
-    var r = await request(app, { headers: { Host: 'tobi.ferrets.example.com.' } })
+    const r = await request(app, { headers: { Host: 'tobi.ferrets.example.com.' } })
     assert.deepStrictEqual(JSON.parse(r.body), ['ferrets', 'tobi'])
   })
 
   it('#4594 an engine registered as "HTML" renders "user.html"', function (done) {
-    var app = express()
+    const app = express()
     app.set('views', path.join(__dirname, '..', 'fixtures'))
     app.engine('HTML', function (file, options, cb) {
       cb(null, 'rendered ' + path.basename(file))
     })
-    var threw = null
+    let threw = null
     try {
       app.render('user.html', function (err, str) {
         if (err) return done(err)
@@ -49,28 +49,28 @@ describe('regressions: request, app and routing', function () {
   })
 
   it('PR #7317 req.hostname ignores userinfo in the Host header', async function () {
-    var app = express()
+    const app = express()
     app.get('/', function (req, res) {
       res.json(req.hostname)
     })
-    var r = await request(app, { headers: { Host: 'evil.example:x@good.example' } })
+    const r = await request(app, { headers: { Host: 'evil.example:x@good.example' } })
     assert.strictEqual(JSON.parse(r.body), 'good.example')
   })
 
   it('PR #7330 a trusted X-Forwarded-Proto of HTTPS counts as secure', async function () {
-    var app = express()
+    const app = express()
     app.set('trust proxy', true)
     app.get('/', function (req, res) {
       res.json([req.protocol, req.secure])
     })
-    var r = await request(app, { headers: { 'X-Forwarded-Proto': 'HTTPS' } })
+    const r = await request(app, { headers: { 'X-Forwarded-Proto': 'HTTPS' } })
     assert.deepStrictEqual(JSON.parse(r.body), ['https', true])
   })
 
   it('PR #7501 app.listen removes its startup error listener', function (done) {
-    var app = express()
-    var server = app.listen(0, '127.0.0.1', function () {
-      var count = server.listenerCount('error')
+    const app = express()
+    const server = app.listen(0, '127.0.0.1', function () {
+      const count = server.listenerCount('error')
       server.close()
       assert.strictEqual(count, 0)
       done()
@@ -78,8 +78,8 @@ describe('regressions: request, app and routing', function () {
   })
 
   it('#4557 a router mounted at "//" does not answer "/"', async function () {
-    var app = express()
-    var admin = express.Router()
+    const app = express()
+    const admin = express.Router()
     admin.get('/secret', function (req, res) {
       res.send('admin router')
     })
@@ -87,13 +87,13 @@ describe('regressions: request, app and routing', function () {
     app.get('/secret', function (req, res) {
       res.send('main app')
     })
-    var r = await request(app, { path: '/secret' })
+    const r = await request(app, { path: '/secret' })
     assert.strictEqual(r.body.toString(), 'main app')
   })
 
   it('#4059 a req.url rewritten inside a mounted router keeps its slash', async function () {
-    var app = express()
-    var router = express.Router()
+    const app = express()
+    const router = express.Router()
     router.use(function (req, res, next) {
       req.url = '/index.html'
       next()
@@ -102,12 +102,12 @@ describe('regressions: request, app and routing', function () {
     app.use(function (req, res) {
       res.send(req.url)
     })
-    var r = await request(app, { path: '/app' })
+    const r = await request(app, { path: '/app' })
     assert.strictEqual(r.body.toString(), '/app/index.html')
   })
 
   it('#6809 mounting a router on itself is rejected with a clear error', function () {
-    var r = express.Router()
+    const r = express.Router()
     assert.throws(
       function () {
         r.use(r)
@@ -119,8 +119,8 @@ describe('regressions: request, app and routing', function () {
   })
 
   it('#3798 a strict router mounted at a path routes "/dir" to its "" route', async function () {
-    var app = express()
-    var router = express.Router({ strict: true })
+    const app = express()
+    const router = express.Router({ strict: true })
     router.get('', function (req, res) {
       res.send('no slash')
     })
@@ -128,22 +128,22 @@ describe('regressions: request, app and routing', function () {
       res.send('slash')
     })
     app.use('/dir', router)
-    var bare = await request(app, { path: '/dir' })
-    var slash = await request(app, { path: '/dir/' })
+    const bare = await request(app, { path: '/dir' })
+    const slash = await request(app, { path: '/dir/' })
     assert.deepStrictEqual([bare.body.toString(), slash.body.toString()], ['no slash', 'slash'])
   })
 
   it('#7427 router.use(subApp) gives the parent app its prototypes back', async function () {
-    var app = express()
+    const app = express()
     app.set('trust proxy', true)
-    var sub = express()
-    var router = express.Router()
+    const sub = express()
+    const router = express.Router()
     router.use('/sub', sub)
     app.use(router)
     app.use(function (req, res) {
       res.json([req.app === app, res.app === app, req.ip])
     })
-    var r = await request(app, { path: '/sub/x', headers: { 'X-Forwarded-For': '203.0.113.9' } })
+    const r = await request(app, { path: '/sub/x', headers: { 'X-Forwarded-For': '203.0.113.9' } })
     assert.deepStrictEqual(JSON.parse(r.body), [true, true, '203.0.113.9'])
   })
 
@@ -151,23 +151,23 @@ describe('regressions: request, app and routing', function () {
   // request target, parseurl falls back to Node's legacy url.parse, which
   // reads a leading "//" as the start of a host. Express 5.3.0 does the same.
   it('a "#" fragment in the request target does not change the routed path', async function () {
-    var app = express()
+    const app = express()
     app.get('/admin', function (req, res) {
       res.send('admin')
     })
     app.get('*splat', function (req, res) {
       res.send('splat ' + req.path)
     })
-    var plain = await request(app, { path: '//x@evil.example/admin' })
-    var withFragment = await request(app, { path: '//x@evil.example/admin#z' })
+    const plain = await request(app, { path: '//x@evil.example/admin' })
+    const withFragment = await request(app, { path: '//x@evil.example/admin#z' })
     assert.strictEqual(withFragment.body.toString(), plain.body.toString())
-    var empty = await request(app, { path: '//?q#a@b' })
+    const empty = await request(app, { path: '//?q#a@b' })
     assert.strictEqual(empty.body.toString(), 'splat //')
   })
 
   describe('behaviour this line keeps (pinned)', function () {
     it('#2526 a route-level error handler does not run for errors from earlier layers (by design)', async function () {
-      var app = express()
+      const app = express()
       app.all('/{*splat}', function (req, res, next) {
         next(new Error('fabricated'))
       })
@@ -183,14 +183,14 @@ describe('regressions: request, app and routing', function () {
       app.use(function (err, req, res, next) {
         res.status(500).send('app error handler')
       })
-      var r = await request(app)
+      const r = await request(app)
       assert.strictEqual(r.status, 500)
       assert.strictEqual(r.body.toString(), 'app error handler')
     })
 
     it('#4298 req.params is restored when an error leaves the route (by design)', async function () {
-      var app = express()
-      var seen = 'unset'
+      const app = express()
+      let seen = 'unset'
       app.get('/u/:id', function (req, res) {
         res.on('finish', function () {
           seen = req.params && req.params.id
@@ -204,7 +204,7 @@ describe('regressions: request, app and routing', function () {
       app.use(function (err, req, res, next) {
         res.status(err.status || 500).end()
       })
-      var r = await request(app, { path: '/u/42', headers: { Accept: 'text/csv' } })
+      const r = await request(app, { path: '/u/42', headers: { Accept: 'text/csv' } })
       await new Promise(function (resolve) {
         setTimeout(resolve, 20)
       })
@@ -213,23 +213,23 @@ describe('regressions: request, app and routing', function () {
     })
 
     it('#5626 an OPTIONS handler can set a header and send JSON', async function () {
-      var app = express()
-      var router = express.Router()
+      const app = express()
+      const router = express.Router()
       router.options('/', function (req, res) {
         res.status(200).setHeader('Access-Control-Allow-Methods', 'GET')
         res.json({ schema: 1 })
       })
       app.use(router)
-      var r = await request(app, { method: 'OPTIONS' })
+      const r = await request(app, { method: 'OPTIONS' })
       assert.strictEqual(r.status, 200)
       assert.strictEqual(r.headers['access-control-allow-methods'], 'GET')
       assert.deepStrictEqual(JSON.parse(r.body), { schema: 1 })
     })
 
     it('#2281 strict routing is not applied to the mount path unless the router opts in', async function () {
-      var app = express()
+      const app = express()
       app.set('strict routing', true)
-      var r = express.Router({ strict: true })
+      const r = express.Router({ strict: true })
       r.get('/', function (req, res) {
         res.send('hi')
       })
@@ -239,8 +239,8 @@ describe('regressions: request, app and routing', function () {
     })
 
     it('#2281 a strict router with strictMount answers "/" only with the slash', async function () {
-      var app = express()
-      var r = express.Router({ strict: true, strictMount: true })
+      const app = express()
+      const r = express.Router({ strict: true, strictMount: true })
       r.get('/', function (req, res) {
         res.send('hi')
       })
@@ -255,12 +255,12 @@ describe('regressions: request, app and routing', function () {
     // the error handler. An async lookup would report it from an fs callback,
     // where the same throw ends the process.
     it('PR #2653 a missing view reaches the render callback before app.render returns (6.x changes this)', async function () {
-      var app = express()
+      const app = express()
       app.set('views', path.join(__dirname, '..', 'fixtures'))
       app.engine('tmpl', function (file, options, cb) {
         cb(null, 'unused')
       })
-      var order = []
+      const order = []
       try {
         app.render('missing.tmpl', function (err) {
           order.push('callback')
@@ -280,34 +280,34 @@ describe('regressions: request, app and routing', function () {
       app.use(function (err, req, res, next) {
         res.status(500).send('handled')
       })
-      var r = await request(app)
+      const r = await request(app)
       assert.strictEqual(r.status, 500)
       assert.strictEqual(r.body.toString(), 'handled')
     })
 
     it('#5878 query parsers keep the first 1000 parameters without an error (6.x changes this)', async function () {
-      var many = Array.from({ length: 1200 }, function (_, i) {
+      const many = Array.from({ length: 1200 }, function (_, i) {
         return 'k' + i + '=' + i
       }).join('&')
-      for (var parser of ['simple', 'extended']) {
-        var app = express()
+      for (const parser of ['simple', 'extended']) {
+        const app = express()
         app.set('query parser', parser)
         app.get('/', function (req, res) {
           res.json(Object.keys(req.query).length)
         })
-        var r = await request(app, { path: '/?' + many })
+        const r = await request(app, { path: '/?' + many })
         assert.strictEqual(r.status, 200, parser)
         assert.strictEqual(JSON.parse(r.body), 1000, parser)
       }
     })
 
     it('PR #7151 the extended parser turns more than 20 repeated keys into an object (6.x changes this)', async function () {
-      var app = express()
+      const app = express()
       app.set('query parser', 'extended')
       app.get('/', function (req, res) {
         res.json([Array.isArray(req.query.ids), Object.keys(req.query.ids).length])
       })
-      var r = await request(app, {
+      const r = await request(app, {
         path:
           '/?' +
           Array.from({ length: 21 }, function (_, i) {

@@ -6,23 +6,23 @@
 // own body, even when an earlier handler is slower than a later one or
 // fails.
 
-var assert = require('node:assert')
-var { Buffer } = require('node:buffer')
-var express = require('../..')
-var support = require('./support')
+const assert = require('node:assert')
+const { Buffer } = require('node:buffer')
+const express = require('../..')
+const support = require('./support')
 
-var connect = support.connect
-var deferred = support.deferred
-var rawRequest = support.rawRequest
+const connect = support.connect
+const deferred = support.deferred
+const rawRequest = support.rawRequest
 
 // Writes all the requests in one write and reads as many responses.
 async function pipeline(server, requests) {
-  var socket = connect(server)
-  var responses = support.reader(socket)
+  const socket = connect(server)
+  const responses = support.reader(socket)
   socket.write(Buffer.concat(requests))
-  var out = []
-  for (var i = 0; i < requests.length; i++) {
-    var response = await responses.next()
+  const out = []
+  for (let i = 0; i < requests.length; i++) {
+    const response = await responses.next()
     assert.ok(response, 'the connection closed after ' + i + ' responses')
     out.push(response)
   }
@@ -36,8 +36,8 @@ function summary(responses) {
 }
 
 describe('robustness: pipelining', function () {
-  var uncaught = support.trackUncaught()
-  var server
+  const uncaught = support.trackUncaught()
+  let server
 
   beforeEach(function () {
     uncaught.start()
@@ -51,8 +51,8 @@ describe('robustness: pipelining', function () {
   })
 
   it('answers several requests on one socket in order, on the same connection', async function () {
-    var app = express()
-    var sockets = new Set()
+    const app = express()
+    const sockets = new Set()
     app.use(function (req, res, next) {
       sockets.add(req.socket)
       next()
@@ -68,8 +68,8 @@ describe('robustness: pipelining', function () {
     })
     server = await support.listen(app)
 
-    var body = JSON.stringify({ n: 1 })
-    var result = await pipeline(server, [
+    const body = JSON.stringify({ n: 1 })
+    const result = await pipeline(server, [
       rawRequest('GET', '/user/1'),
       rawRequest('POST', '/echo', { 'Content-Type': 'application/json', 'Content-Length': body.length }, body),
       rawRequest('GET', '/search?q=a&page=2'),
@@ -88,9 +88,9 @@ describe('robustness: pipelining', function () {
   })
 
   it('keeps the order when the first handler finishes last', async function () {
-    var app = express()
-    var lastStarted = deferred()
-    var order = []
+    const app = express()
+    const lastStarted = deferred()
+    const order = []
     app.get('/slow', async function (req, res) {
       // answers only once the last request's handler has run
       await lastStarted.promise
@@ -104,7 +104,7 @@ describe('robustness: pipelining', function () {
     })
     server = await support.listen(app)
 
-    var result = await pipeline(server, [
+    const result = await pipeline(server, [
       rawRequest('GET', '/slow'),
       rawRequest('GET', '/fast/1'),
       rawRequest('GET', '/fast/2'),
@@ -118,8 +118,8 @@ describe('robustness: pipelining', function () {
   })
 
   it('keeps the order and the connection when a handler in the middle fails', async function () {
-    var app = express()
-    var errors = []
+    const app = express()
+    const errors = []
     app.get('/ok/:n', function (req, res) {
       res.send('ok ' + req.params.n)
     })
@@ -138,7 +138,7 @@ describe('robustness: pipelining', function () {
     })
     server = await support.listen(app)
 
-    var result = await pipeline(server, [
+    const result = await pipeline(server, [
       rawRequest('GET', '/ok/1'),
       rawRequest('GET', '/throw'),
       rawRequest('GET', '/ok/2'),
@@ -161,12 +161,12 @@ describe('robustness: pipelining', function () {
 
     // the connection is still usable
     result.socket.write(rawRequest('GET', '/ok/4'))
-    var after = await result.reader.next()
+    const after = await result.reader.next()
     assert.strictEqual(after.body.toString(), 'ok 4')
   })
 
   it('keeps the order when the default error handler answers', async function () {
-    var app = express()
+    const app = express()
     app.get('/ok', function (req, res) {
       res.send('ok')
     })
@@ -175,7 +175,7 @@ describe('robustness: pipelining', function () {
     })
     server = await support.listen(app)
 
-    var result = await pipeline(server, [
+    const result = await pipeline(server, [
       rawRequest('GET', '/throw'),
       rawRequest('GET', '/ok'),
       rawRequest('GET', '/missing'),
@@ -193,8 +193,8 @@ describe('robustness: pipelining', function () {
   })
 
   it('answers the queued requests in order when a slow response is streamed', async function () {
-    var app = express()
-    var release = deferred()
+    const app = express()
+    const release = deferred()
     app.get('/stream', function (req, res) {
       res.set('Content-Length', '10')
       res.write('part1')
@@ -208,7 +208,7 @@ describe('robustness: pipelining', function () {
     })
     server = await support.listen(app)
 
-    var result = await pipeline(server, [rawRequest('GET', '/stream'), rawRequest('GET', '/after')])
+    const result = await pipeline(server, [rawRequest('GET', '/stream'), rawRequest('GET', '/after')])
 
     assert.deepStrictEqual(summary(result.responses), ['200 part1part2', '200 after'])
   })

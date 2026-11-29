@@ -1,14 +1,14 @@
 'use strict'
 
-var assert = require('node:assert')
-var childProcess = require('node:child_process')
-var path = require('node:path')
+const assert = require('node:assert')
+const childProcess = require('node:child_process')
+const path = require('node:path')
 
-var example = path.join(__dirname, '..', '..', 'examples', 'testing-without-a-port')
+const example = path.join(__dirname, '..', '..', 'examples', 'testing-without-a-port')
 
 describe('testing-without-a-port', function () {
   it('should pass its own tests, run as documented', function () {
-    var run = childProcess.spawnSync(process.execPath, ['--test', path.join(example, 'test.js')], {
+    const run = childProcess.spawnSync(process.execPath, ['--test', path.join(example, 'test.js')], {
       encoding: 'utf8'
     })
 

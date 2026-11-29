@@ -63,37 +63,37 @@ declare namespace e {
    * This is a built-in middleware function in Express. It parses incoming requests with JSON payloads and is based on body-parser.
    * @since 4.16.0
    */
-  var json: (options?: OptionsJson) => BodyParserHandler
+  let json: (options?: OptionsJson) => BodyParserHandler
 
   /**
    * This is a built-in middleware function in Express. It parses incoming requests with Buffer payloads and is based on body-parser.
    * @since 4.17.0
    */
-  var raw: (options?: Options) => BodyParserHandler
+  let raw: (options?: Options) => BodyParserHandler
 
   /**
    * This is a built-in middleware function in Express. It parses incoming requests with text payloads and is based on body-parser.
    * @since 4.17.0
    */
-  var text: (options?: OptionsText) => BodyParserHandler
+  let text: (options?: OptionsText) => BodyParserHandler
 
   /**
    * These are the exposed prototypes.
    */
-  var application: Application
-  var request: Request
-  var response: Response
+  let application: Application
+  let request: Request
+  let response: Response
 
   /**
    * This is a built-in middleware function in Express. It serves static files and is based on serve-static.
    */
-  var static: ServeStaticConstructor<Response>
+  let static: ServeStaticConstructor<Response>
 
   /**
    * This is a built-in middleware function in Express. It parses incoming requests with urlencoded payloads and is based on body-parser.
    * @since 4.16.0
    */
-  var urlencoded: (options?: OptionsUrlencoded) => BodyParserHandler
+  let urlencoded: (options?: OptionsUrlencoded) => BodyParserHandler
 
   /** Returns a router with the fork's `error()` and `listRoutes()` (`RouterWithErrorHandlers`, a `Router`). */
   export function Router(options?: RouterOptions): core.RouterWithErrorHandlers
@@ -101,7 +101,7 @@ declare namespace e {
   /**
    * The route constructor that `router.route(path)` uses.
    */
-  var Route: new (path: string) => core.IRoute
+  let Route: new (path: string) => core.IRoute
 
   interface RouterOptions {
     /**

@@ -37,25 +37,25 @@
 // or closure); 100,000-request batches catch about 20 bytes a request (a
 // 32-byte object kept per request fails it, and passes the short run).
 
-var assert = require('node:assert')
-var path = require('node:path')
-var { Buffer } = require('node:buffer')
-var { IncomingMessage, ServerResponse } = require('node:http')
-var { Duplex } = require('node:stream')
-var { pathToFileURL } = require('node:url')
+const assert = require('node:assert')
+const path = require('node:path')
+const { Buffer } = require('node:buffer')
+const { IncomingMessage, ServerResponse } = require('node:http')
+const { Duplex } = require('node:stream')
+const { pathToFileURL } = require('node:url')
 
-var NOISE = 256 * 1024
-var BYTES_PER_REQUEST = 16
-var BATCHES = 4
+const NOISE = 256 * 1024
+const BYTES_PER_REQUEST = 16
+const BATCHES = 4
 
 function option(name, fallback) {
-  var i = process.argv.indexOf(name)
+  const i = process.argv.indexOf(name)
   return i === -1 ? fallback : process.argv[i + 1]
 }
 
-var requests = Number(option('--requests', 2000))
-var expressDir = path.resolve(option('--express', path.join(__dirname, '..')))
-var plantLeak = process.argv.includes('--plant-leak')
+const requests = Number(option('--requests', 2000))
+const expressDir = path.resolve(option('--express', path.join(__dirname, '..')))
+const plantLeak = process.argv.includes('--plant-leak')
 
 if (typeof globalThis.gc !== 'function') {
   process.stderr.write('Run with node --expose-gc\n')
@@ -63,9 +63,9 @@ if (typeof globalThis.gc !== 'function') {
 }
 
 // the bytes of the response being checked, or null when not checking
-var written = null
+let written = null
 
-var socket = new Duplex({
+const socket = new Duplex({
   read: function () {},
   write: function (chunk, encoding, callback) {
     if (written !== null) written.push(chunk)
@@ -74,7 +74,7 @@ var socket = new Duplex({
 })
 
 function send(app, request) {
-  var req = new IncomingMessage(socket)
+  const req = new IncomingMessage(socket)
   req.method = request.method
   req.url = request.path
   req.httpVersion = '1.1'
@@ -82,14 +82,14 @@ function send(app, request) {
   req.httpVersionMinor = 1
   req.headers = { host: 'localhost' }
   req.rawHeaders = ['Host', 'localhost']
-  var extra = request.headers || {}
-  for (var name in extra) {
+  const extra = request.headers || {}
+  for (const name in extra) {
     // a new string from the bytes, as Node's parser makes for each request (and as benchmarks/count/worker.ts does)
     req.headers[name] = Buffer.from(extra[name], 'latin1').toString('latin1')
     req.rawHeaders.push(name, extra[name])
   }
   if (request.body !== undefined) {
-    var length = String(Buffer.byteLength(request.body))
+    const length = String(Buffer.byteLength(request.body))
     req.headers['content-type'] = 'application/json'
     req.headers['content-length'] = length
     req.rawHeaders.push('Content-Type', 'application/json', 'Content-Length', length)
@@ -98,7 +98,7 @@ function send(app, request) {
   req.complete = true
   req.push(null)
 
-  var res = new ServerResponse(req)
+  const res = new ServerResponse(req)
   res.shouldKeepAlive = true
   res.assignSocket(socket)
   return new Promise(function (resolve) {
@@ -115,16 +115,16 @@ function send(app, request) {
 async function checked(app, name, request) {
   written = []
   await send(app, request)
-  var response = Buffer.concat(written).toString('utf8')
+  const response = Buffer.concat(written).toString('utf8')
   written = null
-  var status = Number(response.slice('HTTP/1.1 '.length, 'HTTP/1.1 '.length + 3))
-  var body = response.slice(response.indexOf('\r\n\r\n') + 4)
+  const status = Number(response.slice('HTTP/1.1 '.length, 'HTTP/1.1 '.length + 3))
+  const body = response.slice(response.indexOf('\r\n\r\n') + 4)
   assert.strictEqual(status, request.status, name + ': ' + response)
   if (request.text !== undefined) assert.strictEqual(body, request.text, name + ': ' + response)
 }
 
 async function batch(app, request) {
-  for (var i = 0; i < requests; i++) await send(app, request)
+  for (let i = 0; i < requests; i++) await send(app, request)
 }
 
 function heapUsed() {
@@ -138,29 +138,29 @@ async function measure(name, app, request) {
   // warm-up: JIT, inline caches, lazily compiled regexps and parsers
   await batch(app, request)
   await batch(app, request)
-  var before = heapUsed()
-  var limit = NOISE + requests * BYTES_PER_REQUEST
-  var growth = []
-  for (var i = 0; i < BATCHES; i++) {
+  let before = heapUsed()
+  const limit = NOISE + requests * BYTES_PER_REQUEST
+  const growth = []
+  for (let i = 0; i < BATCHES; i++) {
     await batch(app, request)
-    var after = heapUsed()
+    const after = heapUsed()
     growth.push(after - before)
     before = after
     if (growth[i] <= limit) break
   }
-  var leaked = growth.every(function (g) {
+  const leaked = growth.every(function (g) {
     return g > limit
   })
   return { scenario: name, requests: requests, limit: limit, growth: growth, leaked: leaked }
 }
 
 async function main() {
-  var scenarios = await import(pathToFileURL(path.join(__dirname, '..', 'benchmarks', 'count', 'scenarios.ts')).href)
-  var express = require(expressDir)
+  const scenarios = await import(pathToFileURL(path.join(__dirname, '..', 'benchmarks', 'count', 'scenarios.ts')).href)
+  const express = require(expressDir)
 
-  var kept = []
+  const kept = []
   function createExpress() {
-    var app = express()
+    const app = express()
     if (plantLeak) {
       app.use(function (req, res, next) {
         kept.push(req)
@@ -169,22 +169,22 @@ async function main() {
     }
     return app
   }
-  var wrapped = Object.assign(createExpress, { json: express.json })
+  const wrapped = Object.assign(createExpress, { json: express.json })
 
-  var runs = scenarios.SCENARIOS.map(function (name) {
+  const runs = scenarios.SCENARIOS.map(function (name) {
     return { name: name, app: scenarios.createApp(wrapped, name), request: scenarios.REQUESTS[name] }
   })
   // req.signal, read on every request (an AbortController and two listeners
   // each time, which must go with the request)
-  var signalApp = createExpress()
+  const signalApp = createExpress()
   signalApp.get('/', function (req, res) {
     res.send(req.signal.aborted ? 'aborted' : 'Hello World!')
   })
   runs.push({ name: 'signal', app: signalApp, request: scenarios.REQUESTS.hello })
 
-  var failed = false
-  for (var i = 0; i < runs.length; i++) {
-    var result = await measure(runs[i].name, runs[i].app, runs[i].request)
+  let failed = false
+  for (let i = 0; i < runs.length; i++) {
+    const result = await measure(runs[i].name, runs[i].app, runs[i].request)
     process.stdout.write(JSON.stringify(result) + '\n')
     if (result.leaked) failed = true
     // a planted leak starts again for each scenario, so the heap (and the

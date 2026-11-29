@@ -16,14 +16,14 @@
  * @private
  */
 
-var Buffer = (require('node:buffer') as typeof import('node:buffer')).Buffer
-var encodeUrl = require('encodeurl') as typeof import('encodeurl')
-var escapeHtml = require('escape-html') as typeof import('escape-html')
-var parseUrl = require('parseurl') as typeof import('parseurl')
-var resolve = (require('path') as typeof import('path')).resolve
-var send = require('../send') as SendFunction
-var url = require('url') as typeof import('url')
-var withCode = (require('../error-code') as typeof import('../error-code')).withCode
+const Buffer = (require('node:buffer') as typeof import('node:buffer')).Buffer
+const encodeUrl = require('encodeurl') as typeof import('encodeurl')
+const escapeHtml = require('escape-html') as typeof import('escape-html')
+const parseUrl = require('parseurl') as typeof import('parseurl')
+const resolve = (require('path') as typeof import('path')).resolve
+const send = require('../send') as SendFunction
+const url = require('url') as typeof import('url')
+const withCode = (require('../error-code') as typeof import('../error-code')).withCode
 
 import type { Stats } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -83,16 +83,16 @@ function createServeStatic(root: string, options?: ServeStaticOptions): ServeSta
   }
 
   // copy options object
-  var opts = Object.create(options || null) as ServeStaticOptions
+  const opts = Object.create(options || null) as ServeStaticOptions
 
   // fall-though
-  var fallthrough = opts.fallthrough !== false
+  const fallthrough = opts.fallthrough !== false
 
   // default redirect
-  var redirect = opts.redirect !== false
+  const redirect = opts.redirect !== false
 
   // headers listener
-  var setHeaders = opts.setHeaders
+  const setHeaders = opts.setHeaders
 
   if (setHeaders && typeof setHeaders !== 'function') {
     throw withCode(new TypeError('option setHeaders must be function'), 'EXPRESS_ERR_STATIC_SET_HEADERS_NOT_FUNCTION')
@@ -103,7 +103,7 @@ function createServeStatic(root: string, options?: ServeStaticOptions): ServeSta
   opts.root = resolve(root)
 
   // construct directory listener
-  var onDirectory = redirect ? createRedirectDirectoryListener() : createNotFoundDirectoryListener()
+  const onDirectory = redirect ? createRedirectDirectoryListener() : createNotFoundDirectoryListener()
 
   return function serveStatic(req, res, next) {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -119,9 +119,9 @@ function createServeStatic(root: string, options?: ServeStaticOptions): ServeSta
       return
     }
 
-    var forwardError = !fallthrough
-    var originalUrl = parseUrl.original(req) as Url
-    var path = (parseUrl(req) as Url).pathname as string
+    let forwardError = !fallthrough
+    const originalUrl = parseUrl.original(req) as Url
+    let path = (parseUrl(req) as Url).pathname as string
 
     // make sure redirect occurs at mount
     if (path === '/' && (originalUrl.pathname as string).substr(-1) !== '/') {
@@ -129,7 +129,7 @@ function createServeStatic(root: string, options?: ServeStaticOptions): ServeSta
     }
 
     // create send stream
-    var stream = send(req, path, opts)
+    const stream = send(req, path, opts)
 
     // add directory handler
     stream.on('directory', onDirectory)
@@ -167,7 +167,8 @@ function createServeStatic(root: string, options?: ServeStaticOptions): ServeSta
  * @private
  */
 function collapseLeadingSlashes(str: string): string {
-  for (var i = 0; i < str.length; i++) {
+  let i = 0
+  for (; i < str.length; i++) {
     if (str.charCodeAt(i) !== 0x2f /* / */) {
       break
     }
@@ -227,15 +228,15 @@ function createRedirectDirectoryListener() {
     }
 
     // get original URL
-    var originalUrl = parseUrl.original(this.req) as Url
+    const originalUrl = parseUrl.original(this.req) as Url
 
     // append trailing slash
     originalUrl.path = null
     originalUrl.pathname = collapseLeadingSlashes(originalUrl.pathname + '/')
 
     // reformat the URL
-    var loc = encodeUrl(url.format(originalUrl))
-    var doc = createHtmlDocument('Redirecting', 'Redirecting to ' + escapeHtml(loc))
+    const loc = encodeUrl(url.format(originalUrl))
+    const doc = createHtmlDocument('Redirecting', 'Redirecting to ' + escapeHtml(loc))
 
     // send redirect response
     res.statusCode = 301

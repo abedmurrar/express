@@ -1,6 +1,6 @@
-var app = require('../../examples/cookies'),
+const app = require('../../examples/cookies'),
   request = require('supertest')
-var utils = require('../support/utils')
+const utils = require('../support/utils')
 
 describe('cookies', function () {
   describe('GET /', function () {

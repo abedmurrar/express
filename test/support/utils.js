@@ -3,7 +3,7 @@
  * @private
  */
 
-var assert = require('node:assert')
+const assert = require('node:assert')
 const { Buffer } = require('node:buffer')
 
 /**
@@ -26,7 +26,7 @@ exports.shouldSkipQuery = shouldSkipQuery
 
 function shouldHaveBody(buf) {
   return function (res) {
-    var body = !Buffer.isBuffer(res.body) ? Buffer.from(res.text) : res.body
+    const body = !Buffer.isBuffer(res.body) ? Buffer.from(res.text) : res.body
     assert.ok(body, 'response has body')
     assert.strictEqual(body.toString('hex'), buf.toString('hex'))
   }

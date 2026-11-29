@@ -6,15 +6,15 @@
 // read back as raw bytes, so an injected header or a split response is seen
 // exactly as a browser or proxy would see it.
 
-var http = require('node:http')
-var net = require('node:net')
-var { Buffer } = require('node:buffer')
+const http = require('node:http')
+const net = require('node:net')
+const { Buffer } = require('node:buffer')
 
 // Start `app` once and return a client for it. Tests that need the same app
 // to answer several requests (for example a stateful RegExp) must reuse it.
 function serve(app) {
-  var server = http.createServer(app)
-  var ready = new Promise(function (resolve) {
+  const server = http.createServer(app)
+  const ready = new Promise(function (resolve) {
     server.listen(0, '127.0.0.1', resolve)
   })
 
@@ -37,7 +37,7 @@ function serve(app) {
 
 // Send one request to `app` on a fresh server and close it afterwards.
 function request(app, opts) {
-  var send = serve(app)
+  const send = serve(app)
   return send(opts).then(function (res) {
     return send.close().then(function () {
       return res
@@ -46,15 +46,15 @@ function request(app, opts) {
 }
 
 function raw(port, opts) {
-  var headers = Object.assign({ Host: 'localhost', Connection: 'close' }, opts.headers)
-  var body = opts.body === undefined ? '' : opts.body
+  const headers = Object.assign({ Host: 'localhost', Connection: 'close' }, opts.headers)
+  const body = opts.body === undefined ? '' : opts.body
   if (opts.body !== undefined) headers['Content-Length'] = Buffer.byteLength(body)
-  var head = (opts.method || 'GET') + ' ' + (opts.path || '/') + ' HTTP/1.1\r\n'
-  for (var name in headers) head += name + ': ' + headers[name] + '\r\n'
+  let head = (opts.method || 'GET') + ' ' + (opts.path || '/') + ' HTTP/1.1\r\n'
+  for (const name in headers) head += name + ': ' + headers[name] + '\r\n'
 
   return new Promise(function (resolve, reject) {
-    var chunks = []
-    var socket = net.connect(port, '127.0.0.1', function () {
+    const chunks = []
+    const socket = net.connect(port, '127.0.0.1', function () {
       // write, not end: a half-closed socket makes Node abort a streamed
       // file response. `Connection: close` makes the server close it.
       socket.write(head + '\r\n' + body)
@@ -79,27 +79,27 @@ function raw(port, opts) {
 // into an array). `extra` is anything after the declared body, which is
 // where a second, smuggled response would show up.
 function parse(text) {
-  var end = text.indexOf('\r\n\r\n')
+  const end = text.indexOf('\r\n\r\n')
   if (end === -1) return { raw: text, status: 0, lines: [], headers: {}, body: '', extra: '' }
-  var lines = text.slice(0, end).split('\r\n')
-  var status = Number(lines.shift().split(' ')[1])
-  var headers = {}
+  const lines = text.slice(0, end).split('\r\n')
+  const status = Number(lines.shift().split(' ')[1])
+  const headers = {}
   lines.forEach(function (line) {
-    var i = line.indexOf(':')
-    var name = line.slice(0, i).toLowerCase()
-    var value = line.slice(i + 1).trim()
+    const i = line.indexOf(':')
+    const name = line.slice(0, i).toLowerCase()
+    const value = line.slice(i + 1).trim()
     if (name in headers) headers[name] = [].concat(headers[name], value)
     else headers[name] = value
   })
-  var rest = text.slice(end + 4)
-  var body = rest
-  var extra = ''
+  const rest = text.slice(end + 4)
+  let body = rest
+  let extra = ''
   if (headers['transfer-encoding'] === 'chunked') {
     body = ''
-    var pos = 0
+    let pos = 0
     for (;;) {
-      var nl = rest.indexOf('\r\n', pos)
-      var size = parseInt(rest.slice(pos, nl), 16)
+      const nl = rest.indexOf('\r\n', pos)
+      const size = parseInt(rest.slice(pos, nl), 16)
       if (!size) {
         extra = rest.slice(nl + 4)
         break
@@ -108,7 +108,7 @@ function parse(text) {
       pos = nl + 2 + size + 2
     }
   } else if (headers['content-length'] !== undefined) {
-    var length = Number(headers['content-length'])
+    const length = Number(headers['content-length'])
     body = rest.slice(0, length)
     extra = rest.slice(length)
   }

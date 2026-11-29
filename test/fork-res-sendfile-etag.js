@@ -4,17 +4,17 @@
 // is the default, and a per-call `etag` wins (src/response.ts, sendFile).
 // The bug test itself is in test/regressions/response.js.
 
-var assert = require('node:assert')
-var path = require('node:path')
-var express = require('..')
-var request = require('supertest')
-var utils = require('./support/utils')
+const assert = require('node:assert')
+const path = require('node:path')
+const express = require('..')
+const request = require('supertest')
+const utils = require('./support/utils')
 
-var FILE = path.join(__dirname, 'fixtures', 'name.txt')
-var ETAG = /^W\/"[^"]+"$/
+const FILE = path.join(__dirname, 'fixtures', 'name.txt')
+const ETAG = /^W\/"[^"]+"$/
 
 function appSending(options, appEtag) {
-  var app = express()
+  const app = express()
   if (appEtag !== undefined) app.set('etag', appEtag)
   app.get('/', function (req, res) {
     res.sendFile(FILE, options)
@@ -38,7 +38,7 @@ describe('res.sendFile etag option (fork)', function () {
   })
 
   it('answers 304 to a matching If-None-Match with etag: true when the app setting is off', function (done) {
-    var app = appSending({ etag: true }, false)
+    const app = appSending({ etag: true }, false)
     request(app)
       .get('/')
       .expect(200)
@@ -64,7 +64,7 @@ describe('res.sendFile etag option (fork)', function () {
   })
 
   it('follows the app setting with no options, or a callback in their place', function (done) {
-    var app = express()
+    const app = express()
     app.disable('etag')
     app.get('/none', function (req, res) {
       res.sendFile(FILE)
@@ -84,8 +84,8 @@ describe('res.sendFile etag option (fork)', function () {
   })
 
   it('does not change the options object', function (done) {
-    var options = { root: path.dirname(FILE) }
-    var app = express()
+    const options = { root: path.dirname(FILE) }
+    const app = express()
     app.get('/', function (req, res) {
       res.sendFile('name.txt', options)
     })
@@ -108,7 +108,7 @@ describe('res.sendFile etag option (fork)', function () {
   })
 
   it('passes etag: false through res.download', function (done) {
-    var app = express()
+    const app = express()
     app.get('/', function (req, res) {
       res.download(FILE, 'n.txt', { etag: false })
     })

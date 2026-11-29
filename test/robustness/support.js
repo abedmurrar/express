@@ -6,23 +6,23 @@
 // reading and when it goes away. Waits are on events, or on short polls of
 // server state where Node has no event for it (a file descriptor closing).
 
-var assert = require('node:assert')
-var fs = require('node:fs')
-var http = require('node:http')
-var net = require('node:net')
-var os = require('node:os')
-var path = require('node:path')
-var { Buffer } = require('node:buffer')
-var { once } = require('node:events')
+const assert = require('node:assert')
+const fs = require('node:fs')
+const http = require('node:http')
+const net = require('node:net')
+const os = require('node:os')
+const path = require('node:path')
+const { Buffer } = require('node:buffer')
+const { once } = require('node:events')
 
 // File descriptors are counted through /proc, so that part of a test runs
 // on Linux only (CI runs Linux and Windows).
-var canCountFds = process.platform === 'linux' && fs.existsSync('/proc/self/fd')
+const canCountFds = process.platform === 'linux' && fs.existsSync('/proc/self/fd')
 
 // Starts the app with app.listen(), or on http.createServer() with `plain`,
 // and resolves with the server once it listens.
 function listen(app, plain) {
-  var server = plain ? http.createServer(app) : app.listen(0, '127.0.0.1')
+  const server = plain ? http.createServer(app) : app.listen(0, '127.0.0.1')
   if (plain) server.listen(0, '127.0.0.1')
   return once(server, 'listening').then(function () {
     return server
@@ -39,12 +39,12 @@ function close(server) {
 }
 
 // Raw connections opened by the current test, destroyed after it.
-var sockets = []
+const sockets = []
 
 // Opens a raw TCP connection to the server. Errors (a reset after the server
 // closes) are ignored: the tests check what the server did.
 function connect(server) {
-  var socket = net.connect(server.address().port, '127.0.0.1')
+  const socket = net.connect(server.address().port, '127.0.0.1')
   socket.setNoDelay(true)
   socket.on('error', function () {})
   sockets.push(socket)
@@ -62,9 +62,9 @@ function destroySockets() {
 // Content-Length (every response in this suite has one, or is never read to
 // the end). Resolves with null when the connection closes first.
 function reader(socket) {
-  var buffer = Buffer.alloc(0)
-  var waiting = []
-  var ended = false
+  let buffer = Buffer.alloc(0)
+  const waiting = []
+  let ended = false
 
   socket.on('data', function (chunk) {
     buffer = Buffer.concat([buffer, chunk])
@@ -76,20 +76,20 @@ function reader(socket) {
   })
 
   function parse() {
-    var end = buffer.indexOf('\r\n\r\n')
+    const end = buffer.indexOf('\r\n\r\n')
     if (end === -1) return undefined
-    var lines = buffer.subarray(0, end).toString('latin1').split('\r\n')
-    var headers = {}
+    const lines = buffer.subarray(0, end).toString('latin1').split('\r\n')
+    const headers = {}
     lines.slice(1).forEach(function (line) {
-      var colon = line.indexOf(':')
-      var name = line.slice(0, colon).toLowerCase()
-      var value = line.slice(colon + 1).trim()
+      const colon = line.indexOf(':')
+      const name = line.slice(0, colon).toLowerCase()
+      const value = line.slice(colon + 1).trim()
       headers[name] = name in headers ? headers[name] + ', ' + value : value
     })
     assert.ok(!('transfer-encoding' in headers), 'reader() needs a Content-Length response')
-    var length = Number(headers['content-length'] || 0)
+    const length = Number(headers['content-length'] || 0)
     if (buffer.length < end + 4 + length) return undefined
-    var response = {
+    const response = {
       status: Number(lines[0].split(' ')[1]),
       headers: headers,
       body: buffer.subarray(end + 4, end + 4 + length)
@@ -100,7 +100,7 @@ function reader(socket) {
 
   function drain() {
     while (waiting.length) {
-      var response = parse()
+      const response = parse()
       if (response === undefined) {
         if (ended) waiting.shift()(null)
         else return
@@ -126,7 +126,7 @@ function reader(socket) {
 
 // A raw HTTP/1.1 request with a Host header.
 function rawRequest(method, target, headers, body) {
-  var head = method + ' ' + target + ' HTTP/1.1\r\nHost: localhost\r\n'
+  let head = method + ' ' + target + ' HTTP/1.1\r\nHost: localhost\r\n'
   Object.keys(headers || {}).forEach(function (name) {
     head += name + ': ' + headers[name] + '\r\n'
   })
@@ -137,7 +137,7 @@ function rawRequest(method, target, headers, body) {
 // state that has no event (a file descriptor closing, a socket buffer
 // filling). Fails after `timeout` ms with `message`.
 function waitFor(check, message, timeout) {
-  var deadline = Date.now() + (timeout || 3000)
+  const deadline = Date.now() + (timeout || 3000)
   return new Promise(function (resolve, reject) {
     ;(function poll() {
       Promise.resolve(check()).then(function (ok) {
@@ -174,10 +174,10 @@ function fdsOnFile(file) {
 // thread opens later on the same port number (after the server closed) is
 // not counted. Empty where /proc is missing.
 function socketsOnPort(port) {
-  var inodes = new Set()
+  const inodes = new Set()
   if (!canCountFds) return inodes
   ;['/proc/net/tcp', '/proc/net/tcp6'].forEach(function (table) {
-    var text
+    let text
     try {
       text = fs.readFileSync(table, 'utf8')
     } catch {
@@ -187,23 +187,23 @@ function socketsOnPort(port) {
       .split('\n')
       .slice(1)
       .forEach(function (line) {
-        var fields = line.trim().split(/\s+/)
+        const fields = line.trim().split(/\s+/)
         if (fields.length < 10) return
-        var local = parseInt(fields[1].split(':')[1], 16)
-        var remote = parseInt(fields[2].split(':')[1], 16)
+        const local = parseInt(fields[1].split(':')[1], 16)
+        const remote = parseInt(fields[2].split(':')[1], 16)
         if ((local === port || remote === port) && fields[9] !== '0') inodes.add(fields[9])
       })
   })
-  var open = new Set()
+  const open = new Set()
   readFds().forEach(function (target) {
-    var m = /^socket:\[(\d+)\]$/.exec(target)
+    const m = /^socket:\[(\d+)\]$/.exec(target)
     if (m !== null && inodes.has(m[1])) open.add(m[1])
   })
   return open
 }
 
 function readFds() {
-  var targets = []
+  const targets = []
   fs.readdirSync('/proc/self/fd').forEach(function (fd) {
     try {
       targets.push(fs.readlinkSync('/proc/self/fd/' + fd))
@@ -223,7 +223,7 @@ function noLeakedFds(file, sockets) {
       if (file && fdsOnFile(file) !== 0) return false
       if (!sockets || sockets.size === 0) return true
       return !readFds().some(function (target) {
-        var m = /^socket:\[(\d+)\]$/.exec(target)
+        const m = /^socket:\[(\d+)\]$/.exec(target)
         return m !== null && sockets.has(m[1])
       })
     },
@@ -235,9 +235,9 @@ function noLeakedFds(file, sockets) {
 // quick to create. It holds zeros, apart from a short marker at the start, in
 // the middle and at the end, so ranges can be checked.
 function bigFile(name, size) {
-  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'express-robustness-'))
-  var file = path.join(fs.realpathSync(dir), name)
-  var fd = fs.openSync(file, 'w')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'express-robustness-'))
+  const file = path.join(fs.realpathSync(dir), name)
+  const fd = fs.openSync(file, 'w')
   fs.ftruncateSync(fd, size)
   fs.writeSync(fd, 'START', 0)
   fs.writeSync(fd, 'MIDDLE', size / 2)
@@ -257,7 +257,7 @@ function bigFile(name, size) {
 // a test fails on its own when something escapes, instead of the whole run
 // failing later with an error nobody can place.
 function trackUncaught() {
-  var errors = []
+  const errors = []
   function record(err) {
     errors.push(err)
   }
@@ -277,8 +277,8 @@ function trackUncaught() {
 
 // A promise and the function that resolves it.
 function deferred() {
-  var resolve
-  var promise = new Promise(function (r) {
+  let resolve
+  const promise = new Promise(function (r) {
     resolve = r
   })
   return { promise: promise, resolve: resolve }

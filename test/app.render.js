@@ -1,15 +1,15 @@
 'use strict'
 
-var assert = require('node:assert')
-var ejs = require('ejs')
-var express = require('..')
-var path = require('node:path')
-var tmpl = require('./support/tmpl')
+const assert = require('node:assert')
+const ejs = require('ejs')
+const express = require('..')
+const path = require('node:path')
+const tmpl = require('./support/tmpl')
 
 describe('app', function () {
   describe('.render(name, fn)', function () {
     it('should support absolute paths', function (done) {
-      var app = createApp()
+      const app = createApp()
 
       app.locals.user = { name: 'tobi' }
 
@@ -21,7 +21,7 @@ describe('app', function () {
     })
 
     it('should support absolute paths with "view engine"', function (done) {
-      var app = createApp()
+      const app = createApp()
 
       app.set('view engine', 'tmpl')
       app.locals.user = { name: 'tobi' }
@@ -34,7 +34,7 @@ describe('app', function () {
     })
 
     it('should throw without a view engine or file extension', function () {
-      var app = express()
+      const app = express()
 
       assert.throws(function () {
         app.render('user', function () {
@@ -44,7 +44,7 @@ describe('app', function () {
     })
 
     it('should throw when the view engine module does not exist', function () {
-      var app = express()
+      const app = express()
 
       app.set('view engine', 'express-test-missing-engine')
 
@@ -62,7 +62,7 @@ describe('app', function () {
     })
 
     it('should expose app.locals', function (done) {
-      var app = createApp()
+      const app = createApp()
 
       app.set('views', path.join(__dirname, 'fixtures'))
       app.locals.user = { name: 'tobi' }
@@ -75,7 +75,7 @@ describe('app', function () {
     })
 
     it('should support index.<engine>', function (done) {
-      var app = createApp()
+      const app = createApp()
 
       app.set('views', path.join(__dirname, 'fixtures'))
       app.set('view engine', 'tmpl')
@@ -88,7 +88,7 @@ describe('app', function () {
     })
 
     it('should handle render error throws', function (done) {
-      var app = express()
+      const app = express()
 
       function View(name, options) {
         this.name = name
@@ -110,7 +110,7 @@ describe('app', function () {
 
     describe('when the file does not exist', function () {
       it('should provide a helpful error', function (done) {
-        var app = createApp()
+        const app = createApp()
 
         app.set('views', path.join(__dirname, 'fixtures'))
         app.render('rawr.tmpl', function (err) {
@@ -126,7 +126,7 @@ describe('app', function () {
 
     describe('when an error occurs', function () {
       it('should invoke the callback', function (done) {
-        var app = createApp()
+        const app = createApp()
 
         app.set('views', path.join(__dirname, 'fixtures'))
 
@@ -138,8 +138,8 @@ describe('app', function () {
       })
 
       it('should pass a sync engine throw to the callback on first render', function (done) {
-        var app = express()
-        var error = new Error('render failed')
+        const app = express()
+        const error = new Error('render failed')
 
         app.engine('tmpl', function () {
           throw error
@@ -155,7 +155,7 @@ describe('app', function () {
 
     describe('when an extension is given', function () {
       it('should render the template', function (done) {
-        var app = createApp()
+        const app = createApp()
 
         app.set('views', path.join(__dirname, 'fixtures'))
 
@@ -169,7 +169,7 @@ describe('app', function () {
 
     describe('when "view engine" is given', function () {
       it('should render the template', function (done) {
-        var app = createApp()
+        const app = createApp()
 
         app.set('view engine', 'tmpl')
         app.set('views', path.join(__dirname, 'fixtures'))
@@ -184,7 +184,7 @@ describe('app', function () {
 
     describe('when "views" is given', function () {
       it('should lookup the file in the path', function (done) {
-        var app = createApp()
+        const app = createApp()
 
         app.set('views', path.join(__dirname, 'fixtures', 'default_layout'))
         app.locals.user = { name: 'tobi' }
@@ -198,8 +198,8 @@ describe('app', function () {
 
       describe('when array of paths', function () {
         it('should lookup the file in the path', function (done) {
-          var app = createApp()
-          var views = [
+          const app = createApp()
+          const views = [
             path.join(__dirname, 'fixtures', 'local_layout'),
             path.join(__dirname, 'fixtures', 'default_layout')
           ]
@@ -215,8 +215,8 @@ describe('app', function () {
         })
 
         it('should lookup in later paths until found', function (done) {
-          var app = createApp()
-          var views = [
+          const app = createApp()
+          const views = [
             path.join(__dirname, 'fixtures', 'local_layout'),
             path.join(__dirname, 'fixtures', 'default_layout')
           ]
@@ -232,7 +232,7 @@ describe('app', function () {
         })
 
         it('should continue past an empty-string root', function (done) {
-          var app = createApp()
+          const app = createApp()
 
           app.set('views', ['', path.join(__dirname, 'fixtures')])
           app.locals.user = { name: 'tobi' }
@@ -245,8 +245,8 @@ describe('app', function () {
         })
 
         it('should continue looking up after an ENOTDIR stat error', function (done) {
-          var app = createApp()
-          var views = [path.join(__dirname, 'fixtures', 'user.tmpl'), path.join(__dirname, 'fixtures')]
+          const app = createApp()
+          const views = [path.join(__dirname, 'fixtures', 'user.tmpl'), path.join(__dirname, 'fixtures')]
 
           app.set('views', views)
           app.locals.user = { name: 'tobi' }
@@ -259,8 +259,8 @@ describe('app', function () {
         })
 
         it('should error if file does not exist', function (done) {
-          var app = createApp()
-          var views = [
+          const app = createApp()
+          const views = [
             path.join(__dirname, 'fixtures', 'local_layout'),
             path.join(__dirname, 'fixtures', 'default_layout')
           ]
@@ -282,7 +282,7 @@ describe('app', function () {
 
     describe('when a "view" constructor is given', function () {
       it('should create an instance of it', function (done) {
-        var app = express()
+        const app = express()
 
         function View(name, options) {
           this.name = name
@@ -303,7 +303,7 @@ describe('app', function () {
       })
 
       it('should error when a custom view leaves path unset', function (done) {
-        var app = express()
+        const app = express()
 
         function View(name, options) {
           this.name = name
@@ -324,8 +324,8 @@ describe('app', function () {
       })
 
       it('should honor a View subclass that clears path to deny a view', function (done) {
-        var app = express()
-        var BaseView = app.get('view')
+        const app = express()
+        const BaseView = app.get('view')
 
         app.engine('tmpl', function (file, options, fn) {
           fn(null, 'served')
@@ -352,7 +352,7 @@ describe('app', function () {
 
     describe('engine caching', function () {
       it('should cache an automatically loaded engine', function (done) {
-        var app = express()
+        const app = express()
 
         app.disable('view cache')
         app.set('views', path.join(__dirname, 'fixtures'))
@@ -369,8 +369,8 @@ describe('app', function () {
       })
 
       it('should use a replacement engine on subsequent renders', function (done) {
-        var app = express()
-        var calls = 0
+        const app = express()
+        let calls = 0
 
         // Construct a new View on each render so its cached engine is exercised.
         app.disable('view cache')
@@ -381,7 +381,7 @@ describe('app', function () {
           if (err) return done(err)
           assert.strictEqual(str, '<p>tobi</p>')
 
-          var engine = app.engines['.ejs']
+          const engine = app.engines['.ejs']
           assert.strictEqual(engine, ejs.__express)
 
           app.engine('ejs', function (file, options, callback) {
@@ -402,7 +402,7 @@ describe('app', function () {
 
     describe('caching', function () {
       it('should not cache views whose lookup failed', function (done) {
-        var app = createApp()
+        const app = createApp()
 
         app.enable('view cache')
         app.set('views', path.join(__dirname, 'fixtures', 'local_layout'))
@@ -422,8 +422,8 @@ describe('app', function () {
       })
 
       it('should always lookup view without cache', function (done) {
-        var app = express()
-        var count = 0
+        const app = express()
+        let count = 0
 
         function View(name, options) {
           this.name = name
@@ -452,8 +452,8 @@ describe('app', function () {
       })
 
       it('should cache with "view cache" setting', function (done) {
-        var app = express()
-        var count = 0
+        const app = express()
+        let count = 0
 
         function View(name, options) {
           this.name = name
@@ -485,11 +485,11 @@ describe('app', function () {
 
   describe('.render(name, options, fn)', function () {
     it('should render the template', function (done) {
-      var app = createApp()
+      const app = createApp()
 
       app.set('views', path.join(__dirname, 'fixtures'))
 
-      var user = { name: 'tobi' }
+      const user = { name: 'tobi' }
 
       app.render('user.tmpl', { user: user }, function (err, str) {
         if (err) return done(err)
@@ -499,7 +499,7 @@ describe('app', function () {
     })
 
     it('should expose app.locals', function (done) {
-      var app = createApp()
+      const app = createApp()
 
       app.set('views', path.join(__dirname, 'fixtures'))
       app.locals.user = { name: 'tobi' }
@@ -512,11 +512,11 @@ describe('app', function () {
     })
 
     it('should give precedence to app.render() locals', function (done) {
-      var app = createApp()
+      const app = createApp()
 
       app.set('views', path.join(__dirname, 'fixtures'))
       app.locals.user = { name: 'tobi' }
-      var jane = { name: 'jane' }
+      const jane = { name: 'jane' }
 
       app.render('user.tmpl', { user: jane }, function (err, str) {
         if (err) return done(err)
@@ -526,7 +526,7 @@ describe('app', function () {
     })
 
     it('should accept null or undefined options', function (done) {
-      var app = createApp()
+      const app = createApp()
 
       app.set('views', path.join(__dirname, 'fixtures'))
       app.locals.user = { name: 'tobi' }
@@ -545,8 +545,8 @@ describe('app', function () {
 
     describe('caching', function () {
       it('should cache with cache option', function (done) {
-        var app = express()
-        var count = 0
+        const app = express()
+        let count = 0
 
         function View(name, options) {
           this.name = name
@@ -578,7 +578,7 @@ describe('app', function () {
 })
 
 function createApp() {
-  var app = express()
+  const app = express()
 
   app.engine('.tmpl', tmpl)
 

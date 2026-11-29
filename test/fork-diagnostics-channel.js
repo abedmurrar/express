@@ -9,20 +9,20 @@
 // through Express apps, and check that nothing runs or changes without
 // subscribers, or with subscribers that throw.
 
-var assert = require('node:assert')
-var { AsyncLocalStorage } = require('node:async_hooks')
-var { execFileSync } = require('node:child_process')
-var dc = require('node:diagnostics_channel')
-var path = require('node:path')
-var express = require('../')
-var request = require('supertest')
+const assert = require('node:assert')
+const { AsyncLocalStorage } = require('node:async_hooks')
+const { execFileSync } = require('node:child_process')
+const dc = require('node:diagnostics_channel')
+const path = require('node:path')
+const express = require('../')
+const request = require('supertest')
 
-var CHANNEL = 'express.router.request'
-var PHASES = ['start', 'end', 'asyncStart', 'asyncEnd', 'error']
+const CHANNEL = 'express.router.request'
+const PHASES = ['start', 'end', 'asyncStart', 'asyncEnd', 'error']
 
 describe('fork: diagnostics_channel', function () {
-  var events
-  var handlers
+  let events
+  let handlers
 
   // Subscribes to every phase, recording what each event carried when it was
   // published (the context is one object that later events change).
@@ -68,8 +68,8 @@ describe('fork: diagnostics_channel', function () {
 
   describe('express.router.request', function () {
     it('should trace sync middleware and route handlers in order, with req, res and the pattern', async function () {
-      var app = express()
-      var seen
+      const app = express()
+      let seen
 
       app.use(function logger(req, res, next) {
         seen = req
@@ -83,8 +83,8 @@ describe('fork: diagnostics_channel', function () {
       await request(app).get('/users/42').expect(200, 'user 42')
 
       assert.deepStrictEqual(sequence(), ['start logger', 'start show', 'end show', 'end logger'])
-      var logger = events[0]
-      var show = events[1]
+      const logger = events[0]
+      const show = events[1]
       assert.strictEqual(logger.ctx.req, seen)
       assert.strictEqual(logger.ctx.req.app, app)
       assert.strictEqual(logger.ctx.res, seen.res)
@@ -101,7 +101,7 @@ describe('fork: diagnostics_channel', function () {
     })
 
     it('should trace a promise-returning handler through asyncStart and asyncEnd', async function () {
-      var app = express()
+      const app = express()
 
       app.get('/', async function show(req, res) {
         await null
@@ -118,10 +118,10 @@ describe('fork: diagnostics_channel', function () {
     })
 
     it('should keep a store bound on start through an async handler', async function () {
-      var app = express()
-      var store = new AsyncLocalStorage()
-      var channel = dc.tracingChannel(CHANNEL)
-      var inside
+      const app = express()
+      const store = new AsyncLocalStorage()
+      const channel = dc.tracingChannel(CHANNEL)
+      let inside
 
       function transform(ctx) {
         return ctx.handler.name
@@ -145,7 +145,7 @@ describe('fork: diagnostics_channel', function () {
     })
 
     it('should report a thrown error at its origin, then trace the error handler', async function () {
-      var app = express()
+      const app = express()
 
       app.get('/', function boom() {
         throw new Error('boom')
@@ -166,7 +166,7 @@ describe('fork: diagnostics_channel', function () {
     })
 
     it('should trace app.error() handlers whatever their length, and only for errors', async function () {
-      var app = express()
+      const app = express()
 
       app.get('/fail', function fail(req, res, next) {
         next(new Error('failed'))
@@ -201,8 +201,8 @@ describe('fork: diagnostics_channel', function () {
     })
 
     it('should report an error passed to next() at its origin', async function () {
-      var app = express()
-      var error = new Error('nope')
+      const app = express()
+      const error = new Error('nope')
 
       app.use(function fail(req, res, next) {
         next(error)
@@ -221,7 +221,7 @@ describe('fork: diagnostics_channel', function () {
     })
 
     it('should report a rejected promise at its origin, before asyncStart', async function () {
-      var app = express()
+      const app = express()
 
       app.get('/', async function reject() {
         await null
@@ -248,9 +248,9 @@ describe('fork: diagnostics_channel', function () {
     })
 
     it('should report an unhandled error once, and Express still answers 500', async function () {
-      var app = express()
-      var outer = express.Router()
-      var inner = express.Router()
+      const app = express()
+      const outer = express.Router()
+      const inner = express.Router()
 
       inner.get('/x', function boom(req, res, next) {
         next(new Error('unhandled'))
@@ -264,7 +264,7 @@ describe('fork: diagnostics_channel', function () {
         .get('/outer/inner/x')
         .expect(500, /unhandled/)
 
-      var errors = events.filter(function (e) {
+      const errors = events.filter(function (e) {
         return e.phase === 'error'
       })
       assert.strictEqual(errors.length, 1)
@@ -272,8 +272,8 @@ describe('fork: diagnostics_channel', function () {
     })
 
     it('should not treat next("route") and next("router") as errors', async function () {
-      var app = express()
-      var router = express.Router()
+      const app = express()
+      const router = express.Router()
 
       router.use(function leave(req, res, next) {
         next('router')
@@ -301,8 +301,8 @@ describe('fork: diagnostics_channel', function () {
     })
 
     it('should trace a sub-app: its mount, then its handlers, with the request as the sub-app sees it', async function () {
-      var app = express()
-      var sub = express()
+      const app = express()
+      const sub = express()
 
       sub.use(function subLogger(req, res, next) {
         next()
@@ -334,9 +334,9 @@ describe('fork: diagnostics_channel', function () {
     })
 
     it('should trace nested routers with their mount patterns', async function () {
-      var app = express()
-      var api = express.Router({ mergeParams: true })
-      var users = express.Router({ mergeParams: true })
+      const app = express()
+      const api = express.Router({ mergeParams: true })
+      const users = express.Router({ mergeParams: true })
 
       users.get('/:id', function user(req, res) {
         res.json(req.params)
@@ -366,7 +366,7 @@ describe('fork: diagnostics_channel', function () {
     })
 
     it('should report the pattern that matched for a path array', async function () {
-      var app = express()
+      const app = express()
 
       app.get(['/a', '/b/:id'], function show(req, res) {
         res.send('ok')
@@ -379,8 +379,8 @@ describe('fork: diagnostics_channel', function () {
     })
 
     it("should report the '' entry of a path array for a strict router's mount path", async function () {
-      var app = express()
-      var router = express.Router({ strict: true })
+      const app = express()
+      const router = express.Router({ strict: true })
 
       router.get(['', '/x'], function show(req, res) {
         res.send('dir')
@@ -399,8 +399,8 @@ describe('fork: diagnostics_channel', function () {
 
     for (const misuse of ['rejects and then resolves', 'resolves twice']) {
       it('should settle a thenable once when it ' + misuse, async function () {
-        var app = express()
-        var rejects = misuse === 'rejects and then resolves'
+        const app = express()
+        const rejects = misuse === 'rejects and then resolves'
 
         app.use(function subject(req, res) {
           if (!rejects) res.send('resolved')
@@ -421,7 +421,7 @@ describe('fork: diagnostics_channel', function () {
           .get('/')
           .expect(rejects ? 500 : 200, rejects ? 'first' : 'resolved')
 
-        var subject = events.filter((e) => e.name === 'subject')
+        const subject = events.filter((e) => e.name === 'subject')
         assert.deepStrictEqual(
           subject.map((e) => e.phase),
           rejects ? ['start', 'end', 'error', 'asyncStart', 'asyncEnd'] : ['start', 'end', 'asyncStart', 'asyncEnd']
@@ -431,7 +431,7 @@ describe('fork: diagnostics_channel', function () {
     }
 
     it('should trace only the middleware that ran for a 404', async function () {
-      var app = express()
+      const app = express()
 
       app.use(function logger(req, res, next) {
         next()
@@ -447,7 +447,7 @@ describe('fork: diagnostics_channel', function () {
     })
 
     it('should publish nothing for a 404 from an app with no handlers', async function () {
-      var app = express()
+      const app = express()
 
       subscribe()
       await request(app).get('/nope').expect(404)
@@ -456,7 +456,7 @@ describe('fork: diagnostics_channel', function () {
     })
 
     it('should trace app.param() callbacks with the parameter name', async function () {
-      var app = express()
+      const app = express()
 
       app.param('id', function loadId(req, res, next, id) {
         req.loaded = 'item ' + id
@@ -477,12 +477,12 @@ describe('fork: diagnostics_channel', function () {
     })
 
     it('should run every handler in the same order and answer the same with and without subscribers', async function () {
-      var calls = []
+      let calls = []
 
       function build() {
-        var app = express()
-        var sub = express()
-        var api = express.Router()
+        const app = express()
+        const sub = express()
+        const api = express.Router()
 
         app.param('id', function loadId(req, res, next) {
           calls.push('param')
@@ -522,17 +522,17 @@ describe('fork: diagnostics_channel', function () {
 
       async function run(app) {
         calls = []
-        var results = []
-        for (var url of ['/api/9', '/sub/hello', '/throw', '/missing']) {
-          var res = await request(app).get(url)
+        const results = []
+        for (const url of ['/api/9', '/sub/hello', '/throw', '/missing']) {
+          const res = await request(app).get(url)
           results.push([url, res.status, res.headers['content-type'], res.text])
         }
         return { calls: calls, results: results }
       }
 
-      var without = await run(build())
+      const without = await run(build())
       subscribe()
-      var withSubscribers = await run(build())
+      const withSubscribers = await run(build())
 
       assert.deepStrictEqual(withSubscribers, without)
       assert.ok(events.length > 0)
@@ -541,7 +541,7 @@ describe('fork: diagnostics_channel', function () {
 
   describe('express.initialization', function () {
     it('should publish { app } for every app, sub-apps included, once it is set up', function () {
-      var messages = []
+      const messages = []
 
       function onInit(message) {
         messages.push(message)
@@ -551,9 +551,11 @@ describe('fork: diagnostics_channel', function () {
       }
 
       dc.subscribe('express.initialization', onInit)
+      let app
+      let sub
       try {
-        var app = express()
-        var sub = express()
+        app = express()
+        sub = express()
         app.use('/sub', sub)
       } finally {
         dc.unsubscribe('express.initialization', onInit)
@@ -569,10 +571,10 @@ describe('fork: diagnostics_channel', function () {
   describe('without subscribers', function () {
     // Every channel and the methods that publish on it. A publish without a
     // hasSubscribers check (or a context built for nobody) calls one of these.
-    var channels = PHASES.map(function (phase) {
+    const channels = PHASES.map(function (phase) {
       return dc.channel('tracing:' + CHANNEL + ':' + phase)
     }).concat(dc.channel('express.initialization'))
-    var calls
+    let calls
 
     beforeEach(function () {
       calls = []
@@ -594,10 +596,10 @@ describe('fork: diagnostics_channel', function () {
     })
 
     it('should not publish, run stores or record errors for any kind of handler', async function () {
-      var requests = []
-      var app = express()
-      var sub = express()
-      var api = express.Router()
+      const requests = []
+      const app = express()
+      const sub = express()
+      const api = express.Router()
 
       channels.forEach(function (channel) {
         assert.strictEqual(channel.hasSubscribers, false, channel.name)
@@ -650,7 +652,7 @@ describe('fork: diagnostics_channel', function () {
     })
 
     it('should see a publish when something does publish (the spies work)', async function () {
-      var app = express()
+      const app = express()
 
       app.get('/', function show(req, res) {
         res.send('ok')
@@ -673,15 +675,19 @@ describe('fork: diagnostics_channel', function () {
     // its error on the next tick, as an uncaught exception, so the request
     // goes on unchanged. Run in a child process, which handles those.
     function run(mode) {
-      var output = execFileSync(process.execPath, [path.join(__dirname, 'fixtures', 'diagnostics-throwing.js'), mode], {
-        encoding: 'utf8'
-      })
+      const output = execFileSync(
+        process.execPath,
+        [path.join(__dirname, 'fixtures', 'diagnostics-throwing.js'), mode],
+        {
+          encoding: 'utf8'
+        }
+      )
       return JSON.parse(output)
     }
 
     it('should answer and call handlers as without subscribers', function () {
-      var without = run('none')
-      var throwing = run('throwing')
+      const without = run('none')
+      const throwing = run('throwing')
 
       assert.deepStrictEqual(throwing.calls, without.calls)
       assert.deepStrictEqual(throwing.results, without.results)

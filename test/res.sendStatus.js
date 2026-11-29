@@ -1,12 +1,12 @@
 'use strict'
 
-var express = require('..')
-var request = require('supertest')
+const express = require('..')
+const request = require('supertest')
 
 describe('res', function () {
   describe('.sendStatus(statusCode)', function () {
     it('should send the status code and message as body', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.sendStatus(201)
@@ -16,7 +16,7 @@ describe('res', function () {
     })
 
     it('should work with unknown code', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.sendStatus(599)
@@ -26,7 +26,7 @@ describe('res', function () {
     })
 
     it('should raise error for invalid status code', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.sendStatus(undefined).end()
@@ -38,7 +38,7 @@ describe('res', function () {
     })
 
     it('should raise error for null status code', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.sendStatus(null).end()
@@ -50,7 +50,7 @@ describe('res', function () {
     })
 
     it('should raise error for string status code', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.sendStatus('200').end()
@@ -62,7 +62,7 @@ describe('res', function () {
     })
 
     it('should raise error for NaN status code', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.sendStatus(NaN).end()

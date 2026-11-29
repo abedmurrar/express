@@ -20,16 +20,16 @@
 // default), 'route' (next('route')), 'router' (next('router')), 'fail'
 // (next(error)), 'throw', or 'post' (sets req.method to POST, then next()).
 
-var path = require('node:path')
-var forkRouter = require('../../../lib/router')
+const path = require('node:path')
+const forkRouter = require('../../../lib/router')
 
-var upstreamDir = path.dirname(
+const upstreamDir = path.dirname(
   require.resolve('router', { paths: [path.dirname(require.resolve('express-baseline/package.json'))] })
 )
-var upstreamRouter = require(upstreamDir)
+const upstreamRouter = require(upstreamDir)
 
 function build(Router, setup, log) {
-  var router = new Router(setup.options || {})
+  const router = new Router(setup.options || {})
   setup.stack.forEach(function (entry) {
     if (entry.param !== undefined) {
       router.param(entry.param, function (req, res, next, value, name) {
@@ -39,17 +39,17 @@ function build(Router, setup, log) {
       return
     }
     if (entry.route !== undefined) {
-      var route = router.route(entry.route)
+      const route = router.route(entry.route)
       entry.methods.forEach(function (method) {
         route[method](handler(entry, log))
       })
       return
     }
-    var fn
+    let fn
     if (entry.router) fn = build(Router, entry.router, log)
     else if (entry.error !== undefined) fn = errorHandler(entry, log)
     else fn = handler(entry, log)
-    var at = entry.router ? entry.use : entry.error !== undefined ? entry.error : entry.use
+    const at = entry.router ? entry.use : entry.error !== undefined ? entry.error : entry.use
     if (at === undefined) router.use(fn)
     else router.use(at, fn)
   })
@@ -104,10 +104,10 @@ function describe(err) {
 // automatic OPTIONS response, ['end', headers, body].
 function run(Router, setup, method, url) {
   return new Promise(function (resolve) {
-    var log = []
-    var router = build(Router, setup, log)
-    var headers = {}
-    var res = {
+    const log = []
+    const router = build(Router, setup, log)
+    const headers = {}
+    const res = {
       setHeader: function (name, value) {
         headers[name] = value
       },

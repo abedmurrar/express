@@ -4,9 +4,9 @@
  * Module dependencies.
  */
 
-var express = require('../../lib/express')
+const express = require('../../lib/express')
 
-var app = (module.exports = express())
+const app = (module.exports = express())
 
 // Example requests:
 //     curl http://localhost:3000/user/0
@@ -16,7 +16,7 @@ var app = (module.exports = express())
 //     curl -X DELETE http://localhost:3000/user/0 (unauthorized since you are not an admin)
 
 // Placeholder users
-var users = [
+const users = [
   { id: 0, name: 'tj', email: 'tj@vision-media.ca', role: 'member' },
   { id: 1, name: 'ciaran', email: 'ciaranj@gmail.com', role: 'member' },
   { id: 2, name: 'aaron', email: 'aaron.heckmann+github@gmail.com', role: 'admin' }
@@ -25,7 +25,7 @@ var users = [
 function loadUser(req, res, next) {
   // You would fetch your user from the db
   // digits only, so that 'length' or '__proto__' is not a user
-  var user = /^\d+$/.test(req.params.id) ? users[req.params.id] : undefined
+  const user = /^\d+$/.test(req.params.id) ? users[req.params.id] : undefined
   if (user) {
     req.user = user
     next()

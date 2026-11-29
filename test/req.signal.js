@@ -4,19 +4,19 @@
 // line"): an AbortSignal that aborts when the client goes away before the
 // response has finished. Not from upstream.
 
-var assert = require('node:assert')
-var http = require('node:http')
-var net = require('node:net')
-var { once } = require('node:events')
-var timers = require('node:timers/promises')
-var express = require('..')
+const assert = require('node:assert')
+const http = require('node:http')
+const net = require('node:net')
+const { once } = require('node:events')
+const timers = require('node:timers/promises')
+const express = require('..')
 
-var nodeSignal = Object.getOwnPropertyDescriptor(http.IncomingMessage.prototype, 'signal')
+const nodeSignal = Object.getOwnPropertyDescriptor(http.IncomingMessage.prototype, 'signal')
 
 // Starts the app (with app.listen(), or on http.createServer() with `plain`)
 // and resolves with the server once it listens.
 function listen(app, plain) {
-  var server = plain ? http.createServer(app) : app.listen(0, '127.0.0.1')
+  const server = plain ? http.createServer(app) : app.listen(0, '127.0.0.1')
   if (plain) server.listen(0, '127.0.0.1')
   return once(server, 'listening').then(function () {
     return server
@@ -31,12 +31,12 @@ function close(server) {
 }
 
 // Raw connections the current test opened, destroyed after it.
-var sockets = []
+const sockets = []
 
 // Opens a raw connection, writes `data` to it and reads (and drops) what
 // comes back.
 function connect(server, data) {
-  var socket = net.connect(server.address().port, '127.0.0.1')
+  const socket = net.connect(server.address().port, '127.0.0.1')
   socket.on('error', function () {})
   socket.resume()
   socket.write(data)
@@ -49,7 +49,7 @@ function get(server, path, agent) {
   return new Promise(function (resolve, reject) {
     http
       .get({ host: '127.0.0.1', port: server.address().port, path: path, agent: agent }, function (res) {
-        var body = ''
+        let body = ''
         res.setEncoding('utf8')
         res.on('data', function (chunk) {
           body += chunk
@@ -64,8 +64,8 @@ function get(server, path, agent) {
 
 // A promise and the function that resolves it.
 function deferred() {
-  var resolve
-  var promise = new Promise(function (r) {
+  let resolve
+  const promise = new Promise(function (r) {
     resolve = r
   })
   return { promise: promise, resolve: resolve }
@@ -81,7 +81,7 @@ function closeListeners(req, res) {
 }
 
 describe('req.signal', function () {
-  var server
+  let server
 
   afterEach(function () {
     sockets.splice(0).forEach(function (socket) {
@@ -91,8 +91,8 @@ describe('req.signal', function () {
   })
 
   it('is an AbortSignal, the same on every read, not aborted while the request runs', async function () {
-    var app = express()
-    var seen
+    const app = express()
+    let seen
     app.get('/', function (req, res) {
       seen = {
         isSignal: req.signal instanceof AbortSignal,
@@ -113,13 +113,13 @@ describe('req.signal', function () {
   })
 
   it('adds no listener and no state until it is read', async function () {
-    var app = express()
-    var counts = {}
+    const app = express()
+    const counts = {}
     app.get('/', function (req, res) {
-      var symbols = function () {
+      const symbols = function () {
         return Object.getOwnPropertySymbols(req).length
       }
-      var sockets = req.socket.eventNames().map(function (name) {
+      const sockets = req.socket.eventNames().map(function (name) {
         return req.socket.listenerCount(name)
       })
       counts.before = closeListeners(req, res).concat(symbols())
@@ -140,9 +140,9 @@ describe('req.signal', function () {
   })
 
   it('aborts with an AbortError DOMException when the client goes away before the response', async function () {
-    var app = express()
-    var reading = deferred()
-    var aborted = deferred()
+    const app = express()
+    const reading = deferred()
+    const aborted = deferred()
     app.get('/', function (req) {
       req.signal.addEventListener('abort', function () {
         aborted.resolve({ reason: req.signal.reason, finished: req.res.writableFinished })
@@ -151,10 +151,10 @@ describe('req.signal', function () {
     })
     server = await listen(app)
 
-    var socket = connect(server, 'GET / HTTP/1.1\r\nHost: localhost\r\n\r\n')
+    const socket = connect(server, 'GET / HTTP/1.1\r\nHost: localhost\r\n\r\n')
     await reading.promise
     socket.destroy()
-    var result = await aborted.promise
+    const result = await aborted.promise
 
     assert.ok(result.reason instanceof DOMException)
     assert.strictEqual(result.reason.name, 'AbortError')
@@ -163,8 +163,8 @@ describe('req.signal', function () {
   })
 
   it('cancels a timer passed the signal', async function () {
-    var app = express()
-    var outcome = deferred()
+    const app = express()
+    const outcome = deferred()
     app.get('/', function (req, res) {
       timers.setTimeout(5000, 'late', { signal: req.signal }).then(
         function () {
@@ -178,7 +178,7 @@ describe('req.signal', function () {
     })
     server = await listen(app)
 
-    var socket = connect(server, 'GET / HTTP/1.1\r\nHost: localhost\r\n\r\n')
+    const socket = connect(server, 'GET / HTTP/1.1\r\nHost: localhost\r\n\r\n')
     await settle()
     socket.destroy()
 
@@ -186,8 +186,8 @@ describe('req.signal', function () {
   })
 
   it('aborts when the response is destroyed before it finished', async function () {
-    var app = express()
-    var aborted = deferred()
+    const app = express()
+    const aborted = deferred()
     app.get('/', function (req, res) {
       req.signal.onabort = function () {
         aborted.resolve(req.signal.reason.name)
@@ -203,8 +203,8 @@ describe('req.signal', function () {
   describe('after the response finished', function () {
     function finishing(app, results) {
       app.get('/', function (req, res) {
-        var signal = req.signal
-        var before = closeListeners(req, res).map(function (n) {
+        const signal = req.signal
+        const before = closeListeners(req, res).map(function (n) {
           return n - 1
         })
         res.once('close', function () {
@@ -218,12 +218,12 @@ describe('req.signal', function () {
     }
 
     it('does not abort, and leaves no listener (keep-alive)', async function () {
-      var app = express()
-      var results = []
+      const app = express()
+      const results = []
       finishing(app, results)
       server = await listen(app)
 
-      var agent = new http.Agent({ keepAlive: true, maxSockets: 1 })
+      const agent = new http.Agent({ keepAlive: true, maxSockets: 1 })
       await get(server, '/', agent)
       await settle()
       agent.destroy()
@@ -236,12 +236,12 @@ describe('req.signal', function () {
     })
 
     it('does not abort when the connection then closes (Connection: close)', async function () {
-      var app = express()
-      var results = []
+      const app = express()
+      const results = []
       finishing(app, results)
       server = await listen(app)
 
-      var socket = connect(server, 'GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n')
+      const socket = connect(server, 'GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n')
       await once(socket, 'close')
       await settle()
 
@@ -251,10 +251,10 @@ describe('req.signal', function () {
     })
 
     it('does not abort when the connection is destroyed right after the finish', async function () {
-      var app = express()
-      var seen = deferred()
+      const app = express()
+      const seen = deferred()
       app.get('/', function (req, res) {
-        var signal = req.signal
+        const signal = req.signal
         res.on('finish', function () {
           req.socket.destroy()
         })
@@ -272,12 +272,12 @@ describe('req.signal', function () {
     })
 
     it('read after the finish, is not aborted and adds no listener', async function () {
-      var app = express()
-      var seen = deferred()
+      const app = express()
+      const seen = deferred()
       app.get('/', function (req, res) {
         res.on('finish', function () {
-          var before = closeListeners(req, res)
-          var signal = req.signal
+          const before = closeListeners(req, res)
+          const signal = req.signal
           seen.resolve({ aborted: signal.aborted, before: before, after: closeListeners(req, res) })
         })
         res.send('ok')
@@ -285,18 +285,18 @@ describe('req.signal', function () {
       server = await listen(app)
 
       await get(server, '/')
-      var result = await seen.promise
+      const result = await seen.promise
       assert.strictEqual(result.aborted, false)
       assert.deepStrictEqual(result.after, result.before)
     })
   })
 
   it('read after the client went away, is already aborted', async function () {
-    var app = express()
-    var seen = deferred()
+    const app = express()
+    const seen = deferred()
     app.get('/', function (req, res) {
       req.socket.on('close', function () {
-        var before = closeListeners(req, res)
+        const before = closeListeners(req, res)
         seen.resolve({
           aborted: req.signal.aborted,
           reason: req.signal.reason.name,
@@ -307,22 +307,22 @@ describe('req.signal', function () {
     })
     server = await listen(app)
 
-    var socket = connect(server, 'GET / HTTP/1.1\r\nHost: localhost\r\n\r\n')
+    const socket = connect(server, 'GET / HTTP/1.1\r\nHost: localhost\r\n\r\n')
     await settle()
     socket.destroy()
 
-    var result = await seen.promise
+    const result = await seen.promise
     assert.strictEqual(result.aborted, true)
     assert.strictEqual(result.reason, 'AbortError')
     assert.deepStrictEqual(result.after, result.before)
   })
 
   it('does not abort when a request body has been read, and aborts if the client then goes away', async function () {
-    var app = express()
-    var bodyRead = deferred()
-    var aborted = deferred()
+    const app = express()
+    const bodyRead = deferred()
+    const aborted = deferred()
     app.post('/', express.text(), function (req) {
-      var signal = req.signal
+      const signal = req.signal
       signal.onabort = function () {
         aborted.resolve(req.body)
       }
@@ -333,7 +333,7 @@ describe('req.signal', function () {
     })
     server = await listen(app)
 
-    var socket = connect(
+    const socket = connect(
       server,
       'POST / HTTP/1.1\r\nHost: localhost\r\nContent-Type: text/plain\r\nContent-Length: 5\r\n\r\nhello'
     )
@@ -344,10 +344,10 @@ describe('req.signal', function () {
   })
 
   it('aborts for a pipelined request whose response is still queued', async function () {
-    var app = express()
-    var started = 0
-    var both = deferred()
-    var aborted = deferred()
+    const app = express()
+    let started = 0
+    const both = deferred()
+    const aborted = deferred()
     app.get('/:n', function (req) {
       if (req.params.n === 'b') {
         req.signal.onabort = function () {
@@ -358,7 +358,10 @@ describe('req.signal', function () {
     })
     server = await listen(app)
 
-    var socket = connect(server, 'GET /a HTTP/1.1\r\nHost: localhost\r\n\r\nGET /b HTTP/1.1\r\nHost: localhost\r\n\r\n')
+    const socket = connect(
+      server,
+      'GET /a HTTP/1.1\r\nHost: localhost\r\n\r\nGET /b HTTP/1.1\r\nHost: localhost\r\n\r\n'
+    )
     await both.promise
     socket.destroy()
     assert.strictEqual(await aborted.promise, 'AbortError')
@@ -366,9 +369,9 @@ describe('req.signal', function () {
 
   describe('in a mounted app', function () {
     it('is the same signal in the parent and the sub-app, whichever reads it first', async function () {
-      var app = express()
-      var blog = express()
-      var signals = []
+      const app = express()
+      const blog = express()
+      const signals = []
       app.use(function (req, res, next) {
         if (req.url === '/blog/parent-first') signals.push(req.signal)
         next()
@@ -397,10 +400,10 @@ describe('req.signal', function () {
     })
 
     it('aborts once when read in the sub-app and the client goes away', async function () {
-      var app = express()
-      var blog = express()
-      var reading = deferred()
-      var aborts = 0
+      const app = express()
+      const blog = express()
+      let reading = deferred()
+      let aborts = 0
       blog.get('/', function (req) {
         req.signal.addEventListener('abort', function () {
           aborts++
@@ -413,7 +416,7 @@ describe('req.signal', function () {
       app.use('/blog', blog)
       server = await listen(app)
 
-      var socket = connect(server, 'GET /blog HTTP/1.1\r\nHost: localhost\r\n\r\n')
+      const socket = connect(server, 'GET /blog HTTP/1.1\r\nHost: localhost\r\n\r\n')
       await reading.promise
       reading = deferred()
       socket.destroy()
@@ -424,9 +427,9 @@ describe('req.signal', function () {
   })
 
   it('can be assigned, which sets an own property as on Node 22 with Express 5.3.0', async function () {
-    var app = express()
-    var mine = new AbortController().signal
-    var seen
+    const app = express()
+    const mine = new AbortController().signal
+    let seen
     app.use(function (req, res, next) {
       // a polyfill middleware, in strict mode code
       req.signal = mine
@@ -444,8 +447,8 @@ describe('req.signal', function () {
   })
 
   it("before an app handles the request, reads Node's own signal (none on Node 22)", async function () {
-    var app = express()
-    var seen = deferred()
+    const app = express()
+    const seen = deferred()
     app.get('/', function (req, res) {
       res.send('not upgraded')
     })
@@ -460,16 +463,16 @@ describe('req.signal', function () {
     })
 
     connect(server, 'GET / HTTP/1.1\r\nHost: localhost\r\nConnection: Upgrade\r\nUpgrade: test\r\n\r\n')
-    var result = await seen.promise
+    const result = await seen.promise
     // app.listen() made req with the app's prototype, so the getter runs
     assert.strictEqual(result.proto, true)
     assert.strictEqual(result.signal, nodeSignal ? true : undefined)
   })
 
   it('leaves no listener on the socket or the responses after many requests', async function () {
-    var app = express()
-    var perRequest = []
-    var sockets = new Set()
+    const app = express()
+    const perRequest = []
+    const sockets = new Set()
     app.get('/:read', function (req, res) {
       sockets.add(req.socket)
       if (req.params.read === 'yes') void req.signal
@@ -482,13 +485,13 @@ describe('req.signal', function () {
     })
     server = await listen(app)
 
-    var agent = new http.Agent({ keepAlive: true, maxSockets: 1 })
+    const agent = new http.Agent({ keepAlive: true, maxSockets: 1 })
     await get(server, '/no', agent)
-    var socket = sockets.values().next().value
-    var baseline = socket.eventNames().map(function (name) {
+    const socket = sockets.values().next().value
+    const baseline = socket.eventNames().map(function (name) {
       return [name, socket.listenerCount(name)]
     })
-    for (var i = 0; i < 200; i++) await get(server, '/yes', agent)
+    for (let i = 0; i < 200; i++) await get(server, '/yes', agent)
     await settle()
 
     assert.strictEqual(sockets.size, 1)

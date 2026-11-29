@@ -7,10 +7,10 @@
 // settings), and nothing done to what it returns changes the routing, apart
 // from what is done to a mounted router or app itself.
 
-var assert = require('node:assert')
-var http = require('node:http')
-var express = require('../')
-var baseline = require('express-baseline')
+const assert = require('node:assert')
+const http = require('node:http')
+const express = require('../')
+const baseline = require('express-baseline')
 
 function noop(req, res, next) {
   next()
@@ -32,27 +32,27 @@ function brief(routes) {
 // Every path of an app or router, as someone reading the list would walk it.
 function walk(target, prefix) {
   return target.listRoutes().flatMap(function (route) {
-    var path = (prefix || '') + (route.router && route.path === '/' ? '' : String(route.path))
+    const path = (prefix || '') + (route.router && route.path === '/' ? '' : String(route.path))
     return route.router ? walk(route.router, path) : [path]
   })
 }
 
 // Send requests (`METHOD /path`) one after the other; [status, body, Allow] of each.
 async function responses(app, list) {
-  var server = http.createServer(app).listen(0, '127.0.0.1')
+  const server = http.createServer(app).listen(0, '127.0.0.1')
   await new Promise(function (resolve) {
     server.once('listening', resolve)
   })
-  var out = []
-  for (var line of list) {
+  const out = []
+  for (const line of list) {
     out.push(
       await new Promise(function (resolve, reject) {
-        var parts = line.split(' ')
+        const parts = line.split(' ')
         http
           .request(
             { host: '127.0.0.1', port: server.address().port, method: parts[0], path: parts[1], agent: false },
             function (res) {
-              var body = ''
+              let body = ''
               res.setEncoding('utf8')
               res.on('data', function (chunk) {
                 body += chunk
@@ -76,42 +76,42 @@ async function responses(app, list) {
 describe('listRoutes() (fork)', function () {
   describe('does not change how an app routes', function () {
     // Each builds an app whose sub-app has no router yet, and returns both.
-    var mounts = {
+    const mounts = {
       'the app itself': function () {
-        var app = express()
+        const app = express()
         return { app: app, sub: app, at: '' }
       },
       'app.use(path, subApp)': function () {
-        var app = express()
-        var sub = express()
+        const app = express()
+        const sub = express()
         app.use('/sub', sub)
         return { app: app, sub: sub, at: '/sub' }
       },
       'router.use(path, subApp)': function () {
-        var app = express()
-        var router = express.Router()
-        var sub = express()
+        const app = express()
+        const router = express.Router()
+        const sub = express()
         router.use('/sub', sub)
         app.use(router)
         return { app: app, sub: sub, at: '/sub' }
       },
       'a sub-app of a sub-app': function () {
-        var app = express()
-        var middle = express()
-        var sub = express()
+        const app = express()
+        const middle = express()
+        const sub = express()
         middle.use('/sub', sub)
         app.use('/mid', middle)
         return { app: app, sub: sub, at: '/mid/sub' }
       }
     }
-    var settings = [
+    const settings = [
       [],
       ['strict routing'],
       ['case sensitive routing'],
       ['strict routing', 'strict mount routing'],
       ['strict routing', 'case sensitive routing', 'strict mount routing']
     ]
-    var listings = {
+    const listings = {
       'app.listRoutes()': function (built) {
         built.app.listRoutes()
       },
@@ -134,7 +134,7 @@ describe('listRoutes() (fork)', function () {
       built.sub.get('/', send('root'))
       built.sub.get('/Users', send('users'))
       built.sub.post('/Users', send('posted'))
-      var at = built.at
+      const at = built.at
       return ['', '/', '/Users', '/users', '/Users/', '/users/', '/none']
         .flatMap(function (path) {
           return ['GET ' + (at + path || '/'), 'OPTIONS ' + (at + path || '/')]
@@ -145,12 +145,12 @@ describe('listRoutes() (fork)', function () {
     Object.keys(mounts).forEach(function (mount) {
       settings.forEach(function (names) {
         it(mount + ', then set ' + (names.join(', ') || 'nothing'), async function () {
-          var plain = mounts[mount]()
-          var requests = finish(plain, names)
-          var expected = await responses(plain.app, requests)
+          const plain = mounts[mount]()
+          const requests = finish(plain, names)
+          const expected = await responses(plain.app, requests)
 
-          for (var how of Object.keys(listings)) {
-            var built = mounts[mount]()
+          for (const how of Object.keys(listings)) {
+            const built = mounts[mount]()
             listings[how](built)
             assert.deepStrictEqual(finish(built, names), requests)
             assert.deepStrictEqual(await responses(built.app, requests), expected, how)
@@ -164,8 +164,8 @@ describe('listRoutes() (fork)', function () {
     })
 
     it('a sub-app still inherits a setting its parent gets after listing', async function () {
-      var app = express()
-      var sub = express()
+      const app = express()
+      const sub = express()
       app.use('/sub', sub)
       walk(app)
       app.enable('case sensitive routing')
@@ -180,10 +180,10 @@ describe('listRoutes() (fork)', function () {
     })
 
     it('does not read the router of an app it lists', function () {
-      var app = express()
-      var sub = express()
-      var direct = express()
-      var router = express.Router()
+      const app = express()
+      const sub = express()
+      const direct = express()
+      const router = express.Router()
       ;[sub, direct].forEach(function (a) {
         Object.defineProperty(a, 'router', {
           get: function () {
@@ -199,7 +199,7 @@ describe('listRoutes() (fork)', function () {
     })
 
     it('does not read a router property of a middleware', function () {
-      var router = express.Router()
+      const router = express.Router()
       function middleware(req, res, next) {
         next()
       }
@@ -213,13 +213,13 @@ describe('listRoutes() (fork)', function () {
     })
 
     it('can be called while a request is handled', async function () {
-      var app = express()
-      var sub = express()
+      const app = express()
+      const sub = express()
       app.get('/a', function (req, res) {
         res.json(brief(req.app.listRoutes()))
       })
       app.use('/sub', sub)
-      var out = await responses(app, ['GET /a', 'GET /a'])
+      const out = await responses(app, ['GET /a', 'GET /a'])
       assert.deepStrictEqual(JSON.parse(out[0][1]), ['/a GET,HEAD', '/sub >'])
       assert.deepStrictEqual(out[0], out[1])
     })
@@ -227,12 +227,12 @@ describe('listRoutes() (fork)', function () {
 
   describe('gives copies', function () {
     it('changing the list, an entry or its methods changes nothing', async function () {
-      var app = express()
+      const app = express()
       app.get(['/a', '/b'], send('ab'))
       app.route('/c').all(send('c'))
-      var before = brief(app.listRoutes())
+      const before = brief(app.listRoutes())
 
-      var routes = app.listRoutes()
+      const routes = app.listRoutes()
       routes.forEach(function (route) {
         route.path = '/changed'
         route.methods.length = 0
@@ -253,11 +253,11 @@ describe('listRoutes() (fork)', function () {
 
     it('a RegExp path is a copy: the router keeps matching with its own', async function () {
       class Path extends RegExp {}
-      var plain = /^\/plain\/(\w+)$/i
-      var stateful = /^\/stateful$/g
-      var custom = new Path('^/custom$', 'y')
-      var app = express()
-      var router = express.Router()
+      const plain = /^\/plain\/(\w+)$/i
+      const stateful = /^\/stateful$/g
+      const custom = new Path('^/custom$', 'y')
+      const app = express()
+      const router = express.Router()
       app.get([plain, '/str'], send('plain'))
       app.get(stateful, send('stateful'))
       app.get(custom, send('custom'))
@@ -265,7 +265,7 @@ describe('listRoutes() (fork)', function () {
       router.get('/', send('mount'))
       stateful.lastIndex = 3
 
-      var routes = app.listRoutes()
+      const routes = app.listRoutes()
       assert.deepStrictEqual(brief(routes), [
         '/^\\/plain\\/(\\w+)$/i GET,HEAD',
         '/str GET,HEAD',
@@ -296,7 +296,7 @@ describe('listRoutes() (fork)', function () {
 
   describe('entries', function () {
     it('have path, methods and router, in that order', function () {
-      var app = express()
+      const app = express()
       app.get('/a', noop)
       app.use('/r', express.Router())
       app.listRoutes().forEach(function (route) {
@@ -305,7 +305,7 @@ describe('listRoutes() (fork)', function () {
     })
 
     it('path arrays give one per path, nested ones flattened', function () {
-      var app = express()
+      const app = express()
       app.get(['/a', ['/b', ['/c', /^\/d$/.source]]], noop)
       app.use(['/e', ['/f']], express.Router())
       app.get([/^\/g$/, '/h/:id'], noop)
@@ -322,7 +322,7 @@ describe('listRoutes() (fork)', function () {
     })
 
     it('an empty array has no path to list, even a nested one, which matches everything', async function () {
-      var app = express()
+      const app = express()
       app.get([], send('none'))
       app.get(['/a', []], send('all'))
       assert.deepStrictEqual(brief(app.listRoutes()), ['/a GET,HEAD'])
@@ -330,15 +330,15 @@ describe('listRoutes() (fork)', function () {
     })
 
     it('a route given no path is listed as it was registered', function () {
-      var app = express()
+      const app = express()
       app.get('', noop)
       app.route('/empty')
       assert.deepStrictEqual(brief(app.listRoutes()), [' GET,HEAD', '/empty '])
     })
 
     it('route.all() is "*", app.all() and router.all() as each registers', function () {
-      var app = express()
-      var router = express.Router()
+      const app = express()
+      const router = express.Router()
       app.route('/a').all(noop).get(noop)
       app.all('/b', noop)
       router.all('/c', noop)
@@ -348,10 +348,10 @@ describe('listRoutes() (fork)', function () {
     })
 
     it('a mounted router or app is the one that was passed', function () {
-      var app = express()
-      var router = express.Router()
-      var sub = express()
-      var direct = express()
+      const app = express()
+      const router = express.Router()
+      const sub = express()
+      const direct = express()
       app.use('/router', router)
       app.use('/sub', sub)
       router.use(direct)
@@ -361,13 +361,13 @@ describe('listRoutes() (fork)', function () {
     })
 
     it('an app mounted more than once, and cycles, are listed without recursing', function () {
-      var app = express()
-      var sub = express()
+      const app = express()
+      const sub = express()
       app.use('/a', sub)
       app.use(['/b', '/c'], sub, noop, sub)
       assert.deepStrictEqual(brief(app.listRoutes()), ['/a >', '/b >', '/c >', '/b >', '/c >'])
 
-      var router = express.Router()
+      const router = express.Router()
       sub.use('/r', router)
       router.use('/up', app)
       assert.strictEqual(sub.listRoutes()[0].router, router)
@@ -375,7 +375,7 @@ describe('listRoutes() (fork)', function () {
     })
 
     it('middleware is not listed, whatever it has short of an app or a router', function () {
-      var router = express.Router()
+      const router = express.Router()
       ;[{}, { handle: noop }, { set: noop }, { stack: {} }, { stack: 'x' }, { listRoutes: noop }].forEach(
         function (props) {
           router.use(
@@ -393,21 +393,21 @@ describe('listRoutes() (fork)', function () {
     })
 
     it('a handler with a stack array is taken for a router, as in router 2.3.0', function () {
-      var app = express()
+      const app = express()
       function handler(req, res, next) {
         next()
       }
       handler.stack = [1, 2]
       app.use('/connect', handler)
-      var routes = app.listRoutes()
+      const routes = app.listRoutes()
       assert.deepStrictEqual(brief(routes), ['/connect >'])
       assert.strictEqual(routes[0].router, handler)
       assert.strictEqual(routes[0].router.listRoutes, undefined)
     })
 
     it('an object app.use() takes for an app is listed', function () {
-      var app = express()
-      var object = { handle: noop, set: noop, emit: send }
+      const app = express()
+      const object = { handle: noop, set: noop, emit: send }
       app.use('/object', object)
       assert.strictEqual(app.listRoutes()[0].router, object)
     })
@@ -415,8 +415,8 @@ describe('listRoutes() (fork)', function () {
 
   describe('error handlers', function () {
     it('are not listed, with a path, a stack or any length', function () {
-      var app = express()
-      var router = express.Router()
+      const app = express()
+      const router = express.Router()
       function handler(err, req, res) {
         res.end(String(err))
       }
@@ -434,7 +434,7 @@ describe('listRoutes() (fork)', function () {
     })
 
     it('a refused error router or app leaves no entry', function () {
-      var app = express()
+      const app = express()
       assert.throws(function () {
         app.error('/x', express.Router())
       }, TypeError)
@@ -447,10 +447,10 @@ describe('listRoutes() (fork)', function () {
 
   describe('routers and apps of Express 5.3.0', function () {
     it('are listed, without a listRoutes() of their own', function () {
-      var app = express()
-      var router = express.Router()
-      var theirApp = baseline()
-      var theirRouter = baseline.Router()
+      const app = express()
+      const router = express.Router()
+      const theirApp = baseline()
+      const theirRouter = baseline.Router()
       theirRouter.get('/x', noop)
       app.use('/app', theirApp)
       app.use('/router', theirRouter)
@@ -466,13 +466,13 @@ describe('listRoutes() (fork)', function () {
 
   describe('app.listRoutes()', function () {
     it('lists the router of an app whose router property was replaced', function () {
-      var app = express()
-      var router = express.Router()
+      const app = express()
+      const router = express.Router()
       router.get('/own', noop)
       Object.defineProperty(app, 'router', { value: router })
       assert.deepStrictEqual(brief(app.listRoutes()), ['/own GET,HEAD'])
 
-      var other = express()
+      const other = express()
       Object.defineProperty(other, 'router', {
         get: function () {
           return router
@@ -482,7 +482,7 @@ describe('listRoutes() (fork)', function () {
     })
 
     it('starts over when the app is initialised again', function () {
-      var app = express()
+      const app = express()
       app.get('/a', noop)
       app.init()
       assert.deepStrictEqual(app.listRoutes(), [])
@@ -509,23 +509,23 @@ describe('listRoutes() (fork)', function () {
   describe('OPTIONS responses and route._methods()', function () {
     it('stay those of Express 5.3.0', async function () {
       function build(e) {
-        var app = e()
+        const app = e()
         app.route('/all').all(function (req, res, next) {
           next()
         })
         app.route('/both').get(noop).all(noop).post(noop)
         // Express 5.3.0's answer shows "_ALL" only if an app does this
-        var cleared = app.route('/cleared').all(noop).get(noop)
+        const cleared = app.route('/cleared').all(noop).get(noop)
         cleared.methods._all = false
         app.route('/get').get(noop)
         app.route('/head').head(noop).get(noop)
         app.route('/draft')
         return app
       }
-      var requests = ['/all', '/both', '/cleared', '/get', '/head', '/draft'].map(function (path) {
+      const requests = ['/all', '/both', '/cleared', '/get', '/head', '/draft'].map(function (path) {
         return 'OPTIONS ' + path
       })
-      var ours = await responses(build(express), requests)
+      const ours = await responses(build(express), requests)
       assert.deepStrictEqual(ours, await responses(build(baseline), requests))
       assert.strictEqual(ours[2][2], 'GET, HEAD, _ALL')
 

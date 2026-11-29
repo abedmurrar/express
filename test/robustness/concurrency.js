@@ -7,16 +7,16 @@
 // id in every place it can (path, query, header, body), and each answer must
 // carry back that id and nothing from another request.
 
-var assert = require('node:assert')
-var http = require('node:http')
-var { Buffer } = require('node:buffer')
-var express = require('../..')
-var support = require('./support')
+const assert = require('node:assert')
+const http = require('node:http')
+const { Buffer } = require('node:buffer')
+const express = require('../..')
+const support = require('./support')
 
-var COUNT = 500
+const COUNT = 500
 
 function build(barrier) {
-  var app = express()
+  const app = express()
   if (barrier) app.use(barrier)
   app.use(function (req, res, next) {
     res.locals.id = req.get('X-Id')
@@ -33,7 +33,7 @@ function build(barrier) {
     res.json({ id: req.body.id, local: res.locals.id })
   })
   app.get('/async/:id', async function (req, res) {
-    var before = req.params.id
+    const before = req.params.id
     // let the other requests run in between
     await new Promise(setImmediate)
     await new Promise(setImmediate)
@@ -47,10 +47,10 @@ function build(barrier) {
 }
 
 function send(agent, port, i) {
-  var id = 'r' + i
-  var kind = i % 5
-  var options = { agent: agent, host: '127.0.0.1', port: port, headers: { 'X-Id': id } }
-  var body
+  const id = 'r' + i
+  const kind = i % 5
+  const options = { agent: agent, host: '127.0.0.1', port: port, headers: { 'X-Id': id } }
+  let body
   if (kind === 0) options.path = '/user/' + id
   if (kind === 1) options.path = '/search?id=' + id
   if (kind === 2) {
@@ -64,8 +64,8 @@ function send(agent, port, i) {
   if (kind === 4) options.path = '/missing/' + id
 
   return new Promise(function (resolve, reject) {
-    var req = http.request(options, function (res) {
-      var text = ''
+    const req = http.request(options, function (res) {
+      let text = ''
       res.setEncoding('utf8')
       res.on('data', function (chunk) {
         text += chunk
@@ -82,8 +82,8 @@ function send(agent, port, i) {
 // A middleware that holds every request until `count` of them have arrived,
 // so they are all in the app at the same time.
 function holdUntil(count) {
-  var arrived = 0
-  var all = support.deferred()
+  let arrived = 0
+  const all = support.deferred()
   return function (req, res, next) {
     if (++arrived === count) all.resolve()
     all.promise.then(function () {
@@ -97,16 +97,16 @@ function check(results) {
     if (r.echo !== r.id) return true
     if (r.kind === 4) return r.status !== 404
     if (r.status !== 200) return true
-    var body = JSON.parse(r.text)
+    const body = JSON.parse(r.text)
     if (body.id !== r.id || body.local !== r.id) return true
     return r.kind === 3 && body.aborted !== false
   })
 }
 
 describe('robustness: many concurrent requests', function () {
-  var uncaught = support.trackUncaught()
-  var server
-  var agent
+  const uncaught = support.trackUncaught()
+  let server
+  let agent
 
   beforeEach(function () {
     uncaught.start()
@@ -120,8 +120,8 @@ describe('robustness: many concurrent requests', function () {
   })
 
   it('answers ' + COUNT + ' requests in flight at once, each with its own data', async function () {
-    var app = build()
-    var sockets = new Set()
+    const app = build()
+    const sockets = new Set()
     server = await support.listen(app)
     server.on('connection', function (socket) {
       sockets.add(socket)
@@ -130,10 +130,10 @@ describe('robustness: many concurrent requests', function () {
     // carry several requests one after another
     agent = new http.Agent({ keepAlive: true, maxSockets: 50 })
 
-    var port = server.address().port
-    var all = []
-    for (var i = 0; i < COUNT; i++) all.push(send(agent, port, i))
-    var results = await Promise.all(all)
+    const port = server.address().port
+    const all = []
+    for (let i = 0; i < COUNT; i++) all.push(send(agent, port, i))
+    const results = await Promise.all(all)
 
     assert.deepStrictEqual(check(results), [])
     assert.strictEqual(results.length, COUNT)
@@ -143,19 +143,19 @@ describe('robustness: many concurrent requests', function () {
 
   it('answers ' + COUNT + ' requests held in the app at the same time, each on its own connection', async function () {
     server = await support.listen(build(holdUntil(COUNT)))
-    var port = server.address().port
+    const port = server.address().port
     // Connect in waves of 50, each once the server has accepted the last:
     // Windows caps the listen backlog well below 500, and connections over it
     // are refused. Nothing is answered until all COUNT have arrived, so all
     // COUNT requests are still held in the app at the same time.
-    var accepted = 0
-    var waiting = null
+    let accepted = 0
+    let waiting = null
     server.on('connection', function () {
       accepted++
       if (waiting && accepted >= waiting.count) waiting.resolve()
     })
-    var all = []
-    for (var i = 0; i < COUNT; i++) {
+    const all = []
+    for (let i = 0; i < COUNT; i++) {
       all.push(send(false, port, i))
       if ((i + 1) % 50 === 0 && accepted < i + 1) {
         waiting = Promise.withResolvers()
@@ -163,7 +163,7 @@ describe('robustness: many concurrent requests', function () {
         await waiting.promise
       }
     }
-    var results = await Promise.all(all)
+    const results = await Promise.all(all)
 
     assert.deepStrictEqual(check(results), [])
     assert.strictEqual(results.length, COUNT)

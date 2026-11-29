@@ -9,16 +9,16 @@
 // frames, thrown or forwarded from the same place. Each case runs on the fork
 // and on Express 5.3.0.
 
-var assert = require('node:assert')
-var { Buffer } = require('node:buffer')
-var path = require('node:path')
-var express = require('..')
-var baseline = require('express-baseline')
-var request = require('supertest')
-var recordCalls = require('./support/calls')
-var tmpl = require('./support/tmpl')
+const assert = require('node:assert')
+const { Buffer } = require('node:buffer')
+const path = require('node:path')
+const express = require('..')
+const baseline = require('express-baseline')
+const request = require('supertest')
+const recordCalls = require('./support/calls')
+const tmpl = require('./support/tmpl')
 
-var NODE_MESSAGE = 'Cannot set headers after they are sent to the client'
+const NODE_MESSAGE = 'Cannot set headers after they are sent to the client'
 
 function named(method) {
   return NODE_MESSAGE + ': ' + method + ' was called after the response headers were sent'
@@ -27,8 +27,8 @@ function named(method) {
 // Sends a response, then calls `second(res)` and resolves with what it threw
 // (synchronously), on the given Express.
 function secondCall(lib, second) {
-  var app = lib()
-  var thrown
+  const app = lib()
+  let thrown
   app.get('/', function (req, res) {
     res.send('first')
     try {
@@ -61,7 +61,7 @@ function frames(err) {
     })
 }
 
-var CASES = [
+const CASES = [
   ['res.send()', 'res.send()', (res) => res.send('second')],
   ['res.send() with an object', 'res.send()', (res) => res.send({ second: true })],
   ['res.send() with a Buffer', 'res.send()', (res) => res.send(Buffer.from('second'))],
@@ -89,8 +89,8 @@ describe('the error for a second response (fork)', function () {
   CASES.forEach(function (c) {
     it(c[0] + ' names ' + c[1] + ', with the same error otherwise', function () {
       return both(c[2]).then(function (errors) {
-        var ours = errors[0]
-        var theirs = errors[1]
+        const ours = errors[0]
+        const theirs = errors[1]
 
         assert.strictEqual(theirs.message, NODE_MESSAGE)
         assert.strictEqual(ours.message, named(c[1]))
@@ -114,8 +114,8 @@ describe('the error for a second response (fork)', function () {
   })
 
   it('names the method the handler called inside res.format(), not res.format()', function () {
-    var app = express()
-    var thrown
+    const app = express()
+    let thrown
     app.get('/', function (req, res) {
       res.format({
         text: function () {
@@ -148,8 +148,8 @@ describe('the error for a second response (fork)', function () {
   })
 
   it('reaches the error handler from a route, with the same code', function () {
-    var app = express()
-    var seen
+    const app = express()
+    let seen
     app.get('/', function (req, res) {
       res.send('first')
       res.json({ second: true })
@@ -167,8 +167,8 @@ describe('the error for a second response (fork)', function () {
   })
 
   it('reaches the error handler from a rejected async handler', function () {
-    var app = express()
-    var seen
+    const app = express()
+    let seen
     app.get('/', async function (req, res) {
       res.send('first')
       await null
@@ -188,7 +188,7 @@ describe('the error for a second response (fork)', function () {
 
   describe('res.render()', function () {
     function renderApp(lib, handler, errors) {
-      var app = lib()
+      const app = lib()
       app.engine('tmpl', tmpl)
       app.set('views', path.join(__dirname, 'fixtures'))
       app.get('/', handler)
@@ -199,8 +199,8 @@ describe('the error for a second response (fork)', function () {
     }
 
     it('without a callback, names res.render() in the error it passes on', async function () {
-      var errors = recordCalls()
-      var app = renderApp(
+      const errors = recordCalls()
+      const app = renderApp(
         express,
         function (req, res) {
           res.end('first')
@@ -214,8 +214,8 @@ describe('the error for a second response (fork)', function () {
     })
 
     it("with a callback that sends, names the callback's res.send()", async function () {
-      var errors = recordCalls()
-      var app = renderApp(
+      const errors = recordCalls()
+      const app = renderApp(
         express,
         function (req, res, next) {
           res.end('first')
@@ -237,8 +237,8 @@ describe('the error for a second response (fork)', function () {
 
   describe('leaves other errors alone', function () {
     it('an invalid header value', function () {
-      var app = express()
-      var thrown
+      const app = express()
+      let thrown
       app.get('/', function (req, res) {
         try {
           res.set('X-Bad', 'a\nb')
@@ -257,8 +257,8 @@ describe('the error for a second response (fork)', function () {
     })
 
     it('an error from a toJSON method, and thrown values that are not Errors', function () {
-      var app = express()
-      var thrown = []
+      const app = express()
+      const thrown = []
       app.get('/', function (req, res) {
         ;[new TypeError('no JSON for you'), 'a string', null].forEach(function (value) {
           try {
@@ -285,7 +285,7 @@ describe('the error for a second response (fork)', function () {
     })
 
     it('a first response is not affected', function () {
-      var app = express()
+      const app = express()
       app.get('/', function (req, res) {
         res.status(201).json({ first: true })
       })

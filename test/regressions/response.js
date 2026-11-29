@@ -2,16 +2,16 @@
 
 // Regression tests for confirmed res.* bugs. See test/regressions/support.js.
 
-var assert = require('node:assert')
-var fs = require('node:fs')
-var os = require('node:os')
-var path = require('node:path')
-var { Buffer } = require('node:buffer')
-var express = require('../../')
-var { request } = require('./support')
+const assert = require('node:assert')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { Buffer } = require('node:buffer')
+const express = require('../../')
+const { request } = require('./support')
 
 function tmpViews(files) {
-  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'express-regression-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'express-regression-'))
   Object.keys(files).forEach(function (name) {
     fs.writeFileSync(path.join(dir, name), files[name])
   })
@@ -20,49 +20,49 @@ function tmpViews(files) {
 
 describe('regressions: response', function () {
   it('#7362 res.send(ArrayBuffer) sends its bytes', async function () {
-    var app = express()
+    const app = express()
     app.get('/', function (req, res) {
       res.send(new Uint8Array([1, 2, 3]).buffer)
     })
-    var r = await request(app)
+    const r = await request(app)
     assert.strictEqual(r.status, 200)
     assert.strictEqual(r.headers['content-type'], 'application/octet-stream')
     assert.deepStrictEqual([...r.body], [1, 2, 3])
   })
 
   it('#7510 res.send(DataView) sends its bytes', async function () {
-    var app = express()
+    const app = express()
     app.get('/', function (req, res) {
       res.send(new DataView(new Uint8Array([0, 1, 2, 3, 0]).buffer))
     })
-    var r = await request(app)
+    const r = await request(app)
     assert.strictEqual(r.status, 200)
     assert.strictEqual(r.headers['content-length'], '5')
     assert.deepStrictEqual([...r.body], [0, 1, 2, 3, 0])
   })
 
   it('#7538 res.send(Uint16Array) sends its underlying bytes, with and without ETag', async function () {
-    var data = new Uint16Array([0x0102, 0x0304])
-    var expected = [...Buffer.from(data.buffer)]
-    for (var etag of [true, false]) {
-      var app = express()
+    const data = new Uint16Array([0x0102, 0x0304])
+    const expected = [...Buffer.from(data.buffer)]
+    for (const etag of [true, false]) {
+      const app = express()
       app.set('etag', etag)
       app.get('/', function (req, res) {
         res.send(data)
       })
-      var r = await request(app)
+      const r = await request(app)
       assert.strictEqual(r.status, 200, 'etag ' + etag)
       assert.deepStrictEqual([...r.body], expected, 'etag ' + etag)
     }
   })
 
   it('#7506 res.redirect leaves out Content-Length when Transfer-Encoding is set', async function () {
-    var app = express()
+    const app = express()
     app.use(function (req, res) {
       res.set('Transfer-Encoding', 'chunked')
       res.redirect('http://example.com/')
     })
-    var r = await request(app)
+    const r = await request(app)
     assert.strictEqual(r.error, undefined, 'the client rejected the response: ' + r.error)
     assert.strictEqual(r.status, 302)
     assert.strictEqual(r.headers['content-length'], undefined)
@@ -70,44 +70,44 @@ describe('regressions: response', function () {
   })
 
   it('#7034 res.set keeps an unknown Content-Type value as given', async function () {
-    var app = express()
+    const app = express()
     app.get('/', function (req, res) {
       res.set('Content-Type', 'not-a-known-type')
       res.end('x')
     })
-    var r = await request(app)
+    const r = await request(app)
     assert.strictEqual(r.headers['content-type'], 'not-a-known-type')
   })
 
   it('#5150 res.cookie leaves out Expires when expires is 0', async function () {
-    var app = express()
+    const app = express()
     app.get('/', function (req, res) {
       res.cookie('a', 'b', { maxAge: 60000, expires: 0 })
       res.end()
     })
-    var r = await request(app)
-    var cookie = r.headers['set-cookie'][0]
+    const r = await request(app)
+    const cookie = r.headers['set-cookie'][0]
     assert.match(cookie, /Max-Age=60/)
     assert.doesNotMatch(cookie, /Expires=/)
   })
 
   it('#4750 res.sendFile honours a per-call etag: false', async function () {
-    var app = express()
+    const app = express()
     app.get('/', function (req, res) {
       res.sendFile(path.join(__dirname, 'support.js'), { etag: false })
     })
-    var r = await request(app)
+    const r = await request(app)
     assert.strictEqual(r.status, 200)
     assert.strictEqual(r.headers.etag, undefined)
   })
 
   it('#4944 res.sendFile streams files whose size is reported as 0 (/proc)', async function () {
     if (!fs.existsSync('/proc/cpuinfo')) this.skip()
-    var app = express()
+    const app = express()
     app.get('/', function (req, res) {
       res.sendFile('/proc/cpuinfo')
     })
-    var r = await request(app)
+    const r = await request(app)
     assert.strictEqual(r.error, undefined, 'the client rejected the response: ' + r.error)
     assert.strictEqual(r.status, 200)
     assert.ok(r.body.length > 0, 'expected the file contents, got an empty body')
@@ -117,9 +117,9 @@ describe('regressions: response', function () {
   // res.send throws from the engine's deferred callback, so on 5.3.0 this
   // test fails with an uncaught ERR_HTTP_HEADERS_SENT.
   it('#7560 res.render after a send reports the error instead of throwing it', async function () {
-    var dir = tmpViews({ 'index.tmpl': 'hi' })
-    var seen
-    var app = express()
+    const dir = tmpViews({ 'index.tmpl': 'hi' })
+    let seen
+    const app = express()
     app.engine('tmpl', function (file, opts, cb) {
       cb(null, fs.readFileSync(file, 'utf8'))
     })
@@ -133,7 +133,7 @@ describe('regressions: response', function () {
       seen = err.code
     })
     try {
-      var r = await request(app)
+      const r = await request(app)
       await new Promise(function (resolve) {
         setTimeout(resolve, 50)
       })
@@ -145,14 +145,14 @@ describe('regressions: response', function () {
   })
 
   it('PR #7541 res.render does not change the options object it is given', async function () {
-    var dir = tmpViews({ 'v.tmpl': 'x' })
-    var app = express()
+    const dir = tmpViews({ 'v.tmpl': 'x' })
+    const app = express()
     app.engine('tmpl', function (f, o, cb) {
       cb(null, 'ok')
     })
     app.set('views', dir)
     app.set('view engine', 'tmpl')
-    var shared = { title: 't' }
+    const shared = { title: 't' }
     app.get('/a', function (req, res) {
       res.render('v', shared)
     })
@@ -161,7 +161,7 @@ describe('regressions: response', function () {
     })
     try {
       await request(app, { path: '/a' })
-      var b = await request(app, { path: '/b' })
+      const b = await request(app, { path: '/b' })
       assert.deepStrictEqual(Object.keys(shared), ['title'])
       assert.strictEqual(b.status, 200)
     } finally {
@@ -170,9 +170,9 @@ describe('regressions: response', function () {
   })
 
   it('#7350 app.render reports a view name ending in "." through the callback', function (done) {
-    var app = express()
+    const app = express()
     app.set('view engine', 'ejs')
-    var threw = null
+    let threw = null
     try {
       app.render('index.', function (err) {
         assert.ok(err instanceof Error)
@@ -185,58 +185,58 @@ describe('regressions: response', function () {
   })
 
   it('PR #7161 res.jsonp with a callback that sanitises to nothing sends plain JSON', async function () {
-    var app = express()
+    const app = express()
     app.get('/', function (req, res) {
       res.jsonp({ a: 1 })
     })
-    var r = await request(app, { path: '/?callback=!!!' })
+    const r = await request(app, { path: '/?callback=!!!' })
     assert.match(r.headers['content-type'], /^application\/json/)
     assert.strictEqual(r.body.toString(), '{"a":1}')
   })
 
   it('PR #7320 res.links leaves out a relation given an empty array', async function () {
-    var app = express()
+    const app = express()
     app.get('/', function (req, res) {
       res.links({ next: 'http://example.com/2', prev: [] }).end()
     })
-    var r = await request(app)
+    const r = await request(app)
     assert.strictEqual(r.headers.link, '<http://example.com/2>; rel="next"')
   })
 
   it('PR #7578 res.links({}) leaves the Link header as it is', async function () {
-    var app = express()
+    const app = express()
     app.get('/', function (req, res) {
       res.links({ next: 'http://example.com/2' })
       res.links({})
       res.end()
     })
-    var r = await request(app)
+    const r = await request(app)
     assert.strictEqual(r.headers.link, '<http://example.com/2>; rel="next"')
   })
 
   it('PR #7332 res.append keeps an existing empty header value', async function () {
-    var app = express()
+    const app = express()
     app.get('/', function (req, res) {
       res.set('Warning', '')
       res.append('Warning', '199 Miscellaneous warning')
       res.end(JSON.stringify(res.get('Warning')))
     })
-    var r = await request(app)
+    const r = await request(app)
     assert.strictEqual(r.body.toString(), '["","199 Miscellaneous warning"]')
   })
 
   it('PR #7407 res.redirect with a non-standard status names it by its number', async function () {
-    var app = express()
+    const app = express()
     app.get('/', function (req, res) {
       res.redirect(399, 'http://example.com/')
     })
-    var r = await request(app, { headers: { accept: 'text/plain' } })
+    const r = await request(app, { headers: { accept: 'text/plain' } })
     assert.strictEqual(r.status, 399)
     assert.strictEqual(r.body.toString(), '399. Redirecting to http://example.com/')
   })
 
   it('PR #7479 a quoted ";" in a type parameter stays in its value', function () {
-    var utils = require('../../lib/utils')
+    const utils = require('../../lib/utils')
     assert.deepStrictEqual(utils.normalizeType('text/plain; foo="a;q=0"; bar=baz'), {
       value: 'text/plain',
       quality: 1,

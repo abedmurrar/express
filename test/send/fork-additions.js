@@ -4,8 +4,10 @@
 // test file so that file can be re-synced from upstream unchanged).
 
 const assert = require('node:assert')
+const { Buffer } = require('node:buffer')
 const fs = require('node:fs')
 const http = require('node:http')
+const os = require('node:os')
 const path = require('node:path')
 const request = require('supertest')
 const send = require('../../lib/send')
@@ -72,5 +74,40 @@ describe('send (fork additions)', function () {
   it('restores fs.stat after the test above', function () {
     assert.strictEqual(typeof fs.stat, 'function')
     assert.notStrictEqual(fs.stat.name, '')
+  })
+
+  describe('when the client goes away mid-file', function () {
+    // big enough that the socket buffers can't take it all at once
+    const big = path.join(os.tmpdir(), 'express-send-cleanup-' + process.pid + '.bin')
+
+    before(function () {
+      fs.writeFileSync(big, Buffer.alloc(32 * 1024 * 1024))
+    })
+
+    after(function () {
+      fs.rmSync(big, { force: true })
+    })
+
+    it('destroys the file stream', function (done) {
+      // stream.pipe(res) leaves the file open when the response closes;
+      // send destroys the stream once the response has finished
+      const server = http.createServer(function (req, res) {
+        send(req, path.basename(big), { root: path.dirname(big) })
+          .on('stream', function (stream) {
+            stream.on('close', function () {
+              server.close()
+              done()
+            })
+          })
+          .pipe(res)
+      })
+      server.listen(0, function () {
+        http.get({ port: server.address().port, path: '/' }, function (res) {
+          res.once('data', function () {
+            res.destroy()
+          })
+        })
+      })
+    })
   })
 })

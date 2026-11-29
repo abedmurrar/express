@@ -20,7 +20,7 @@ var createError = require('http-errors') as typeof import('http-errors')
 var debug = (require('debug') as typeof import('debug'))('send')
 var encodeUrl = require('encodeurl') as typeof import('encodeurl')
 var escapeHtml = require('escape-html') as typeof import('escape-html')
-var etag = require('etag') as typeof import('etag')
+var etag = require('../etag') as ETag
 var fresh = require('fresh') as typeof import('fresh')
 var fs = require('fs') as typeof import('fs')
 var mime = require('mime-types') as typeof import('mime-types')
@@ -40,6 +40,7 @@ import type { Stream as NodeStream } from 'node:stream'
 import type { Range, Ranges, Result as RangeResult } from 'range-parser'
 import type { StringValue } from 'ms'
 import type { ErrorCode } from '../error-code'
+import type { ETag } from '../etag'
 
 /** `fs.createReadStream()`'s options object (`@types/node` doesn't export its name). */
 type ReadStreamOptions = Exclude<Parameters<typeof fs.createReadStream>[1], BufferEncoding | undefined>

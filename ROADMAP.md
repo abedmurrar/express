@@ -99,7 +99,7 @@ Of the 64 packages Express installs today, 33 are forked (below), 30 are shims a
 | [ ] | `content-disposition` | jshttp/content-disposition | Fork |
 | [ ] | `content-type` | jshttp/content-type | Fork |
 | [ ] | `cookie` | jshttp/cookie | Fork |
-| [ ] | `etag` | jshttp/etag | Fork |
+| [x] | `etag` | jshttp/etag | Fork. Forked to https://github.com/abedmurrar/etag: its default branch `1.x` is etag 1.8.1 in strict TypeScript, compiled to CommonJS, on Node.js 22+, with 1.8.1's output for every input (a property test against the npm package; 10 planted breaks all fail), 100% coverage on Node.js 22, 24 and 26 on Linux and Windows, and a benchmark against 1.8.1 (1.73x for an 11-byte string, 1.1x to 1.2x at 2 KB, level from 16 KB) (abedmurrar/etag#1); strings skip the stats and type checks (abedmurrar/etag#2). Vendored into `src/etag` for `send`'s file ETags ([#108](https://github.com/abedmurrar/express/pull/108)). `res.send` keeps its own copy of the body tag: it hashes Buffers, and the shared `etag()`'s stats-shape check on every Buffer cost about 440 instructions per request. The first fork with code, and the pilot for the rest |
 | [ ] | `forwarded` | jshttp/forwarded | Fork |
 | [ ] | `fresh` | jshttp/fresh | Fork |
 | [ ] | `http-errors` | jshttp/http-errors | Fork; drop `inherits`, `setprototypeof`, `toidentifier`, `depd` (built-in classes and `util.deprecate`) |
@@ -192,7 +192,7 @@ Each dependency is moved to its latest release once it is outside the 7-day npm 
 | [ ] | `depd` | ^2.0.0 | 2.0.0 | Replace with `util.deprecate` | 6.x |
 | [ ] | `encodeurl` | ^2.0.0 | 3.0.1 (2026-11-12) | Stays on 2.x: 3.x is ESM-only and breaks Jest users (#21). Our fork ships a CommonJS build (never ESM-only, on either line) | master |
 | [ ] | `escape-html` | ^1.0.3 | 1.0.3 | Keep (Node has no built-in) | master |
-| [ ] | `etag` | ^1.8.1 | 2.0.0 (2026-11-21) | Stays on 1.x: 2.0.0 is ESM-only (`"type": "module"`, one ESM entry), which breaks Jest users (#21). Our fork ships a CommonJS build (never ESM-only, on either line) | master |
+| [x] | `etag` | vendored from our fork (1.8.1's output) | 2.0.0 (2026-11-21) | Vendored from abedmurrar/etag ([#108](https://github.com/abedmurrar/express/pull/108)), and no longer a production dependency. Upstream 2.0.0 is ESM-only (`"type": "module"`, one ESM entry), which breaks Jest users (#21), and changes every tag; its format is a 6.x row | master |
 | [~] | `finalhandler` | ^2.1.1 | 2.1.1 | Updated on master ([#91](https://github.com/abedmurrar/express/pull/91)): the range starts at 2.1.1, which installed already; its `index.js` is the same as 2.1.0's. Still to do: vendor on 6.x for the 4xx logging change | both |
 | [ ] | `fresh` | ^2.0.0 | 2.0.0 | Keep | master |
 | [x] | `http-errors` | ^2.0.1 | 2.0.1 | Updated ([#91](https://github.com/abedmurrar/express/pull/91)): the range starts at 2.0.1, which installed already. Against 2.0.0 only a `substr` became `slice`, and it asks for `statuses` `~2.0.2` | master |
@@ -300,6 +300,7 @@ These are opt-in, and nothing existing changes.
 | [ ] | `env` defaults to production when `NODE_ENV` is unset, and we keep reading `NODE_ENV` | #3346, PR #7549 | 6.x | Small | tests | |
 | [ ] | Node.js 24 minimum | PR #7552, discussions#236 | 6.x | Small | superseded for now: both lines require Node 22 (Foundation row); 6.x decides later whether to drop 22 | |
 | [ ] | Drop `X-Powered-By` | PR #7554 | 6.x | Small | test that the header is gone | |
+| [ ] | ETags in etag 2.0.0's format: SHA-256 in base64url, the size in base 32, `~` between them (jshttp/etag#65) | | 6.x | Small | tests; every ETag changes, so caches revalidate once after the upgrade | |
 | [ ] | `res.redirect` throws on a bad url or status | #6391, #6941, PR #6404 | 6.x | Small | tests | |
 | [ ] | `req.get('referer')` prefers `Referer` | #3951, PR #6993 | 6.x | Small | tests | |
 | [ ] | `cookie@1` | PR #6875 | 6.x | Small | tests | |

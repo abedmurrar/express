@@ -711,6 +711,13 @@ describe('express.urlencoded()', function () {
       test.expect(200, '{"name":"论"}', done)
     })
 
+    it('should parse an upper-case charset', function (done) {
+      const test = request(this.app).post('/')
+      test.set('Content-Type', 'application/x-www-form-urlencoded; charset=UTF-8')
+      test.write(Buffer.from('6e616d653de8aeba', 'hex'))
+      test.expect(200, '{"name":"论"}', done)
+    })
+
     it('should parse when content-length != char length', function (done) {
       const test = request(this.app).post('/')
       test.set('Content-Type', 'application/x-www-form-urlencoded; charset=utf-8')

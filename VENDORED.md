@@ -12,7 +12,7 @@ This fork keeps its own copies of the packages it needs to change. Each one keep
 | `negotiator` | https://github.com/jshttp/negotiator | 1.1.0 | `14b0a7b8` | `src/negotiator/` | `test/negotiator/` |
 | `accepts` | https://github.com/jshttp/accepts | 2.0.0 | `e1c347ee` | `src/accepts/` | `test/accepts/` |
 | `etag` | https://github.com/abedmurrar/etag (our fork of https://github.com/jshttp/etag) | 1.8.2-fork.0 (the fork's `1.x`, with 1.8.1's output) | `58556101` | `src/etag/` | `test/etag/` |
-| `fresh` | https://github.com/abedmurrar/fresh (our fork of https://github.com/jshttp/fresh) | 2.0.1-fork.0 (the fork's `2.x`, with 2.0.0's results) | `611ad876` | `src/fresh/` | `test/fresh/` |
+| `fresh` | https://github.com/abedmurrar/fresh (our fork of https://github.com/jshttp/fresh) | 2.0.1-fork.0 (the fork's `2.x`: 2.0.0's results, and tabs in If-None-Match as whitespace) | `df604fe3` | `src/fresh/` | `test/fresh/` |
 | `content-type` | https://github.com/abedmurrar/content-type (our fork of https://github.com/jshttp/content-type) | 2.1.1-fork.0 (the fork's `2.x`: 2.1.0's results, and a `TypeError` for a bad `start`) | `ad310dcf` | `src/content-type/` | `test/content-type/` |
 
 Why these ten: most of the routing bugs and routing performance work are in `router`. The empty-body bug for `/proc` files (#4944) is in `send`. `serve-static` is vendored so that `express.static` uses our `send` and gets its fixes: with the `send` that the npm package installs, a `setHeaders` function that throws crashes the process.
@@ -27,7 +27,7 @@ Six of the copies are the same versions Express 5.3.0 installs here, and match t
 
 `etag`'s source is our fork, https://github.com/abedmurrar/etag. Its default branch `1.x` starts at upstream's tag `v1.8.1` (`9b1e3e41`) and holds the TypeScript port (abedmurrar/etag#1) a string fast path (abedmurrar/etag#2) no `var` (abedmurrar/etag#3), and the names `import` sees as in 1.8.1 (abedmurrar/etag#4, merge commit `58556101de51c56e11cd05f1b68590db7db0718b`). Its `master` mirrors upstream, whose 2.0.0 is ESM-only and changes every tag. `src/etag/index.ts` is the fork's `src/index.ts` with no changes. Its output is 1.8.1's for every input, and the fork's property test checks that against the npm package.
 
-`fresh` is vendored from our fork for `req.fresh` and `send`'s conditional GETs, where both used the npm `fresh`, so `fresh` is no longer a production dependency. Its source is https://github.com/abedmurrar/fresh: the default branch `2.x` starts at upstream's tag `v2.0.0` (`f185ef1`) and holds the TypeScript port and the names `import` sees as in 2.0.0 (abedmurrar/fresh#1, merge commit `611ad876e05e275994becf7fd87ea1055c5c4e33`). `src/fresh/index.ts` is the fork's `src/index.ts` with no changes. Its results are 2.0.0's for every input, and the fork's property test checks that against the npm package.
+`fresh` is vendored from our fork for `req.fresh` and `send`'s conditional GETs, where both used the npm `fresh`, so `fresh` is no longer a production dependency. Its source is https://github.com/abedmurrar/fresh: the default branch `2.x` starts at upstream's tag `v2.0.0` (`f185ef1`) and holds the TypeScript port and the names `import` sees as in 2.0.0 (abedmurrar/fresh#1), and tabs in `If-None-Match` lists treated as whitespace (abedmurrar/fresh#2, merge commit `df604fe3f6c7e6f07ec441247b96f86562e3cc2d`). `src/fresh/index.ts` is the fork's `src/index.ts` with no changes. Apart from tabs, its results are 2.0.0's for every input, and the fork's property test checks that against the npm package.
 
 `content-type` is vendored from our fork for `res.set` and `res.send`'s charset (`setCharset` in `src/utils.ts`), body-parser's charset, and negotiator's `Accept` parsing, where all used the npm `content-type`. Its source is https://github.com/abedmurrar/content-type: the default branch `2.x` starts at upstream's tag `v2.1.0` (`8c2fedd`), holds the TypeScript port (abedmurrar/content-type#1), and throws a `TypeError` for a `start` that isn't a whole number from 0 (abedmurrar/content-type#2, merge commit `ad310dcfedd5bc93249e23a86dbda5fbf7918cdf`). `src/content-type/index.ts` is the fork's `src/index.ts` with no changes. For every other input its results are 2.1.0's, and the fork's property test checks that against the npm package. `content-type` is still installed, because the npm `type-is` depends on it.
 
@@ -272,9 +272,10 @@ Where Express uses it:
 
 ### fresh
 
-The source is our fork's `2.x` at `611ad876` (see above), copied unchanged. `src/fresh/LICENSE` is upstream's `LICENSE` (MIT), copied into `lib/fresh/` by `scripts/build.js`. Compared with upstream's 2.0.0 `index.js`, the fork:
+The source is our fork's `2.x` at `df604fe3` (see above), copied unchanged. `src/fresh/LICENSE` is upstream's `LICENSE` (MIT), copied into `lib/fresh/` by `scripts/build.js`. Compared with upstream's 2.0.0 `index.js`, the fork:
 
 - is strict TypeScript with no `any`. It exports the types `Headers` and `Fresh`, with `export = fresh` and the types in a `declare namespace fresh`, so `import` lists the names 2.0.0 has (no `__esModule`; see `etag` above).
+- treats a tab in an `If-None-Match` list as a space (abedmurrar/fresh#2, a port of upstream's unreleased jshttp/fresh#77 by spokodev): a tab is optional whitespace in RFC 9110 section 5.6.3, so `"bar",\t"foo"` matches the ETag `"foo"`, where 2.0.0 compared the tab as part of the ETag. A tab inside an ETag stays part of it.
 - drops 2.0.0's second `if (modifiedSince)` test, which can't be false there: the request is conditional and has no `If-None-Match`, so it has an `If-Modified-Since`. Express's 100% branch coverage can't cover a branch that never runs.
 
 Where Express uses it:
@@ -284,7 +285,7 @@ Where Express uses it:
 ### fresh tests
 
 - `test/fresh/test.js` is the fork's `test/test.js`: 2.0.0's tests, with `require('..')` changed to `require('../../lib/fresh')` and the `node:test` import gone, because Vitest provides `describe` and `it`.
-- `test/fresh/property.js` is the fork's `test/property.js`: the result, or the error, must equal npm `fresh@2.0.0`'s (installed as the dev dependency `fresh-2.0.0`). Here it uses `test/property/support`'s `check`, so `PROPERTY_RUNS` and `PROPERTY_SEED` apply. Its last test runs Node's own `import` of `lib/fresh` and of `fresh-2.0.0` in a child process and checks they list the same names.
+- `test/fresh/property.js` is the fork's `test/property.js`: the result, or the error, must equal npm `fresh@2.0.0`'s (on the same headers with the tabs that are whitespace turned into spaces, where `If-None-Match` has a tab) (installed as the dev dependency `fresh-2.0.0`). Here it uses `test/property/support`'s `check`, so `PROPERTY_RUNS` and `PROPERTY_SEED` apply. Its last test runs Node's own `import` of `lib/fresh` and of `fresh-2.0.0` in a child process and checks they list the same names.
 - `test/property/fresh.js` compares `req.fresh` with `fresh-2.0.0`, where it used the npm `fresh`.
 
 ### content-type

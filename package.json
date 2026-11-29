@@ -151,6 +151,7 @@
   ],
   "scripts": {
     "lint": "biome ci .",
+    "check:urls": "node scripts/check-urls.js",
     "lint:fix": "biome check --write .",
     "test": "npm run build && vitest run",
     "test-ci": "npm run build && vitest run --coverage && node scripts/check-coverage-files.js",

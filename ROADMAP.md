@@ -204,7 +204,7 @@ Each dependency is moved to its latest release once it is outside the 7-day npm 
 | [ ] | `parseurl` | ^1.3.3 | 1.3.3 | Keep (WHATWG `URL` parses differently) | master |
 | [ ] | `proxy-addr` | ^2.0.8 | 2.0.8 | Keep | master |
 | [x] | `qs` | vendored 6.17.1 | 6.17.1 | Vendored ([#57](https://github.com/abedmurrar/express/pull/57)), with no dependencies. With body-parser vendored on it ([#58](https://github.com/abedmurrar/express/pull/58)), the npm `qs` and its 18 packages are no longer installed in production | master |
-| [ ] | `range-parser` | ^1.2.1 | 2.0.0 (2026-11-18) | Stays on 1.x (1.3.0 installs): 2.0.0 is ESM-only (`"type": "module"`, one ESM entry), which breaks Jest users (#21). Our fork ships a CommonJS build (never ESM-only, on either line) | master |
+| [ ] | `range-parser` | ^1.3.0 | 2.0.0 (2026-11-18) | Stays on 1.x. The range starts at 1.3.0, which installed already and rejects malformed ranges such as `bytes=1a-2` that 1.2.1 read as ranges (`test/req.range.js`). 2.0.0 is ESM-only (`"type": "module"`, one ESM entry), which breaks Jest users (#21). Our fork ships a CommonJS build (never ESM-only, on either line) | master |
 | [ ] | `raw-body` | ^3.0.2 | 4.0.0 (2026-07-12) | Stays on 3.x, the range body-parser 2.4.0 uses; 4.0.0 not yet checked, so it goes through the harness first | master |
 | [x] | `router` | vendored 2.3.0 | 2.3.0 (2026-11-17) | Re-synced ([#94](https://github.com/abedmurrar/express/pull/94)) | master |
 | [ ] | `send` | vendored 1.2.1 | 1.2.1 | Vendored | master |

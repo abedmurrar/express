@@ -18,6 +18,29 @@ describe('req', function () {
       request(app).get('/').set('If-None-Match', etag).expect(304, done)
     })
 
+    it('should treat a tab in If-None-Match as whitespace', function (done) {
+      // RFC 9110 section 5.6.3: a tab is optional whitespace, as a space is
+      const app = express()
+
+      app.use(function (req, res) {
+        res.set('ETag', '"12345"')
+        res.send(req.fresh)
+      })
+
+      request(app).get('/').set('If-None-Match', '"abc",\t"12345"').expect(304, done)
+    })
+
+    it('should keep a tab inside an ETag as part of it', function (done) {
+      const app = express()
+
+      app.use(function (req, res) {
+        res.set('ETag', '"12345"')
+        res.send(req.fresh)
+      })
+
+      request(app).get('/').set('If-None-Match', '"123\t45"').expect(200, 'false', done)
+    })
+
     it('should return false when the resource is modified', function (done) {
       const app = express()
 

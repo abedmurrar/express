@@ -89,6 +89,20 @@ describe('express.static()', function () {
         })
     })
 
+    it('should treat a tab in If-None-Match as whitespace', function (done) {
+      const app = this.app
+
+      request(app)
+        .get('/todo.txt')
+        .end(function (err, res) {
+          if (err) throw err
+          request(app)
+            .get('/todo.txt')
+            .set('If-None-Match', '"other",\t' + res.headers.etag)
+            .expect(304, done)
+        })
+    })
+
     it('should support precondition checks', function (done) {
       request(this.app).get('/todo.txt').set('If-Match', '"foo"').expect(412, done)
     })

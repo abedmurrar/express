@@ -21,7 +21,7 @@ const debug = (require('debug') as typeof import('debug'))('send')
 const encodeUrl = require('encodeurl') as typeof import('encodeurl')
 const escapeHtml = require('escape-html') as typeof import('escape-html')
 const etag = require('../etag') as ETag
-const fresh = require('fresh') as typeof import('fresh')
+const fresh = require('../fresh') as Fresh
 const fs = require('fs') as typeof import('fs')
 const mime = require('mime-types') as typeof import('mime-types')
 const ms = require('ms') as typeof import('ms')
@@ -41,6 +41,7 @@ import type { Range, Ranges, Result as RangeResult } from 'range-parser'
 import type { StringValue } from 'ms'
 import type { ErrorCode } from '../error-code'
 import type { ETag } from '../etag'
+import type { Fresh } from '../fresh'
 
 /** `fs.createReadStream()`'s options object (`@types/node` doesn't export its name). */
 type ReadStreamOptions = Exclude<Parameters<typeof fs.createReadStream>[1], BufferEncoding | undefined>

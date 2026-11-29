@@ -6,6 +6,7 @@
 // Express's shared property settings (PROPERTY_RUNS, PROPERTY_SEED).
 
 const assert = require('node:assert')
+const { execFileSync } = require('node:child_process')
 const { Buffer } = require('node:buffer')
 const fs = require('node:fs')
 const fc = require('fast-check')
@@ -102,5 +103,31 @@ describe('property: the same output as etag 1.8.1', function () {
         same(entity, opts)
       }
     }
+  })
+})
+
+describe('property: what `import` sees, as etag 1.8.1', function () {
+  // Node's own import, in a child process: the names it lists come from
+  // cjs-module-lexer reading the compiled file, so an `__esModule` marker or
+  // an export it can't see changes them
+  it('the same names, and default is module.exports', function () {
+    const script = [
+      "import { createRequire } from 'node:module'",
+      "import { pathToFileURL } from 'node:url'",
+      'const require = createRequire(import.meta.url)',
+      'const [ours, theirs] = process.argv.slice(1)',
+      'const a = await import(pathToFileURL(ours).href)',
+      'const b = await import(pathToFileURL(theirs).href)',
+      'console.log(JSON.stringify({ ours: Object.keys(a), theirs: Object.keys(b), same: a.default === require(ours) }))'
+    ].join('\n')
+    const out = JSON.parse(
+      execFileSync(
+        process.execPath,
+        ['--input-type=module', '-e', script, require.resolve('../../lib/etag'), require.resolve('etag-1.8.1')],
+        { encoding: 'utf8' }
+      )
+    )
+    assert.deepStrictEqual(out.ours, out.theirs)
+    assert.strictEqual(out.same, true)
   })
 })

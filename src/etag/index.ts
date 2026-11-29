@@ -20,29 +20,16 @@ const Stats = (require('node:fs') as typeof import('node:fs')).Stats
 
 import type { Buffer as NodeBuffer } from 'node:buffer'
 
-/** Options for `etag()`. */
-export interface Options {
-  /** A weak (`W/`) tag. The default is weak for stats and strong otherwise. */
-  weak?: boolean | undefined
-}
-
-/** What `etag()` accepts as a stats object: an `fs.Stats`, or an object with its four fields. */
-export interface StatsLike {
-  ctime: Date
-  mtime: Date
-  ino: number
-  size: number
-}
-
-/** The type of the `etag` function this module exports. */
-export type ETag = (entity: string | NodeBuffer | StatsLike, options?: Options) => string
-
 /**
  * Module exports.
+ *
+ * `export =` compiles to `module.exports = etag` alone. A file with an ES
+ * `export` (even of types only) also gets tsc's `__esModule` marker, which
+ * `import` then lists as a name; 1.8.1 has none.
  * @public
  */
 
-module.exports = etag
+export = etag
 
 /**
  * Module variables.
@@ -86,7 +73,7 @@ function entitytag(entity: string | NodeBuffer): string {
  * @public
  */
 
-function etag(entity: string | NodeBuffer | StatsLike, options?: Options): string {
+function etag(entity: string | NodeBuffer | etag.StatsLike, options?: etag.Options): string {
   // A string is never a stats object and always valid, so it skips both
   // checks: the same tag as below, with about 470 fewer instructions per
   // call (strong by default, weak only with `weak: true`).
@@ -109,7 +96,7 @@ function etag(entity: string | NodeBuffer | StatsLike, options?: Options): strin
   }
 
   // generate entity tag
-  const tag = isStats ? stattag(entity as StatsLike) : entitytag(entity as NodeBuffer)
+  const tag = isStats ? stattag(entity as etag.StatsLike) : entitytag(entity as NodeBuffer)
 
   return weak ? 'W/' + tag : tag
 }
@@ -155,9 +142,34 @@ function isstats(obj: unknown): boolean {
  * @private
  */
 
-function stattag(stat: StatsLike): string {
+function stattag(stat: etag.StatsLike): string {
   const mtime = stat.mtime.getTime().toString(16)
   const size = stat.size.toString(16)
 
   return '"' + size + '-' + mtime + '"'
+}
+
+/**
+ * The types this module exports, merged with the function (types only, so
+ * nothing is emitted).
+ * @public
+ */
+
+declare namespace etag {
+  /** Options for `etag()`. */
+  export interface Options {
+    /** A weak (`W/`) tag. The default is weak for stats and strong otherwise. */
+    weak?: boolean | undefined
+  }
+
+  /** What `etag()` accepts as a stats object: an `fs.Stats`, or an object with its four fields. */
+  export interface StatsLike {
+    ctime: Date
+    mtime: Date
+    ino: number
+    size: number
+  }
+
+  /** The type of the `etag` function this module exports. */
+  export type ETag = (entity: string | NodeBuffer | StatsLike, options?: Options) => string
 }

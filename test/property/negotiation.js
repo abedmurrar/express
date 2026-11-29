@@ -5,47 +5,47 @@
 // the most specific matching range (exact, then type/*, then */*), and the
 // highest quality among those.
 
-var assert = require('node:assert')
-var fc = require('fast-check')
-var express = require('../../')
-var { check, timeout, listen, PROPERTY } = require('./support')
+const assert = require('node:assert')
+const fc = require('fast-check')
+const express = require('../../')
+const { check, timeout, listen, PROPERTY } = require('./support')
 
-var TYPES = ['text/html', 'text/plain', 'text/csv', 'application/json', 'application/xml', 'image/png', 'image/gif']
-var RANGES = TYPES.concat(['text/*', 'application/*', 'image/*', '*/*'])
+const TYPES = ['text/html', 'text/plain', 'text/csv', 'application/json', 'application/xml', 'image/png', 'image/gif']
+const RANGES = TYPES.concat(['text/*', 'application/*', 'image/*', '*/*'])
 
-var quality = fc.oneof(
+const quality = fc.oneof(
   fc.constant(undefined),
   fc.constantFrom('0', '1', '0.5', '0.001', '0.999', '1.0', '0.10'),
   fc.integer({ min: 0, max: 1000 }).map(function (n) {
     return String(n / 1000)
   })
 )
-var range = fc.record({
+const range = fc.record({
   type: fc.constantFrom.apply(fc, RANGES),
   upper: fc.boolean(),
   q: quality,
   space: fc.boolean()
 })
 // undefined means no Accept header at all
-var acceptHeader = fc.option(
+const acceptHeader = fc.option(
   fc.record({ ranges: fc.array(range, { maxLength: 6 }), separator: fc.constantFrom(',', ', ', ' ,') }),
   { nil: undefined }
 )
-var offered = fc.shuffledSubarray(TYPES, { minLength: 1 })
+const offered = fc.shuffledSubarray(TYPES, { minLength: 1 })
 
 function format(header) {
   if (header === undefined) return undefined
   return header.ranges
     .map(function (r) {
-      var t = r.upper ? r.type.toUpperCase() : r.type
+      const t = r.upper ? r.type.toUpperCase() : r.type
       return r.q === undefined ? t : t + (r.space ? '; q=' : ';q=') + r.q
     })
     .join(header.separator)
 }
 
 function specificity(range, type) {
-  var [rt, rs] = range.toLowerCase().split('/')
-  var [tt, ts] = type.split('/')
+  const [rt, rs] = range.toLowerCase().split('/')
+  const [tt, ts] = type.split('/')
   if (rt === tt && rs === ts) return 2
   if (rt === tt && rs === '*') return 1
   if (rt === '*' && rs === '*') return 0
@@ -54,10 +54,10 @@ function specificity(range, type) {
 
 // Quality the model gives `type` under the parsed ranges.
 function modelQuality(ranges, type) {
-  var best = { s: -1, q: 0 }
-  for (var r of ranges) {
-    var s = specificity(r.type, type)
-    var q = r.q === undefined ? 1 : parseFloat(r.q)
+  let best = { s: -1, q: 0 }
+  for (const r of ranges) {
+    const s = specificity(r.type, type)
+    const q = r.q === undefined ? 1 : parseFloat(r.q)
     if (s > best.s || (s === best.s && q > best.q)) best = { s: s, q: q }
   }
   return best.s === -1 ? 0 : best.q
@@ -66,15 +66,15 @@ function modelQuality(ranges, type) {
 // What the model allows as the answer: false when nothing is acceptable,
 // otherwise any offered type with the highest quality.
 function allowedAnswers(header, types) {
-  var ranges = header === undefined ? [] : header.ranges
+  const ranges = header === undefined ? [] : header.ranges
   if (ranges.length === 0) {
     // no header (or an empty one) accepts anything, and the first type wins
     return [types[0]]
   }
-  var qs = types.map(function (t) {
+  const qs = types.map(function (t) {
     return modelQuality(ranges, t)
   })
-  var max = Math.max.apply(Math, qs)
+  const max = Math.max.apply(Math, qs)
   if (max <= 0) return [false]
   return types.filter(function (_, i) {
     return qs[i] === max
@@ -88,18 +88,18 @@ function headers(accept) {
 describe('property: content negotiation', function () {
   this.timeout(timeout(PROPERTY.numRuns, 4))
 
-  var client
-  var types = []
-  var result
+  let client
+  let types = []
+  let result
 
   before(async function () {
-    var app = express()
+    const app = express()
     app.get('/accepts', function (req, res) {
       result = req.accepts(types)
       res.end()
     })
     app.get('/format', function (req, res) {
-      var handlers = {}
+      const handlers = {}
       types.forEach(function (t) {
         handlers[t] = function () {
           res.send(t)
@@ -122,7 +122,7 @@ describe('property: content negotiation', function () {
       fc.asyncProperty(acceptHeader, offered, async function (header, offer) {
         types = offer
         result = null
-        var accept = format(header)
+        const accept = format(header)
         await client.request({ path: '/accepts', headers: headers(accept) })
         assert.ok(allowedAnswers(header, offer).includes(result), JSON.stringify({ accept, offer, result }))
       })
@@ -133,15 +133,15 @@ describe('property: content negotiation', function () {
     await check(
       fc.asyncProperty(acceptHeader, offered, async function (header, offer) {
         types = offer
-        var accept = format(header)
-        var res = await client.request({ path: '/format', headers: headers(accept) })
-        var allowed = allowedAnswers(header, offer)
+        const accept = format(header)
+        const res = await client.request({ path: '/format', headers: headers(accept) })
+        const allowed = allowedAnswers(header, offer)
         assert.strictEqual(res.headers.vary, 'Accept')
         if (allowed[0] === false) {
           assert.strictEqual(res.status, 406)
           return
         }
-        var chosen = res.body.toString()
+        const chosen = res.body.toString()
         assert.strictEqual(res.status, 200)
         assert.ok(allowed.includes(chosen), JSON.stringify({ accept, offer, chosen }))
         assert.strictEqual(res.headers['content-type'].split(';')[0], chosen)
@@ -153,8 +153,8 @@ describe('property: content negotiation', function () {
     await check(
       fc.asyncProperty(offered, fc.nat(), async function (offer, pick) {
         types = offer
-        var want = offer[pick % offer.length]
-        var res = await client.request({ path: '/format', headers: { accept: want } })
+        const want = offer[pick % offer.length]
+        const res = await client.request({ path: '/format', headers: { accept: want } })
         assert.strictEqual(res.body.toString(), want)
       })
     )
@@ -166,13 +166,13 @@ describe('property: content negotiation', function () {
 // of clears, they must return exactly what the uncached functions return,
 // and throw on every call for an invalid type.
 describe('property: remembered content types match the uncached functions', function () {
-  var contentType = require('content-type')
-  var mime = require('mime-types')
-  var utils = require('../../lib/utils')
+  const contentType = require('content-type')
+  const mime = require('mime-types')
+  const utils = require('../../lib/utils')
 
   function uncachedSetCharset(type, charset) {
     if (!type || !charset) return type
-    var parsed = contentType.parse(type)
+    const parsed = contentType.parse(type)
     parsed.parameters.charset = charset
     return contentType.format(parsed)
   }
@@ -185,24 +185,24 @@ describe('property: remembered content types match the uncached functions', func
     }
   }
 
-  var token = fc.stringMatching(/^[a-z0-9!#$&^_.+-]{1,12}$/)
-  var mediaType = fc.oneof(
+  const token = fc.stringMatching(/^[a-z0-9!#$&^_.+-]{1,12}$/)
+  const mediaType = fc.oneof(
     fc.tuple(token, token).map(([a, b]) => a + '/' + b),
     fc.tuple(token, token, token, token).map(([a, b, k, v]) => a + '/' + b + '; ' + k + '=' + v),
     fc.constantFrom('text/html', 'application/json', 'text/plain; charset=latin1', 'text/html; Charset="UTF-8"'),
     fc.string({ maxLength: 20 })
   )
-  var extension = fc.oneof(
+  const extension = fc.oneof(
     fc.constantFrom('html', 'json', 'txt', 'bin', 'png', 'js', 'css', 'xml', '.html', 'unknown-ext', ''),
     token,
     fc.string({ maxLength: 12 })
   )
-  var charset = fc.constantFrom('utf-8', 'UTF-8', 'latin1', 'iso-8859-1', '', undefined)
+  const charset = fc.constantFrom('utf-8', 'UTF-8', 'latin1', 'iso-8859-1', '', undefined)
 
   it('setCharset: the same result or the same error, over 300 calls in a row', function () {
     check(
       fc.property(fc.array(fc.tuple(mediaType, charset), { minLength: 1, maxLength: 300 }), function (calls) {
-        for (var [type, cs] of calls) {
+        for (const [type, cs] of calls) {
           assert.deepStrictEqual(
             outcome(() => utils.setCharset(type, cs)),
             outcome(() => uncachedSetCharset(type, cs))
@@ -216,7 +216,7 @@ describe('property: remembered content types match the uncached functions', func
   it('mimeContentType: the same as mime.contentType, over 300 calls in a row', function () {
     check(
       fc.property(fc.array(fc.oneof(extension, mediaType), { minLength: 1, maxLength: 300 }), function (calls) {
-        for (var value of calls) {
+        for (const value of calls) {
           assert.deepStrictEqual(
             outcome(() => utils.mimeContentType(value)),
             outcome(() => mime.contentType(value))
@@ -228,15 +228,15 @@ describe('property: remembered content types match the uncached functions', func
   })
 
   it('an invalid type throws on every call, and is never remembered', function () {
-    for (var i = 0; i < 3; i++) {
+    for (let i = 0; i < 3; i++) {
       assert.throws(() => utils.setCharset('not a type', 'utf-8'), TypeError)
     }
     assert.strictEqual(utils.setCharset('text/html', 'utf-8'), 'text/html; charset=utf-8')
   })
 
   it('stays correct across many cache clears (1,000 distinct types)', function () {
-    for (var i = 0; i < 1000; i++) {
-      var t = 'application/x-t' + i
+    for (let i = 0; i < 1000; i++) {
+      const t = 'application/x-t' + i
       assert.strictEqual(utils.setCharset(t, 'utf-8'), t + '; charset=utf-8')
       assert.strictEqual(utils.mimeContentType(t), mime.contentType(t))
       assert.strictEqual(utils.setCharset('text/html', 'utf-8'), 'text/html; charset=utf-8')
@@ -249,32 +249,32 @@ describe('property: remembered content types match the uncached functions', func
 // it must decide exactly what proxy-addr's compiled function decides, and two
 // apps with different lists must never share decisions.
 describe('property: remembered trust decisions match proxy-addr', function () {
-  var proxyaddr = require('proxy-addr')
-  var utils = require('../../lib/utils')
+  const proxyaddr = require('proxy-addr')
+  const utils = require('../../lib/utils')
 
-  var octet = fc.integer({ min: 0, max: 255 })
-  var ipv4 = fc.tuple(octet, octet, octet, octet).map((o) => o.join('.'))
-  var hex = fc.integer({ min: 0, max: 0xffff }).map((n) => n.toString(16))
-  var ipv6 = fc.array(hex, { minLength: 8, maxLength: 8 }).map((h) => h.join(':'))
-  var address = fc.oneof(
+  const octet = fc.integer({ min: 0, max: 255 })
+  const ipv4 = fc.tuple(octet, octet, octet, octet).map((o) => o.join('.'))
+  const hex = fc.integer({ min: 0, max: 0xffff }).map((n) => n.toString(16))
+  const ipv6 = fc.array(hex, { minLength: 8, maxLength: 8 }).map((h) => h.join(':'))
+  const address = fc.oneof(
     ipv4,
     ipv6,
     ipv4.map((a) => '::ffff:' + a),
     fc.constantFrom('127.0.0.1', '::1', '10.0.0.1', '192.168.1.1', 'fe80::1', 'localhost', '', 'not an ip')
   )
-  var subnet = fc.oneof(
+  const subnet = fc.oneof(
     fc.constantFrom('loopback', 'linklocal', 'uniquelocal'),
     ipv4,
     fc.tuple(ipv4, fc.integer({ min: 0, max: 32 })).map(([a, n]) => a + '/' + n),
     fc.tuple(ipv6, fc.integer({ min: 0, max: 128 })).map(([a, n]) => a + '/' + n),
     ipv4.map((a) => '::ffff:' + a + '/120')
   )
-  var list = fc.array(subnet, { minLength: 1, maxLength: 4 })
+  const list = fc.array(subnet, { minLength: 1, maxLength: 4 })
 
   it('decides like proxy-addr for any list and sequence of addresses', function () {
     check(
       fc.property(list, fc.array(address, { minLength: 1, maxLength: 200 }), function (subnets, addrs) {
-        var reference
+        let reference
         try {
           reference = proxyaddr.compile(subnets)
         } catch (err) {
@@ -282,8 +282,8 @@ describe('property: remembered trust decisions match proxy-addr', function () {
           assert.throws(() => utils.compileTrust(subnets.join(', ')), { message: err.message })
           return
         }
-        var remembered = utils.compileTrust(subnets.join(', '))
-        for (var a of addrs.concat(addrs)) {
+        const remembered = utils.compileTrust(subnets.join(', '))
+        for (const a of addrs.concat(addrs)) {
           assert.strictEqual(remembered(a, 0), reference(a, 0), a + ' against ' + subnets.join(', '))
         }
       }),
@@ -292,11 +292,11 @@ describe('property: remembered trust decisions match proxy-addr', function () {
   })
 
   it('stays correct across many clears (3,000 distinct addresses)', function () {
-    var remembered = utils.compileTrust('loopback, 10.0.0.0/8')
-    var reference = proxyaddr.compile(['loopback', '10.0.0.0/8'])
-    for (var i = 0; i < 3000; i++) {
-      var a = '10.' + ((i >> 8) & 255) + '.' + (i & 255) + '.1'
-      var b = '11.' + ((i >> 8) & 255) + '.' + (i & 255) + '.1'
+    const remembered = utils.compileTrust('loopback, 10.0.0.0/8')
+    const reference = proxyaddr.compile(['loopback', '10.0.0.0/8'])
+    for (let i = 0; i < 3000; i++) {
+      const a = '10.' + ((i >> 8) & 255) + '.' + (i & 255) + '.1'
+      const b = '11.' + ((i >> 8) & 255) + '.' + (i & 255) + '.1'
       assert.strictEqual(remembered(a, 0), reference(a, 0))
       assert.strictEqual(remembered(b, 0), reference(b, 0))
       assert.strictEqual(remembered('127.0.0.1', 0), true)
@@ -304,9 +304,9 @@ describe('property: remembered trust decisions match proxy-addr', function () {
   })
 
   it('never shares decisions between two compiled lists', function () {
-    var a = utils.compileTrust('10.0.0.0/8')
-    var b = utils.compileTrust('192.168.0.0/16')
-    for (var i = 0; i < 3; i++) {
+    const a = utils.compileTrust('10.0.0.0/8')
+    const b = utils.compileTrust('192.168.0.0/16')
+    for (let i = 0; i < 3; i++) {
       assert.strictEqual(a('10.1.2.3', 0), true)
       assert.strictEqual(b('10.1.2.3', 0), false)
       assert.strictEqual(b('192.168.1.1', 0), true)
@@ -324,8 +324,8 @@ describe('property: remembered trust decisions match proxy-addr', function () {
 describe('property: the remembering negotiator matches negotiator 1.1.0', function () {
   this.timeout(120000)
 
-  var Negotiator = require('../../lib/negotiator')
-  var Upstream = require('negotiator')
+  const Negotiator = require('../../lib/negotiator')
+  const Upstream = require('negotiator')
 
   function outcome(fn) {
     try {
@@ -335,7 +335,7 @@ describe('property: the remembering negotiator matches negotiator 1.1.0', functi
     }
   }
 
-  var MEDIA = [
+  const MEDIA = [
     'text/html',
     'TEXT/HTML',
     'text/plain',
@@ -345,20 +345,20 @@ describe('property: the remembering negotiator matches negotiator 1.1.0', functi
     '*/*',
     'image/png'
   ]
-  var CHARSETS = ['utf-8', 'UTF-8', 'iso-8859-1', 'utf-7', '*']
-  var ENCODINGS = ['gzip', 'GZIP', 'deflate', 'br', 'identity', 'compress', '*']
-  var LANGUAGES = ['en', 'en-US', 'EN-us', 'en-GB', 'fr', 'fr-CA', 'de', '*']
+  const CHARSETS = ['utf-8', 'UTF-8', 'iso-8859-1', 'utf-7', '*']
+  const ENCODINGS = ['gzip', 'GZIP', 'deflate', 'br', 'identity', 'compress', '*']
+  const LANGUAGES = ['en', 'en-US', 'EN-us', 'en-GB', 'fr', 'fr-CA', 'de', '*']
 
-  var qValue = fc.oneof(
+  const qValue = fc.oneof(
     fc.constantFrom('0', '1', '1.0', '0.5', '.5', '0.001', '0.000', 'abc', '', '2', '-1', '"0.5"'),
     fc.integer({ min: 0, max: 1000 }).map((n) => String(n / 1000))
   )
-  var param = fc.oneof(
+  const param = fc.oneof(
     fc.constantFrom('level=1', 'level=2', 'charset=utf-8', 'charset=*', 'v=b3', 'LEVEL=1', 'foo="bar;baz"', 'x'),
     fc.tuple(fc.stringMatching(/^[a-z]{1,3}$/), fc.stringMatching(/^[a-z0-9*]{0,3}$/)).map(([k, v]) => k + '=' + v)
   )
-  var ows = fc.constantFrom('', ' ', '  ', '\t')
-  var junk = fc.oneof(
+  const ows = fc.constantFrom('', ' ', '  ', '\t')
+  const junk = fc.oneof(
     fc.constantFrom('', ';', ';;', '=', 'q=1', ';q=0.5', '"', 'text', 'a/b/c', '/', '*', ' , '),
     fc.string({ maxLength: 8 })
   )
@@ -380,7 +380,7 @@ describe('property: the remembering negotiator matches negotiator 1.1.0', functi
       )
       .map(function (p) {
         if (typeof p === 'string') return p
-        var s = p.pre + p.value
+        let s = p.pre + p.value
         p.params.forEach(function (x) {
           s += ';' + x
         })
@@ -398,14 +398,14 @@ describe('property: the remembering negotiator matches negotiator 1.1.0', functi
   }
 
   function lists(values) {
-    var item = fc.oneof(fc.constantFrom.apply(fc, values), fc.constantFrom('text', '', 'foo/bar;level=1', 'x-y'))
+    const item = fc.oneof(fc.constantFrom.apply(fc, values), fc.constantFrom('text', '', 'foo/bar;level=1', 'x-y'))
     // undefined asks for the header's own values
     return fc.array(fc.option(fc.array(item, { maxLength: 5 }), { nil: undefined }), { minLength: 2, maxLength: 4 })
   }
 
-  var preferred = fc.option(fc.array(fc.constantFrom.apply(fc, ENCODINGS), { maxLength: 3 }), { nil: undefined })
+  const preferred = fc.option(fc.array(fc.constantFrom.apply(fc, ENCODINGS), { maxLength: 3 }), { nil: undefined })
 
-  var request = fc.record({
+  const request = fc.record({
     accept: header(MEDIA),
     charset: header(CHARSETS),
     encoding: header(ENCODINGS),
@@ -419,8 +419,8 @@ describe('property: the remembering negotiator matches negotiator 1.1.0', functi
 
   // suffix, when given, is added to every header (an absent one becomes it)
   function headersOf(r, suffix) {
-    var h = {}
-    var values = {
+    const h = {}
+    const values = {
       accept: r.accept,
       'accept-charset': r.charset,
       'accept-encoding': r.encoding,
@@ -435,9 +435,9 @@ describe('property: the remembering negotiator matches negotiator 1.1.0', functi
   // Every answer for one request, each list asked twice, so the second and
   // later calls (for this list or another) come from the cache.
   function answersFor(Ctor, r, headers) {
-    var n = new Ctor({ headers: headers })
-    var out = []
-    for (var round = 0; round < 2; round++) {
+    const n = new Ctor({ headers: headers })
+    const out = []
+    for (let round = 0; round < 2; round++) {
       r.mediaLists.forEach((l) => out.push(outcome(() => [n.mediaTypes(l), n.mediaType(l)])))
       r.charsetLists.forEach((l) => out.push(outcome(() => [n.charsets(l), n.charset(l)])))
       r.encodingLists.forEach((l) =>
@@ -451,7 +451,7 @@ describe('property: the remembering negotiator matches negotiator 1.1.0', functi
   it('the same answers for any headers and provided lists, each header asked about several lists', function () {
     check(
       fc.property(request, function (r) {
-        var headers = headersOf(r, '')
+        const headers = headersOf(r, '')
         assert.deepStrictEqual(answersFor(Negotiator, r, headers), answersFor(Upstream, r, headers), JSON.stringify(r))
       })
     )
@@ -464,14 +464,14 @@ describe('property: the remembering negotiator matches negotiator 1.1.0', functi
         // coding, charset or language that nothing provided matches (and,
         // without a "/", no media range at all)
         rs.forEach(function (r, i) {
-          var headers = headersOf(r, ', x-' + i)
+          const headers = headersOf(r, ', x-' + i)
           assert.deepStrictEqual(
             answersFor(Negotiator, r, headers),
             answersFor(Upstream, r, headers),
             JSON.stringify(r)
           )
           // and a header seen before, so cached and freshly parsed lists mix
-          var again = headersOf(rs[0], '')
+          const again = headersOf(rs[0], '')
           assert.deepStrictEqual(answersFor(Negotiator, rs[0], again), answersFor(Upstream, rs[0], again))
         })
       }),

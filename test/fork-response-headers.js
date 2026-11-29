@@ -6,15 +6,15 @@
 // parameters that res.format's keys are parsed with. The bug tests themselves
 // are in test/regressions/response.js.
 
-var assert = require('node:assert')
-var http = require('node:http')
-var express = require('..')
-var request = require('supertest')
-var utils = require('./support/utils')
-var { normalizeType } = require('../lib/utils')
+const assert = require('node:assert')
+const http = require('node:http')
+const express = require('..')
+const request = require('supertest')
+const utils = require('./support/utils')
+const { normalizeType } = require('../lib/utils')
 
 function appWith(handler) {
-  var app = express()
+  const app = express()
   app.use(handler)
   return app
 }
@@ -23,11 +23,11 @@ function appWith(handler) {
 // supertest's merged headers hide.
 function rawHeaderLines(app, name) {
   return new Promise(function (resolve, reject) {
-    var server = http.createServer(app).listen(0, '127.0.0.1', function () {
+    const server = http.createServer(app).listen(0, '127.0.0.1', function () {
       http
         .get({ host: '127.0.0.1', port: server.address().port, path: '/' }, function (res) {
-          var lines = []
-          for (var i = 0; i < res.rawHeaders.length; i += 2) {
+          const lines = []
+          for (let i = 0; i < res.rawHeaders.length; i += 2) {
             if (res.rawHeaders[i].toLowerCase() === name) lines.push(res.rawHeaders[i + 1])
           }
           res.resume()
@@ -46,21 +46,21 @@ function rawHeaderLines(app, name) {
 
 describe('res.links with empty values (fork)', function () {
   it('sends no Link header for an empty object', function (done) {
-    var app = appWith(function (req, res) {
+    const app = appWith(function (req, res) {
       res.links({}).end()
     })
     request(app).get('/').expect(utils.shouldNotHaveHeader('Link')).expect(200, done)
   })
 
   it('sends no Link header when every relation is an empty array', function (done) {
-    var app = appWith(function (req, res) {
+    const app = appWith(function (req, res) {
       res.links({ prev: [], next: [] }).end()
     })
     request(app).get('/').expect(utils.shouldNotHaveHeader('Link')).expect(200, done)
   })
 
   it('leaves an existing Link header alone when every relation is an empty array', function (done) {
-    var app = appWith(function (req, res) {
+    const app = appWith(function (req, res) {
       res.links({ next: '/2' })
       res.links({ prev: [] })
       res.end()
@@ -69,7 +69,7 @@ describe('res.links with empty values (fork)', function () {
   })
 
   it('leaves a Link header set with res.set alone for an empty object', function (done) {
-    var app = appWith(function (req, res) {
+    const app = appWith(function (req, res) {
       res.set('Link', '</0>; rel="first"')
       res.links({})
       res.end()
@@ -78,7 +78,7 @@ describe('res.links with empty values (fork)', function () {
   })
 
   it('leaves an array Link header from res.append alone for an empty object', function (done) {
-    var app = appWith(function (req, res) {
+    const app = appWith(function (req, res) {
       res.append('Link', ['</a>', '</b>'])
       res.links({})
       res.end(JSON.stringify(res.get('Link')))
@@ -87,14 +87,14 @@ describe('res.links with empty values (fork)', function () {
   })
 
   it('skips an empty array between two relations without a double comma', function (done) {
-    var app = appWith(function (req, res) {
+    const app = appWith(function (req, res) {
       res.links({ first: '/1', prev: [], last: '/9' }).end()
     })
     request(app).get('/').expect('Link', '</1>; rel="first", </9>; rel="last"').expect(200, done)
   })
 
   it('keeps the other URLs of an array relation and the order of relations', function (done) {
-    var app = appWith(function (req, res) {
+    const app = appWith(function (req, res) {
       res.links({ prev: [], alternate: ['/a', '/b'], next: '/2' }).end()
     })
     request(app)
@@ -104,14 +104,14 @@ describe('res.links with empty values (fork)', function () {
   })
 
   it('keeps an empty URL string, which is a link to the current document', function (done) {
-    var app = appWith(function (req, res) {
+    const app = appWith(function (req, res) {
       res.links({ self: [''] }).end()
     })
     request(app).get('/').expect('Link', '<>; rel="self"').expect(200, done)
   })
 
   it('returns the response from the empty case, for chaining', function (done) {
-    var app = appWith(function (req, res) {
+    const app = appWith(function (req, res) {
       assert.strictEqual(res.links({}), res)
       res.links({ prev: [] }).links({ next: '/2' }).end()
     })
@@ -119,7 +119,7 @@ describe('res.links with empty values (fork)', function () {
   })
 
   it('still throws for a links value that is not an object, as before', function (done) {
-    var app = appWith(function (req, res) {
+    const app = appWith(function (req, res) {
       res.links(null)
     })
     request(app)
@@ -130,7 +130,7 @@ describe('res.links with empty values (fork)', function () {
 
 describe('res.append with an existing empty value (fork)', function () {
   it('keeps the empty value before an appended array', function (done) {
-    var app = appWith(function (req, res) {
+    const app = appWith(function (req, res) {
       res.set('X-A', '')
       res.append('X-A', ['b', 'c'])
       res.end(JSON.stringify(res.get('X-A')))
@@ -139,7 +139,7 @@ describe('res.append with an existing empty value (fork)', function () {
   })
 
   it('keeps a number 0 set with res.setHeader', function (done) {
-    var app = appWith(function (req, res) {
+    const app = appWith(function (req, res) {
       res.setHeader('X-Count', 0)
       res.append('X-Count', '1')
       res.end(JSON.stringify(res.get('X-Count')))
@@ -148,7 +148,7 @@ describe('res.append with an existing empty value (fork)', function () {
   })
 
   it('appends to an empty value twice', function (done) {
-    var app = appWith(function (req, res) {
+    const app = appWith(function (req, res) {
       res.set('X-A', '')
       res.append('X-A', 'b').append('X-A', 'c')
       res.end(JSON.stringify(res.get('X-A')))
@@ -157,7 +157,7 @@ describe('res.append with an existing empty value (fork)', function () {
   })
 
   it('sends the empty value as its own header line', async function () {
-    var app = appWith(function (req, res) {
+    const app = appWith(function (req, res) {
       res.set('X-A', '')
       res.append('X-A', 'b')
       res.end()
@@ -166,7 +166,7 @@ describe('res.append with an existing empty value (fork)', function () {
   })
 
   it('sets the value alone when the header is not set (unchanged)', function (done) {
-    var app = appWith(function (req, res) {
+    const app = appWith(function (req, res) {
       res.append('X-A', 'b')
       res.end(JSON.stringify(res.get('X-A')))
     })
@@ -174,7 +174,7 @@ describe('res.append with an existing empty value (fork)', function () {
   })
 
   it('appends to an empty array (unchanged)', function (done) {
-    var app = appWith(function (req, res) {
+    const app = appWith(function (req, res) {
       res.set('X-A', [])
       res.append('X-A', 'b')
       res.end(JSON.stringify(res.get('X-A')))
@@ -319,7 +319,7 @@ describe('utils.normalizeType with quoted parameters (fork)', function () {
   })
 
   it('lets res.format pick a key with a quoted parameter', function (done) {
-    var app = appWith(function (req, res) {
+    const app = appWith(function (req, res) {
       res.format({
         'text/plain; foo="a;b"': function () {
           res.send('plain')

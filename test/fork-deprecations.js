@@ -8,30 +8,30 @@
 // NO_DEPRECATION. The child keeps the parent's environment otherwise, so its
 // coverage is still collected.
 
-var assert = require('node:assert')
-var path = require('node:path')
-var spawnSync = require('node:child_process').spawnSync
+const assert = require('node:assert')
+const path = require('node:path')
+const spawnSync = require('node:child_process').spawnSync
 
-var ROOT = path.join(__dirname, '..')
+const ROOT = path.join(__dirname, '..')
 
 // Runs `body` with `express`, `request` (supertest) and `assert` in scope,
 // inside an async function, and returns the deprecation lines it printed.
 function run(body, options) {
-  var opts = options || {}
-  var env = Object.assign({}, process.env, opts.env)
+  const opts = options || {}
+  const env = Object.assign({}, process.env, opts.env)
   if (!opts.env || !('NO_DEPRECATION' in opts.env)) delete env.NO_DEPRECATION
-  var script =
-    'var express = require(' +
+  const script =
+    'const express = require(' +
     JSON.stringify(ROOT) +
     ');\n' +
-    'var request = require(' +
+    'const request = require(' +
     JSON.stringify(path.join(ROOT, 'node_modules', 'supertest')) +
     ');\n' +
-    "var assert = require('node:assert');\n" +
+    "const assert = require('node:assert');\n" +
     '(async function () {\n' +
     body +
     '\n})().catch(function (err) { console.log("FAILED " + err.stack); process.exitCode = 1 });\n'
-  var child = spawnSync(process.execPath, (opts.args || []).concat(['-e', script]), {
+  const child = spawnSync(process.execPath, (opts.args || []).concat(['-e', script]), {
     cwd: ROOT,
     encoding: 'utf8',
     env: env
@@ -52,9 +52,9 @@ function messages(lines) {
 describe('deprecations', function () {
   describe('res.send(object)', function () {
     it('warns once per process, naming res.json, for an object, array, number or boolean', function () {
-      var lines = run(
+      const lines = run(
         [
-          'var app = express()',
+          'const app = express()',
           "app.get('/o', function (req, res) { res.send({ a: 1 }) })",
           "app.get('/a', function (req, res) { res.send([1]) })",
           "app.get('/n', function (req, res) { res.send(42) })",
@@ -71,9 +71,9 @@ describe('deprecations', function () {
     })
 
     it('names the type of the first value it sees', function () {
-      var lines = run(
+      const lines = run(
         [
-          'var app = express()',
+          'const app = express()',
           "app.get('/', function (req, res) { res.send(42) })",
           "await request(app).get('/').expect(200, '42')"
         ].join('\n')
@@ -82,9 +82,9 @@ describe('deprecations', function () {
     })
 
     it('does not warn for res.json, res.jsonp, or a string, Buffer, binary, null or undefined body', function () {
-      var lines = run(
+      const lines = run(
         [
-          'var app = express()',
+          'const app = express()',
           "app.get('/json', function (req, res) { res.json({ a: 1 }) })",
           "app.get('/jsonp', function (req, res) { res.jsonp({ a: 1 }) })",
           "app.get('/string', function (req, res) { res.send('hi') })",
@@ -94,7 +94,7 @@ describe('deprecations', function () {
           "app.get('/null', function (req, res) { res.send(null) })",
           "app.get('/undefined', function (req, res) { res.send() })",
           "app.get('/status', function (req, res) { res.sendStatus(204) })",
-          "for (var p of ['/json', '/jsonp', '/string', '/buffer', '/view', '/ab', '/null', '/undefined', '/status']) {",
+          "for (const p of ['/json', '/jsonp', '/string', '/buffer', '/view', '/ab', '/null', '/undefined', '/status']) {",
           '  await request(app).get(p)',
           '}'
         ].join('\n')
@@ -105,9 +105,9 @@ describe('deprecations', function () {
 
   describe("res.set('Content-Type', extension)", function () {
     it('warns once per process, naming res.type, and still sets the looked-up type', function () {
-      var lines = run(
+      const lines = run(
         [
-          'var app = express()',
+          'const app = express()',
           "app.get('/', function (req, res) { res.set('Content-Type', 'json').end('{}') })",
           "app.get('/html', function (req, res) { res.set({ 'Content-Type': 'html' }).end('') })",
           "await request(app).get('/').expect('Content-Type', 'application/json; charset=utf-8').expect(200)",
@@ -119,15 +119,15 @@ describe('deprecations', function () {
     })
 
     it('does not warn for a full type, an unknown value, other headers or res.type', function () {
-      var lines = run(
+      const lines = run(
         [
-          'var app = express()',
+          'const app = express()',
           'app.get("/", function (req, res) {',
           "  res.set('Content-Type', 'text/html')",
           "  res.set('content-type', 'application/json; charset=utf-8')",
           "  res.set('Content-Type', 'not-a-type')",
           "  res.set('X-Kind', 'json')",
-          "  for (var i = 0; i < 101; i++) res.set('Content-Type', 'x/y' + i)",
+          "  for (let i = 0; i < 101; i++) res.set('Content-Type', 'x/y' + i)",
           "  res.type('json')",
           "  res.send('{}')",
           '})',
@@ -140,13 +140,13 @@ describe('deprecations', function () {
 
   describe("app.set('trust proxy', number)", function () {
     it('warns once per call site', function () {
-      var lines = run(
+      const lines = run(
         [
-          'function make(n) { var app = express(); app.set("trust proxy", n); return app }',
+          'function make(n) { const app = express(); app.set("trust proxy", n); return app }',
           'make(1)',
           'make(2)',
           "express().set('trust proxy', 0)",
-          "var app = express(); app.set('trust proxy', 1)",
+          "const app = express(); app.set('trust proxy', 1)",
           "app.get('/', function (req, res) { res.send(req.ip) })",
           "await request(app).get('/').set('X-Forwarded-For', '10.0.0.9').expect(200, '10.0.0.9')"
         ].join('\n')
@@ -159,9 +159,9 @@ describe('deprecations', function () {
     })
 
     it('does not warn for true, false, addresses, a list or a function', function () {
-      var lines = run(
+      const lines = run(
         [
-          'var app = express()',
+          'const app = express()',
           "app.set('trust proxy', true)",
           "app.set('trust proxy', false)",
           "app.set('trust proxy', 'loopback, 10.0.0.0/8')",
@@ -176,9 +176,9 @@ describe('deprecations', function () {
 
   describe("req.get('referer')", function () {
     it('warns once per process when Referer and Referrer differ, and still returns Referrer', function () {
-      var lines = run(
+      const lines = run(
         [
-          'var app = express()',
+          'const app = express()',
           "app.get('/', function (req, res) { res.send(req.get('Referer') + ' ' + req.header('referrer')) })",
           "await request(app).get('/').set('Referer', 'https://a.example/').set('Referrer', 'https://b.example/')",
           "  .expect(200, 'https://b.example/ https://b.example/')"
@@ -190,9 +190,9 @@ describe('deprecations', function () {
     })
 
     it('does not warn for one of the two headers, or both with the same value', function () {
-      var lines = run(
+      const lines = run(
         [
-          'var app = express()',
+          'const app = express()',
           "app.get('/', function (req, res) { res.send(String(req.get('referer')) + ' ' + req.get('host').length) })",
           "await request(app).get('/').expect(200, /^undefined/)",
           "await request(app).get('/').set('Referer', 'https://a.example/').expect(200, /^https:\\/\\/a/)",
@@ -207,15 +207,15 @@ describe('deprecations', function () {
 
   describe('req.query over the parameter limit', function () {
     // n "&"-separated parts: k0=0&k1=1&...
-    var parts =
+    const parts =
       'function parts(n) { return Array.from({ length: n }, function (_, i) { return "k" + i + "=" + i }).join("&") }'
 
     it('warns once per process when a built-in parser drops parameters, which it still does', function () {
-      var lines = run(
+      const lines = run(
         [
           parts,
-          'for (var setting of ["simple", "extended", true]) {',
-          '  var app = express()',
+          'for (const setting of ["simple", "extended", true]) {',
+          '  const app = express()',
           "  app.set('query parser', setting)",
           "  app.get('/', function (req, res) { res.send(String(Object.keys(req.query).length)) })",
           "  await request(app).get('/?' + parts(1001)).expect(200, '1000')",
@@ -229,9 +229,9 @@ describe('deprecations', function () {
     })
 
     it('counts empty parts, as the parsers do', function () {
-      var lines = run(
+      const lines = run(
         [
-          'var app = express()',
+          'const app = express()',
           "app.get('/', function (req, res) { res.send(String(Object.keys(req.query).length)) })",
           "await request(app).get('/?' + '&'.repeat(999) + 'a=1').expect(200, '1')",
           "await request(app).get('/?' + '&'.repeat(1000) + 'a=1').expect(200, '0')"
@@ -241,19 +241,19 @@ describe('deprecations', function () {
     })
 
     it('does not warn at the limit, for long values, without a query, or for a custom or disabled parser', function () {
-      var lines = run(
+      const lines = run(
         [
           parts,
-          'var app = express()',
+          'const app = express()',
           "app.get('/', function (req, res) { res.send(String(Object.keys(req.query).length)) })",
           "await request(app).get('/?' + parts(1000)).expect(200, '1000')",
           "await request(app).get('/?a=' + 'x'.repeat(3000)).expect(200, '1')",
           "await request(app).get('/').expect(200, '0')",
-          'var custom = express()',
+          'const custom = express()',
           "custom.set('query parser', function (str) { return { length: str.length } })",
           "custom.get('/', function (req, res) { res.send(String(req.query.length > 0)) })",
           "await request(custom).get('/?' + parts(1001)).expect(200, 'true')",
-          'var off = express()',
+          'const off = express()',
           "off.set('query parser', false)",
           "off.get('/', function (req, res) { res.send(String(Object.keys(req.query).length)) })",
           "await request(off).get('/?' + parts(1001)).expect(200, '0')"
@@ -265,15 +265,15 @@ describe('deprecations', function () {
 
   describe('a render callback that throws on a missing view', function () {
     it('warns once per call site, and the error still reaches the error handler', function () {
-      var lines = run(
+      const lines = run(
         [
-          'var app = express()',
+          'const app = express()',
           "app.engine('tmpl', function (file, options, cb) { cb(null, 'unused') })",
           "app.get('/', function (req, res) { res.render('missing.tmpl', function (err) { throw err }) })",
           'app.use(function (err, req, res, next) { res.status(500).send(err.code) })',
           "await request(app).get('/').expect(500, 'EXPRESS_ERR_VIEW_NOT_FOUND')",
           "await request(app).get('/').expect(500, 'EXPRESS_ERR_VIEW_NOT_FOUND')",
-          'var thrown = new Error("own")',
+          'const thrown = new Error("own")',
           "assert.throws(function () { app.render('missing.tmpl', function () { throw thrown }) }, function (e) { return e === thrown })",
           "assert.throws(function () { app.render('missing.tmpl', function () { throw thrown }) }, function (e) { return e === thrown })"
         ].join('\n')
@@ -290,9 +290,9 @@ describe('deprecations', function () {
     })
 
     it('does not warn for a callback that passes the error on, or for res.render without a callback', function () {
-      var lines = run(
+      const lines = run(
         [
-          'var app = express()',
+          'const app = express()',
           "app.engine('tmpl', function (file, options, cb) { cb(null, 'unused') })",
           "app.get('/cb', function (req, res, next) { res.render('missing.tmpl', function (err) { next(err) }) })",
           "app.get('/plain', function (req, res) { res.render('missing.tmpl') })",
@@ -308,8 +308,8 @@ describe('deprecations', function () {
   })
 
   describe('turning them off', function () {
-    var body = [
-      'var app = express()',
+    const body = [
+      'const app = express()',
       "app.set('trust proxy', 1)",
       "app.get('/', function (req, res) { res.send({ a: 1 }) })",
       "await request(app).get('/').expect(200)"

@@ -4,12 +4,12 @@
 // can't drop out of the 100% gate unnoticed (for example through an include
 // pattern that doesn't match its extension). Run after the coverage run writes lcov.
 
-var fs = require('node:fs')
-var path = require('node:path')
+const fs = require('node:fs')
+const path = require('node:path')
 
-var root = path.join(__dirname, '..')
-var lcov = fs.readFileSync(path.join(root, 'coverage', 'lcov.info'), 'utf8')
-var covered = new Set(
+const root = path.join(__dirname, '..')
+const lcov = fs.readFileSync(path.join(root, 'coverage', 'lcov.info'), 'utf8')
+const covered = new Set(
   lcov
     .split('\n')
     .filter(function (line) {
@@ -23,7 +23,7 @@ var covered = new Set(
     })
 )
 
-var sources = fs
+const sources = fs
   .readdirSync(path.join(root, 'src'), { recursive: true })
   .map(function (file) {
     return 'src/' + String(file).split(path.sep).join('/')
@@ -32,19 +32,19 @@ var sources = fs
     return /\.(js|ts)$/.test(file) && !file.endsWith('.d.ts')
   })
 
-var missing = sources.filter(function (file) {
+const missing = sources.filter(function (file) {
   return !covered.has(file)
 })
 
 // lcov (used by CI to merge the per-platform reports) rejects a file that
 // lists two functions under the same name, which happens when V8 infers the
 // same name for two anonymous functions.
-var duplicates = []
+const duplicates = []
 lcov.split('end_of_record').forEach(function (record) {
-  var file = /^SF:(.*)$/m.exec(record)
-  var seen = new Set()
+  const file = /^SF:(.*)$/m.exec(record)
+  const seen = new Set()
   record.split('\n').forEach(function (line) {
-    var m = /^FN:\d+,(.*)$/.exec(line)
+    const m = /^FN:\d+,(.*)$/.exec(line)
     if (!m) return
     if (seen.has(m[1])) duplicates.push(file[1] + ' ' + m[1])
     seen.add(m[1])

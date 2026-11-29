@@ -6,21 +6,21 @@
 // a path regex) change nothing: random routers run the same handlers, in the
 // same order, as upstream's router, which has neither.
 
-var assert = require('node:assert')
-var fc = require('fast-check')
-var express = require('../../')
-var { check, timeout, listen, PROPERTY } = require('./support')
-var trace = require('../router/support/trace')
+const assert = require('node:assert')
+const fc = require('fast-check')
+const express = require('../../')
+const { check, timeout, listen, PROPERTY } = require('./support')
+const trace = require('../router/support/trace')
 
 // Any non-empty string of whole code points (encodeURIComponent rejects lone
 // surrogates, which a client could not send as UTF-8 anyway).
-var value = fc.string({ unit: 'binary', minLength: 1, maxLength: 12 })
-var enc = encodeURIComponent
+const value = fc.string({ unit: 'binary', minLength: 1, maxLength: 12 })
+const enc = encodeURIComponent
 
 // Start an app with one route and record what the handler sees.
 async function recorder(build) {
-  var app = express()
-  var state = { seen: null }
+  const app = express()
+  const state = { seen: null }
   build(app, function (req, res) {
     state.seen = { params: { ...req.params }, baseUrl: req.baseUrl, url: req.url, path: req.path }
     res.end()
@@ -28,7 +28,7 @@ async function recorder(build) {
   state.client = await listen(app)
   state.get = async function (path) {
     state.seen = null
-    var res = await state.client.request({ path: path })
+    const res = await state.client.request({ path: path })
     return { status: res.status, seen: state.seen }
   }
   return state
@@ -38,13 +38,13 @@ describe('property: route matching', function () {
   this.timeout(timeout(PROPERTY.numRuns, 5))
 
   it('named parameters decode back to the encoded values', async function () {
-    var state = await recorder(function (app, handler) {
+    const state = await recorder(function (app, handler) {
       app.get('/:first/:second', handler)
     })
     try {
       await check(
         fc.asyncProperty(value, value, async function (a, b) {
-          var r = await state.get('/' + enc(a) + '/' + enc(b))
+          const r = await state.get('/' + enc(a) + '/' + enc(b))
           assert.strictEqual(r.status, 200)
           assert.deepStrictEqual(r.seen.params, { first: a, second: b })
         })
@@ -55,13 +55,13 @@ describe('property: route matching', function () {
   })
 
   it('a splat decodes to the list of encoded segments', async function () {
-    var state = await recorder(function (app, handler) {
+    const state = await recorder(function (app, handler) {
       app.get('/files/*rest', handler)
     })
     try {
       await check(
         fc.asyncProperty(fc.array(value, { minLength: 1, maxLength: 5 }), async function (segments) {
-          var r = await state.get('/files/' + segments.map(enc).join('/'))
+          const r = await state.get('/files/' + segments.map(enc).join('/'))
           assert.strictEqual(r.status, 200)
           assert.deepStrictEqual(r.seen.params, { rest: segments })
         })
@@ -72,13 +72,13 @@ describe('property: route matching', function () {
   })
 
   it('an optional segment is undefined when absent and decoded when present', async function () {
-    var state = await recorder(function (app, handler) {
+    const state = await recorder(function (app, handler) {
       app.get('/opt{/:b}', handler)
     })
     try {
       await check(
         fc.asyncProperty(fc.option(value, { nil: undefined }), async function (b) {
-          var r = await state.get(b === undefined ? '/opt' : '/opt/' + enc(b))
+          const r = await state.get(b === undefined ? '/opt' : '/opt/' + enc(b))
           assert.strictEqual(r.status, 200)
           assert.strictEqual(r.seen.params.b, b)
         })
@@ -89,27 +89,27 @@ describe('property: route matching', function () {
   })
 
   it('a mounted router sees baseUrl + url === originalUrl', async function () {
-    var segment = fc.stringMatching(/^[a-cA-C0-9._-]{1,4}$/)
-    var mount = fc.array(segment, { minLength: 1, maxLength: 3 })
-    var rest = fc.array(value, { minLength: 1, maxLength: 3 })
-    var query = fc.option(fc.stringMatching(/^[a-z=&]{0,8}$/), { nil: undefined })
+    const segment = fc.stringMatching(/^[a-cA-C0-9._-]{1,4}$/)
+    const mount = fc.array(segment, { minLength: 1, maxLength: 3 })
+    const rest = fc.array(value, { minLength: 1, maxLength: 3 })
+    const query = fc.option(fc.stringMatching(/^[a-z=&]{0,8}$/), { nil: undefined })
     await check(
       fc.asyncProperty(mount, rest, query, fc.boolean(), async function (m, r, q, upper) {
-        var app = express()
-        var router = express.Router()
-        var seen
+        const app = express()
+        const router = express.Router()
+        let seen
         router.use(function (req, res) {
           seen = { baseUrl: req.baseUrl, url: req.url, originalUrl: req.originalUrl }
           res.end()
         })
-        var mountPath = '/' + m.join('/')
+        const mountPath = '/' + m.join('/')
         app.use(mountPath, router)
-        var client = await listen(app)
+        const client = await listen(app)
         try {
           // routing ignores case by default, and baseUrl keeps the request's own case
-          var sentMount = upper ? mountPath.toUpperCase() : mountPath
-          var url = sentMount + '/' + r.map(enc).join('/') + (q === undefined ? '' : '?' + q)
-          var res = await client.request({ path: url })
+          const sentMount = upper ? mountPath.toUpperCase() : mountPath
+          const url = sentMount + '/' + r.map(enc).join('/') + (q === undefined ? '' : '?' + q)
+          const res = await client.request({ path: url })
           assert.strictEqual(res.status, 200)
           assert.strictEqual(seen.originalUrl, url)
           assert.strictEqual(seen.baseUrl, sentMount)
@@ -123,15 +123,15 @@ describe('property: route matching', function () {
 
   describe('a table of literal routes', function () {
     // Segments use only characters that path-to-regexp treats literally.
-    var segment = fc.stringMatching(/^[abAB0._-]{1,3}$/)
-    var routePath = fc.array(segment, { minLength: 1, maxLength: 3 }).map(function (s) {
+    const segment = fc.stringMatching(/^[abAB0._-]{1,3}$/)
+    const routePath = fc.array(segment, { minLength: 1, maxLength: 3 }).map(function (s) {
       return '/' + s.join('/')
     })
 
     // Derive a request from a route (or not): change the case, add a
     // trailing slash, percent-encode a character, or add a query string.
     function requestFor(routes) {
-      var base = fc.oneof(fc.constantFrom.apply(fc, routes), routePath)
+      const base = fc.oneof(fc.constantFrom.apply(fc, routes), routePath)
       return fc
         .record({
           base: base,
@@ -141,9 +141,9 @@ describe('property: route matching', function () {
           query: fc.option(fc.constantFrom('', 'x=1', 'a/b', '/a'), { nil: undefined })
         })
         .map(function (o) {
-          var p = o.caseFlip ? flipCase(o.base) : o.base
+          let p = o.caseFlip ? flipCase(o.base) : o.base
           if (o.encodeAt !== undefined) {
-            var i = 1 + (o.encodeAt % (p.length - 1))
+            const i = 1 + (o.encodeAt % (p.length - 1))
             if (p[i] !== '/') p = p.slice(0, i) + '%' + p.charCodeAt(i).toString(16).toUpperCase() + p.slice(i + 1)
           }
           if (o.slash) p += '/'
@@ -162,17 +162,17 @@ describe('property: route matching', function () {
     // slash is allowed unless "strict routing" is on. Percent-escapes are not
     // decoded for matching.
     function model(routes, path, caseSensitive, strict) {
-      var candidates = [path]
+      const candidates = [path]
       if (!strict && path.length > 1 && path.endsWith('/')) candidates.push(path.slice(0, -1))
-      for (var i = 0; i < routes.length; i++) {
-        for (var c of candidates) {
+      for (let i = 0; i < routes.length; i++) {
+        for (const c of candidates) {
           if (caseSensitive ? c === routes[i] : c.toLowerCase() === routes[i].toLowerCase()) return i
         }
       }
       return -1
     }
 
-    var table = fc.array(routePath, { minLength: 1, maxLength: 6 }).chain(function (routes) {
+    const table = fc.array(routePath, { minLength: 1, maxLength: 6 }).chain(function (routes) {
       return fc.record({
         routes: fc.constant(routes),
         caseSensitive: fc.boolean(),
@@ -184,7 +184,7 @@ describe('property: route matching', function () {
     it('the first matching route answers, as the model says', async function () {
       await check(
         fc.asyncProperty(table, async function (t) {
-          var app = express()
+          const app = express()
           app.set('case sensitive routing', t.caseSensitive)
           app.set('strict routing', t.strict)
           t.routes.forEach(function (p, i) {
@@ -192,11 +192,11 @@ describe('property: route matching', function () {
               res.send(String(i))
             })
           })
-          var client = await listen(app)
+          const client = await listen(app)
           try {
-            for (var r of t.requests) {
-              var res = await client.request({ path: r.url })
-              var expected = model(t.routes, r.path, t.caseSensitive, t.strict)
+            for (const r of t.requests) {
+              const res = await client.request({ path: r.url })
+              const expected = model(t.routes, r.path, t.caseSensitive, t.strict)
               if (expected === -1) {
                 assert.strictEqual(res.status, 404, r.url)
               } else {
@@ -216,7 +216,7 @@ describe('property: route matching', function () {
     // Pieces of route paths: literals in both cases, percent-escapes, a dot,
     // non-ASCII letters (the Kelvin sign folds to "k" only with the `u` flag),
     // parameters, wildcards and optional groups.
-    var word = fc.constantFrom(
+    const word = fc.constantFrom(
       'a',
       'A',
       'b',
@@ -231,7 +231,7 @@ describe('property: route matching', function () {
       '\u212a',
       '-'
     )
-    var piece = fc.oneof(
+    const piece = fc.oneof(
       { weight: 4, arbitrary: word.map((w) => ({ text: '/' + w })) },
       { weight: 2, arbitrary: fc.constant({ param: '/' }) },
       { weight: 1, arbitrary: fc.constant({ wildcard: '/' }) },
@@ -239,10 +239,10 @@ describe('property: route matching', function () {
       { weight: 1, arbitrary: fc.constant({ groupParam: true }) },
       { weight: 1, arbitrary: word.map((w) => ({ text: '/\\:' + w })) }
     )
-    var stringPath = fc
+    const stringPath = fc
       .record({ pieces: fc.array(piece, { minLength: 1, maxLength: 3 }), slash: fc.boolean() })
       .map(function (r) {
-        var out = ''
+        let out = ''
         r.pieces.forEach(function (p, i) {
           if (p.text) out += p.text
           else if (p.param) out += '/:p' + i
@@ -252,25 +252,25 @@ describe('property: route matching', function () {
         })
         return r.slash ? out + '/' : out
       })
-    var routePath = fc.oneof(
+    const routePath = fc.oneof(
       { weight: 8, arbitrary: stringPath },
       { weight: 1, arbitrary: fc.constantFrom(/^\/a/i, /^\/users\/(\d+)$/, /\/(?<name>[^/]+)$/) },
       { weight: 1, arbitrary: fc.tuple(stringPath, stringPath).map((t) => [t[0], t[1]]) }
     )
-    var usePath = fc.option(
+    const usePath = fc.option(
       fc.oneof({ weight: 6, arbitrary: routePath }, { weight: 1, arbitrary: fc.constantFrom('/', '') }),
       {
         nil: undefined
       }
     )
-    var action = fc.constantFrom('next', 'next', 'next', 'next', 'route', 'router', 'fail', 'throw', 'post')
-    var routeMethods = fc.subarray(['get', 'post', 'put', 'delete', 'head', 'options', 'all'], {
+    const action = fc.constantFrom('next', 'next', 'next', 'next', 'route', 'router', 'fail', 'throw', 'post')
+    const routeMethods = fc.subarray(['get', 'post', 'put', 'delete', 'head', 'options', 'all'], {
       minLength: 1,
       maxLength: 3
     })
 
     function stackOf(depth) {
-      var entry = [
+      const entry = [
         { weight: 3, arbitrary: fc.record({ use: usePath, action: action }) },
         { weight: 6, arbitrary: fc.record({ route: routePath, methods: routeMethods, action: action }) },
         { weight: 1, arbitrary: fc.record({ error: usePath }) },
@@ -291,7 +291,7 @@ describe('property: route matching', function () {
 
     // Give every entry an id, so the logs say which handler ran.
     function numbered(setup) {
-      var n = 0
+      let n = 0
       ;(function walk(s) {
         s.stack.forEach(function (e) {
           e.id = 'h' + n++
@@ -303,7 +303,7 @@ describe('property: route matching', function () {
 
     // Requests: segments that hit the literals above in other cases and
     // spellings, escapes good and bad, and trailing or doubled slashes.
-    var segment = fc.constantFrom(
+    const segment = fc.constantFrom(
       'a',
       'A',
       'b',
@@ -329,7 +329,7 @@ describe('property: route matching', function () {
       ':a',
       ''
     )
-    var requestPath = fc
+    const requestPath = fc
       .record({
         segments: fc.array(segment, { minLength: 1, maxLength: 4 }),
         slash: fc.boolean(),
@@ -338,7 +338,7 @@ describe('property: route matching', function () {
       .map(function (r) {
         return '/' + r.segments.join('/') + (r.slash ? '/' : '') + (r.query ? '?q=1' : '')
       })
-    var method = fc.constantFrom(
+    const method = fc.constantFrom(
       'GET',
       'POST',
       'PUT',
@@ -351,7 +351,7 @@ describe('property: route matching', function () {
       'options',
       undefined
     )
-    var request = fc.record({ method: method, url: requestPath })
+    const request = fc.record({ method: method, url: requestPath })
 
     it('random routers run the same handlers in the same order as upstream', async function () {
       await check(
@@ -359,8 +359,8 @@ describe('property: route matching', function () {
           setupOf(2).map(numbered),
           fc.array(request, { minLength: 1, maxLength: 5 }),
           async function (setup, requests) {
-            for (var r of requests) {
-              var logs = await trace.both(setup, r.method, r.url)
+            for (const r of requests) {
+              const logs = await trace.both(setup, r.method, r.url)
               assert.deepStrictEqual(logs.fork, logs.upstream, String(r.method) + ' ' + r.url)
             }
           }
@@ -369,13 +369,13 @@ describe('property: route matching', function () {
     })
 
     it("a layer matches exactly when upstream's does, with the same params", function () {
-      var anyPath = fc.oneof(
+      const anyPath = fc.oneof(
         requestPath,
         fc.string({ unit: 'binary', maxLength: 12 }).map((s) => '/' + s)
       )
-      var options = fc.record({ sensitive: fc.boolean(), strict: fc.boolean(), end: fc.boolean() })
+      const options = fc.record({ sensitive: fc.boolean(), strict: fc.boolean(), end: fc.boolean() })
       function result(Layer, path, opts, request) {
-        var layer = Layer(path, opts, function () {})
+        const layer = Layer(path, opts, function () {})
         try {
           return { match: layer.match(request), params: layer.params, path: layer.path }
         } catch (err) {
@@ -388,7 +388,7 @@ describe('property: route matching', function () {
           options,
           fc.array(anyPath, { minLength: 1, maxLength: 8 }),
           function (path, opts, paths) {
-            for (var p of paths) {
+            for (const p of paths) {
               assert.deepStrictEqual(
                 result(trace.ForkLayer, path, opts, p),
                 result(trace.UpstreamLayer, path, opts, p),

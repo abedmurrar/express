@@ -12,18 +12,18 @@
  * Module dependencies.
  */
 
-var express = require('../..')
-var logger = require('morgan')
-var session = require('express-session')
+const express = require('../..')
+const logger = require('morgan')
+const session = require('express-session')
 
-var RedisStore = require('connect-redis').RedisStore
+const RedisStore = require('connect-redis').RedisStore
 
 module.exports = createApp
 
 // `client` is a connected client from the redis package (5 or later)
 
 function createApp(client) {
-  var app = express()
+  const app = express()
 
   if (require.main === module) app.use(logger('dev'))
 
@@ -38,7 +38,7 @@ function createApp(client) {
   )
 
   app.get('/', function (req, res) {
-    var body = ''
+    let body = ''
     if (req.session.views) {
       ++req.session.views
     } else {
@@ -53,7 +53,7 @@ function createApp(client) {
 
 /* istanbul ignore next */
 if (require.main === module) {
-  var client = require('redis').createClient()
+  const client = require('redis').createClient()
 
   client.on('error', function (err) {
     console.error('Redis error:', err)

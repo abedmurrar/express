@@ -4,13 +4,13 @@
  * Module dependencies.
  */
 
-var express = require('../../')
-var path = require('node:path')
+const express = require('../../')
+const path = require('node:path')
 
-var app = (module.exports = express())
+const app = (module.exports = express())
 
 // path to where the files are stored on disk
-var FILES_DIR = path.join(__dirname, 'files')
+const FILES_DIR = path.join(__dirname, 'files')
 
 app.get('/', function (req, res) {
   res.send(

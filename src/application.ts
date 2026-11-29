@@ -154,20 +154,20 @@ export interface Application extends EventEmitter, Omit<HttpMethods<ApplicationM
  * @private
  */
 
-var flatten = Array.prototype.flat
+const flatten = Array.prototype.flat
 
 /**
  * Application prototype.
  */
 
-var app = (exports = module.exports = {}) as Application
+const app = (exports = module.exports = {}) as Application
 
 /**
  * Variable for trust proxy inheritance back-compat
  * @private
  */
 
-var trustProxyDefaultSymbol = '@@symbol:trust_proxy_default'
+const trustProxyDefaultSymbol = '@@symbol:trust_proxy_default'
 
 /**
  * Initialize the server.
@@ -180,7 +180,7 @@ var trustProxyDefaultSymbol = '@@symbol:trust_proxy_default'
  */
 
 app.init = function init(this: Application) {
-  var router: RouterInstance | null = null
+  let router: RouterInstance | null = null
 
   this.cache = Object.create(null)
   this.engines = Object.create(null)
@@ -218,7 +218,7 @@ app.init = function init(this: Application) {
  */
 
 app.defaultConfiguration = function defaultConfiguration(this: Application) {
-  var env = process.env.NODE_ENV || 'development'
+  const env = process.env.NODE_ENV || 'development'
 
   // default settings
   this.enable('x-powered-by')
@@ -280,7 +280,7 @@ app.defaultConfiguration = function defaultConfiguration(this: Application) {
 
 app.handle = function handle(this: Application, req: Request, res: ExpressResponse, callback?: NextFunction) {
   // final handler
-  var done =
+  let done =
     callback ||
     finalhandler(req, res, {
       env: this.get('env'),
@@ -296,8 +296,8 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
   req.res = res
   res.req = req
 
-  var reqProto: object | null = Object.getPrototypeOf(req)
-  var resProto: object | null = Object.getPrototypeOf(res)
+  const reqProto: object | null = Object.getPrototypeOf(req)
+  const resProto: object | null = Object.getPrototypeOf(res)
 
   // Not in 5.3.0: running inside another Express app (mounted with app.use()
   // or router.use(), or called as its middleware), give the caller back its
@@ -336,13 +336,13 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
  */
 
 app.use = function use(this: Application, fn: unknown, ...rest: unknown[]) {
-  var offset = 0
-  var path: PathParams = '/'
+  let offset = 0
+  let path: PathParams = '/'
 
   // default path to '/'
   // disambiguate app.use([fn])
   if (typeof fn !== 'function') {
-    var arg: unknown = fn
+    let arg: unknown = fn
 
     while (Array.isArray(arg) && arg.length !== 0) {
       arg = arg[0]
@@ -356,14 +356,14 @@ app.use = function use(this: Application, fn: unknown, ...rest: unknown[]) {
   }
 
   // middleware functions, and express apps (told apart below by having handle and set)
-  var fns = flatten.call(offset === 0 ? [fn, ...rest] : rest, Infinity) as Array<LayerHandler & Partial<Application>>
+  const fns = flatten.call(offset === 0 ? [fn, ...rest] : rest, Infinity) as Array<LayerHandler & Partial<Application>>
 
   if (fns.length === 0) {
     throw withCode(new TypeError('app.use() requires a middleware function'), 'EXPRESS_ERR_MIDDLEWARE_REQUIRED')
   }
 
   // get router
-  var router = this.router
+  const router = this.router
 
   fns.forEach(function (this: Application, fn): RouterInstance | void {
     // non-express app
@@ -445,7 +445,7 @@ app.engine = function engine(this: Application, ext: string, fn: Engine) {
   }
 
   // get file extension
-  var extension = ext[0] !== '.' ? '.' + ext : ext
+  const extension = ext[0] !== '.' ? '.' + ext : ext
 
   // store engine
   this.engines[extension] = fn
@@ -467,7 +467,7 @@ app.engine = function engine(this: Application, ext: string, fn: Engine) {
 
 app.param = function param(this: Application, name: string | string[], fn: ParamCallback) {
   if (Array.isArray(name)) {
-    for (var i = 0; i < name.length; i++) {
+    for (let i = 0; i < name.length; i++) {
       this.param(name[i] as string, fn)
     }
 
@@ -640,7 +640,7 @@ methods.forEach(function (method) {
       return this.set(path as string)
     }
 
-    var route = this.route(path)
+    const route = this.route(path)
     route[method].apply(route, handlers)
     return this
   }
@@ -657,9 +657,9 @@ methods.forEach(function (method) {
  */
 
 app.all = function all(this: Application, path: PathParams, ...args: HandlerList[]) {
-  var route = this.route(path)
+  const route = this.route(path)
 
-  for (var i = 0; i < methods.length; i++) {
+  for (let i = 0; i < methods.length; i++) {
     route[methods[i] as HttpMethod].apply(route, args)
   }
 
@@ -689,13 +689,13 @@ app.render = function render(
   options?: RenderOptions | RenderCallback,
   callback?: RenderCallback
 ) {
-  var cache = this.cache
+  const cache = this.cache
   // the third argument, or the second (below): a callback is required
-  var done = callback as RenderCallback
-  var engines = this.engines
+  let done = callback as RenderCallback
+  const engines = this.engines
   // a function here is replaced with {} below, before opts is read
-  var opts = (options || {}) as RenderOptions
-  var view: ViewInstance | undefined
+  let opts = (options || {}) as RenderOptions
+  let view: ViewInstance | undefined
 
   // support callback function as second arg
   if (typeof options === 'function') {
@@ -704,7 +704,7 @@ app.render = function render(
   }
 
   // merge options
-  var renderOptions: RenderOptions = { ...this.locals, ...opts._locals, ...opts }
+  const renderOptions: RenderOptions = { ...this.locals, ...opts._locals, ...opts }
 
   // set .cache unless explicitly provided
   if (renderOptions.cache == null) {
@@ -718,16 +718,16 @@ app.render = function render(
 
   // view
   if (!view) {
-    var View = this.get('view')
+    const View = this.get('view')
 
-    var viewOptions: ViewOptions = {
+    const viewOptions: ViewOptions = {
       defaultEngine: this.get('view engine'),
       root: this.get('views'),
       engines: engines
     }
 
     // only when set, so a custom "view" class gets the same options as before
-    var extensions = this.get('view engines')
+    const extensions = this.get('view engines')
 
     if (extensions) {
       viewOptions.extensions = extensions
@@ -736,13 +736,13 @@ app.render = function render(
     view = new View(name, viewOptions)
 
     if (!view.path) {
-      var dirs =
+      const dirs =
         Array.isArray(view.root) && view.root.length > 1
           ? 'directories "' + view.root.slice(0, -1).join('", "') + '" or "' + view.root[view.root.length - 1] + '"'
           : 'directory "' + view.root + '"'
       // with "view engines", the extensions it tried, in order
-      var tried = view.extensions ? ' with extension ' + quotedList(view.extensions) : ''
-      var err: Error & { view?: ViewInstance } = withCode(
+      const tried = view.extensions ? ' with extension ' + quotedList(view.extensions) : ''
+      const err: Error & { view?: ViewInstance } = withCode(
         new Error('Failed to lookup view "' + name + '" in views ' + dirs + tried),
         'EXPRESS_ERR_VIEW_NOT_FOUND'
       )
@@ -785,7 +785,7 @@ app.render = function render(
  * and HTTPS server you may do so with the "http"
  * and "https" modules as shown here:
  *
- *    var http = require('node:http')
+ *    const http = require('node:http')
  *      , https = require('node:https')
  *      , express = require('express')
  *      , app = express();
@@ -801,7 +801,7 @@ app.render = function render(
  */
 
 app.listen = function listen(this: Application, ...args: unknown[]) {
-  var server = http.createServer(
+  const server = http.createServer(
     {
       IncomingMessage: withPrototype(http.IncomingMessage, this.request),
       ServerResponse: withPrototype(http.ServerResponse, this.response)
@@ -809,16 +809,16 @@ app.listen = function listen(this: Application, ...args: unknown[]) {
     this
   )
   if (typeof args[args.length - 1] === 'function') {
-    var done = args[args.length - 1] as ListenCallback
+    const done = args[args.length - 1] as ListenCallback
     // The error listener only reports a failed start. Once the server is
     // listening it's removed, so a later 'error' goes to the app's own
     // listeners, or is thrown when there are none, as on a server made with
     // http.createServer(). A failed start removes the 'listening' listeners,
     // so the callback runs once either way.
-    var onListening = function onListening() {
+    const onListening = function onListening() {
       server.removeListener('error', onError)
     }
-    var onError = function onError(this: Server, err: Error) {
+    const onError = function onError(this: Server, err: Error) {
       server.removeListener('listening', onListening)
       server.removeListener('listening', done)
       done.call(this, err)
@@ -871,7 +871,7 @@ function logerror(this: Application, err: unknown) {
  */
 
 function quotedList(items: string[]): string {
-  var last = '"' + items[items.length - 1] + '"'
+  const last = '"' + items[items.length - 1] + '"'
 
   return items.length > 1 ? '"' + items.slice(0, -1).join('", "') + '" or ' + last : last
 }

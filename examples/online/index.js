@@ -11,17 +11,17 @@
  * Module dependencies.
  */
 
-var escapeHtml = require('escape-html')
-var express = require('../..')
+const escapeHtml = require('escape-html')
+const express = require('../..')
 
 module.exports = createApp
 
-var MINUTE = 60 * 1000
+const MINUTE = 60 * 1000
 
 // `db` is a connected client from the redis package (4 or later)
 
 function createApp(db) {
-  var app = express()
+  const app = express()
 
   // activity tracking: a sorted set of users, scored by the time each was last
   // seen. In this case using the UA string, you would use req.user.id etc
@@ -49,7 +49,7 @@ function createApp(db) {
 
   app.get('/', async function (req, res) {
     await db.zRemRangeByScore('online', 0, Date.now() - 5 * MINUTE)
-    var ids = await db.zRange('online', 0, -1)
+    const ids = await db.zRange('online', 0, -1)
     res.send('<p>Users online: ' + ids.length + '</p>' + list(ids))
   })
 
@@ -58,7 +58,7 @@ function createApp(db) {
 
 /* istanbul ignore next */
 if (require.main === module) {
-  var db = require('redis').createClient()
+  const db = require('redis').createClient()
 
   db.on('error', function (err) {
     console.error('Redis error:', err)

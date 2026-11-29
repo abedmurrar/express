@@ -1,5 +1,5 @@
-var app = require('../../examples/resource')
-var request = require('supertest')
+const app = require('../../examples/resource')
+const request = require('supertest')
 
 describe('resource', function () {
   describe('GET /', function () {

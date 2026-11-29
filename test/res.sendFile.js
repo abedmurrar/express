@@ -1,21 +1,21 @@
 'use strict'
 
-var after = require('after')
-var assert = require('node:assert')
-var AsyncLocalStorage = require('node:async_hooks').AsyncLocalStorage
+const after = require('after')
+const assert = require('node:assert')
+const AsyncLocalStorage = require('node:async_hooks').AsyncLocalStorage
 const { Buffer } = require('node:buffer')
 
-var express = require('../'),
+const express = require('../'),
   request = require('supertest')
-var onFinished = require('on-finished')
-var path = require('node:path')
-var fixtures = path.join(__dirname, 'fixtures')
-var utils = require('./support/utils')
+const onFinished = require('on-finished')
+const path = require('node:path')
+const fixtures = path.join(__dirname, 'fixtures')
+const utils = require('./support/utils')
 
 describe('res', function () {
   describe('.sendFile(path)', function () {
     it('should error missing path', function (done) {
-      var app = createApp()
+      const app = createApp()
 
       request(app)
         .get('/')
@@ -23,7 +23,7 @@ describe('res', function () {
     })
 
     it('should error for non-string path', function (done) {
-      var app = createApp(42)
+      const app = createApp(42)
 
       request(app)
         .get('/')
@@ -31,7 +31,7 @@ describe('res', function () {
     })
 
     it('should error for non-absolute path', function (done) {
-      var app = createApp('name.txt')
+      const app = createApp('name.txt')
 
       request(app)
         .get('/')
@@ -39,19 +39,19 @@ describe('res', function () {
     })
 
     it('should transfer a file', function (done) {
-      var app = createApp(path.resolve(fixtures, 'name.txt'))
+      const app = createApp(path.resolve(fixtures, 'name.txt'))
 
       request(app).get('/').expect(200, 'tobi', done)
     })
 
     it('should transfer a file with special characters in string', function (done) {
-      var app = createApp(path.resolve(fixtures, '% of dogs.txt'))
+      const app = createApp(path.resolve(fixtures, '% of dogs.txt'))
 
       request(app).get('/').expect(200, '20%', done)
     })
 
     it('should include ETag', function (done) {
-      var app = createApp(path.resolve(fixtures, 'name.txt'))
+      const app = createApp(path.resolve(fixtures, 'name.txt'))
 
       request(app)
         .get('/')
@@ -60,20 +60,20 @@ describe('res', function () {
     })
 
     it('should 304 when ETag matches', function (done) {
-      var app = createApp(path.resolve(fixtures, 'name.txt'))
+      const app = createApp(path.resolve(fixtures, 'name.txt'))
 
       request(app)
         .get('/')
         .expect('ETag', /^(?:W\/)?"[^"]+"$/)
         .expect(200, 'tobi', function (err, res) {
           if (err) return done(err)
-          var etag = res.headers.etag
+          const etag = res.headers.etag
           request(app).get('/').set('If-None-Match', etag).expect(304, done)
         })
     })
 
     it('should disable the ETag function if requested', function (done) {
-      var app = createApp(path.resolve(fixtures, 'name.txt')).disable('etag')
+      const app = createApp(path.resolve(fixtures, 'name.txt')).disable('etag')
 
       request(app).get('/').expect(handleHeaders).expect(200, done)
 
@@ -83,13 +83,13 @@ describe('res', function () {
     })
 
     it('should 404 for directory', function (done) {
-      var app = createApp(path.resolve(fixtures, 'blog'))
+      const app = createApp(path.resolve(fixtures, 'blog'))
 
       request(app).get('/').expect(404, done)
     })
 
     it('should 404 when not found', function (done) {
-      var app = createApp(path.resolve(fixtures, 'does-no-exist'))
+      const app = createApp(path.resolve(fixtures, 'does-no-exist'))
 
       app.use(function (req, res) {
         res.statusCode = 200
@@ -100,19 +100,19 @@ describe('res', function () {
     })
 
     it('should send cache-control by default', function (done) {
-      var app = createApp(path.resolve(__dirname, 'fixtures/name.txt'))
+      const app = createApp(path.resolve(__dirname, 'fixtures/name.txt'))
 
       request(app).get('/').expect('Cache-Control', 'public, max-age=0').expect(200, done)
     })
 
     it('should not serve dotfiles by default', function (done) {
-      var app = createApp(path.resolve(__dirname, 'fixtures/.name'))
+      const app = createApp(path.resolve(__dirname, 'fixtures/.name'))
 
       request(app).get('/').expect(404, done)
     })
 
     it('should not override manual content-types', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.contentType('application/x-bogus')
@@ -123,9 +123,9 @@ describe('res', function () {
     })
 
     it('should not error if the client aborts', function (done) {
-      var app = express()
-      var cb = after(2, done)
-      var error = null
+      const app = express()
+      const cb = after(2, done)
+      let error = null
 
       app.use(function (req, res) {
         setImmediate(function () {
@@ -142,8 +142,8 @@ describe('res', function () {
         next(err)
       })
 
-      var server = app.listen()
-      var test = request(server).get('/')
+      const server = app.listen()
+      const test = request(server).get('/')
       test.end(function (err) {
         assert.ok(err)
         server.close(cb)
@@ -153,16 +153,16 @@ describe('res', function () {
 
   describe('.sendFile(path, fn)', function () {
     it('should invoke the callback when complete', function (done) {
-      var cb = after(2, done)
-      var app = createApp(path.resolve(fixtures, 'name.txt'), cb)
+      const cb = after(2, done)
+      const app = createApp(path.resolve(fixtures, 'name.txt'), cb)
 
       request(app).get('/').expect(200, cb)
     })
 
     it('should invoke the callback once on a socket error during transfer', function (done) {
-      var app = express()
-      var cb = after(2, done)
-      var socketError = new Error('socket failed')
+      const app = express()
+      const cb = after(2, done)
+      const socketError = new Error('socket failed')
       socketError.code = 'EPIPE'
 
       app.use(function (req, res) {
@@ -176,7 +176,7 @@ describe('res', function () {
         })
       })
 
-      var server = app.listen()
+      const server = app.listen()
       request(server)
         .get('/')
         .end(function (err) {
@@ -187,9 +187,9 @@ describe('res', function () {
 
     ;['ECONNRESET', 'EPIPE'].forEach(function (code) {
       it('should invoke the callback once when ' + code + ' follows a directory error', function (done) {
-        var app = express()
-        var cb = after(2, done)
-        var socketError = new Error('socket failed')
+        const app = express()
+        const cb = after(2, done)
+        const socketError = new Error('socket failed')
         socketError.code = code
 
         app.use(function (req, res) {
@@ -201,7 +201,7 @@ describe('res', function () {
           })
         })
 
-        var server = app.listen()
+        const server = app.listen()
         request(server)
           .get('/')
           .end(function (err) {
@@ -212,13 +212,13 @@ describe('res', function () {
     })
 
     it('should invoke the callback once when a socket error precedes the stream end', function (done) {
-      var app = express()
-      var cb = after(2, done)
-      var socketError = new Error('socket failed')
+      const app = express()
+      const cb = after(2, done)
+      const socketError = new Error('socket failed')
       socketError.code = 'EPIPE'
 
       app.use(function (req, res) {
-        var socket = res.socket
+        const socket = res.socket
         res.once('pipe', function (stream) {
           // Report the error before send handles the stream end event.
           stream.prependOnceListener('end', function () {
@@ -232,7 +232,7 @@ describe('res', function () {
         })
       })
 
-      var server = app.listen()
+      const server = app.listen()
       request(server)
         .get('/')
         .end(function () {
@@ -242,9 +242,9 @@ describe('res', function () {
     })
 
     it('should invoke the callback once when a stream error follows response finish', function (done) {
-      var app = express()
-      var cb = after(2, done)
-      var streamError = new Error('read failed')
+      const app = express()
+      const cb = after(2, done)
+      const streamError = new Error('read failed')
       streamError.code = 'EIO'
 
       app.use(function (req, res) {
@@ -264,7 +264,7 @@ describe('res', function () {
         })
       })
 
-      var server = app.listen()
+      const server = app.listen()
       request(server)
         .get('/')
         .end(function (err) {
@@ -274,8 +274,8 @@ describe('res', function () {
     })
 
     it('should invoke the callback when client aborts', function (done) {
-      var cb = after(2, done)
-      var app = express()
+      const cb = after(2, done)
+      const app = express()
 
       app.use(function (req, res) {
         setImmediate(function () {
@@ -288,8 +288,8 @@ describe('res', function () {
         test.req.abort()
       })
 
-      var server = app.listen()
-      var test = request(server).get('/')
+      const server = app.listen()
+      const test = request(server).get('/')
       test.end(function (err) {
         assert.ok(err)
         server.close(cb)
@@ -297,8 +297,8 @@ describe('res', function () {
     })
 
     it('should invoke the callback when client already aborted', function (done) {
-      var cb = after(2, done)
-      var app = express()
+      const cb = after(2, done)
+      const app = express()
 
       app.use(function (req, res) {
         onFinished(res, function () {
@@ -311,8 +311,8 @@ describe('res', function () {
         test.req.abort()
       })
 
-      var server = app.listen()
-      var test = request(server).get('/')
+      const server = app.listen()
+      const test = request(server).get('/')
       test.end(function (err) {
         assert.ok(err)
         server.close(cb)
@@ -320,8 +320,8 @@ describe('res', function () {
     })
 
     it('should invoke the callback without error when HEAD', function (done) {
-      var app = express()
-      var cb = after(2, done)
+      const app = express()
+      const cb = after(2, done)
 
       app.use(function (req, res) {
         res.sendFile(path.resolve(fixtures, 'name.txt'), cb)
@@ -331,8 +331,8 @@ describe('res', function () {
     })
 
     it('should invoke the callback without error when 304', function (done) {
-      var app = express()
-      var cb = after(3, done)
+      const app = express()
+      const cb = after(3, done)
 
       app.use(function (req, res) {
         res.sendFile(path.resolve(fixtures, 'name.txt'), cb)
@@ -343,13 +343,13 @@ describe('res', function () {
         .expect('ETag', /^(?:W\/)?"[^"]+"$/)
         .expect(200, 'tobi', function (err, res) {
           if (err) return cb(err)
-          var etag = res.headers.etag
+          const etag = res.headers.etag
           request(app).get('/').set('If-None-Match', etag).expect(304, cb)
         })
     })
 
     it('should invoke the callback on 404', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.sendFile(path.resolve(fixtures, 'does-not-exist'), function (err) {
@@ -362,9 +362,9 @@ describe('res', function () {
 
     describe('async local storage', function () {
       it('should persist store', function (done) {
-        var app = express()
-        var cb = after(2, done)
-        var store = { foo: 'bar' }
+        const app = express()
+        const cb = after(2, done)
+        const store = { foo: 'bar' }
 
         app.use(function (req, res, next) {
           req.asyncLocalStorage = new AsyncLocalStorage()
@@ -375,7 +375,7 @@ describe('res', function () {
           res.sendFile(path.resolve(fixtures, 'name.txt'), function (err) {
             if (err) return cb(err)
 
-            var local = req.asyncLocalStorage.getStore()
+            const local = req.asyncLocalStorage.getStore()
 
             assert.strictEqual(local.foo, 'bar')
             cb()
@@ -386,8 +386,8 @@ describe('res', function () {
       })
 
       it('should persist store on error', function (done) {
-        var app = express()
-        var store = { foo: 'bar' }
+        const app = express()
+        const store = { foo: 'bar' }
 
         app.use(function (req, res, next) {
           req.asyncLocalStorage = new AsyncLocalStorage()
@@ -396,7 +396,7 @@ describe('res', function () {
 
         app.use(function (req, res) {
           res.sendFile(path.resolve(fixtures, 'does-not-exist'), function (err) {
-            var local = req.asyncLocalStorage.getStore()
+            const local = req.asyncLocalStorage.getStore()
 
             if (local) {
               res.setHeader('x-store-foo', String(local.foo))
@@ -421,7 +421,7 @@ describe('res', function () {
     describe('with "acceptRanges" option', function () {
       describe('when true', function () {
         it('should advertise byte range accepted', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, 'nums.txt'), {
@@ -433,7 +433,7 @@ describe('res', function () {
         })
 
         it('should respond to range request', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, 'nums.txt'), {
@@ -447,7 +447,7 @@ describe('res', function () {
 
       describe('when false', function () {
         it('should not advertise accept-ranges', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, 'nums.txt'), {
@@ -459,7 +459,7 @@ describe('res', function () {
         })
 
         it('should not honor range requests', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, 'nums.txt'), {
@@ -475,7 +475,7 @@ describe('res', function () {
     describe('with "cacheControl" option', function () {
       describe('when true', function () {
         it('should send cache-control header', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -489,7 +489,7 @@ describe('res', function () {
 
       describe('when false', function () {
         it('should not send cache-control header', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -505,7 +505,7 @@ describe('res', function () {
     describe('with "dotfiles" option', function () {
       describe('when "allow"', function () {
         it('should allow dotfiles', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, '.name'), {
@@ -523,7 +523,7 @@ describe('res', function () {
 
       describe('when "deny"', function () {
         it('should deny dotfiles', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, '.name'), {
@@ -541,7 +541,7 @@ describe('res', function () {
 
       describe('when "ignore"', function () {
         it('should ignore dotfiles', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, '.name'), {
@@ -560,7 +560,7 @@ describe('res', function () {
 
     describe('with "headers" option', function () {
       it('should set headers on response', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -575,7 +575,7 @@ describe('res', function () {
       })
 
       it('should use last header when duplicated', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -590,7 +590,7 @@ describe('res', function () {
       })
 
       it('should override Content-Type', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -604,7 +604,7 @@ describe('res', function () {
       })
 
       it('should not set headers on 404', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.sendFile(path.resolve(fixtures, 'does-not-exist'), {
@@ -621,7 +621,7 @@ describe('res', function () {
     describe('with "immutable" option', function () {
       describe('when true', function () {
         it('should send cache-control header with immutable', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -635,7 +635,7 @@ describe('res', function () {
 
       describe('when false', function () {
         it('should not send cache-control header with immutable', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -651,7 +651,7 @@ describe('res', function () {
     describe('with "lastModified" option', function () {
       describe('when true', function () {
         it('should send last-modified header', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -663,7 +663,7 @@ describe('res', function () {
         })
 
         it('should conditionally respond with if-modified-since', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -680,7 +680,7 @@ describe('res', function () {
 
       describe('when false', function () {
         it('should not have last-modified header', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -692,7 +692,7 @@ describe('res', function () {
         })
 
         it('should not honor if-modified-since', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -712,7 +712,7 @@ describe('res', function () {
 
     describe('with "maxAge" option', function () {
       it('should set cache-control max-age to milliseconds', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -724,7 +724,7 @@ describe('res', function () {
       })
 
       it('should cap cache-control max-age to 1 year', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -736,7 +736,7 @@ describe('res', function () {
       })
 
       it('should min cache-control max-age to 0', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -748,7 +748,7 @@ describe('res', function () {
       })
 
       it('should floor cache-control max-age', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -761,7 +761,7 @@ describe('res', function () {
 
       describe('when cacheControl: false', function () {
         it('should not send cache-control', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -776,7 +776,7 @@ describe('res', function () {
 
       describe('when string', function () {
         it('should accept plain number as milliseconds', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -788,7 +788,7 @@ describe('res', function () {
         })
 
         it('should accept suffix "s" for seconds', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -800,7 +800,7 @@ describe('res', function () {
         })
 
         it('should accept suffix "m" for minutes', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -812,7 +812,7 @@ describe('res', function () {
         })
 
         it('should accept suffix "d" for days', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.sendFile(path.resolve(fixtures, 'user.html'), {
@@ -827,7 +827,7 @@ describe('res', function () {
 
     describe('with "root" option', function () {
       it('should allow relative path', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.sendFile('name.txt', {
@@ -839,7 +839,7 @@ describe('res', function () {
       })
 
       it('should allow up within root', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.sendFile('fake/../name.txt', {
@@ -851,7 +851,7 @@ describe('res', function () {
       })
 
       it('should reject up outside root', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.sendFile('..' + path.sep + path.relative(path.dirname(fixtures), path.join(fixtures, 'name.txt')), {
@@ -863,7 +863,7 @@ describe('res', function () {
       })
 
       it('should reject reading outside root', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.sendFile('../name.txt', {
@@ -878,7 +878,7 @@ describe('res', function () {
 })
 
 function createApp(path, options, fn) {
-  var app = express()
+  const app = express()
 
   app.use(function (req, res) {
     res.sendFile(path, options, fn)

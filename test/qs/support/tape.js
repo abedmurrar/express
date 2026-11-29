@@ -27,9 +27,9 @@
 // QS_TAPE_STATS=1 prints the number of assertions run and skipped per file,
 // to compare with a tape run of the same files.
 
-var util = require('node:util')
+const util = require('node:util')
 
-var stats = { assertions: 0, skipped: 0 }
+const stats = { assertions: 0, skipped: 0 }
 
 function Test(name) {
   this.name = name
@@ -121,7 +121,7 @@ function isErrorConstructor(fn) {
 
 function matchesObject(error, expected) {
   if (!error || typeof error !== 'object') return false
-  var keys = Object.keys(expected)
+  const keys = Object.keys(expected)
   if (expected instanceof Error) {
     keys.push('name', 'message')
   } else if (keys.length === 0) {
@@ -141,13 +141,13 @@ Test.prototype['throws'] = function (fn, expected, msg, extra) {
     msg = expected
     expected = undefined
   }
-  var caught
+  let caught
   try {
     fn()
   } catch (err) {
     caught = { error: err }
   }
-  var passed = !!caught
+  let passed = !!caught
   if (caught) {
     if (typeof expected === 'function') {
       if (typeof expected.prototype !== 'undefined' && caught.error instanceof expected) {
@@ -171,7 +171,7 @@ Test.prototype.doesNotThrow = function (fn, expected, msg, extra) {
     extra = msg
     msg = expected
   }
-  var caught
+  let caught
   try {
     fn()
   } catch (err) {
@@ -206,10 +206,10 @@ Test.prototype.test = function (name, opts, fn) {
 // that returns `desc.value` and, unless `writable`, throws on assignment.
 // Restored by the test's teardown.
 Test.prototype.intercept = function (obj, property, desc) {
-  var d = desc || {}
-  var value = d.value
-  var writable = !!d.writable
-  var restore = mockProperty(obj, property, {
+  const d = desc || {}
+  let value = d.value
+  const writable = !!d.writable
+  const restore = mockProperty(obj, property, {
     nonEnumerable: !!d.enumerable,
     get: function () {
       return value
@@ -230,7 +230,7 @@ Test.prototype.intercept = function (obj, property, desc) {
 // enumerable unless `nonEnumerable`). Returns a function that puts back the
 // original property (or removes it if there was none).
 function mockProperty(obj, prop, options) {
-  var original = Object.getOwnPropertyDescriptor(obj, prop)
+  const original = Object.getOwnPropertyDescriptor(obj, prop)
   if (options['delete']) {
     delete obj[prop]
   } else if (options.get || options.set) {
@@ -259,7 +259,7 @@ function mockProperty(obj, prop, options) {
 
 // The checks tape makes when a test ends.
 function endChecks(t) {
-  var problems = t.failures.slice()
+  const problems = t.failures.slice()
   if (typeof t.planned === 'number' && t.assertCount !== t.planned) {
     problems.push('plan != count: planned ' + t.planned + ', ran ' + t.assertCount)
   }
@@ -272,8 +272,8 @@ function endChecks(t) {
 // Runs a test's function, then its subtests in order, then its teardowns.
 // Returns every failure; a subtest's are prefixed with its name.
 function runInline(spec) {
-  var t = new Test(spec.name)
-  var problems = []
+  const t = new Test(spec.name)
+  let problems = []
   try {
     spec.fn(t)
     problems = endChecks(t)
@@ -287,7 +287,7 @@ function runInline(spec) {
       })
     })
   } finally {
-    for (var j = t.teardowns.length - 1; j >= 0; j--) t.teardowns[j]()
+    for (let j = t.teardowns.length - 1; j >= 0; j--) t.teardowns[j]()
   }
   return problems
 }
@@ -299,7 +299,7 @@ function fail(problems) {
 }
 
 function test(name, opts, fn) {
-  var spec = parseArgs(name, opts, fn)
+  const spec = parseArgs(name, opts, fn)
   if (spec.opts.skip) {
     describe.skip(spec.name, function () {
       it('(skipped)', function () {})
@@ -307,7 +307,7 @@ function test(name, opts, fn) {
     return
   }
   describe(spec.name, function () {
-    var t = new Test(spec.name)
+    const t = new Test(spec.name)
     spec.fn(t)
     t.subtests.forEach(function (sub) {
       if (sub.opts.skip) {
@@ -323,7 +323,7 @@ function test(name, opts, fn) {
       try {
         fail(endChecks(t))
       } finally {
-        for (var j = t.teardowns.length - 1; j >= 0; j--) t.teardowns[j]()
+        for (let j = t.teardowns.length - 1; j >= 0; j--) t.teardowns[j]()
       }
     })
   })

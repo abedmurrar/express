@@ -1,5 +1,5 @@
-var app = require('../../examples/vhost')
-var request = require('supertest')
+const app = require('../../examples/vhost')
+const request = require('supertest')
 
 describe('vhost', function () {
   describe('example.com', function () {

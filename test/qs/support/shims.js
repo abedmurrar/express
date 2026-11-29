@@ -16,7 +16,7 @@ function hasBigInts() {
 
 /* has-proto: an object literal's `__proto__` sets its prototype */
 function hasProto() {
-  var test = { __proto__: null, foo: {} }
+  const test = { __proto__: null, foo: {} }
   return { __proto__: test }.foo === test.foo && !(test instanceof Object)
 }
 
@@ -32,8 +32,8 @@ function hasPropertyDescriptors() {
 
 /* has-override-mistake: assigning to a property that an object inherits as non-writable fails */
 function hasOverrideMistake() {
-  var proto = Object.defineProperty({}, 'x', { value: 1, writable: false })
-  var obj = Object.create(proto)
+  const proto = Object.defineProperty({}, 'x', { value: 1, writable: false })
+  const obj = Object.create(proto)
   try {
     obj.x = 2
   } catch {
@@ -45,7 +45,7 @@ function hasOverrideMistake() {
 /* for-each, on an array or an object's own keys */
 function forEach(list, fn, thisArg) {
   if (Array.isArray(list)) {
-    for (var i = 0; i < list.length; i++) fn.call(thisArg, list[i], i, list)
+    for (let i = 0; i < list.length; i++) fn.call(thisArg, list[i], i, list)
   } else {
     Object.keys(list).forEach(function (key) {
       fn.call(thisArg, list[key], key, list)
@@ -55,7 +55,7 @@ function forEach(list, fn, thisArg) {
 
 // es-value-fixtures 1.7.1: the lists qs's tests use, with the same values in
 // the same order.
-var coercibleObject = {
+const coercibleObject = {
   valueOf: function () {
     return 3
   },
@@ -63,7 +63,7 @@ var coercibleObject = {
     return 42
   }
 }
-var coercibleFnObject = {
+const coercibleFnObject = {
   valueOf: function () {
     return function valueOfFn() {}
   },
@@ -71,7 +71,7 @@ var coercibleFnObject = {
     return 42
   }
 }
-var valueOfOnlyObject = {
+const valueOfOnlyObject = {
   valueOf: function () {
     return 4
   },
@@ -79,7 +79,7 @@ var valueOfOnlyObject = {
     return {}
   }
 }
-var toStringOnlyObject = {
+const toStringOnlyObject = {
   valueOf: function () {
     return {}
   },
@@ -87,28 +87,28 @@ var toStringOnlyObject = {
     return 7
   }
 }
-var objects = [{}, coercibleObject, coercibleFnObject, toStringOnlyObject, valueOfOnlyObject]
-var nullPrimitives = [undefined, null]
-var nonIntegerNumbers = [-1.3, 0.2, 1.8, 1 / 3]
-var zeroes = [0, -0]
-var infinities = [Infinity, -Infinity]
-var numbers = zeroes.concat([42], infinities, nonIntegerNumbers)
-var strings = ['', 'foo', 'a💩c']
-var booleans = [true, false]
+const objects = [{}, coercibleObject, coercibleFnObject, toStringOnlyObject, valueOfOnlyObject]
+const nullPrimitives = [undefined, null]
+const nonIntegerNumbers = [-1.3, 0.2, 1.8, 1 / 3]
+const zeroes = [0, -0]
+const infinities = [Infinity, -Infinity]
+const numbers = zeroes.concat([42], infinities, nonIntegerNumbers)
+const strings = ['', 'foo', 'a💩c']
+const booleans = [true, false]
 // intl-fallback-symbol: the symbol Intl.DateTimeFormat stores its legacy-constructed state under
-var intlFallbackSymbol = Object.getOwnPropertySymbols(
+const intlFallbackSymbol = Object.getOwnPropertySymbols(
   Intl.DateTimeFormat.call({ __proto__: Intl.DateTimeFormat.prototype })
 ).find(function (x) {
-  var str = Symbol.prototype.toString.call(x)
+  const str = Symbol.prototype.toString.call(x)
   return str === 'Symbol(IntlLegacyConstructedSymbol)' || str === 'Symbol(IntlFallback)'
 })
-var symbols = [Symbol.iterator, Symbol(), Symbol('foo'), Symbol['for'](), Symbol['for']('registered!')].concat(
+const symbols = [Symbol.iterator, Symbol(), Symbol('foo'), Symbol['for'](), Symbol['for']('registered!')].concat(
   intlFallbackSymbol || []
 )
-var bigints = [BigInt(42), BigInt(0)]
-var nonNullPrimitives = [].concat(booleans, strings, numbers, symbols, bigints)
+const bigints = [BigInt(42), BigInt(0)]
+const nonNullPrimitives = [].concat(booleans, strings, numbers, symbols, bigints)
 
-var values = {
+const values = {
   hasSymbols: hasSymbols(),
   nonStrings: [].concat(nullPrimitives, booleans, numbers, symbols, objects, bigints),
   nullPrimitives: nullPrimitives,

@@ -1,42 +1,42 @@
 'use strict'
 
-var express = require('../'),
+const express = require('../'),
   request = require('supertest')
 
 describe('res', function () {
   describe('.type(str)', function () {
     it('should set the Content-Type based on a filename', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
-        res.type('foo.js').end('var name = "tj";')
+        res.type('foo.js').end('const name = "tj";')
       })
 
       request(app).get('/').expect('Content-Type', 'text/javascript; charset=utf-8').end(done)
     })
 
     it('should default to application/octet-stream', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
-        res.type('rawr').end('var name = "tj";')
+        res.type('rawr').end('const name = "tj";')
       })
 
       request(app).get('/').expect('Content-Type', 'application/octet-stream', done)
     })
 
     it('should set the Content-Type with type/subtype', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
-        res.type('application/vnd.amazon.ebook').end('var name = "tj";')
+        res.type('application/vnd.amazon.ebook').end('const name = "tj";')
       })
 
       request(app).get('/').expect('Content-Type', 'application/vnd.amazon.ebook', done)
     })
 
     it('should set the Content-Type with type/subtype and parameters', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.type('text/html; charset=utf-8').end('<p>hello</p>')
@@ -47,7 +47,7 @@ describe('res', function () {
 
     describe('edge cases', function () {
       it('should handle empty string gracefully', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.type('').end('test')
@@ -57,7 +57,7 @@ describe('res', function () {
       })
 
       it('should handle file extension with dots', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.type('.json').end('{"test": true}')
@@ -67,7 +67,7 @@ describe('res', function () {
       })
 
       it('should handle multiple file extensions', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.type('file.tar.gz').end('compressed')
@@ -77,7 +77,7 @@ describe('res', function () {
       })
 
       it('should handle uppercase extensions', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.type('FILE.JSON').end('{"test": true}')
@@ -87,7 +87,7 @@ describe('res', function () {
       })
 
       it('should handle extension with special characters', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.type('file@test.json').end('{"test": true}')
@@ -100,27 +100,27 @@ describe('res', function () {
 
   describe('.contentType(str)', function () {
     it('should set the Content-Type based on a filename', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
-        res.contentType('foo.js').end('var name = "tj";')
+        res.contentType('foo.js').end('const name = "tj";')
       })
 
       request(app).get('/').expect('Content-Type', 'text/javascript; charset=utf-8').end(done)
     })
 
     it('should set the Content-Type with type/subtype', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
-        res.contentType('application/vnd.amazon.ebook').end('var name = "tj";')
+        res.contentType('application/vnd.amazon.ebook').end('const name = "tj";')
       })
 
       request(app).get('/').expect('Content-Type', 'application/vnd.amazon.ebook', done)
     })
 
     it('should set the Content-Type with type/subtype and parameters', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.contentType('text/html; charset=utf-8').end('<p>hello</p>')
@@ -131,7 +131,7 @@ describe('res', function () {
 
     describe('edge cases', function () {
       it('should handle empty string gracefully', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.contentType('').end('test')

@@ -1,13 +1,13 @@
 'use strict'
 
-var after = require('after')
-var assert = require('node:assert')
-var express = require('..')
-var request = require('supertest')
+const after = require('after')
+const assert = require('node:assert')
+const express = require('..')
+const request = require('supertest')
 
 describe('app', function () {
   it('should emit "mount" when mounted', function (done) {
-    var blog = express(),
+    const blog = express(),
       app = express()
 
     blog.on('mount', function (arg) {
@@ -20,7 +20,7 @@ describe('app', function () {
 
   describe('.use(app)', function () {
     it('should mount the app', function (done) {
-      var blog = express(),
+      const blog = express(),
         app = express()
 
       blog.get('/blog', function (req, res) {
@@ -33,10 +33,10 @@ describe('app', function () {
     })
 
     it('should support mount-points', function (done) {
-      var blog = express(),
+      const blog = express(),
         forum = express(),
         app = express()
-      var cb = after(2, done)
+      const cb = after(2, done)
 
       blog.get('/', function (req, res) {
         res.end('blog')
@@ -55,7 +55,7 @@ describe('app', function () {
     })
 
     it("should set the child's .parent", function () {
-      var blog = express(),
+      const blog = express(),
         app = express()
 
       app.use('/blog', blog)
@@ -63,7 +63,7 @@ describe('app', function () {
     })
 
     it('should support dynamic routes', function (done) {
-      var blog = express(),
+      const blog = express(),
         app = express()
 
       blog.get('/', function (req, res) {
@@ -76,8 +76,8 @@ describe('app', function () {
     })
 
     it('should support mounted app anywhere', function (done) {
-      var cb = after(3, done)
-      var blog = express(),
+      const cb = after(3, done)
+      const blog = express(),
         other = express(),
         app = express()
 
@@ -112,7 +112,7 @@ describe('app', function () {
 
   describe('.use(middleware)', function () {
     it('should accept multiple arguments', function (done) {
-      var app = express()
+      const app = express()
 
       function fn1(req, res, next) {
         res.setHeader('x-fn-1', 'hit')
@@ -133,8 +133,8 @@ describe('app', function () {
     })
 
     it('should invoke middleware for all requests', function (done) {
-      var app = express()
-      var cb = after(3, done)
+      const app = express()
+      const cb = after(3, done)
 
       app.use(function (req, res) {
         res.send('saw ' + req.method + ' ' + req.url)
@@ -148,7 +148,7 @@ describe('app', function () {
     })
 
     it('should accept array of middleware', function (done) {
-      var app = express()
+      const app = express()
 
       function fn1(req, res, next) {
         res.setHeader('x-fn-1', 'hit')
@@ -171,7 +171,7 @@ describe('app', function () {
     })
 
     it('should accept multiple arrays of middleware', function (done) {
-      var app = express()
+      const app = express()
 
       function fn1(req, res, next) {
         res.setHeader('x-fn-1', 'hit')
@@ -194,7 +194,7 @@ describe('app', function () {
     })
 
     it('should accept nested arrays of middleware', function (done) {
-      var app = express()
+      const app = express()
 
       function fn1(req, res, next) {
         res.setHeader('x-fn-1', 'hit')
@@ -219,42 +219,42 @@ describe('app', function () {
 
   describe('.use(path, middleware)', function () {
     it('should require middleware', function () {
-      var app = express()
+      const app = express()
       assert.throws(function () {
         app.use('/')
       }, 'TypeError: app.use() requires a middleware function')
     })
 
     it('should reject string as middleware', function () {
-      var app = express()
+      const app = express()
       assert.throws(function () {
         app.use('/', 'foo')
       }, /argument handler must be a function/)
     })
 
     it('should reject number as middleware', function () {
-      var app = express()
+      const app = express()
       assert.throws(function () {
         app.use('/', 42)
       }, /argument handler must be a function/)
     })
 
     it('should reject null as middleware', function () {
-      var app = express()
+      const app = express()
       assert.throws(function () {
         app.use('/', null)
       }, /argument handler must be a function/)
     })
 
     it('should reject Date as middleware', function () {
-      var app = express()
+      const app = express()
       assert.throws(function () {
         app.use('/', new Date())
       }, /argument handler must be a function/)
     })
 
     it('should strip path from req.url', function (done) {
-      var app = express()
+      const app = express()
 
       app.use('/foo', function (req, res) {
         res.send('saw ' + req.method + ' ' + req.url)
@@ -264,7 +264,7 @@ describe('app', function () {
     })
 
     it('should accept multiple arguments', function (done) {
-      var app = express()
+      const app = express()
 
       function fn1(req, res, next) {
         res.setHeader('x-fn-1', 'hit')
@@ -285,8 +285,8 @@ describe('app', function () {
     })
 
     it('should invoke middleware for all requests starting with path', function (done) {
-      var app = express()
-      var cb = after(3, done)
+      const app = express()
+      const cb = after(3, done)
 
       app.use('/foo', function (req, res) {
         res.send('saw ' + req.method + ' ' + req.url)
@@ -300,8 +300,8 @@ describe('app', function () {
     })
 
     it('should work if path has trailing slash', function (done) {
-      var app = express()
-      var cb = after(3, done)
+      const app = express()
+      const cb = after(3, done)
 
       app.use('/foo/', function (req, res) {
         res.send('saw ' + req.method + ' ' + req.url)
@@ -315,7 +315,7 @@ describe('app', function () {
     })
 
     it('should accept array of middleware', function (done) {
-      var app = express()
+      const app = express()
 
       function fn1(req, res, next) {
         res.setHeader('x-fn-1', 'hit')
@@ -338,7 +338,7 @@ describe('app', function () {
     })
 
     it('should accept multiple arrays of middleware', function (done) {
-      var app = express()
+      const app = express()
 
       function fn1(req, res, next) {
         res.setHeader('x-fn-1', 'hit')
@@ -361,7 +361,7 @@ describe('app', function () {
     })
 
     it('should accept nested arrays of middleware', function (done) {
-      var app = express()
+      const app = express()
 
       function fn1(req, res, next) {
         res.setHeader('x-fn-1', 'hit')
@@ -384,8 +384,8 @@ describe('app', function () {
     })
 
     it('should support array of paths', function (done) {
-      var app = express()
-      var cb = after(3, done)
+      const app = express()
+      const cb = after(3, done)
 
       app.use(['/foo/', '/bar'], function (req, res) {
         res.send('saw ' + req.method + ' ' + req.url + ' through ' + req.originalUrl)
@@ -399,8 +399,8 @@ describe('app', function () {
     })
 
     it('should support array of paths with middleware array', function (done) {
-      var app = express()
-      var cb = after(2, done)
+      const app = express()
+      const cb = after(2, done)
 
       function fn1(req, res, next) {
         res.setHeader('x-fn-1', 'hit')
@@ -435,8 +435,8 @@ describe('app', function () {
     })
 
     it('should support regexp path', function (done) {
-      var app = express()
-      var cb = after(4, done)
+      const app = express()
+      const cb = after(4, done)
 
       app.use(/^\/[a-z]oo/, function (req, res) {
         res.send('saw ' + req.method + ' ' + req.url + ' through ' + req.originalUrl)
@@ -452,7 +452,7 @@ describe('app', function () {
     })
 
     it('should support empty string path', function (done) {
-      var app = express()
+      const app = express()
 
       app.use('', function (req, res) {
         res.send('saw ' + req.method + ' ' + req.url + ' through ' + req.originalUrl)

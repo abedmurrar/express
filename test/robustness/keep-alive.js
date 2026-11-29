@@ -7,12 +7,12 @@
 // belongs to, and headers set by middleware. Checked with sub-apps and a
 // router mounted, with app.listen() and with http.createServer(app).
 
-var assert = require('node:assert')
-var express = require('../..')
-var support = require('./support')
+const assert = require('node:assert')
+const express = require('../..')
+const support = require('./support')
 
-var connect = support.connect
-var rawRequest = support.rawRequest
+const connect = support.connect
+const rawRequest = support.rawRequest
 
 // What a handler saw, sent back as JSON.
 function report(app) {
@@ -34,7 +34,7 @@ function report(app) {
 // shows whether anything stayed behind.
 function marker(name) {
   return function (req, res, next) {
-    var mark = req.get('X-Mark')
+    const mark = req.get('X-Mark')
     if (mark) {
       res.locals[name] = mark
       res.set('X-Marked-' + name, mark)
@@ -45,19 +45,19 @@ function marker(name) {
 }
 
 function build(sockets) {
-  var app = express()
+  const app = express()
   app.use(function (req, res, next) {
     sockets.add(req.socket)
     next()
   })
   app.use(marker('main'))
 
-  var sub = express()
+  const sub = express()
   sub.set('label', 'sub')
   sub.use(marker('sub'))
   sub.get('/item/:id', report(app))
 
-  var router = express.Router({ mergeParams: true })
+  const router = express.Router({ mergeParams: true })
   router.use(marker('router'))
   router.get('/:page', report(app))
 
@@ -72,7 +72,7 @@ function build(sockets) {
 }
 
 // The state a clean request to `path` must show on `app`.
-var CLEAN = {
+const CLEAN = {
   '/plain': {
     app: 'main',
     mainPrototype: true,
@@ -86,8 +86,8 @@ var CLEAN = {
 }
 
 describe('robustness: keep-alive reuse', function () {
-  var uncaught = support.trackUncaught()
-  var server
+  const uncaught = support.trackUncaught()
+  let server
 
   beforeEach(function () {
     uncaught.start()
@@ -105,26 +105,26 @@ describe('robustness: keep-alive reuse', function () {
     ['http.createServer(app)', true]
   ].forEach(function (variant) {
     it('keeps no request state between requests on one connection, with ' + variant[0], async function () {
-      var sockets = new Set()
-      var app = build(sockets)
+      const sockets = new Set()
+      const app = build(sockets)
       server = await support.listen(app, variant[1])
 
-      var socket = connect(server)
-      var responses = support.reader(socket)
+      const socket = connect(server)
+      const responses = support.reader(socket)
       async function send(path, mark) {
         socket.write(rawRequest('GET', path, mark ? { 'X-Mark': mark } : {}))
-        var response = await responses.next()
+        const response = await responses.next()
         assert.ok(response, 'the connection closed before ' + path)
-        var markedHeaders = Object.keys(response.headers).filter(function (name) {
+        const markedHeaders = Object.keys(response.headers).filter(function (name) {
           return name.startsWith('x-marked-')
         })
-        var body = response.headers['content-type'].startsWith('application/json')
+        const body = response.headers['content-type'].startsWith('application/json')
           ? JSON.parse(response.body.toString())
           : response.body.toString()
         return { status: response.status, marked: markedHeaders, body: body }
       }
 
-      var r = await send('/user/1', 'a')
+      let r = await send('/user/1', 'a')
       assert.deepStrictEqual(r.marked, ['x-marked-main'])
       assert.deepStrictEqual(r.body.params, { id: '1' })
       assert.deepStrictEqual(r.body.locals, { main: 'a' })

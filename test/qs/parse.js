@@ -1,23 +1,23 @@
 'use strict'
 
-var test = require('./support/tape')
-var forEach = require('./support/shims').forEach
-var hasPropertyDescriptors = require('./support/shims').hasPropertyDescriptors()
-var iconv = require('iconv-lite')
-var mockProperty = require('./support/tape').mockProperty
-var hasOverrideMistake = require('./support/shims').hasOverrideMistake()
-var SaferBuffer = require('node:buffer').Buffer
-var Buffer = require('node:buffer').Buffer
-var v = require('./support/shims').values
-var inspect = require('node:util').inspect
-var emptyTestCases = require('./support/empty-keys-cases').emptyTestCases
-var hasProto = require('./support/shims').hasProto()
+const test = require('./support/tape')
+const forEach = require('./support/shims').forEach
+const hasPropertyDescriptors = require('./support/shims').hasPropertyDescriptors()
+const iconv = require('iconv-lite')
+const mockProperty = require('./support/tape').mockProperty
+const hasOverrideMistake = require('./support/shims').hasOverrideMistake()
+const SaferBuffer = require('node:buffer').Buffer
+const Buffer = require('node:buffer').Buffer
+const v = require('./support/shims').values
+const inspect = require('node:util').inspect
+const emptyTestCases = require('./support/empty-keys-cases').emptyTestCases
+const hasProto = require('./support/shims').hasProto()
 
-var qs = require('../../lib/qs')
-var utils = require('../../lib/qs/utils')
+const qs = require('../../lib/qs')
+const utils = require('../../lib/qs/utils')
 
-var characterizeParse = function characterizeParse(st, input, opts, expected, label) {
-  var result
+const characterizeParse = function characterizeParse(st, input, opts, expected, label) {
+  let result
   st.doesNotThrow(function () {
     result = qs.parse(input, opts)
   }, label + ': does not throw')
@@ -103,7 +103,7 @@ test('parse()', function (t) {
   })
 
   t.test('decode dot keys with case-insensitive percent escapes', function (st) {
-    var input = 'name%252eobj.first%252ename=John&name%252Eobj.last%252Ename=Doe'
+    const input = 'name%252eobj.first%252ename=John&name%252Eobj.last%252Ename=Doe'
     st.deepEqual(
       qs.parse(input, { decodeDotInKeys: true }),
       { 'name.obj': { 'first.name': 'John', 'last.name': 'Doe' } },
@@ -305,7 +305,7 @@ test('parse()', function (t) {
   })
 
   t.test('keeps bracket-wrapped prototype keys when depth = 0 and plainObjects is true', function (st) {
-    var result = qs.parse('[toString]=foo', { depth: 0, plainObjects: true })
+    const result = qs.parse('[toString]=foo', { depth: 0, plainObjects: true })
     st.deepEqual(result, { __proto__: null, toString: 'foo' })
     st.equal(Object.getPrototypeOf(result), null)
     st.end()
@@ -706,16 +706,16 @@ test('parse()', function (t) {
   })
 
   t.test('parses buffers correctly', function (st) {
-    var b = SaferBuffer.from('test')
+    const b = SaferBuffer.from('test')
     st.deepEqual(qs.parse({ a: b }), { a: b })
     st.end()
   })
 
   t.test('parses jquery-param strings', function (st) {
     // readable = 'filter[0][]=int1&filter[0][]==&filter[0][]=77&filter[]=and&filter[2][]=int2&filter[2][]==&filter[2][]=8'
-    var encoded =
+    const encoded =
       'filter%5B0%5D%5B%5D=int1&filter%5B0%5D%5B%5D=%3D&filter%5B0%5D%5B%5D=77&filter%5B%5D=and&filter%5B2%5D%5B%5D=int2&filter%5B2%5D%5B%5D=%3D&filter%5B2%5D%5B%5D=8'
-    var expected = { filter: [['int1', '=', '77'], 'and', ['int2', '=', '8']] }
+    const expected = { filter: [['int1', '=', '77'], 'and', ['int2', '=', '8']] }
     st.deepEqual(qs.parse(encoded), expected)
     st.end()
   })
@@ -728,7 +728,7 @@ test('parse()', function (t) {
   })
 
   t.test('does not error when parsing a very long array', function (st) {
-    var str = 'a[]=a'
+    let str = 'a[]=a'
     while (Buffer.byteLength(str) < 128 * 1024) {
       str = str + '&' + str
     }
@@ -791,11 +791,11 @@ test('parse()', function (t) {
   })
 
   t.test('allows disabling array parsing', function (st) {
-    var indices = qs.parse('a[0]=b&a[1]=c', { parseArrays: false })
+    const indices = qs.parse('a[0]=b&a[1]=c', { parseArrays: false })
     st.deepEqual(indices, { a: { 0: 'b', 1: 'c' } })
     st.equal(Array.isArray(indices.a), false, 'parseArrays:false, indices case is not an array')
 
-    var emptyBrackets = qs.parse('a[]=b', { parseArrays: false })
+    const emptyBrackets = qs.parse('a[]=b', { parseArrays: false })
     st.deepEqual(emptyBrackets, { a: { 0: 'b' } })
     st.equal(Array.isArray(emptyBrackets.a), false, 'parseArrays:false, empty brackets case is not an array')
 
@@ -811,19 +811,19 @@ test('parse()', function (t) {
   })
 
   t.test('parses an object', function (st) {
-    var input = {
+    const input = {
       'user[name]': { 'pop[bob]': 3 },
       'user[email]': null
     }
 
-    var expected = {
+    const expected = {
       user: {
         name: { 'pop[bob]': 3 },
         email: null
       }
     }
 
-    var result = qs.parse(input)
+    const result = qs.parse(input)
 
     st.deepEqual(result, expected)
     st.end()
@@ -855,7 +855,7 @@ test('parse()', function (t) {
   })
 
   t.test('use number decoder, parses string that has one number with comma option enabled', function (st) {
-    var decoder = function (str, defaultDecoder, charset, type) {
+    const decoder = function (str, defaultDecoder, charset, type) {
       if (!isNaN(Number(str))) {
         return parseFloat(str)
       }
@@ -921,49 +921,49 @@ test('parse()', function (t) {
   })
 
   t.test('parses an object in dot notation', function (st) {
-    var input = {
+    const input = {
       'user.name': { 'pop[bob]': 3 },
       'user.email.': null
     }
 
-    var expected = {
+    const expected = {
       user: {
         name: { 'pop[bob]': 3 },
         email: null
       }
     }
 
-    var result = qs.parse(input, { allowDots: true })
+    const result = qs.parse(input, { allowDots: true })
 
     st.deepEqual(result, expected)
     st.end()
   })
 
   t.test('parses an object and not child values', function (st) {
-    var input = {
+    const input = {
       'user[name]': { 'pop[bob]': { test: 3 } },
       'user[email]': null
     }
 
-    var expected = {
+    const expected = {
       user: {
         name: { 'pop[bob]': { test: 3 } },
         email: null
       }
     }
 
-    var result = qs.parse(input)
+    const result = qs.parse(input)
 
     st.deepEqual(result, expected)
     st.end()
   })
 
   t.test('does not mutate an object input', function (st) {
-    var arr = ['x']
+    const arr = ['x']
     st.deepEqual(qs.parse({ a: arr, 'a[]': 'y' }), { a: ['x', 'y'] }, 'appends to a copy of an input array')
     st.deepEqual(arr, ['x'], 'the input array is unchanged')
 
-    var nested = { b: ['x'] }
+    const nested = { b: ['x'] }
     st.deepEqual(
       qs.parse({ a: nested, 'a[b][]': 'y' }),
       { a: { b: ['x', 'y'] } },
@@ -971,27 +971,27 @@ test('parse()', function (t) {
     )
     st.deepEqual(nested, { b: ['x'] }, 'the nested input array is unchanged')
 
-    var obj = { b: 'c' }
+    const obj = { b: 'c' }
     st.deepEqual(qs.parse({ a: obj, 'a[d]': 'e' }), { a: { b: 'c', d: 'e' } }, 'merges into a copy of an input object')
     st.deepEqual(obj, { b: 'c' }, 'the input object is unchanged')
 
-    var sparse = { b: [1, undefined, 2] }
+    const sparse = { b: [1, undefined, 2] }
     st.deepEqual(qs.parse({ a: sparse }), { a: { b: [1, 2] } }, 'compacts a copy of an input array')
     st.deepEqual(sparse, { b: [1, undefined, 2] }, 'the input array is not compacted')
 
-    var nullProto = { __proto__: null, b: 'c' }
+    const nullProto = { __proto__: null, b: 'c' }
     st.equal(
       Object.getPrototypeOf(qs.parse({ a: nullProto }).a),
       null,
       'a null-prototype input object stays null-prototype'
     )
 
-    var date = new Date(0)
+    const date = new Date(0)
     st.equal(qs.parse({ a: date }).a, date, 'a non-plain object is not copied')
 
-    var cyclic = { b: 'c' }
+    const cyclic = { b: 'c' }
     cyclic.self = cyclic
-    var result = qs.parse({ a: cyclic })
+    const result = qs.parse({ a: cyclic })
     st.notEqual(result.a, cyclic, 'a cyclic input object is copied')
     st.equal(result.a.self, result.a, 'the copy keeps the cycle')
 
@@ -999,9 +999,9 @@ test('parse()', function (t) {
   })
 
   t.test('does not blow up when Buffer global is missing', function (st) {
-    var restore = mockProperty(global, 'Buffer', { delete: true })
+    const restore = mockProperty(global, 'Buffer', { delete: true })
 
-    var result = qs.parse('a=b&c=d')
+    const result = qs.parse('a=b&c=d')
 
     restore()
 
@@ -1010,10 +1010,10 @@ test('parse()', function (t) {
   })
 
   t.test('does not crash when parsing circular references', function (st) {
-    var a = {}
+    const a = {}
     a.b = a
 
-    var parsed
+    let parsed
 
     st.doesNotThrow(function () {
       parsed = qs.parse({ 'foo[bar]': 'baz', 'foo[baz]': a })
@@ -1028,10 +1028,10 @@ test('parse()', function (t) {
   })
 
   t.test('does not crash on multi-step circular references', function (st) {
-    var a = {}
+    const a = {}
     a.b = { c: { d: a } }
 
-    var parsed
+    let parsed
 
     st.doesNotThrow(function () {
       parsed = qs.parse({ foo: a })
@@ -1043,10 +1043,10 @@ test('parse()', function (t) {
   })
 
   t.test('does not crash when parsing deep objects', function (st) {
-    var parsed
-    var str = 'foo'
+    let parsed
+    let str = 'foo'
 
-    for (var i = 0; i < 5000; i++) {
+    for (let i = 0; i < 5000; i++) {
       str += '[p]'
     }
 
@@ -1058,8 +1058,8 @@ test('parse()', function (t) {
 
     st.equal('foo' in parsed, true, 'parsed has "foo" property')
 
-    var depth = 0
-    var ref = parsed.foo
+    let depth = 0
+    let ref = parsed.foo
     while ((ref = ref.p)) {
       depth += 1
     }
@@ -1070,23 +1070,23 @@ test('parse()', function (t) {
   })
 
   t.test('parses null objects correctly', { skip: !hasProto }, function (st) {
-    var a = { __proto__: null, b: 'c' }
+    const a = { __proto__: null, b: 'c' }
 
     st.deepEqual(qs.parse(a), { b: 'c' })
-    var result = qs.parse({ a: a })
+    const result = qs.parse({ a: a })
     st.equal('a' in result, true, 'result has "a" property')
     st.deepEqual(result.a, a)
     st.end()
   })
 
   t.test('parses dates correctly', function (st) {
-    var now = new Date()
+    const now = new Date()
     st.deepEqual(qs.parse({ a: now }), { a: now })
     st.end()
   })
 
   t.test('parses regular expressions correctly', function (st) {
-    var re = /^test$/
+    const re = /^test$/
     st.deepEqual(qs.parse({ a: re }), { a: re })
     st.end()
   })
@@ -1125,7 +1125,7 @@ test('parse()', function (t) {
 
       st['throws'](
         function () {
-          var obj = {}
+          const obj = {}
           obj.frozenProp = 'bar'
         },
         // node < 6 has a different error message
@@ -1133,7 +1133,7 @@ test('parse()', function (t) {
         'regular assignment of an inherited non-writable property throws'
       )
 
-      var parsed
+      let parsed
       st.doesNotThrow(function () {
         parsed = qs.parse('frozenProp', { allowPrototypes: false })
       }, 'parsing a nonwritable Object.prototype property does not throw')
@@ -1235,8 +1235,8 @@ test('parse()', function (t) {
   })
 
   t.test('dunder proto is ignored', function (st) {
-    var payload = 'categories[__proto__]=login&categories[__proto__]&categories[length]=42'
-    var result = qs.parse(payload, { allowPrototypes: true })
+    const payload = 'categories[__proto__]=login&categories[__proto__]&categories[length]=42'
+    const result = qs.parse(payload, { allowPrototypes: true })
 
     st.deepEqual(
       result,
@@ -1248,7 +1248,7 @@ test('parse()', function (t) {
       'silent [[Prototype]] payload'
     )
 
-    var plainResult = qs.parse(payload, { allowPrototypes: true, plainObjects: true })
+    const plainResult = qs.parse(payload, { allowPrototypes: true, plainObjects: true })
 
     st.deepEqual(
       plainResult,
@@ -1262,7 +1262,7 @@ test('parse()', function (t) {
       'silent [[Prototype]] payload: plain objects'
     )
 
-    var query = qs.parse('categories[__proto__]=cats&categories[__proto__]=dogs&categories[some][json]=toInject', {
+    const query = qs.parse('categories[__proto__]=cats&categories[__proto__]=dogs&categories[some][json]=toInject', {
       allowPrototypes: true
     })
 
@@ -1299,7 +1299,7 @@ test('parse()', function (t) {
   t.test('object-valued input with own `__proto__` does not mutate sub-object [[Prototype]]', function (st) {
     // JSON.parse creates own data `__proto__` properties (via CreateDataProperty),
     // which would trigger the Object.prototype.__proto__ accessor if merged via `acc[key] = value`.
-    var out = qs.parse(
+    const out = qs.parse(
       {
         'user[name]': 'alice',
         user: JSON.parse('{"__proto__":{"isAdmin":true}}')
@@ -1315,8 +1315,8 @@ test('parse()', function (t) {
     st.end()
   })
 
-  var withOwnProto = function (value) {
-    var obj = {}
+  const withOwnProto = function (value) {
+    const obj = {}
     Object.defineProperty(obj, '__proto__', {
       configurable: true,
       enumerable: true,
@@ -1326,19 +1326,19 @@ test('parse()', function (t) {
     return obj
   }
   // node < 0.12 reads an own `__proto__` data property as `Object.prototype`, so it can not be copied by value
-  var ownProtoIsReadable = withOwnProto(1).__proto__ === 1 // eslint-disable-line no-proto
+  const ownProtoIsReadable = withOwnProto(1).__proto__ === 1 // eslint-disable-line no-proto
 
   t.test('object-valued input with only an own `__proto__` does not mutate sub-object [[Prototype]]', function (st) {
     // `JSON.parse` in node < 0.12 sets the [[Prototype]] instead of creating an own `__proto__`
-    var out = qs.parse({ user: withOwnProto({ isAdmin: true }) })
+    const out = qs.parse({ user: withOwnProto({ isAdmin: true }) })
 
     st.equal(out.user.isAdmin, undefined, 'attacker-controlled inherited property is not exposed')
     st.equal(Object.getPrototypeOf(out.user), Object.prototype, 'sub-object [[Prototype]] is unchanged')
     st.equal(Object.prototype.isAdmin, undefined, 'Object.prototype is not polluted')
 
-    var sibling = withOwnProto({ isAdmin: true })
+    const sibling = withOwnProto({ isAdmin: true })
     sibling.name = 'alice'
-    var withSibling = qs.parse({ user: sibling })
+    const withSibling = qs.parse({ user: sibling })
 
     st.equal(withSibling.user.name, 'alice', 'sibling key is preserved')
     st.equal(withSibling.user.isAdmin, undefined, 'a sibling key does not hide an inherited property')
@@ -1351,7 +1351,7 @@ test('parse()', function (t) {
     'object-valued input keeps an own `__proto__` as a data property',
     { skip: !ownProtoIsReadable },
     function (st) {
-      var descriptor = function (value) {
+      const descriptor = function (value) {
         return {
           configurable: true,
           enumerable: true,
@@ -1384,7 +1384,7 @@ test('parse()', function (t) {
   )
 
   t.test('can return null objects', { skip: !hasProto }, function (st) {
-    var expected = {
+    const expected = {
       __proto__: null,
       a: {
         __proto__: null,
@@ -1394,7 +1394,7 @@ test('parse()', function (t) {
     }
     st.deepEqual(qs.parse('a[b]=c&a[hasOwnProperty]=d', { plainObjects: true }), expected)
     st.deepEqual(qs.parse(null, { plainObjects: true }), { __proto__: null })
-    var expectedArray = {
+    const expectedArray = {
       __proto__: null,
       a: {
         __proto__: null,
@@ -1423,9 +1423,9 @@ test('parse()', function (t) {
     st.deepEqual(
       qs.parse('%8c%a7=%91%e5%8d%e3%95%7b', {
         decoder: function (str) {
-          var reg = /%([0-9A-F]{2})/gi
-          var result = []
-          var parts = reg.exec(str)
+          const reg = /%([0-9A-F]{2})/gi
+          const result = []
+          let parts = reg.exec(str)
           while (parts) {
             result.push(parseInt(parts[1], 16))
             parts = reg.exec(str)
@@ -1456,7 +1456,7 @@ test('parse()', function (t) {
   })
 
   t.test('does not mutate the options argument', function (st) {
-    var options = {}
+    const options = {}
     qs.parse('a[b]=true', options)
     st.deepEqual(options, {})
     st.end()
@@ -1474,10 +1474,10 @@ test('parse()', function (t) {
     st.end()
   })
 
-  var urlEncodedCheckmarkInUtf8 = '%E2%9C%93'
-  var urlEncodedOSlashInUtf8 = '%C3%B8'
-  var urlEncodedNumCheckmark = '%26%2310003%3B'
-  var urlEncodedNumSmiley = '%26%239786%3B'
+  const urlEncodedCheckmarkInUtf8 = '%E2%9C%93'
+  const urlEncodedOSlashInUtf8 = '%C3%B8'
+  const urlEncodedNumCheckmark = '%26%2310003%3B'
+  const urlEncodedNumSmiley = '%26%239786%3B'
 
   t.test('prefers an utf-8 charset specified by the utf8 sentinel to a default charset of iso-8859-1', function (st) {
     st.deepEqual(
@@ -1554,7 +1554,7 @@ test('parse()', function (t) {
   })
 
   t.test('interprets numeric entities above U+FFFF as surrogate pairs', function (st) {
-    var options = { charset: 'iso-8859-1', interpretNumericEntities: true }
+    const options = { charset: 'iso-8859-1', interpretNumericEntities: true }
     st.deepEqual(
       qs.parse('foo=%26%23128512%3B', options),
       { foo: '\uD83D\uDE00' },
@@ -1567,7 +1567,7 @@ test('parse()', function (t) {
   })
 
   t.test('interprets numeric entities in each value, but not in keys', function (st) {
-    var options = { charset: 'iso-8859-1', interpretNumericEntities: true }
+    const options = { charset: 'iso-8859-1', interpretNumericEntities: true }
     st.deepEqual(
       qs.parse('a=' + urlEncodedNumSmiley + ',x', options),
       { a: '☺,x' },
@@ -1653,7 +1653,7 @@ test('parse()', function (t) {
   })
 
   t.test('interprets numeric entities per comma-separated value', function (st) {
-    var options = { comma: true, charset: 'iso-8859-1', interpretNumericEntities: true }
+    const options = { comma: true, charset: 'iso-8859-1', interpretNumericEntities: true }
     st.deepEqual(qs.parse('a=b,c', options), { a: ['b', 'c'] })
     st.deepEqual(qs.parse('a=' + urlEncodedNumSmiley + ',%26%239786%3B', options), { a: ['☺', '☺'] })
     st.deepEqual(qs.parse('a=%26%2344%3B,b%2Cc', options), { a: [',', 'b,c'] })
@@ -1727,7 +1727,7 @@ test('parse()', function (t) {
   })
 
   t.test('allows for decoding keys and values differently', function (st) {
-    var decoder = function (str, defaultDecoder, charset, type) {
+    const decoder = function (str, defaultDecoder, charset, type) {
       if (type === 'key') {
         return defaultDecoder(str, defaultDecoder, charset, type).toLowerCase()
       }
@@ -1739,7 +1739,7 @@ test('parse()', function (t) {
 
     st.deepEqual(qs.parse('KeY=vAlUe', { decoder: decoder }), { key: 'VALUE' })
 
-    var noopDecoder = function () {
+    const noopDecoder = function () {
       return 'x'
     }
     noopDecoder()
@@ -1756,7 +1756,7 @@ test('parse()', function (t) {
 
   t.test('parameter limit tests', function (st) {
     st.test('does not throw error when within parameter limit', function (sst) {
-      var result = qs.parse('a=1&b=2&c=3', { parameterLimit: 5, throwOnLimitExceeded: true })
+      const result = qs.parse('a=1&b=2&c=3', { parameterLimit: 5, throwOnLimitExceeded: true })
       sst.deepEqual(result, { a: '1', b: '2', c: '3' }, 'parses without errors')
       sst.end()
     })
@@ -1792,19 +1792,19 @@ test('parse()', function (t) {
     })
 
     st.test('silently truncates when throwOnLimitExceeded is not given', function (sst) {
-      var result = qs.parse('a=1&b=2&c=3&d=4&e=5', { parameterLimit: 3 })
+      const result = qs.parse('a=1&b=2&c=3&d=4&e=5', { parameterLimit: 3 })
       sst.deepEqual(result, { a: '1', b: '2', c: '3' }, 'parses and truncates silently')
       sst.end()
     })
 
     st.test('silently truncates when parameter limit exceeded without error', function (sst) {
-      var result = qs.parse('a=1&b=2&c=3&d=4&e=5', { parameterLimit: 3, throwOnLimitExceeded: false })
+      const result = qs.parse('a=1&b=2&c=3&d=4&e=5', { parameterLimit: 3, throwOnLimitExceeded: false })
       sst.deepEqual(result, { a: '1', b: '2', c: '3' }, 'parses and truncates silently')
       sst.end()
     })
 
     st.test('allows unlimited parameters when parameterLimit set to Infinity', function (sst) {
-      var result = qs.parse('a=1&b=2&c=3&d=4&e=5&f=6', { parameterLimit: Infinity })
+      const result = qs.parse('a=1&b=2&c=3&d=4&e=5&f=6', { parameterLimit: Infinity })
       sst.deepEqual(
         result,
         { a: '1', b: '2', c: '3', d: '4', e: '5', f: '6' },
@@ -1816,7 +1816,7 @@ test('parse()', function (t) {
     st.test(
       'allows unlimited parameters when parameterLimit is Infinity and throwOnLimitExceeded is true',
       function (sst) {
-        var result = qs.parse('a=1&b=2&c=3&d=4&e=5&f=6', { parameterLimit: Infinity, throwOnLimitExceeded: true })
+        const result = qs.parse('a=1&b=2&c=3&d=4&e=5&f=6', { parameterLimit: Infinity, throwOnLimitExceeded: true })
         sst.deepEqual(
           result,
           { a: '1', b: '2', c: '3', d: '4', e: '5', f: '6' },
@@ -1831,7 +1831,7 @@ test('parse()', function (t) {
 
   t.test('array limit tests', function (st) {
     st.test('does not throw error when array is within limit', function (sst) {
-      var result = qs.parse('a[]=1&a[]=2&a[]=3', { arrayLimit: 5, throwOnLimitExceeded: true })
+      const result = qs.parse('a[]=1&a[]=2&a[]=3', { arrayLimit: 5, throwOnLimitExceeded: true })
       sst.deepEqual(result, { a: ['1', '2', '3'] }, 'parses array without errors')
       sst.end()
     })
@@ -1861,8 +1861,8 @@ test('parse()', function (t) {
 
     st.test('zero and negative arrayLimit allow non-array values', function (sst) {
       forEach([0, -1], function (arrayLimit) {
-        var options = { arrayLimit: arrayLimit, throwOnLimitExceeded: true }
-        var label = 'arrayLimit ' + arrayLimit
+        const options = { arrayLimit: arrayLimit, throwOnLimitExceeded: true }
+        const label = 'arrayLimit ' + arrayLimit
         sst.deepEqual(qs.parse('a=b&c[d]=e', options), { a: 'b', c: { d: 'e' } }, label + ': query string fields')
         sst.deepEqual(
           qs.parse('a=b', { arrayLimit: arrayLimit, throwOnLimitExceeded: true, comma: true }),
@@ -1916,7 +1916,7 @@ test('parse()', function (t) {
 
     st.test('does not throw when at limit', function (sst) {
       // 3 elements = limit of 3, should not throw
-      var result = qs.parse('a[]=1&a[]=2&a[]=3', { arrayLimit: 3, throwOnLimitExceeded: true })
+      const result = qs.parse('a[]=1&a[]=2&a[]=3', { arrayLimit: 3, throwOnLimitExceeded: true })
       sst.ok(Array.isArray(result.a), 'result is an array')
       sst.deepEqual(result.a, ['1', '2', '3'], 'all values present')
       sst.end()
@@ -1924,9 +1924,9 @@ test('parse()', function (t) {
 
     st.test('zero and negative arrayLimit', function (sst) {
       forEach([0, -1], function (arrayLimit) {
-        var options = { arrayLimit: arrayLimit }
-        var throwOptions = { arrayLimit: arrayLimit, throwOnLimitExceeded: true }
-        var label = 'arrayLimit ' + arrayLimit
+        const options = { arrayLimit: arrayLimit }
+        const throwOptions = { arrayLimit: arrayLimit, throwOnLimitExceeded: true }
+        const label = 'arrayLimit ' + arrayLimit
 
         sst.deepEqual(
           qs.parse('a=b&c[d]=e', options),
@@ -1971,7 +1971,7 @@ test('parse()', function (t) {
           label + ': an empty array value in object input is left as-is'
         )
 
-        var error =
+        const error =
           arrayLimit === 0 ? new RangeError('Array limit exceeded. Only 0 elements allowed in an array.') : RangeError
         sst['throws'](
           function () {
@@ -2015,9 +2015,9 @@ test('parse()', function (t) {
 
     st.test('zero and negative arrayLimit with comma', function (sst) {
       forEach([0, -1], function (arrayLimit) {
-        var options = { arrayLimit: arrayLimit, comma: true }
-        var throwOptions = { arrayLimit: arrayLimit, comma: true, throwOnLimitExceeded: true }
-        var label = 'arrayLimit ' + arrayLimit
+        const options = { arrayLimit: arrayLimit, comma: true }
+        const throwOptions = { arrayLimit: arrayLimit, comma: true, throwOnLimitExceeded: true }
+        const label = 'arrayLimit ' + arrayLimit
 
         sst.deepEqual(qs.parse('a=b', options), { a: 'b' }, label + ': a value without commas is unaffected')
         sst.deepEqual(
@@ -2036,7 +2036,7 @@ test('parse()', function (t) {
           label + ': an indexed comma group becomes an object'
         )
 
-        var error =
+        const error =
           arrayLimit === 0 ? new RangeError('Array limit exceeded. Only 0 elements allowed in an array.') : RangeError
         sst['throws'](
           function () {
@@ -2065,7 +2065,7 @@ test('parse()', function (t) {
     })
 
     st.test('converts array to object if length is greater than limit', function (sst) {
-      var result = qs.parse('a[1]=1&a[2]=2&a[3]=3&a[4]=4&a[5]=5&a[6]=6', { arrayLimit: 5 })
+      const result = qs.parse('a[1]=1&a[2]=2&a[3]=3&a[4]=4&a[5]=5&a[6]=6', { arrayLimit: 5 })
 
       sst.deepEqual(
         result,
@@ -2104,7 +2104,7 @@ test('parse()', function (t) {
     })
 
     st.test('does not throw for indexed notation within arrayLimit with throwOnLimitExceeded', function (sst) {
-      var result = qs.parse('a[4]=b', { arrayLimit: 5, throwOnLimitExceeded: true, allowSparse: true })
+      const result = qs.parse('a[4]=b', { arrayLimit: 5, throwOnLimitExceeded: true, allowSparse: true })
       sst.ok(Array.isArray(result.a), 'result is an array')
       sst.equal(result.a.length, 5, 'array has correct length')
       sst.equal(result.a[4], 'b', 'value at index 4 is correct')
@@ -2114,7 +2114,7 @@ test('parse()', function (t) {
     st.test(
       'silently converts to object for indexed notation exceeding arrayLimit without throwOnLimitExceeded',
       function (sst) {
-        var result = qs.parse('a[1001]=b', { arrayLimit: 1000 })
+        const result = qs.parse('a[1001]=b', { arrayLimit: 1000 })
         sst.deepEqual(result, { a: { 1001: 'b' } }, 'converts to object without throwing')
         sst.end()
       }
@@ -2254,7 +2254,7 @@ test('parse()', function (t) {
     })
 
     st.test('enforces arrayLimit when a strictMerge conflict appends to its container', function (sst) {
-      var aliased = 'a[z]=o&a=p&a[y]=q&[a]=r'
+      const aliased = 'a[z]=o&a=p&a[y]=q&[a]=r'
       sst['throws'](
         function () {
           qs.parse(aliased, { arrayLimit: 2, throwOnLimitExceeded: true })
@@ -2311,13 +2311,13 @@ test('parse()', function (t) {
     })
 
     st.test('does not throw when cumulative comma combine stays within arrayLimit', function (sst) {
-      var result = qs.parse('a=1,2,3&a=4', { comma: true, arrayLimit: 5, throwOnLimitExceeded: true })
+      const result = qs.parse('a=1,2,3&a=4', { comma: true, arrayLimit: 5, throwOnLimitExceeded: true })
       sst.deepEqual(result, { a: ['1', '2', '3', '4'] }, 'combined array within limit is preserved')
       sst.end()
     })
 
     st.test('throws when a comma array at arrayLimit is combined with one more value', function (sst) {
-      var error = new RangeError('Array limit exceeded. Only 2 elements allowed in an array.')
+      const error = new RangeError('Array limit exceeded. Only 2 elements allowed in an array.')
       sst['throws'](
         function () {
           qs.parse('a=x,y&a=z', { comma: true, arrayLimit: 2, throwOnLimitExceeded: true })
@@ -2350,7 +2350,7 @@ test('parse()', function (t) {
     })
 
     st.test('silently combines to an overflow object when throwOnLimitExceeded is not set', function (sst) {
-      var result = qs.parse('a=1,2,3&a=4,5,6', { comma: true, arrayLimit: 5 })
+      const result = qs.parse('a=1,2,3&a=4,5,6', { comma: true, arrayLimit: 5 })
       sst.deepEqual(
         result,
         { a: { 0: '1', 1: '2', 2: '3', 3: '4', 4: '5', 5: '6' } },
@@ -2360,7 +2360,7 @@ test('parse()', function (t) {
     })
 
     st.test('spreads a comma group appended to an already-overflowed object', function (sst) {
-      var result = qs.parse('a=1,2,3,4,5,6&a=7,8', { comma: true, arrayLimit: 5 })
+      const result = qs.parse('a=1,2,3,4,5,6&a=7,8', { comma: true, arrayLimit: 5 })
       sst.deepEqual(
         result,
         { a: { 0: '1', 1: '2', 2: '3', 3: '4', 4: '5', 5: '6', 6: '7', 7: '8' } },
@@ -2370,7 +2370,7 @@ test('parse()', function (t) {
     })
 
     st.test('keeps a `[]=` comma group as one element when appended to an already-overflowed key', function (sst) {
-      var result = qs.parse('a[]=1&a[]=2&a[]=3&a[]=4,5', { comma: true, arrayLimit: 2 })
+      const result = qs.parse('a[]=1&a[]=2&a[]=3&a[]=4,5', { comma: true, arrayLimit: 2 })
       sst.deepEqual(
         result,
         { a: { 0: '1', 1: '2', 2: '3', 3: ['4', '5'] } },
@@ -2380,7 +2380,7 @@ test('parse()', function (t) {
     })
 
     st.test('spreads every later comma group appended to an already-overflowed object', function (sst) {
-      var result = qs.parse('a=1,2,3,4,5,6&a=7,8&a=9,10', { comma: true, arrayLimit: 5 })
+      const result = qs.parse('a=1,2,3,4,5,6&a=7,8&a=9,10', { comma: true, arrayLimit: 5 })
       sst.deepEqual(
         result,
         { a: { 0: '1', 1: '2', 2: '3', 3: '4', 4: '5', 5: '6', 6: '7', 7: '8', 8: '9', 9: '10' } },
@@ -2390,24 +2390,24 @@ test('parse()', function (t) {
     })
 
     st.test('spreads a comma group appended to an object overflowed under the default arrayLimit', function (sst) {
-      var values = []
-      for (var i = 0; i <= 20; i += 1) {
+      const values = []
+      for (let i = 0; i <= 20; i += 1) {
         values[values.length] = String(i)
       }
-      var expected = {}
-      for (var j = 0; j < values.length; j += 1) {
+      const expected = {}
+      for (let j = 0; j < values.length; j += 1) {
         expected[j] = values[j]
       }
       expected[21] = 'x'
       expected[22] = 'y'
 
-      var result = qs.parse('a=' + values.join(',') + '&a=x,y', { comma: true })
+      const result = qs.parse('a=' + values.join(',') + '&a=x,y', { comma: true })
       sst.deepEqual(result, { a: expected }, 'appended values land at indices 21 and 22')
       sst.end()
     })
 
     st.test('spreads a comma group appended to an already-overflowed object with plainObjects', function (sst) {
-      var result = qs.parse('a=1,2,3,4,5,6&a=7,8', { comma: true, arrayLimit: 5, plainObjects: true })
+      const result = qs.parse('a=1,2,3,4,5,6&a=7,8', { comma: true, arrayLimit: 5, plainObjects: true })
       sst.deepEqual(
         result,
         { __proto__: null, a: { __proto__: null, 0: '1', 1: '2', 2: '3', 3: '4', 4: '5', 5: '6', 6: '7', 7: '8' } },
@@ -2432,7 +2432,7 @@ test('parse()', function (t) {
     st.test(
       'does not throw for comma groups nested under bracket notation, counting each group as one element',
       function (sst) {
-        var result = qs.parse('a[]=1,2,3&a[]=4,5,6', { comma: true, arrayLimit: 5, throwOnLimitExceeded: true })
+        const result = qs.parse('a[]=1,2,3&a[]=4,5,6', { comma: true, arrayLimit: 5, throwOnLimitExceeded: true })
         sst.deepEqual(
           result,
           {
@@ -2572,7 +2572,7 @@ test('parse()', function (t) {
         'an oversized comma value in object input throws'
       )
 
-      var big = 'a[]=' + new Array(1e5 + 1).join('1,') + '1'
+      const big = 'a[]=' + new Array(1e5 + 1).join('1,') + '1'
       sst['throws'](
         function () {
           qs.parse(big, { comma: true, arrayLimit: 3, throwOnLimitExceeded: true })
@@ -2780,7 +2780,7 @@ test('qs strictDepth option - non-throw cases', function (t) {
 
   t.test('parses successfully when depth is within the limit with strictDepth: true', function (st) {
     st.doesNotThrow(function () {
-      var result = qs.parse('a[b]=c', { depth: 1, strictDepth: true })
+      const result = qs.parse('a[b]=c', { depth: 1, strictDepth: true })
       st.deepEqual(result, { a: { b: 'c' } }, 'parses correctly')
     })
     st.end()
@@ -2788,7 +2788,7 @@ test('qs strictDepth option - non-throw cases', function (t) {
 
   t.test('does not throw an exception when depth exceeds the limit with strictDepth: false', function (st) {
     st.doesNotThrow(function () {
-      var result = qs.parse('a[b][c][d][e][f][g][h][i]=j', { depth: 1 })
+      const result = qs.parse('a[b][c][d][e][f][g][h][i]=j', { depth: 1 })
       st.deepEqual(result, { a: { b: { '[c][d][e][f][g][h][i]': 'j' } } }, 'parses with depth limit')
     })
     st.end()
@@ -2796,7 +2796,7 @@ test('qs strictDepth option - non-throw cases', function (t) {
 
   t.test('parses successfully when depth is within the limit with strictDepth: false', function (st) {
     st.doesNotThrow(function () {
-      var result = qs.parse('a[b]=c', { depth: 1 })
+      const result = qs.parse('a[b]=c', { depth: 1 })
       st.deepEqual(result, { a: { b: 'c' } }, 'parses correctly')
     })
     st.end()
@@ -2804,7 +2804,7 @@ test('qs strictDepth option - non-throw cases', function (t) {
 
   t.test('does not throw when depth is exactly at the limit with strictDepth: true', function (st) {
     st.doesNotThrow(function () {
-      var result = qs.parse('a[b][c]=d', { depth: 2, strictDepth: true })
+      const result = qs.parse('a[b][c]=d', { depth: 2, strictDepth: true })
       st.deepEqual(result, { a: { b: { c: 'd' } } }, 'parses correctly')
     })
     st.end()
@@ -2812,12 +2812,12 @@ test('qs strictDepth option - non-throw cases', function (t) {
 })
 
 test('DOS', function (t) {
-  var arr = []
-  for (var i = 0; i < 105; i++) {
+  const arr = []
+  for (let i = 0; i < 105; i++) {
     arr[arr.length] = 'x'
   }
-  var attack = 'a[]=' + arr.join('&a[]=')
-  var result = qs.parse(attack, { arrayLimit: 100 })
+  const attack = 'a[]=' + arr.join('&a[]=')
+  const result = qs.parse(attack, { arrayLimit: 100 })
 
   t.notOk(Array.isArray(result.a), 'arrayLimit is respected: result is an object, not an array')
   t.equal(Object.keys(result.a).length, 105, 'all values are preserved')
@@ -2829,7 +2829,7 @@ test('arrayLimit boundary conditions', function (t) {
   // arrayLimit is the max number of elements allowed in an array
   t.test('exactly at the limit stays as array', function (st) {
     // 3 elements = limit of 3
-    var result = qs.parse('a[]=1&a[]=2&a[]=3', { arrayLimit: 3 })
+    const result = qs.parse('a[]=1&a[]=2&a[]=3', { arrayLimit: 3 })
     st.ok(Array.isArray(result.a), 'result is an array when count equals limit')
     st.deepEqual(result.a, ['1', '2', '3'], 'all values present')
     st.end()
@@ -2837,7 +2837,7 @@ test('arrayLimit boundary conditions', function (t) {
 
   t.test('one over the limit converts to object', function (st) {
     // 4 elements exceeds limit of 3
-    var result = qs.parse('a[]=1&a[]=2&a[]=3&a[]=4', { arrayLimit: 3 })
+    const result = qs.parse('a[]=1&a[]=2&a[]=3&a[]=4', { arrayLimit: 3 })
     st.notOk(Array.isArray(result.a), 'result is not an array when over limit')
     st.deepEqual(result.a, { 0: '1', 1: '2', 2: '3', 3: '4' }, 'all values preserved as object')
     st.end()
@@ -2845,7 +2845,7 @@ test('arrayLimit boundary conditions', function (t) {
 
   t.test('arrayLimit 1 with one value', function (st) {
     // 1 element = limit of 1
-    var result = qs.parse('a[]=1', { arrayLimit: 1 })
+    const result = qs.parse('a[]=1', { arrayLimit: 1 })
     st.ok(Array.isArray(result.a), 'result is an array when count equals limit')
     st.deepEqual(result.a, ['1'], 'value preserved as array')
     st.end()
@@ -2853,7 +2853,7 @@ test('arrayLimit boundary conditions', function (t) {
 
   t.test('arrayLimit 1 with two values converts to object', function (st) {
     // 2 elements exceeds limit of 1
-    var result = qs.parse('a[]=1&a[]=2', { arrayLimit: 1 })
+    const result = qs.parse('a[]=1&a[]=2', { arrayLimit: 1 })
     st.notOk(Array.isArray(result.a), 'result is not an array')
     st.deepEqual(result.a, { 0: '1', 1: '2' }, 'all values preserved as object')
     st.end()
@@ -2864,14 +2864,14 @@ test('arrayLimit boundary conditions', function (t) {
 
 test('comma + arrayLimit', function (t) {
   t.test('comma-separated values within arrayLimit stay as array', function (st) {
-    var result = qs.parse('a=1,2,3', { comma: true, arrayLimit: 5 })
+    const result = qs.parse('a=1,2,3', { comma: true, arrayLimit: 5 })
     st.ok(Array.isArray(result.a), 'result is an array')
     st.deepEqual(result.a, ['1', '2', '3'], 'all values present')
     st.end()
   })
 
   t.test('comma-separated values exceeding arrayLimit convert to object', function (st) {
-    var result = qs.parse('a=1,2,3,4', { comma: true, arrayLimit: 3 })
+    const result = qs.parse('a=1,2,3,4', { comma: true, arrayLimit: 3 })
     st.notOk(Array.isArray(result.a), 'result is not an array when over limit')
     st.deepEqual(result.a, { 0: '1', 1: '2', 2: '3', 3: '4' }, 'all values preserved as object')
     st.end()
@@ -2897,7 +2897,7 @@ test('comma + arrayLimit', function (t) {
   })
 
   t.test('comma-separated values at exactly arrayLimit stay as array', function (st) {
-    var result = qs.parse('a=1,2,3', { comma: true, arrayLimit: 3 })
+    const result = qs.parse('a=1,2,3', { comma: true, arrayLimit: 3 })
     st.ok(Array.isArray(result.a), 'result is an array when exactly at limit')
     st.deepEqual(result.a, ['1', '2', '3'], 'all values present')
     st.end()
@@ -2964,7 +2964,7 @@ test('mixed array and object notation', function (t) {
   })
 
   t.test('mixed notation produces consistent results when arrayLimit is exceeded', function (st) {
-    var expected = { a: { 0: 'b', 1: 'c', 2: 'd' } }
+    const expected = { a: { 0: 'b', 1: 'c', 2: 'd' } }
 
     st.deepEqual(qs.parse('a[]=b&a[1]=c&a=d', { arrayLimit: -1 }), expected, 'arrayLimit -1')
 
@@ -2978,8 +2978,8 @@ test('mixed array and object notation', function (t) {
   t.test(
     'uses existing array length for currentArrayLength when parsing object input with bracket keys',
     function (st) {
-      var input = {}
-      var arr = ['x', 'y']
+      const input = {}
+      const arr = ['x', 'y']
       arr.a = ['z', 'w']
       input['a[]'] = arr
       st.deepEqual(
@@ -2992,8 +2992,8 @@ test('mixed array and object notation', function (t) {
   )
 
   t.test('throws with singular message when object input bracket key exceeds arrayLimit of 1', function (st) {
-    var input = {}
-    var arr = ['x']
+    const input = {}
+    const arr = ['x']
     arr.a = ['z', 'w']
     input['a[]'] = arr
     st['throws'](

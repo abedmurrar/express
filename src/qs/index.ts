@@ -9,9 +9,9 @@
  * @private
  */
 
-var stringify = require('./stringify') as StringifyFunction
-var parse = require('./parse') as ParseFunction
-var formats = require('./formats') as Formats
+const stringify = require('./stringify') as StringifyFunction
+const parse = require('./parse') as ParseFunction
+const formats = require('./formats') as Formats
 
 import type { Formats } from './formats'
 import type { ParseFunction } from './parse'

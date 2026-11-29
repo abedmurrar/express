@@ -15,8 +15,8 @@
  * @private
  */
 
-var Negotiator = require('../negotiator') as NegotiatorConstructor
-var mime = require('mime-types') as typeof import('mime-types')
+const Negotiator = require('../negotiator') as NegotiatorConstructor
+const mime = require('mime-types') as typeof import('mime-types')
 
 import type { IncomingHttpHeaders } from 'node:http'
 import type { Negotiator as NegotiatorInstance, NegotiatorConstructor, NegotiatorRequest } from '../negotiator'
@@ -134,12 +134,12 @@ const proto = Accepts.prototype as Accepts
  */
 
 proto.type = proto.types = function (this: Accepts, types_?: string | string[]) {
-  var types = types_
+  let types = types_
 
   // support flattened arguments
   if (types && !Array.isArray(types)) {
     types = new Array<string>(arguments.length)
-    for (var i = 0; i < types.length; i++) {
+    for (let i = 0; i < types.length; i++) {
       types[i] = arguments[i] as string
     }
   }
@@ -154,9 +154,9 @@ proto.type = proto.types = function (this: Accepts, types_?: string | string[]) 
     return types[0]
   }
 
-  var mimes = (types as string[]).map(extToMime)
-  var accepts = this.negotiator.mediaTypes(mimes.filter(validMime))
-  var first = accepts[0]
+  const mimes = (types as string[]).map(extToMime)
+  const accepts = this.negotiator.mediaTypes(mimes.filter(validMime))
+  const first = accepts[0]
 
   return first ? types[mimes.indexOf(first)] : false
 } as Accepts['types']
@@ -175,12 +175,12 @@ proto.type = proto.types = function (this: Accepts, types_?: string | string[]) 
  */
 
 proto.encoding = proto.encodings = function (this: Accepts, encodings_?: string | string[]) {
-  var encodings = encodings_
+  let encodings = encodings_
 
   // support flattened arguments
   if (encodings && !Array.isArray(encodings)) {
     encodings = new Array<string>(arguments.length)
-    for (var i = 0; i < encodings.length; i++) {
+    for (let i = 0; i < encodings.length; i++) {
       encodings[i] = arguments[i] as string
     }
   }
@@ -207,12 +207,12 @@ proto.encoding = proto.encodings = function (this: Accepts, encodings_?: string 
  */
 
 proto.charset = proto.charsets = function (this: Accepts, charsets_?: string | string[]) {
-  var charsets = charsets_
+  let charsets = charsets_
 
   // support flattened arguments
   if (charsets && !Array.isArray(charsets)) {
     charsets = new Array<string>(arguments.length)
-    for (var i = 0; i < charsets.length; i++) {
+    for (let i = 0; i < charsets.length; i++) {
       charsets[i] = arguments[i] as string
     }
   }
@@ -243,12 +243,12 @@ proto.lang =
   proto.language =
   proto.languages =
     function (this: Accepts, languages_?: string | string[]) {
-      var languages = languages_
+      let languages = languages_
 
       // support flattened arguments
       if (languages && !Array.isArray(languages)) {
         languages = new Array<string>(arguments.length)
-        for (var i = 0; i < languages.length; i++) {
+        for (let i = 0; i < languages.length; i++) {
           languages[i] = arguments[i] as string
         }
       }

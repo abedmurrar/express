@@ -8,30 +8,30 @@
 // repository, sends the same requests to both, and requires the same setup
 // errors and the same responses: status, headers (minus Date) and body.
 
-var assert = require('node:assert')
-var fc = require('fast-check')
-var baseline = require('express-baseline')
-var ours = require('../..')
-var http = require('node:http')
-var { request, close } = require('../differential/support')
-var { FUZZ, URL_CHARS, queryString, timeout } = require('./support')
+const assert = require('node:assert')
+const fc = require('fast-check')
+const baseline = require('express-baseline')
+const ours = require('../..')
+const http = require('node:http')
+const { request, close } = require('../differential/support')
+const { FUZZ, URL_CHARS, queryString, timeout } = require('./support')
 
 // Route tables
 
-var literal = fc.constantFrom('a', 'b', 'A', 'users', 'x-y', 'a.b', '1', 'api', 'v1')
-var param = fc.constantFrom(':id', ':name', ':a', ':id.:ext', 'file-:n')
-var routeSegment = fc.oneof(
+const literal = fc.constantFrom('a', 'b', 'A', 'users', 'x-y', 'a.b', '1', 'api', 'v1')
+const param = fc.constantFrom(':id', ':name', ':a', ':id.:ext', 'file-:n')
+const routeSegment = fc.oneof(
   { weight: 4, arbitrary: literal },
   { weight: 3, arbitrary: param },
   { weight: 1, arbitrary: fc.constantFrom('*rest', '*splat') },
   // reserved characters, which path-to-regexp rejects (or escapes)
   { weight: 1, arbitrary: fc.constantFrom('(x)', 'a?', 'a+', '[b]', ':', '*', '\\(x\\)', '!', '{a', ':9') }
 )
-var routeSuffix = fc.constantFrom('', '', '', '{/:opt}', '{/b}', '{.:ext}', '{/*rest}', '/')
+const routeSuffix = fc.constantFrom('', '', '', '{/:opt}', '{/b}', '{.:ext}', '{/*rest}', '/')
 // A path made only of slashes ("//", from no segments and a "/" suffix) is
 // left out: Express 5.3.0 loosens it to "", which matches every request, and
 // the fork keeps it on purpose (#4557, test/router/fork-slash-mounts.js).
-var routeString = fc
+const routeString = fc
   .oneof(
     {
       weight: 9,
@@ -40,7 +40,7 @@ var routeString = fc
     { weight: 1, arbitrary: fc.constantFrom('', '*splat', '/{*splat}', '//a', '/a//b') }
   )
   .filter((p) => !/^\/\/+$/.test(p))
-var routeRegExp = fc.constantFrom(
+const routeRegExp = fc.constantFrom(
   /^\/a\/(\d+)$/,
   /^\/([^/]+)\/b/i,
   /a/,
@@ -49,20 +49,20 @@ var routeRegExp = fc.constantFrom(
   /^\/$/,
   /^\/(.*)$/
 )
-var routePath = fc.oneof(
+const routePath = fc.oneof(
   { weight: 8, arbitrary: routeString },
   { weight: 1, arbitrary: routeRegExp },
   { weight: 1, arbitrary: fc.array(fc.oneof(routeString, routeRegExp), { minLength: 1, maxLength: 2 }) }
 )
-var mountPath = fc.oneof(
+const mountPath = fc.oneof(
   fc.constantFrom('/', '/a', '/api', '/A', '/users/:id', '/a/', '/:x'),
   routeString.filter((p) => !p.includes('*'))
 )
-var handler = fc.constantFrom('echo', 'echo', 'echo', 'next', 'route')
-var method = fc.constantFrom('get', 'get', 'post', 'all', 'put', 'delete', 'options')
+const handler = fc.constantFrom('echo', 'echo', 'echo', 'next', 'route')
+const method = fc.constantFrom('get', 'get', 'post', 'all', 'put', 'delete', 'options')
 
-var inner = fc.record({ kind: fc.constant('route'), method: method, path: routePath, handler: handler })
-var entry = fc.oneof(
+const inner = fc.record({ kind: fc.constant('route'), method: method, path: routePath, handler: handler })
+const entry = fc.oneof(
   { weight: 5, arbitrary: inner },
   {
     weight: 2,
@@ -83,7 +83,7 @@ var entry = fc.oneof(
   }
 )
 
-var trustProxy = fc.constantFrom(
+const trustProxy = fc.constantFrom(
   undefined,
   false,
   true,
@@ -99,7 +99,7 @@ var trustProxy = fc.constantFrom(
   'not-an-ip',
   'hops'
 )
-var settings = fc.record({
+const settings = fc.record({
   trustProxy: trustProxy,
   caseSensitive: fc.boolean(),
   strict: fc.boolean(),
@@ -109,7 +109,7 @@ var settings = fc.record({
 
 // Requests
 
-var requestSegment = fc.oneof(
+const requestSegment = fc.oneof(
   { weight: 6, arbitrary: fc.constantFrom('a', 'b', 'A', 'users', 'x-y', 'a.b', '1', '42', 'api', 'v1', 'file-7') },
   {
     weight: 3,
@@ -117,7 +117,7 @@ var requestSegment = fc.oneof(
   },
   { weight: 1, arbitrary: fc.string({ unit: fc.constantFrom.apply(fc, URL_CHARS), maxLength: 6 }) }
 )
-var requestPath = fc.oneof(
+const requestPath = fc.oneof(
   {
     weight: 9,
     arbitrary: fc
@@ -126,8 +126,8 @@ var requestPath = fc.oneof(
   },
   { weight: 1, arbitrary: fc.constantFrom('http://example.com/a/b', 'http://example.com', '//a/b', '/a?#x', '*') }
 )
-var fragment = fc.string({ unit: fc.constantFrom.apply(fc, URL_CHARS), maxLength: 6 }).map((f) => '#' + f)
-var target = fc
+const fragment = fc.string({ unit: fc.constantFrom.apply(fc, URL_CHARS), maxLength: 6 }).map((f) => '#' + f)
+const target = fc
   .tuple(
     requestPath,
     fc.option(queryString, { nil: undefined, freq: 2 }),
@@ -143,7 +143,7 @@ var target = fc
 // (upstream PR #7330). The `allowed` scenarios in
 // test/differential/scenarios.js show those differences, and
 // test/fork-request-getters.js covers them.)
-var host = fc.oneof(
+const host = fc.oneof(
   fc.constantFrom(
     'localhost',
     'example.com',
@@ -163,19 +163,19 @@ var host = fc.oneof(
     .tuple(fc.array(fc.stringMatching(/^[a-z0-9-]{1,5}$/), { minLength: 1, maxLength: 4 }), fc.option(fc.nat(65535)))
     .map((t) => t[0].join('.') + (t[1] === null ? '' : ':' + t[1]))
 )
-var ip = fc.oneof(
+const ip = fc.oneof(
   fc.ipV4(),
   fc.ipV6(),
   fc.constantFrom('127.0.0.1', '10.0.0.1', '::1', 'fd00::1', 'unknown', '', ' 10.0.0.2 ', '1.2.3.4:80')
 )
-var forwardedFor = fc.array(ip, { minLength: 1, maxLength: 4 }).map((l) => l.join(', '))
-var forwardedProto = fc.constantFrom('https', 'http', 'https, http', 'http,https', 'ftp', '', ' https ')
-var forwardedHost = fc.oneof(
+const forwardedFor = fc.array(ip, { minLength: 1, maxLength: 4 }).map((l) => l.join(', '))
+const forwardedProto = fc.constantFrom('https', 'http', 'https, http', 'http,https', 'ftp', '', ' https ')
+const forwardedHost = fc.oneof(
   host,
   fc.tuple(host, fc.constantFrom(',', ', ', ' , ', '  ,'), host).map((t) => t.join(''))
 )
-var opt = (a) => fc.option(a, { nil: undefined })
-var headers = fc
+const opt = (a) => fc.option(a, { nil: undefined })
+const headers = fc
   .record({
     host: host,
     'x-forwarded-for': opt(forwardedFor),
@@ -183,7 +183,7 @@ var headers = fc
     'x-forwarded-host': opt(forwardedHost)
   })
   .map((h) => Object.fromEntries(Object.entries(h).filter((e) => e[1] !== undefined)))
-var httpRequest = fc.record({
+const httpRequest = fc.record({
   method: fc.constantFrom('GET', 'GET', 'GET', 'POST', 'HEAD', 'OPTIONS', 'PUT', 'DELETE', 'PATCH'),
   path: target,
   headers: headers
@@ -191,11 +191,11 @@ var httpRequest = fc.record({
 
 // Two requests in three are aimed at a route in the table: its path with each
 // parameter, optional part and splat filled in, so most of them match.
-var VALUES = ['1', 'x', 'A', 'a.b', '%41', '%2F', 'file-2', '%E2%82%AC', '..', '%zz']
-var REGEXP_HITS = ['/a/12', '/x/b', '/users', '/', '/abc/', '/A/7', '/users/']
+const VALUES = ['1', 'x', 'A', 'a.b', '%41', '%2F', 'file-2', '%E2%82%AC', '..', '%zz']
+const REGEXP_HITS = ['/a/12', '/x/b', '/users', '/', '/abc/', '/A/7', '/users/']
 
 function concretize(p, picks) {
-  var k = 0
+  let k = 0
   function pick(n) {
     return picks.length === 0 ? 0 : picks[k++ % picks.length] % n
   }
@@ -225,9 +225,9 @@ function aimedAt(entries) {
       headers: headers
     })
     .map(function (o) {
-      var e = entries[o.at % entries.length]
-      var route = e.kind === 'router' ? e.routes[o.at % e.routes.length] : e
-      var p
+      const e = entries[o.at % entries.length]
+      const route = e.kind === 'router' ? e.routes[o.at % e.routes.length] : e
+      let p
       if (e.kind === 'route') p = concretize(e.path, o.picks)
       else if (e.kind === 'use') p = join(concretize(e.path, o.picks), o.picks[0] % 2 ? '/x' : '')
       else p = join(concretize(e.path, o.picks), concretize(route.path, o.picks.slice(1)))
@@ -235,12 +235,12 @@ function aimedAt(entries) {
       if (o.upper) p = p.toUpperCase()
       if (o.slash) p += '/'
       // usually the route's own method
-      var m = route.method === undefined || route.method === 'all' || o.picks[0] % 4 === 0 ? o.method : route.method
+      const m = route.method === undefined || route.method === 'all' || o.picks[0] % 4 === 0 ? o.method : route.method
       return { method: m.toUpperCase(), path: o.query === undefined ? p : p + '?' + o.query, headers: o.headers }
     })
 }
 
-var fuzzCase = fc
+const fuzzCase = fc
   .record({ settings: settings, entries: fc.array(entry, { minLength: 1, maxLength: 6 }) })
   .chain(function (c) {
     return fc.record({
@@ -311,8 +311,8 @@ function addRoute(errors, target, r, tag) {
 }
 
 function build(app, express, c) {
-  var errors = []
-  var s = c.settings
+  const errors = []
+  const s = c.settings
   if (s.trustProxy !== undefined) attempt(errors, () => app.set('trust proxy', s.trustProxy))
   app.set('case sensitive routing', s.caseSensitive)
   app.set('strict routing', s.strict)
@@ -322,10 +322,10 @@ function build(app, express, c) {
   c.entries.forEach(function (e, i) {
     if (e.kind === 'route') return addRoute(errors, app, e, String(i))
     if (e.kind === 'use') {
-      var fn = handlerFor(e.handler, 'use ' + i)
+      const fn = handlerFor(e.handler, 'use ' + i)
       return attempt(errors, () => (e.path === undefined ? app.use(fn) : app.use(e.path, fn)))
     }
-    var router = express.Router(e.options)
+    const router = express.Router(e.options)
     e.routes.forEach(function (r, j) {
       addRoute(errors, router, r, i + '.' + j)
     })
@@ -342,25 +342,25 @@ function build(app, express, c) {
 // same bytes, so a target Node itself rejects is rejected by both.
 function droppingFragments(app) {
   return function (req, res) {
-    var hash = req.url.indexOf('#')
+    const hash = req.url.indexOf('#')
     if (hash !== -1) req.url = req.url.slice(0, hash)
     app(req, res)
   }
 }
 
 async function run(express, c, wrap) {
-  var errors
-  var app = express()
+  let errors
+  const app = express()
   errors = build(app, express, c)
-  var server = await new Promise(function (resolve) {
-    var s = http.createServer(wrap ? wrap(app) : app).listen(0, '127.0.0.1', function () {
+  const server = await new Promise(function (resolve) {
+    const s = http.createServer(wrap ? wrap(app) : app).listen(0, '127.0.0.1', function () {
       resolve(s)
     })
   })
   try {
-    var responses = []
-    for (var r of c.requests) {
-      var res = await request(server, r)
+    const responses = []
+    for (const r of c.requests) {
+      const res = await request(server, r)
       delete res.rawHeaders
       responses.push(res)
     }
@@ -376,10 +376,10 @@ describe('differential fuzz: random apps and requests match Express 5.3.0', func
   it('the same setup errors and the same responses, for ' + FUZZ.numRuns + ' random apps', async function () {
     await fc.assert(
       fc.asyncProperty(fuzzCase, async function (c) {
-        var expected = await run(baseline, c, droppingFragments)
-        var actual = await run(ours, c)
+        const expected = await run(baseline, c, droppingFragments)
+        const actual = await run(ours, c)
         assert.deepStrictEqual(actual.errors, expected.errors)
-        for (var i = 0; i < c.requests.length; i++) {
+        for (let i = 0; i < c.requests.length; i++) {
           assert.deepStrictEqual(actual.responses[i], expected.responses[i], JSON.stringify(c.requests[i]))
         }
       }),

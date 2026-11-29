@@ -1,13 +1,13 @@
 'use strict'
 
-var express = require('../'),
+const express = require('../'),
   request = require('supertest'),
   assert = require('node:assert')
 
 describe('res', function () {
   describe('.json(object)', function () {
     it('should not support jsonp callbacks', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.json({ foo: 'bar' })
@@ -17,7 +17,7 @@ describe('res', function () {
     })
 
     it('should not override previous Content-Types', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/', function (req, res) {
         res.type('application/vnd.example+json')
@@ -32,7 +32,7 @@ describe('res', function () {
 
     describe('when given primitives', function () {
       it('should respond with json for null', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.json(null)
@@ -42,7 +42,7 @@ describe('res', function () {
       })
 
       it('should respond with json for Number', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.json(300)
@@ -52,7 +52,7 @@ describe('res', function () {
       })
 
       it('should respond with json for String', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.json('str')
@@ -64,7 +64,7 @@ describe('res', function () {
 
     describe('when given an array', function () {
       it('should respond with json', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.json(['foo', 'bar', 'baz'])
@@ -79,7 +79,7 @@ describe('res', function () {
 
     describe('when given an object', function () {
       it('should respond with json', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.json({ name: 'tobi' })
@@ -94,12 +94,12 @@ describe('res', function () {
 
     describe('"json escape" setting', function () {
       it('should be undefined by default', function () {
-        var app = express()
+        const app = express()
         assert.strictEqual(app.get('json escape'), undefined)
       })
 
       it('should unicode escape HTML-sniffing characters', function (done) {
-        var app = express()
+        const app = express()
 
         app.enable('json escape')
 
@@ -114,7 +114,7 @@ describe('res', function () {
       })
 
       it('should not break undefined escape', function (done) {
-        var app = express()
+        const app = express()
 
         app.enable('json escape')
 
@@ -128,7 +128,7 @@ describe('res', function () {
 
     describe('"json replacer" setting', function () {
       it('should be passed to JSON.stringify()', function (done) {
-        var app = express()
+        const app = express()
 
         app.set('json replacer', function (key, val) {
           return key[0] === '_' ? undefined : val
@@ -147,12 +147,12 @@ describe('res', function () {
 
     describe('"json spaces" setting', function () {
       it('should be undefined by default', function () {
-        var app = express()
+        const app = express()
         assert(undefined === app.get('json spaces'))
       })
 
       it('should be passed to JSON.stringify()', function (done) {
-        var app = express()
+        const app = express()
 
         app.set('json spaces', 2)
 

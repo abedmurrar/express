@@ -8,12 +8,12 @@
 // - an IPv6 literal with dots has no subdomains (from upstream PR #7533);
 // - a trailing DNS root dot is not a subdomain part (from upstream PR #7331).
 
-var assert = require('node:assert')
-var express = require('../')
-var request = require('supertest')
+const assert = require('node:assert')
+const express = require('../')
+const request = require('supertest')
 
 function hostApp(settings) {
-  var app = express()
+  const app = express()
   Object.keys(settings || {}).forEach(function (name) {
     app.set(name, settings[name])
   })
@@ -28,7 +28,7 @@ function hostApp(settings) {
 }
 
 function expectHost(app, headers, expected) {
-  var test = request(app).get('/')
+  const test = request(app).get('/')
   Object.keys(headers).forEach(function (name) {
     test.set(name, headers[name])
   })
@@ -39,7 +39,7 @@ function expectHost(app, headers, expected) {
 
 describe('fork: request getters', function () {
   describe('Host with userinfo', function () {
-    var cases = [
+    const cases = [
       ['evil.example:x@good.example', 'good.example', 'good.example'],
       ['evil.example:x@good.example:3000', 'good.example:3000', 'good.example'],
       ['admin.example:x@public.example', 'public.example', 'public.example'],
@@ -71,7 +71,7 @@ describe('fork: request getters', function () {
     })
 
     it('a host-based guard sees the real host', function () {
-      var app = express()
+      const app = express()
       app.use(function (req, res, next) {
         if (req.hostname === 'admin.example') return next()
         res.status(403).send('wrong host')
@@ -90,7 +90,7 @@ describe('fork: request getters', function () {
   })
 
   describe('Host with a non-numeric port', function () {
-    var cases = [
+    const cases = [
       'example.com:notaport',
       'evil.example:x%40good.example',
       '[::1]:notaport',
@@ -114,7 +114,7 @@ describe('fork: request getters', function () {
   })
 
   describe('IPv6 hosts', function () {
-    var cases = [
+    const cases = [
       ['[::1]', '[::1]'],
       ['[::1]:3000', '[::1]'],
       ['[::ffff:127.0.0.1]', '[::ffff:127.0.0.1]'],
@@ -166,7 +166,7 @@ describe('fork: request getters', function () {
   describe('a trailing root dot', function () {
     // [Host, subdomains, subdomains with "subdomain offset" 0]; req.hostname
     // keeps the dot, as in Express 5.3.0
-    var cases = [
+    const cases = [
       ['tobi.ferrets.example.com.', ['ferrets', 'tobi'], ['com', 'example', 'ferrets', 'tobi']],
       ['tobi.ferrets.example.com.:3000', ['ferrets', 'tobi'], ['com', 'example', 'ferrets', 'tobi']],
       ['user@tobi.ferrets.example.com.:3000', ['ferrets', 'tobi'], ['com', 'example', 'ferrets', 'tobi']],
@@ -177,7 +177,7 @@ describe('fork: request getters', function () {
     ]
 
     cases.forEach(function (c) {
-      var hostname = c[0].replace(/^.*@/, '').replace(/:\d+$/, '')
+      const hostname = c[0].replace(/^.*@/, '').replace(/:\d+$/, '')
 
       it('Host "' + c[0] + '" gives ' + JSON.stringify(c[1]), function () {
         return request(hostApp())
@@ -270,7 +270,7 @@ describe('fork: request getters', function () {
 
   describe('X-Forwarded-Proto case', function () {
     function protoApp(trust) {
-      var app = express()
+      const app = express()
       app.set('trust proxy', trust)
       app.use(function (req, res) {
         res.json([req.protocol, req.secure])
@@ -278,7 +278,7 @@ describe('fork: request getters', function () {
       return app
     }
 
-    var cases = [
+    const cases = [
       ['HTTPS', 'https', true],
       ['Https', 'https', true],
       ['hTtPs', 'https', true],

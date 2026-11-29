@@ -18,11 +18,11 @@
 // mocha shares one `this` between a describe block's hooks and tests, and a
 // nested block's context inherits from its parent's. Hooks and tests use the
 // context of the block they are defined in.
-var config = require('../../vitest.config.js').test
-var kTimeout = Symbol('timeout')
-var currentTest
-var running = false
-var rootContext = {
+const config = require('../../vitest.config.js').test
+const kTimeout = Symbol('timeout')
+let currentTest
+let running = false
+const rootContext = {
   timeout(ms) {
     if (!running) {
       this[kTimeout] = ms
@@ -43,11 +43,11 @@ var rootContext = {
     throw new Error('this.skip() is only supported inside tests')
   }
 }
-var currentContext = rootContext
+let currentContext = rootContext
 
 function withDone(fn) {
   if (typeof fn !== 'function') return fn
-  var context = currentContext
+  const context = currentContext
   // No declared parameters: Vitest reads the first parameter of test and hook
   // functions to look for fixtures, so its context comes from `arguments`.
   return function () {
@@ -59,7 +59,7 @@ function withDone(fn) {
       running = false
     }
     return new Promise(function (resolve, reject) {
-      var called = false
+      let called = false
       function done(err) {
         if (called) throw new Error('done() called multiple times')
         called = true
@@ -83,9 +83,9 @@ function withDone(fn) {
 // callback has returned.
 function withContext(fn) {
   if (typeof fn !== 'function') return fn
-  var context = Object.create(currentContext)
+  const context = Object.create(currentContext)
   return function () {
-    var saved = currentContext
+    const saved = currentContext
     currentContext = context
     try {
       return fn.call(context)
@@ -112,7 +112,7 @@ function wrapDescribe(original) {
 // The timeout a describe block asked for with this.timeout(ms), when it is
 // longer than the configured one; otherwise Vitest's own default applies.
 function blockTimeout(configured) {
-  var ms = currentContext[kTimeout]
+  const ms = currentContext[kTimeout]
   return ms > configured ? ms : undefined
 }
 
@@ -147,9 +147,9 @@ globalThis.beforeEach = wrapHook(globalThis.beforeEach)
 globalThis.afterEach = wrapHook(globalThis.afterEach)
 
 // mocha's --check-leaks, per test file
-var globalsAtStart = new Set(Object.keys(globalThis))
+const globalsAtStart = new Set(Object.keys(globalThis))
 globalThis.afterAll(function () {
-  var leaked = Object.keys(globalThis).filter(function (key) {
+  const leaked = Object.keys(globalThis).filter(function (key) {
     return !globalsAtStart.has(key)
   })
   if (leaked.length) throw new Error('global leak detected: ' + leaked.join(', '))

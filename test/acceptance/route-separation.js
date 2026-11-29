@@ -1,5 +1,5 @@
-var app = require('../../examples/route-separation')
-var request = require('supertest')
+const app = require('../../examples/route-separation')
+const request = require('supertest')
 
 describe('route-separation', function () {
   describe('GET /', function () {

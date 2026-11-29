@@ -1,12 +1,12 @@
 'use strict'
 
-var express = require('../'),
+const express = require('../'),
   request = require('supertest')
 
 describe('req', function () {
   describe('.acceptsLanguages', function () {
     it('should return language if accepted', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/', function (req, res) {
         res.send({
@@ -19,7 +19,7 @@ describe('req', function () {
     })
 
     it('should be false if language not accepted', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/', function (req, res) {
         res.send({
@@ -32,7 +32,7 @@ describe('req', function () {
 
     describe('when Accept-Language is not present', function () {
       it('should always return language', function (done) {
-        var app = express()
+        const app = express()
 
         app.get('/', function (req, res) {
           res.send({

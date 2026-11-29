@@ -17,12 +17,12 @@
 // Each factor's first value is the default (no setting, no header), and a
 // scenario's name lists only its non-default values.
 
-var path = require('node:path')
-var util = require('node:util')
-var { Buffer } = require('node:buffer')
-var tmpl = require('../support/tmpl')
+const path = require('node:path')
+const util = require('node:util')
+const { Buffer } = require('node:buffer')
+const tmpl = require('../support/tmpl')
 
-var FIXTURES = path.join(__dirname, '..', 'fixtures')
+const FIXTURES = path.join(__dirname, '..', 'fixtures')
 
 // ---------------------------------------------------------------------------
 // All-pairs covering array (IPOG)
@@ -31,36 +31,36 @@ var FIXTURES = path.join(__dirname, '..', 'fixtures')
 // indices in which every pair of values of every two factors appears.
 function allPairs(sizes) {
   // IPOG builds smaller arrays when the largest factors come first.
-  var order = sizes
+  const order = sizes
     .map(function (n, i) {
       return i
     })
     .sort(function (a, b) {
       return sizes[b] - sizes[a] || a - b
     })
-  var s = order.map(function (i) {
+  const s = order.map(function (i) {
     return sizes[i]
   })
-  var rows = []
-  var DONT_CARE = -1
+  const rows = []
+  const DONT_CARE = -1
 
-  for (var a = 0; a < s[0]; a++) {
-    for (var b = 0; b < s[1]; b++) rows.push([a, b])
+  for (let a = 0; a < s[0]; a++) {
+    for (let b = 0; b < s[1]; b++) rows.push([a, b])
   }
 
-  for (var k = 2; k < s.length; k++) {
+  for (let k = 2; k < s.length; k++) {
     // covered[j][vj * s[k] + vk] for every earlier factor j
-    var covered = []
-    for (var j = 0; j < k; j++) covered.push(new Uint8Array(s[j] * s[k]))
+    const covered = []
+    for (let j = 0; j < k; j++) covered.push(new Uint8Array(s[j] * s[k]))
 
     // horizontal growth: give each existing row the value of factor k that
     // covers the most new pairs (ties go to the lowest value)
     rows.forEach(function (row) {
-      var best = 0
-      var bestGain = -1
-      for (var v = 0; v < s[k]; v++) {
-        var gain = 0
-        for (var j = 0; j < k; j++) {
+      let best = 0
+      let bestGain = -1
+      for (let v = 0; v < s[k]; v++) {
+        let gain = 0
+        for (let j = 0; j < k; j++) {
           if (row[j] !== DONT_CARE && !covered[j][row[j] * s[k] + v]) gain++
         }
         if (gain > bestGain) {
@@ -69,18 +69,18 @@ function allPairs(sizes) {
         }
       }
       row.push(best)
-      for (var j = 0; j < k; j++) {
+      for (let j = 0; j < k; j++) {
         if (row[j] !== DONT_CARE) covered[j][row[j] * s[k] + best] = 1
       }
     })
 
     // vertical growth: cover what is left, reusing a row whose factor j is
     // still free before adding a new one
-    for (var j = 0; j < k; j++) {
-      for (var vj = 0; vj < s[j]; vj++) {
-        for (var vk = 0; vk < s[k]; vk++) {
+    for (let j = 0; j < k; j++) {
+      for (let vj = 0; vj < s[j]; vj++) {
+        for (let vk = 0; vk < s[k]; vk++) {
           if (covered[j][vj * s[k] + vk]) continue
-          var row = rows.find(function (r) {
+          let row = rows.find(function (r) {
             return r[k] === vk && r[j] === DONT_CARE
           })
           if (!row) {
@@ -97,7 +97,7 @@ function allPairs(sizes) {
 
   // Any value fills a free slot; spread them so the defaults don't pile up.
   return rows.map(function (row, r) {
-    var out = new Array(sizes.length)
+    const out = new Array(sizes.length)
     row.forEach(function (v, i) {
       out[order[i]] = v === DONT_CARE ? r % s[i] : v
     })
@@ -126,7 +126,7 @@ function rawQuery(str) {
   return { raw: str }
 }
 
-var SETTINGS = {
+const SETTINGS = {
   etag: [
     ['', null],
     ['etag=weak', setting('etag', 'weak')],
@@ -200,14 +200,14 @@ var SETTINGS = {
 function header(name, values) {
   return [['', {}]].concat(
     values.map(function (v) {
-      var h = {}
+      const h = {}
       h[name] = v
       return [name + ': ' + v, h]
     })
   )
 }
 
-var REQUEST = {
+const REQUEST = {
   method: ['GET', 'HEAD', 'POST', 'PUT', 'OPTIONS'].map(function (m) {
     return [m === 'GET' ? '' : m, m]
   }),
@@ -278,8 +278,8 @@ var REQUEST = {
   ]
 }
 
-var SETTING_KEYS = Object.keys(SETTINGS)
-var REQUEST_KEYS = Object.keys(REQUEST)
+const SETTING_KEYS = Object.keys(SETTINGS)
+const REQUEST_KEYS = Object.keys(REQUEST)
 
 // ---------------------------------------------------------------------------
 // Calls. Each value is [label, handler(req, res)].
@@ -289,7 +289,7 @@ function file(name) {
 }
 
 // Values of every argument type, for res.send, res.json and res.jsonp.
-var VALUES = [
+const VALUES = [
   ['"Hello"', 'Hello'],
   ['""', ''],
   ['html string', '<p>hi</p>'],
@@ -385,7 +385,7 @@ function fileCallback(res) {
   }
 }
 
-var CALLS = {
+const CALLS = {
   send: valueCalls('send').concat([
     [
       'string after res.type("text")',
@@ -746,7 +746,7 @@ var CALLS = {
     return [
       f[0],
       function (req, res) {
-        var handlers = {}
+        const handlers = {}
         Object.keys(f[1]).forEach(function (type) {
           handlers[type] = function () {
             res.send(f[1][type])
@@ -870,7 +870,7 @@ function call(name, args) {
   ]
 }
 
-var READS = [
+const READS = [
   prop('ip'),
   prop('ips'),
   prop('protocol'),
@@ -942,7 +942,7 @@ CALLS.req = READS.map(function (r) {
   return [
     r[0],
     function (req, res) {
-      var value = r[1](req, res)
+      const value = r[1](req, res)
       res.type('text').send(util.inspect(value, { depth: 5 }))
     }
   ]
@@ -958,7 +958,7 @@ function views(app) {
 }
 
 function group(name, calls) {
-  var factors = [calls]
+  const factors = [calls]
     .concat(
       SETTING_KEYS.map(function (k) {
         return SETTINGS[k]
@@ -969,21 +969,21 @@ function group(name, calls) {
         return REQUEST[k]
       })
     )
-  var rows = allPairs(
+  const rows = allPairs(
     factors.map(function (f) {
       return f.length
     })
   )
-  var scenarios = rows.map(function (row) {
-    var pick = row.map(function (v, i) {
+  const scenarios = rows.map(function (row) {
+    const pick = row.map(function (v, i) {
       return factors[i][v]
     })
-    var handle = pick[0][1]
-    var configure = pick.slice(1, 1 + SETTING_KEYS.length)
-    var req = pick.slice(1 + SETTING_KEYS.length)
-    var method = req[0][1]
-    var url = req[1][1]
-    var headers = Object.assign.apply(
+    const handle = pick[0][1]
+    const configure = pick.slice(1, 1 + SETTING_KEYS.length)
+    const req = pick.slice(1 + SETTING_KEYS.length)
+    const method = req[0][1]
+    const url = req[1][1]
+    const headers = Object.assign.apply(
       null,
       [{}].concat(
         req.slice(2).map(function (h) {
@@ -991,10 +991,10 @@ function group(name, calls) {
         })
       )
     )
-    var labels = pick.slice(1).map(function (p) {
+    const labels = pick.slice(1).map(function (p) {
       return p[0]
     })
-    var scenarioName =
+    const scenarioName =
       (name ? name + ' ' : '') + pick[0][0] + ' | ' + labels.filter(Boolean).join(' | ').replace(/^$/, 'defaults')
 
     return {
@@ -1019,12 +1019,12 @@ function group(name, calls) {
   return { name: name || 'req', factors: factors, rows: rows, scenarios: scenarios }
 }
 
-var groups = Object.keys(CALLS).map(function (method) {
+const groups = Object.keys(CALLS).map(function (method) {
   // req calls are already labelled `req.<name>`
   return group(method === 'req' ? '' : 'res.' + method, CALLS[method])
 })
 
-var scenarios = groups.reduce(function (all, g) {
+const scenarios = groups.reduce(function (all, g) {
   return all.concat(g.scenarios)
 }, [])
 
@@ -1033,9 +1033,9 @@ var scenarios = groups.reduce(function (all, g) {
 // differ, and at least one must (some give both the same 304 or 412), so the
 // list never goes stale; the value names the ROADMAP.md item whose fix
 // changes it.
-var BINARY =
+const BINARY =
   "fixed in the fork: `res.send` corrupts ArrayBuffer, DataView and typed-array bodies (it now sends the view's own bytes)"
-var allowed = {
+const allowed = {
   'res.sendFile etag false':
     'fixed in the fork: `sendFile` ignores a per-call `etag: false` (the app setting is now only the default)',
   'res.download lastModified false':

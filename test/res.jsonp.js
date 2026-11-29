@@ -1,14 +1,14 @@
 'use strict'
 
-var express = require('../'),
+const express = require('../'),
   request = require('supertest'),
   assert = require('node:assert')
-var utils = require('./support/utils')
+const utils = require('./support/utils')
 
 describe('res', function () {
   describe('.jsonp(object)', function () {
     it('should respond with jsonp', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.jsonp({ count: 1 })
@@ -21,7 +21,7 @@ describe('res', function () {
     })
 
     it('should use first callback parameter with jsonp', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.jsonp({ count: 1 })
@@ -34,7 +34,7 @@ describe('res', function () {
     })
 
     it('should ignore object callback parameter with jsonp', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.jsonp({ count: 1 })
@@ -47,7 +47,7 @@ describe('res', function () {
     })
 
     it('should allow renaming callback', function (done) {
-      var app = express()
+      const app = express()
 
       app.set('jsonp callback name', 'clb')
 
@@ -62,7 +62,7 @@ describe('res', function () {
     })
 
     it('should allow []', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.jsonp({ count: 1 })
@@ -75,7 +75,7 @@ describe('res', function () {
     })
 
     it('should disallow arbitrary js', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.jsonp({})
@@ -88,7 +88,7 @@ describe('res', function () {
     })
 
     it('should escape utf whitespace', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.jsonp({ str: '\u2028 \u2029 woot' })
@@ -101,7 +101,7 @@ describe('res', function () {
     })
 
     it('should not escape utf whitespace for json fallback', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.jsonp({ str: '\u2028 \u2029 woot' })
@@ -114,7 +114,7 @@ describe('res', function () {
     })
 
     it('should include security header and prologue', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.jsonp({ count: 1 })
@@ -128,7 +128,7 @@ describe('res', function () {
     })
 
     it('should not override previous Content-Types with no callback', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/', function (req, res) {
         res.type('application/vnd.example+json')
@@ -143,7 +143,7 @@ describe('res', function () {
     })
 
     it('should override previous Content-Types with callback', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/', function (req, res) {
         res.type('application/vnd.example+json')
@@ -159,7 +159,7 @@ describe('res', function () {
 
     describe('when given undefined', function () {
       it('should invoke callback with no arguments', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.jsonp(undefined)
@@ -174,7 +174,7 @@ describe('res', function () {
 
     describe('when given null', function () {
       it('should invoke callback with null', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.jsonp(null)
@@ -189,7 +189,7 @@ describe('res', function () {
 
     describe('when given a string', function () {
       it('should invoke callback with a string', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.jsonp('tobi')
@@ -204,7 +204,7 @@ describe('res', function () {
 
     describe('when given a number', function () {
       it('should invoke callback with a number', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.jsonp(42)
@@ -219,7 +219,7 @@ describe('res', function () {
 
     describe('when given an object with toJSON', function () {
       it('should serialize the value returned by toJSON', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.jsonp({
@@ -236,7 +236,7 @@ describe('res', function () {
       })
 
       it('should invoke callback with no arguments when toJSON returns undefined', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.jsonp({
@@ -253,8 +253,8 @@ describe('res', function () {
       })
 
       it('should forward errors thrown by toJSON before sending a response', function (done) {
-        var app = express()
-        var error = new Error('serialization failed')
+        const app = express()
+        const error = new Error('serialization failed')
 
         app.use(function (req, res) {
           res.jsonp({
@@ -276,7 +276,7 @@ describe('res', function () {
 
     describe('when given an array', function () {
       it('should invoke callback with an array', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.jsonp(['foo', 'bar', 'baz'])
@@ -291,7 +291,7 @@ describe('res', function () {
 
     describe('when given an object', function () {
       it('should invoke callback with an object', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.jsonp({ name: 'tobi' })
@@ -306,12 +306,12 @@ describe('res', function () {
 
     describe('"json escape" setting', function () {
       it('should be undefined by default', function () {
-        var app = express()
+        const app = express()
         assert.strictEqual(app.get('json escape'), undefined)
       })
 
       it('should unicode escape HTML-sniffing characters', function (done) {
-        var app = express()
+        const app = express()
 
         app.enable('json escape')
 
@@ -326,7 +326,7 @@ describe('res', function () {
       })
 
       it('should not break undefined escape', function (done) {
-        var app = express()
+        const app = express()
 
         app.enable('json escape')
 
@@ -343,7 +343,7 @@ describe('res', function () {
 
     describe('"json replacer" setting', function () {
       it('should be passed to JSON.stringify()', function (done) {
-        var app = express()
+        const app = express()
 
         app.set('json replacer', function (key, val) {
           return key[0] === '_' ? undefined : val
@@ -362,12 +362,12 @@ describe('res', function () {
 
     describe('"json spaces" setting', function () {
       it('should be undefined by default', function () {
-        var app = express()
+        const app = express()
         assert(undefined === app.get('json spaces'))
       })
 
       it('should be passed to JSON.stringify()', function (done) {
-        var app = express()
+        const app = express()
 
         app.set('json spaces', 2)
 

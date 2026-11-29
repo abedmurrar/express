@@ -16,8 +16,8 @@
  * @private
  */
 
-var contentType = require('content-type') as typeof import('content-type')
-var parseAcceptHeader = require('./accept') as ParseAcceptHeader
+const contentType = require('content-type') as typeof import('content-type')
+const parseAcceptHeader = require('./accept') as ParseAcceptHeader
 
 import type { ContentType } from 'content-type'
 import type { ParseAcceptHeader } from './accept'
@@ -57,15 +57,16 @@ module.exports.preferredMediaTypes = preferredMediaTypes
  */
 
 function parseAccept(accept: string): readonly MediaTypeSpec[] {
-  var cached = parsedAccepts.get(accept)
+  const cached = parsedAccepts.get(accept)
   if (cached !== undefined) {
     return cached
   }
 
-  var accepts: Array<ContentType | MediaTypeSpec> = parseAcceptHeader(accept)
+  const accepts: Array<ContentType | MediaTypeSpec> = parseAcceptHeader(accept)
 
-  for (var i = 0, j = 0; i < accepts.length; i++) {
-    var mediaType = formatMediaType(accepts[i] as ContentType, i)
+  let j = 0
+  for (let i = 0; i < accepts.length; i++) {
+    const mediaType = formatMediaType(accepts[i] as ContentType, i)
     if (mediaType) accepts[j++] = mediaType
   }
 
@@ -93,7 +94,7 @@ function parseAccept(accept: string): readonly MediaTypeSpec[] {
  */
 
 const CACHE_LIMIT = 100
-var parsedAccepts = new Map<string, readonly MediaTypeSpec[]>()
+let parsedAccepts = new Map<string, readonly MediaTypeSpec[]>()
 
 function remember(key: string, value: MediaTypeSpec[]): readonly MediaTypeSpec[] {
   if (parsedAccepts.size >= CACHE_LIMIT) {
@@ -109,10 +110,10 @@ function remember(key: string, value: MediaTypeSpec[]): readonly MediaTypeSpec[]
  */
 
 function formatMediaType(parsed: ContentType, i: number): MediaTypeSpec | null {
-  var slash = parsed.type.indexOf('/')
+  const slash = parsed.type.indexOf('/')
   if (slash === -1) return null
 
-  var q = parsed.parameters.q ? parseFloat(parsed.parameters.q) : 1
+  const q = parsed.parameters.q ? parseFloat(parsed.parameters.q) : 1
 
   delete parsed.parameters.q
 
@@ -131,10 +132,10 @@ function formatMediaType(parsed: ContentType, i: number): MediaTypeSpec | null {
  */
 
 function getMediaTypePriority(type: string, accepted: readonly MediaTypeSpec[], index: number): MediaTypePriority {
-  var priority: MediaTypePriority = { o: -1, q: 0, s: 0 }
+  let priority: MediaTypePriority = { o: -1, q: 0, s: 0 }
 
-  for (var i = 0; i < accepted.length; i++) {
-    var spec = specify(type, accepted[i] as MediaTypeSpec, index)
+  for (let i = 0; i < accepted.length; i++) {
+    const spec = specify(type, accepted[i] as MediaTypeSpec, index)
 
     if (spec && (priority.s - spec.s || priority.q - spec.q || priority.o - spec.o) < 0) {
       priority = spec
@@ -150,8 +151,8 @@ function getMediaTypePriority(type: string, accepted: readonly MediaTypeSpec[], 
  */
 
 function specify(type: string, spec: MediaTypeSpec, index: number): MediaTypePriority | null {
-  var p = formatMediaType(contentType.parse(type), 0)
-  var s = 0
+  const p = formatMediaType(contentType.parse(type), 0)
+  let s = 0
 
   if (!p) {
     return null
@@ -169,14 +170,11 @@ function specify(type: string, spec: MediaTypeSpec, index: number): MediaTypePri
     return null
   }
 
-  var keys = Object.keys(spec.params)
+  const keys = Object.keys(spec.params)
   if (keys.length > 0) {
     if (
       keys.every(function (k) {
-        return (
-          spec.params[k] === '*' ||
-          (spec.params[k] || '').toLowerCase() === ((p as MediaTypeSpec).params[k] || '').toLowerCase()
-        )
+        return spec.params[k] === '*' || (spec.params[k] || '').toLowerCase() === (p.params[k] || '').toLowerCase()
       })
     ) {
       s |= 1
@@ -200,7 +198,7 @@ function specify(type: string, spec: MediaTypeSpec, index: number): MediaTypePri
 
 function preferredMediaTypes(accept: string | undefined, provided?: string[]): string[] {
   // RFC 2616 sec 14.2: no header = */*
-  var accepts = parseAccept(accept === undefined ? '*/*' : accept || '')
+  const accepts = parseAccept(accept === undefined ? '*/*' : accept || '')
 
   if (!provided) {
     // sorted list of all types
@@ -210,7 +208,7 @@ function preferredMediaTypes(accept: string | undefined, provided?: string[]): s
       .map(getFullType)
   }
 
-  var priorities = provided.map(function getPriority(type, index) {
+  const priorities = provided.map(function getPriority(type, index) {
     return getMediaTypePriority(type, accepts, index)
   })
 

@@ -1,17 +1,17 @@
 'use strict'
 
-var after = require('after')
-var express = require('../'),
+const after = require('after')
+const express = require('../'),
   request = require('supertest'),
   assert = require('node:assert'),
   methods = require('../lib/utils').methods
 
-var shouldSkipQuery = require('./support/utils').shouldSkipQuery
+const shouldSkipQuery = require('./support/utils').shouldSkipQuery
 
 describe('app.router', function () {
   it('should restore req.params after leaving router', function (done) {
-    var app = express()
-    var router = new express.Router()
+    const app = express()
+    const router = new express.Router()
 
     function handler1(req, res, next) {
       res.setHeader('x-user-id', String(req.params.id))
@@ -40,7 +40,7 @@ describe('app.router', function () {
         if (method === 'query' && shouldSkipQuery(process.versions.node)) {
           this.skip()
         }
-        var app = express()
+        const app = express()
 
         app[method]('/foo', function (req, res) {
           res.send(method)
@@ -50,14 +50,14 @@ describe('app.router', function () {
       })
 
       it('should reject numbers for app.' + method, function () {
-        var app = express()
+        const app = express()
         assert.throws(app[method].bind(app, '/', 3), /argument handler must be a function/)
       })
     })
 
     it('should re-route when method is altered', function (done) {
-      var app = express()
-      var cb = after(3, done)
+      const app = express()
+      const cb = after(3, done)
 
       app.use(function (req, res, next) {
         if (req.method !== 'POST') return next()
@@ -80,7 +80,7 @@ describe('app.router', function () {
 
   describe('decode params', function () {
     it('should decode correct params', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/:name', function (req, res) {
         res.send(req.params.name)
@@ -90,7 +90,7 @@ describe('app.router', function () {
     })
 
     it('should not accept params in malformed paths', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/:name', function (req, res) {
         res.send(req.params.name)
@@ -100,7 +100,7 @@ describe('app.router', function () {
     })
 
     it('should not decode spaces', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/:name', function (req, res) {
         res.send(req.params.name)
@@ -110,7 +110,7 @@ describe('app.router', function () {
     })
 
     it('should work with unicode', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/:name', function (req, res) {
         res.send(req.params.name)
@@ -121,9 +121,9 @@ describe('app.router', function () {
   })
 
   it('should be .use()able', function (done) {
-    var app = express()
+    const app = express()
 
-    var calls = []
+    const calls = []
 
     app.use(function (req, res, next) {
       calls.push('before')
@@ -145,7 +145,7 @@ describe('app.router', function () {
 
   describe('when given a regexp', function () {
     it('should match the pathname only', function (done) {
-      var app = express()
+      const app = express()
 
       app.get(/^\/user\/[0-9]+$/, function (req, res) {
         res.end('user')
@@ -155,10 +155,10 @@ describe('app.router', function () {
     })
 
     it('should populate req.params with the captures', function (done) {
-      var app = express()
+      const app = express()
 
       app.get(/^\/user\/([0-9]+)\/(view|edit)?$/, function (req, res) {
-        var id = req.params[0],
+        const id = req.params[0],
           op = req.params[1]
         res.end(op + 'ing user ' + id)
       })
@@ -168,11 +168,11 @@ describe('app.router', function () {
 
     if (supportsRegexp('(?<foo>.*)')) {
       it('should populate req.params with named captures', function (done) {
-        var app = express()
-        var re = new RegExp('^/user/(?<userId>[0-9]+)/(view|edit)?$')
+        const app = express()
+        const re = new RegExp('^/user/(?<userId>[0-9]+)/(view|edit)?$')
 
         app.get(re, function (req, res) {
-          var id = req.params.userId,
+          const id = req.params.userId,
             op = req.params[0]
           res.end(op + 'ing user ' + id)
         })
@@ -182,8 +182,8 @@ describe('app.router', function () {
     }
 
     it('should ensure regexp matches path prefix', function (done) {
-      var app = express()
-      var p = []
+      const app = express()
+      const p = []
 
       app.use(/\/api.*/, function (req, res, next) {
         p.push('a')
@@ -213,7 +213,7 @@ describe('app.router', function () {
 
   describe('case sensitivity', function () {
     it('should be disabled by default', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/user', function (req, res) {
         res.end('tj')
@@ -224,7 +224,7 @@ describe('app.router', function () {
 
     describe('when "case sensitive routing" is enabled', function () {
       it('should match identical casing', function (done) {
-        var app = express()
+        const app = express()
 
         app.enable('case sensitive routing')
 
@@ -236,7 +236,7 @@ describe('app.router', function () {
       })
 
       it('should not match otherwise', function (done) {
-        var app = express()
+        const app = express()
 
         app.enable('case sensitive routing')
 
@@ -251,8 +251,8 @@ describe('app.router', function () {
 
   describe('params', function () {
     it('should overwrite existing req.params by default', function (done) {
-      var app = express()
-      var router = new express.Router()
+      const app = express()
+      const router = new express.Router()
 
       router.get('/:action', function (req, res) {
         res.send(req.params)
@@ -264,11 +264,11 @@ describe('app.router', function () {
     })
 
     it('should allow merging existing req.params', function (done) {
-      var app = express()
-      var router = new express.Router({ mergeParams: true })
+      const app = express()
+      const router = new express.Router({ mergeParams: true })
 
       router.get('/:action', function (req, res) {
-        var keys = Object.keys(req.params).sort()
+        const keys = Object.keys(req.params).sort()
         res.send(
           keys.map(function (k) {
             return [k, req.params[k]]
@@ -282,11 +282,11 @@ describe('app.router', function () {
     })
 
     it('should use params from router', function (done) {
-      var app = express()
-      var router = new express.Router({ mergeParams: true })
+      const app = express()
+      const router = new express.Router({ mergeParams: true })
 
       router.get('/:thing', function (req, res) {
-        var keys = Object.keys(req.params).sort()
+        const keys = Object.keys(req.params).sort()
         res.send(
           keys.map(function (k) {
             return [k, req.params[k]]
@@ -300,11 +300,11 @@ describe('app.router', function () {
     })
 
     it('should merge numeric indices req.params', function (done) {
-      var app = express()
-      var router = new express.Router({ mergeParams: true })
+      const app = express()
+      const router = new express.Router({ mergeParams: true })
 
       router.get(/^\/(.*)\.(.*)/, function (req, res) {
-        var keys = Object.keys(req.params).sort()
+        const keys = Object.keys(req.params).sort()
         res.send(
           keys.map(function (k) {
             return [k, req.params[k]]
@@ -318,11 +318,11 @@ describe('app.router', function () {
     })
 
     it('should merge numeric indices req.params when more in parent', function (done) {
-      var app = express()
-      var router = new express.Router({ mergeParams: true })
+      const app = express()
+      const router = new express.Router({ mergeParams: true })
 
       router.get(/\/(.*)/, function (req, res) {
-        var keys = Object.keys(req.params).sort()
+        const keys = Object.keys(req.params).sort()
         res.send(
           keys.map(function (k) {
             return [k, req.params[k]]
@@ -336,11 +336,11 @@ describe('app.router', function () {
     })
 
     it('should merge numeric indices req.params when parent has same number', function (done) {
-      var app = express()
-      var router = new express.Router({ mergeParams: true })
+      const app = express()
+      const router = new express.Router({ mergeParams: true })
 
       router.get(/\/name:(\w+)/, function (req, res) {
-        var keys = Object.keys(req.params).sort()
+        const keys = Object.keys(req.params).sort()
         res.send(
           keys.map(function (k) {
             return [k, req.params[k]]
@@ -354,11 +354,11 @@ describe('app.router', function () {
     })
 
     it('should ignore invalid incoming req.params', function (done) {
-      var app = express()
-      var router = new express.Router({ mergeParams: true })
+      const app = express()
+      const router = new express.Router({ mergeParams: true })
 
       router.get('/:name', function (req, res) {
-        var keys = Object.keys(req.params).sort()
+        const keys = Object.keys(req.params).sort()
         res.send(
           keys.map(function (k) {
             return [k, req.params[k]]
@@ -375,8 +375,8 @@ describe('app.router', function () {
     })
 
     it('should restore req.params', function (done) {
-      var app = express()
-      var router = new express.Router({ mergeParams: true })
+      const app = express()
+      const router = new express.Router({ mergeParams: true })
 
       router.get(/\/user:(\w+)\//, function (req, res, next) {
         next()
@@ -384,7 +384,7 @@ describe('app.router', function () {
 
       app.use(/\/user\/id:(\d+)/, function (req, res, next) {
         router(req, res, function (err) {
-          var keys = Object.keys(req.params).sort()
+          const keys = Object.keys(req.params).sort()
           res.send(
             keys.map(function (k) {
               return [k, req.params[k]]
@@ -399,7 +399,7 @@ describe('app.router', function () {
 
   describe('trailing slashes', function () {
     it('should be optional by default', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/user', function (req, res) {
         res.end('tj')
@@ -410,7 +410,7 @@ describe('app.router', function () {
 
     describe('when "strict routing" is enabled', function () {
       it('should match trailing slashes', function (done) {
-        var app = express()
+        const app = express()
 
         app.enable('strict routing')
 
@@ -422,7 +422,7 @@ describe('app.router', function () {
       })
 
       it('should pass-through middleware', function (done) {
-        var app = express()
+        const app = express()
 
         app.enable('strict routing')
 
@@ -439,7 +439,7 @@ describe('app.router', function () {
       })
 
       it('should pass-through mounted middleware', function (done) {
-        var app = express()
+        const app = express()
 
         app.enable('strict routing')
 
@@ -456,7 +456,7 @@ describe('app.router', function () {
       })
 
       it('should match no slashes', function (done) {
-        var app = express()
+        const app = express()
 
         app.enable('strict routing')
 
@@ -468,7 +468,7 @@ describe('app.router', function () {
       })
 
       it('should match middleware when omitting the trailing slash', function (done) {
-        var app = express()
+        const app = express()
 
         app.enable('strict routing')
 
@@ -480,7 +480,7 @@ describe('app.router', function () {
       })
 
       it('should match middleware', function (done) {
-        var app = express()
+        const app = express()
 
         app.enable('strict routing')
 
@@ -492,7 +492,7 @@ describe('app.router', function () {
       })
 
       it('should match middleware when adding the trailing slash', function (done) {
-        var app = express()
+        const app = express()
 
         app.enable('strict routing')
 
@@ -504,7 +504,7 @@ describe('app.router', function () {
       })
 
       it('should fail when omitting the trailing slash', function (done) {
-        var app = express()
+        const app = express()
 
         app.enable('strict routing')
 
@@ -516,7 +516,7 @@ describe('app.router', function () {
       })
 
       it('should fail when adding the trailing slash', function (done) {
-        var app = express()
+        const app = express()
 
         app.enable('strict routing')
 
@@ -530,10 +530,10 @@ describe('app.router', function () {
   })
 
   it('should allow literal "."', function (done) {
-    var app = express()
+    const app = express()
 
     app.get('/api/users/:from..:to', function (req, res) {
-      var from = req.params.from,
+      const from = req.params.from,
         to = req.params.to
 
       res.end('users from ' + from + ' to ' + to)
@@ -544,7 +544,7 @@ describe('app.router', function () {
 
   describe(':name', function () {
     it('should denote a capture group', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/user/:user', function (req, res) {
         res.end(req.params.user)
@@ -554,7 +554,7 @@ describe('app.router', function () {
     })
 
     it('should match a single segment only', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/user/:user', function (req, res) {
         res.end(req.params.user)
@@ -564,7 +564,7 @@ describe('app.router', function () {
     })
 
     it('should allow several capture groups', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/user/:user/:op', function (req, res) {
         res.end(req.params.op + 'ing ' + req.params.user)
@@ -574,8 +574,8 @@ describe('app.router', function () {
     })
 
     it('should work following a partial capture group', function (done) {
-      var app = express()
-      var cb = after(2, done)
+      const app = express()
+      const cb = after(2, done)
 
       app.get('/user{s}/:user/:op', function (req, res) {
         res.end(req.params.op + 'ing ' + req.params.user + (req.url.startsWith('/users') ? ' (old)' : ''))
@@ -587,7 +587,7 @@ describe('app.router', function () {
     })
 
     it('should work inside literal parenthesis', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/:user\\(:op\\)', function (req, res) {
         res.end(req.params.op + 'ing ' + req.params.user)
@@ -597,8 +597,8 @@ describe('app.router', function () {
     })
 
     it('should work in array of paths', function (done) {
-      var app = express()
-      var cb = after(2, done)
+      const app = express()
+      const cb = after(2, done)
 
       app.get(['/user/:user/poke', '/user/:user/pokes'], function (req, res) {
         res.end('poking ' + req.params.user)
@@ -612,10 +612,10 @@ describe('app.router', function () {
 
   describe(':name?', function () {
     it('should denote an optional capture group', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/user/:user{/:op}', function (req, res) {
-        var op = req.params.op || 'view'
+        const op = req.params.op || 'view'
         res.end(op + 'ing ' + req.params.user)
       })
 
@@ -623,10 +623,10 @@ describe('app.router', function () {
     })
 
     it('should populate the capture group', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/user/:user{/:op}', function (req, res) {
-        var op = req.params.op || 'view'
+        const op = req.params.op || 'view'
         res.end(op + 'ing ' + req.params.user)
       })
 
@@ -636,7 +636,7 @@ describe('app.router', function () {
 
   describe(':name*', function () {
     it('should match one segment', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/user/*user', function (req, res) {
         res.end(req.params.user[0])
@@ -646,7 +646,7 @@ describe('app.router', function () {
     })
 
     it('should match many segments', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/user/*user', function (req, res) {
         res.end(req.params.user.join('/'))
@@ -656,7 +656,7 @@ describe('app.router', function () {
     })
 
     it('should match zero segments', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/user{/*user}', function (req, res) {
         res.end(req.params.user)
@@ -668,7 +668,7 @@ describe('app.router', function () {
 
   describe(':name+', function () {
     it('should match one segment', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/user/*user', function (req, res) {
         res.end(req.params.user[0])
@@ -678,7 +678,7 @@ describe('app.router', function () {
     })
 
     it('should match many segments', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/user/*user', function (req, res) {
         res.end(req.params.user.join('/'))
@@ -688,7 +688,7 @@ describe('app.router', function () {
     })
 
     it('should not match zero segments', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/user/*user', function (req, res) {
         res.end(req.params.user)
@@ -700,8 +700,8 @@ describe('app.router', function () {
 
   describe('.:name', function () {
     it('should denote a format', function (done) {
-      var app = express()
-      var cb = after(2, done)
+      const app = express()
+      const cb = after(2, done)
 
       app.get('/:name.:format', function (req, res) {
         res.end(req.params.name + ' as ' + req.params.format)
@@ -715,8 +715,8 @@ describe('app.router', function () {
 
   describe('.:name?', function () {
     it('should denote an optional format', function (done) {
-      var app = express()
-      var cb = after(2, done)
+      const app = express()
+      const cb = after(2, done)
 
       app.get('/:name{.:format}', function (req, res) {
         res.end(req.params.name + ' as ' + (req.params.format || 'html'))
@@ -730,7 +730,7 @@ describe('app.router', function () {
 
   describe('when next() is called', function () {
     it('should continue lookup', function (done) {
-      var app = express(),
+      const app = express(),
         calls = []
 
       app.get('/foo{/:bar}', function (req, res, next) {
@@ -758,7 +758,7 @@ describe('app.router', function () {
 
   describe('when next("route") is called', function () {
     it('should jump to next route', function (done) {
-      var app = express()
+      const app = express()
 
       function fn(req, res, next) {
         res.set('X-Hit', '1')
@@ -779,8 +779,8 @@ describe('app.router', function () {
 
   describe('when next("router") is called', function () {
     it('should jump out of router', function (done) {
-      var app = express()
-      var router = express.Router()
+      const app = express()
+      const router = express.Router()
 
       function fn(req, res, next) {
         res.set('X-Hit', '1')
@@ -807,7 +807,7 @@ describe('app.router', function () {
 
   describe('when next(err) is called', function () {
     it('should break out of app.router', function (done) {
-      var app = express(),
+      const app = express(),
         calls = []
 
       app.get('/foo{/:bar}', function (req, res, next) {
@@ -841,7 +841,7 @@ describe('app.router', function () {
     })
 
     it('should call handler in same route, if exists', function (done) {
-      var app = express()
+      const app = express()
 
       function fn1(req, res, next) {
         next(new Error('boom!'))
@@ -867,8 +867,8 @@ describe('app.router', function () {
 
   describe('promise support', function () {
     it('should pass rejected promise value', function (done) {
-      var app = express()
-      var router = new express.Router()
+      const app = express()
+      const router = new express.Router()
 
       router.use(function createError(req, res, next) {
         return Promise.reject(new Error('boom!'))
@@ -884,8 +884,8 @@ describe('app.router', function () {
     })
 
     it('should pass rejected promise without value', function (done) {
-      var app = express()
-      var router = new express.Router()
+      const app = express()
+      const router = new express.Router()
 
       router.use(function createError(req, res, next) {
         return Promise.reject()
@@ -901,8 +901,8 @@ describe('app.router', function () {
     })
 
     it('should ignore resolved promise', function (done) {
-      var app = express()
-      var router = new express.Router()
+      const app = express()
+      const router = new express.Router()
 
       router.use(function createError(req, res, next) {
         res.send('saw GET /foo')
@@ -920,8 +920,8 @@ describe('app.router', function () {
 
     describe('error handling', function () {
       it('should pass rejected promise value', function (done) {
-        var app = express()
-        var router = new express.Router()
+        const app = express()
+        const router = new express.Router()
 
         router.use(function createError(req, res, next) {
           return Promise.reject(new Error('boom!'))
@@ -941,8 +941,8 @@ describe('app.router', function () {
       })
 
       it('should pass rejected promise without value', function (done) {
-        var app = express()
-        var router = new express.Router()
+        const app = express()
+        const router = new express.Router()
 
         router.use(function createError(req, res, next) {
           return Promise.reject()
@@ -962,8 +962,8 @@ describe('app.router', function () {
       })
 
       it('should ignore resolved promise', function (done) {
-        var app = express()
-        var router = new express.Router()
+        const app = express()
+        const router = new express.Router()
 
         router.use(function createError(req, res, next) {
           return Promise.reject(new Error('boom!'))
@@ -986,7 +986,7 @@ describe('app.router', function () {
   })
 
   it('should allow rewriting of the url', function (done) {
-    var app = express()
+    const app = express()
 
     app.get('/account/edit', function (req, res, next) {
       req.user = { id: 12 } // faux authenticated user
@@ -1002,8 +1002,8 @@ describe('app.router', function () {
   })
 
   it('should run in order added', function (done) {
-    var app = express()
-    var path = []
+    const app = express()
+    const path = []
 
     app.get('/*path', function (req, res, next) {
       path.push(0)
@@ -1039,7 +1039,7 @@ describe('app.router', function () {
   })
 
   it('should be chainable', function () {
-    var app = express()
+    const app = express()
     assert.strictEqual(
       app.get('/', function () {}),
       app
@@ -1049,8 +1049,8 @@ describe('app.router', function () {
   it('should not use disposed router/middleware', function (done) {
     // more context: https://github.com/expressjs/express/issues/5743#issuecomment-2277148412
 
-    var app = express()
-    var router = new express.Router()
+    const app = express()
+    let router = new express.Router()
 
     router.use(function (req, res, next) {
       res.setHeader('old', 'foo')

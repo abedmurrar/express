@@ -1,13 +1,13 @@
 'use strict'
 
-var assert = require('node:assert')
-var express = require('..')
-var request = require('supertest')
+const assert = require('node:assert')
+const express = require('..')
+const request = require('supertest')
 
 describe('res', function () {
   describe('.append(field, val)', function () {
     it('should append multiple headers', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res, next) {
         res.append('Set-Cookie', 'foo=bar')
@@ -27,7 +27,7 @@ describe('res', function () {
     })
 
     it('should accept array of values', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res, next) {
         res.append('Set-Cookie', ['foo=bar', 'fizz=buzz'])
@@ -42,7 +42,7 @@ describe('res', function () {
     })
 
     it('should get reset by res.set(field, val)', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res, next) {
         res.append('Set-Cookie', 'foo=bar')
@@ -63,7 +63,7 @@ describe('res', function () {
     })
 
     it('should work with res.set(field, val) first', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res, next) {
         res.set('Set-Cookie', 'foo=bar')
@@ -83,7 +83,7 @@ describe('res', function () {
     })
 
     it('should append an array to an existing single value', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set('Set-Cookie', 'foo=bar')
@@ -99,7 +99,7 @@ describe('res', function () {
     })
 
     it('should work together with res.cookie', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res, next) {
         res.cookie('foo', 'bar')
@@ -122,10 +122,10 @@ describe('res', function () {
 
 function shouldHaveHeaderValues(key, values) {
   return function (res) {
-    var headers = res.headers[key.toLowerCase()]
+    const headers = res.headers[key.toLowerCase()]
     assert.ok(headers, 'should have header "' + key + '"')
     assert.strictEqual(headers.length, values.length, 'should have ' + values.length + ' occurrences of "' + key + '"')
-    for (var i = 0; i < values.length; i++) {
+    for (let i = 0; i < values.length; i++) {
       assert.strictEqual(headers[i], values[i])
     }
   }

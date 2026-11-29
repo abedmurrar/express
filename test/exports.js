@@ -1,18 +1,18 @@
 'use strict'
 
-var assert = require('node:assert')
-var execFileSync = require('node:child_process').execFileSync
-var path = require('node:path')
-var pathToFileURL = require('node:url').pathToFileURL
-var express = require('../')
-var request = require('supertest')
+const assert = require('node:assert')
+const execFileSync = require('node:child_process').execFileSync
+const path = require('node:path')
+const pathToFileURL = require('node:url').pathToFileURL
+const express = require('../')
+const request = require('supertest')
 
 // The name, type and, for functions, the name and length of each own property,
 // in order.
 function shape(obj) {
   return Object.getOwnPropertyNames(obj).map(function (name) {
-    var value = obj[name]
-    var type = typeof value
+    const value = obj[name]
+    const type = typeof value
     return type === 'function' ? [name, type, value.name, value.length] : [name, type]
   })
 }
@@ -21,7 +21,7 @@ function shape(obj) {
 // runner) resolves `express` through the `exports` map. Inside this repository
 // `express` is the package's own name, so it resolves to this package.
 function esmExports() {
-  var script = [
+  const script = [
     "import { createRequire } from 'node:module'",
     "const require = createRequire(process.cwd() + '/')",
     "const ours = await import('express')",
@@ -35,7 +35,7 @@ function esmExports() {
     "  entry: import.meta.resolve('express')",
     '}))'
   ].join('\n')
-  var out = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+  const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
     cwd: path.join(__dirname, '..'),
     encoding: 'utf8'
   })
@@ -43,7 +43,7 @@ function esmExports() {
 }
 
 describe('export shape', function () {
-  var baseline = require('express-baseline')
+  const baseline = require('express-baseline')
 
   it('require("express") resolves to this package', function () {
     assert.strictEqual(require('express'), express)
@@ -66,7 +66,7 @@ describe('export shape', function () {
   })
 
   it('import gives the named exports Node gives Express 5.3.0, each the CommonJS value', function () {
-    var esm = esmExports()
+    const esm = esmExports()
     assert.strictEqual(esm.entry, pathToFileURL(path.join(__dirname, '..', 'index.mjs')).href)
     esm.baseKeys.forEach(function (key) {
       assert.ok(esm.keys.indexOf(key) !== -1, 'missing named export: ' + key)
@@ -135,7 +135,7 @@ describe('exports', function () {
     express.request.foo = function () {
       return 'bar'
     }
-    var app = express()
+    const app = express()
 
     app.use(function (req, res, next) {
       res.end(req.foo())
@@ -148,7 +148,7 @@ describe('exports', function () {
     express.response.foo = function () {
       this.send('bar')
     }
-    var app = express()
+    const app = express()
 
     app.use(function (req, res, next) {
       res.foo()

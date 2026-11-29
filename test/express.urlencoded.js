@@ -1,11 +1,11 @@
 'use strict'
 
-var assert = require('node:assert')
-var AsyncLocalStorage = require('node:async_hooks').AsyncLocalStorage
+const assert = require('node:assert')
+const AsyncLocalStorage = require('node:async_hooks').AsyncLocalStorage
 const { Buffer } = require('node:buffer')
 
-var express = require('..')
-var request = require('supertest')
+const express = require('..')
+const request = require('supertest')
 
 describe('express.urlencoded()', function () {
   before(function () {
@@ -21,7 +21,7 @@ describe('express.urlencoded()', function () {
   })
 
   it('should 400 when invalid content-length', function (done) {
-    var app = express()
+    const app = express()
 
     app.use(function (req, res, next) {
       req.headers['content-length'] = '20' // bad length
@@ -60,7 +60,7 @@ describe('express.urlencoded()', function () {
   })
 
   it('should handle duplicated middleware', function (done) {
-    var app = express()
+    const app = express()
 
     app.use(express.urlencoded())
     app.use(express.urlencoded())
@@ -153,9 +153,9 @@ describe('express.urlencoded()', function () {
       })
 
       it('should parse array index notation with large array', function (done) {
-        var str = 'f[0]=0'
+        let str = 'f[0]=0'
 
-        for (var i = 1; i < 500; i++) {
+        for (let i = 1; i < 500; i++) {
           str += '&f[' + i + ']=' + i.toString(16)
         }
 
@@ -164,7 +164,7 @@ describe('express.urlencoded()', function () {
           .set('Content-Type', 'application/x-www-form-urlencoded')
           .send(str)
           .expect(function (res) {
-            var obj = JSON.parse(res.text)
+            const obj = JSON.parse(res.text)
             assert.strictEqual(Object.keys(obj).length, 1)
             assert.strictEqual(Array.isArray(obj.f), true)
             assert.strictEqual(obj.f.length, 500)
@@ -181,9 +181,9 @@ describe('express.urlencoded()', function () {
       })
 
       it('should parse deep object', function (done) {
-        var str = 'foo'
+        let str = 'foo'
 
-        for (var i = 0; i < 32; i++) {
+        for (let i = 0; i < 32; i++) {
           str += '[p]'
         }
 
@@ -194,12 +194,12 @@ describe('express.urlencoded()', function () {
           .set('Content-Type', 'application/x-www-form-urlencoded')
           .send(str)
           .expect(function (res) {
-            var obj = JSON.parse(res.text)
+            const obj = JSON.parse(res.text)
             assert.strictEqual(Object.keys(obj).length, 1)
             assert.strictEqual(typeof obj.foo, 'object')
 
-            var depth = 0
-            var ref = obj.foo
+            let depth = 0
+            let ref = obj.foo
             while ((ref = ref.p)) {
               depth++
             }
@@ -217,7 +217,7 @@ describe('express.urlencoded()', function () {
       })
 
       it('should not accept content-encoding', function (done) {
-        var test = request(this.app).post('/')
+        const test = request(this.app).post('/')
         test.set('Content-Encoding', 'gzip')
         test.set('Content-Type', 'application/x-www-form-urlencoded')
         test.write(Buffer.from('1f8b080000000000000bcb4bcc4db57db16e170099a4bad608000000', 'hex'))
@@ -231,7 +231,7 @@ describe('express.urlencoded()', function () {
       })
 
       it('should accept content-encoding', function (done) {
-        var test = request(this.app).post('/')
+        const test = request(this.app).post('/')
         test.set('Content-Encoding', 'gzip')
         test.set('Content-Type', 'application/x-www-form-urlencoded')
         test.write(Buffer.from('1f8b080000000000000bcb4bcc4db57db16e170099a4bad608000000', 'hex'))
@@ -242,7 +242,7 @@ describe('express.urlencoded()', function () {
 
   describe('with limit option', function () {
     it('should 413 when over limit with Content-Length', function (done) {
-      var buf = Buffer.alloc(1024, '.')
+      const buf = Buffer.alloc(1024, '.')
       request(createApp({ limit: '1kb' }))
         .post('/')
         .set('Content-Type', 'application/x-www-form-urlencoded')
@@ -252,9 +252,9 @@ describe('express.urlencoded()', function () {
     })
 
     it('should 413 when over limit with chunked encoding', function (done) {
-      var app = createApp({ limit: '1kb' })
-      var buf = Buffer.alloc(1024, '.')
-      var test = request(app).post('/')
+      const app = createApp({ limit: '1kb' })
+      const buf = Buffer.alloc(1024, '.')
+      const test = request(app).post('/')
       test.set('Content-Type', 'application/x-www-form-urlencoded')
       test.set('Transfer-Encoding', 'chunked')
       test.write('str=')
@@ -263,8 +263,8 @@ describe('express.urlencoded()', function () {
     })
 
     it('should 413 when inflated body over limit', function (done) {
-      var app = createApp({ limit: '1kb' })
-      var test = request(app).post('/')
+      const app = createApp({ limit: '1kb' })
+      const test = request(app).post('/')
       test.set('Content-Encoding', 'gzip')
       test.set('Content-Type', 'application/x-www-form-urlencoded')
       test.write(Buffer.from('1f8b080000000000000a2b2e29b2d51b05a360148c580000a0351f9204040000', 'hex'))
@@ -272,7 +272,7 @@ describe('express.urlencoded()', function () {
     })
 
     it('should accept number of bytes', function (done) {
-      var buf = Buffer.alloc(1024, '.')
+      const buf = Buffer.alloc(1024, '.')
       request(createApp({ limit: 1024 }))
         .post('/')
         .set('Content-Type', 'application/x-www-form-urlencoded')
@@ -281,9 +281,9 @@ describe('express.urlencoded()', function () {
     })
 
     it('should not change when options altered', function (done) {
-      var buf = Buffer.alloc(1024, '.')
-      var options = { limit: '1kb' }
-      var app = createApp(options)
+      const buf = Buffer.alloc(1024, '.')
+      const options = { limit: '1kb' }
+      const app = createApp(options)
 
       options.limit = '100kb'
 
@@ -295,9 +295,9 @@ describe('express.urlencoded()', function () {
     })
 
     it('should not hang response', function (done) {
-      var app = createApp({ limit: '8kb' })
-      var buf = Buffer.alloc(10240, '.')
-      var test = request(app).post('/')
+      const app = createApp({ limit: '8kb' })
+      const buf = Buffer.alloc(10240, '.')
+      const test = request(app).post('/')
       test.set('Content-Type', 'application/x-www-form-urlencoded')
       test.write(buf)
       test.write(buf)
@@ -306,8 +306,8 @@ describe('express.urlencoded()', function () {
     })
 
     it('should not error when inflating', function (done) {
-      var app = createApp({ limit: '1kb' })
-      var test = request(app).post('/')
+      const app = createApp({ limit: '1kb' })
+      const test = request(app).post('/')
       test.set('Content-Encoding', 'gzip')
       test.set('Content-Type', 'application/x-www-form-urlencoded')
       test.write(Buffer.from('1f8b080000000000000a2b2e29b2d51b05a360148c580000a0351f92040400', 'hex'))
@@ -488,7 +488,7 @@ describe('express.urlencoded()', function () {
 
     describe('when a function', function () {
       it('should parse when truthy value returned', function (done) {
-        var app = createApp({ type: accept })
+        const app = createApp({ type: accept })
 
         function accept(req) {
           return req.headers['content-type'] === 'application/vnd.something'
@@ -502,19 +502,19 @@ describe('express.urlencoded()', function () {
       })
 
       it('should work without content-type', function (done) {
-        var app = createApp({ type: accept })
+        const app = createApp({ type: accept })
 
         function accept(req) {
           return true
         }
 
-        var test = request(app).post('/')
+        const test = request(app).post('/')
         test.write('user=tobi')
         test.expect(200, '{"user":"tobi"}', done)
       })
 
       it('should not invoke without a body', function (done) {
-        var app = createApp({ type: accept })
+        const app = createApp({ type: accept })
 
         function accept(req) {
           throw new Error('oops!')
@@ -531,7 +531,7 @@ describe('express.urlencoded()', function () {
     })
 
     it('should error from verify', function (done) {
-      var app = createApp({
+      const app = createApp({
         verify: function (req, res, buf) {
           if (buf[0] === 0x20) throw new Error('no leading space')
         }
@@ -545,10 +545,10 @@ describe('express.urlencoded()', function () {
     })
 
     it('should allow custom codes', function (done) {
-      var app = createApp({
+      const app = createApp({
         verify: function (req, res, buf) {
           if (buf[0] !== 0x20) return
-          var err = new Error('no leading space')
+          const err = new Error('no leading space')
           err.status = 400
           throw err
         }
@@ -562,10 +562,10 @@ describe('express.urlencoded()', function () {
     })
 
     it('should allow custom type', function (done) {
-      var app = createApp({
+      const app = createApp({
         verify: function (req, res, buf) {
           if (buf[0] !== 0x20) return
-          var err = new Error('no leading space')
+          const err = new Error('no leading space')
           err.type = 'foo.bar'
           throw err
         }
@@ -579,7 +579,7 @@ describe('express.urlencoded()', function () {
     })
 
     it('should allow pass-through', function (done) {
-      var app = createApp({
+      const app = createApp({
         verify: function (req, res, buf) {
           if (buf[0] === 0x5b) throw new Error('no arrays')
         }
@@ -593,13 +593,13 @@ describe('express.urlencoded()', function () {
     })
 
     it('should 415 on unknown charset prior to verify', function (done) {
-      var app = createApp({
+      const app = createApp({
         verify: function (req, res, buf) {
           throw new Error('unexpected verify call')
         }
       })
 
-      var test = request(app).post('/')
+      const test = request(app).post('/')
       test.set('Content-Type', 'application/x-www-form-urlencoded; charset=x-bogus')
       test.write(Buffer.from('00000000', 'hex'))
       test.expect(415, '[charset.unsupported] unsupported charset "X-BOGUS"', done)
@@ -608,8 +608,8 @@ describe('express.urlencoded()', function () {
 
   describe('async local storage', function () {
     before(function () {
-      var app = express()
-      var store = { foo: 'bar' }
+      const app = express()
+      const store = { foo: 'bar' }
 
       app.use(function (req, res, next) {
         req.asyncLocalStorage = new AsyncLocalStorage()
@@ -619,7 +619,7 @@ describe('express.urlencoded()', function () {
       app.use(express.urlencoded())
 
       app.use(function (req, res, next) {
-        var local = req.asyncLocalStorage.getStore()
+        const local = req.asyncLocalStorage.getStore()
 
         if (local) {
           res.setHeader('x-store-foo', String(local.foo))
@@ -629,7 +629,7 @@ describe('express.urlencoded()', function () {
       })
 
       app.use(function (err, req, res, next) {
-        var local = req.asyncLocalStorage.getStore()
+        const local = req.asyncLocalStorage.getStore()
 
         if (local) {
           res.setHeader('x-store-foo', String(local.foo))
@@ -668,7 +668,7 @@ describe('express.urlencoded()', function () {
     })
 
     it('should persist store when inflated', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Encoding', 'gzip')
       test.set('Content-Type', 'application/x-www-form-urlencoded')
       test.write(Buffer.from('1f8b080000000000000bcb4bcc4db57db16e170099a4bad608000000', 'hex'))
@@ -679,7 +679,7 @@ describe('express.urlencoded()', function () {
     })
 
     it('should persist store when inflate error', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Encoding', 'gzip')
       test.set('Content-Type', 'application/x-www-form-urlencoded')
       test.write(Buffer.from('1f8b080000000000000bcb4bcc4db57db16e170099a4bad6080000', 'hex'))
@@ -705,14 +705,14 @@ describe('express.urlencoded()', function () {
     })
 
     it('should parse utf-8', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Type', 'application/x-www-form-urlencoded; charset=utf-8')
       test.write(Buffer.from('6e616d653de8aeba', 'hex'))
       test.expect(200, '{"name":"论"}', done)
     })
 
     it('should parse when content-length != char length', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Type', 'application/x-www-form-urlencoded; charset=utf-8')
       test.set('Content-Length', '7')
       test.write(Buffer.from('746573743dc3a5', 'hex'))
@@ -720,14 +720,14 @@ describe('express.urlencoded()', function () {
     })
 
     it('should default to utf-8', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Type', 'application/x-www-form-urlencoded')
       test.write(Buffer.from('6e616d653de8aeba', 'hex'))
       test.expect(200, '{"name":"论"}', done)
     })
 
     it('should fail on unknown charset', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Type', 'application/x-www-form-urlencoded; charset=koi8-r')
       test.write(Buffer.from('6e616d653dcec5d4', 'hex'))
       test.expect(415, '[charset.unsupported] unsupported charset "KOI8-R"', done)
@@ -740,14 +740,14 @@ describe('express.urlencoded()', function () {
     })
 
     it('should parse without encoding', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Type', 'application/x-www-form-urlencoded')
       test.write(Buffer.from('6e616d653de8aeba', 'hex'))
       test.expect(200, '{"name":"论"}', done)
     })
 
     it('should support identity encoding', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Encoding', 'identity')
       test.set('Content-Type', 'application/x-www-form-urlencoded')
       test.write(Buffer.from('6e616d653de8aeba', 'hex'))
@@ -755,7 +755,7 @@ describe('express.urlencoded()', function () {
     })
 
     it('should support gzip encoding', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Encoding', 'gzip')
       test.set('Content-Type', 'application/x-www-form-urlencoded')
       test.write(Buffer.from('1f8b080000000000000bcb4bcc4db57db16e170099a4bad608000000', 'hex'))
@@ -763,7 +763,7 @@ describe('express.urlencoded()', function () {
     })
 
     it('should support deflate encoding', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Encoding', 'deflate')
       test.set('Content-Type', 'application/x-www-form-urlencoded')
       test.write(Buffer.from('789ccb4bcc4db57db16e17001068042f', 'hex'))
@@ -771,7 +771,7 @@ describe('express.urlencoded()', function () {
     })
 
     it('should be case-insensitive', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Encoding', 'GZIP')
       test.set('Content-Type', 'application/x-www-form-urlencoded')
       test.write(Buffer.from('1f8b080000000000000bcb4bcc4db57db16e170099a4bad608000000', 'hex'))
@@ -779,7 +779,7 @@ describe('express.urlencoded()', function () {
     })
 
     it('should 415 on unknown encoding', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Encoding', 'nulls')
       test.set('Content-Type', 'application/x-www-form-urlencoded')
       test.write(Buffer.from('000000000000', 'hex'))
@@ -789,7 +789,7 @@ describe('express.urlencoded()', function () {
 })
 
 function createManyParams(count) {
-  var str = ''
+  let str = ''
 
   if (count === 0) {
     return str
@@ -797,8 +797,8 @@ function createManyParams(count) {
 
   str += '0=0'
 
-  for (var i = 1; i < count; i++) {
-    var n = i.toString(36)
+  for (let i = 1; i < count; i++) {
+    const n = i.toString(36)
     str += '&' + n + '=' + n
   }
 
@@ -806,7 +806,7 @@ function createManyParams(count) {
 }
 
 function createApp(options) {
-  var app = express()
+  const app = express()
 
   app.use(express.urlencoded(options))
 

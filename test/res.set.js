@@ -1,12 +1,12 @@
 'use strict'
 
-var express = require('..')
-var request = require('supertest')
+const express = require('..')
+const request = require('supertest')
 
 describe('res', function () {
   describe('.set(field, value)', function () {
     it('should set the response header field', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set('Content-Type', 'text/x-foo; charset=utf-8').end()
@@ -16,7 +16,7 @@ describe('res', function () {
     })
 
     it('should coerce to a string', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set('X-Number', 123)
@@ -29,7 +29,7 @@ describe('res', function () {
 
   describe('.set(field, values)', function () {
     it('should set multiple response header fields', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set('Set-Cookie', ['type=ninja', 'language=javascript'])
@@ -40,7 +40,7 @@ describe('res', function () {
     })
 
     it('should coerce to an array of strings', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set('X-Numbers', [123, 456])
@@ -51,7 +51,7 @@ describe('res', function () {
     })
 
     it('should not set a charset of one is already set', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set('Content-Type', 'text/html; charset=lol')
@@ -62,7 +62,7 @@ describe('res', function () {
     })
 
     it('should throw when Content-Type is an array', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set('Content-Type', ['text/html'])
@@ -77,7 +77,7 @@ describe('res', function () {
 
   describe('.set(object)', function () {
     it('should set multiple fields', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res
@@ -92,7 +92,7 @@ describe('res', function () {
     })
 
     it('should coerce to a string', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set({ 'X-Number': 123 })
@@ -105,7 +105,7 @@ describe('res', function () {
 
   describe('.set() edge cases', function () {
     it('should allow empty string header values', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set('X-Empty', '').end()
@@ -115,7 +115,7 @@ describe('res', function () {
     })
 
     it('should treat header field names as case-insensitive', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set('content-type', 'text/plain')
@@ -126,7 +126,7 @@ describe('res', function () {
     })
 
     it('should overwrite an existing header value', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set('X-Test', 'a')

@@ -1,5 +1,5 @@
-var app = require('../../examples/cookie-sessions')
-var request = require('supertest')
+const app = require('../../examples/cookie-sessions')
+const request = require('supertest')
 
 describe('cookie-sessions', function () {
   describe('GET /', function () {

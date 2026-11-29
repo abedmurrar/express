@@ -7,13 +7,13 @@
 // setup(app, express) receives the Express module under test, so
 // express.json(), express.Router() and the rest come from the matching side.
 
-var path = require('node:path')
-var util = require('node:util')
-var zlib = require('node:zlib')
-var { Buffer } = require('node:buffer')
-var tmpl = require('../support/tmpl')
+const path = require('node:path')
+const util = require('node:util')
+const zlib = require('node:zlib')
+const { Buffer } = require('node:buffer')
+const tmpl = require('../support/tmpl')
 
-var FIXTURES = path.join(__dirname, '..', 'fixtures')
+const FIXTURES = path.join(__dirname, '..', 'fixtures')
 
 function get(p, headers) {
   return { method: 'GET', path: p, headers: headers || {} }
@@ -115,14 +115,14 @@ function jsonBody(body, headers) {
   return post('/', body, Object.assign({ 'content-type': 'application/json' }, headers))
 }
 
-var LATIN1_FORM = Buffer.from('name=caf%E9&sym=%A3', 'latin1')
+const LATIN1_FORM = Buffer.from('name=caf%E9&sym=%A3', 'latin1')
 
 function views(app) {
   app.engine('tmpl', tmpl)
   app.set('views', FIXTURES)
 }
 
-var scenarios = [
+const scenarios = [
   // res.send
   { name: 'res.send string', setup: sendWith('Hello World!'), req: get('/') },
   { name: 'res.send empty string', setup: sendWith(''), req: get('/') },
@@ -758,7 +758,7 @@ var scenarios = [
   {
     name: 'req.path and baseUrl',
     setup: function (app, express) {
-      var r = express.Router()
+      const r = express.Router()
       r.get('/b', function (req, res) {
         res.json({ path: req.path, baseUrl: req.baseUrl, originalUrl: req.originalUrl, url: req.url })
       })
@@ -1007,7 +1007,7 @@ var scenarios = [
   {
     name: 'next router',
     setup: function (app, express) {
-      var r = express.Router()
+      const r = express.Router()
       r.use(function (req, res, next) {
         next('router')
       })
@@ -1037,7 +1037,7 @@ var scenarios = [
   {
     name: 'router mergeParams',
     setup: function (app, express) {
-      var r = express.Router({ mergeParams: true })
+      const r = express.Router({ mergeParams: true })
       r.get('/:child', function (req, res) {
         res.json(req.params)
       })
@@ -1048,7 +1048,7 @@ var scenarios = [
   {
     name: 'mounted sub app',
     setup: function (app, express) {
-      var sub = express()
+      const sub = express()
       sub.get('/', function (req, res) {
         res.json([req.baseUrl, sub.mountpath, req.app === sub])
       })
@@ -1060,7 +1060,7 @@ var scenarios = [
     name: 'mounted sub app inherits settings',
     setup: function (app, express) {
       app.set('json spaces', 4)
-      var sub = express()
+      const sub = express()
       sub.get('/', function (req, res) {
         res.json({ a: 1 })
       })
@@ -1071,7 +1071,7 @@ var scenarios = [
   {
     name: 'double slash mount',
     setup: function (app, express) {
-      var r = express.Router()
+      const r = express.Router()
       r.get('/secret', function (req, res) {
         res.send('from router')
       })
@@ -1085,7 +1085,7 @@ var scenarios = [
   {
     name: 'url rewrite in mounted router',
     setup: function (app, express) {
-      var r = express.Router()
+      const r = express.Router()
       r.use(function (req, res, next) {
         req.url = '/index.html'
         next()
@@ -1168,7 +1168,7 @@ var scenarios = [
   {
     name: 'next(err) with status',
     setup: route('get', '/', function (req, res, next) {
-      var e = new Error('nope')
+      const e = new Error('nope')
       e.status = 403
       next(e)
     }),
@@ -1177,7 +1177,7 @@ var scenarios = [
   {
     name: 'next(err) with expose false',
     setup: route('get', '/', function (req, res, next) {
-      var e = new Error('secret detail')
+      const e = new Error('secret detail')
       e.status = 500
       e.expose = false
       next(e)
@@ -1187,7 +1187,7 @@ var scenarios = [
   {
     name: 'error with headers',
     setup: route('get', '/', function (req, res, next) {
-      var e = new Error('slow down')
+      const e = new Error('slow down')
       e.status = 429
       e.headers = { 'Retry-After': '10' }
       next(e)
@@ -1839,7 +1839,7 @@ function fastPathApp(settings) {
     app.get('/dir/', reply('dir'))
     app.get('/apix', reply('apix'))
     app.get('/api/users/:id', reply('api user'))
-    var org = express.Router({ mergeParams: true })
+    const org = express.Router({ mergeParams: true })
     org.get('/team/:team', reply('get team'))
     org.delete('/team/:team', reply('delete team'))
     app.use('/org/:org', org)
@@ -1849,7 +1849,7 @@ function fastPathApp(settings) {
   }
 }
 
-var FAST_PATH_REQUESTS = [
+const FAST_PATH_REQUESTS = [
   ['GET', '/users/1'],
   ['POST', '/users/1'],
   ['PUT', '/users/1'],
@@ -1887,7 +1887,7 @@ var FAST_PATH_REQUESTS = [
   ['OPTIONS', '/org/acme/team/blue']
 ]
 
-var FAST_PATH_SETTINGS = [
+const FAST_PATH_SETTINGS = [
   { label: '', settings: {} },
   { label: ', case sensitive and strict', settings: { 'case sensitive routing': true, 'strict routing': true } }
 ]
@@ -1917,7 +1917,7 @@ scenarios.push(
   {
     name: 'res.send SharedArrayBuffer',
     setup: function (app) {
-      var sab = new SharedArrayBuffer(3)
+      const sab = new SharedArrayBuffer(3)
       new Uint8Array(sab).set([104, 105, 33])
       sendWith(sab)(app)
     },
@@ -2031,7 +2031,7 @@ scenarios.push({
 scenarios.push({
   name: 'app.use(stateful RegExp guard with lastIndex left at 3)',
   setup: function (app) {
-    var re = /^\/admin/g
+    const re = /^\/admin/g
     re.lastIndex = 3
     app.use(re, function (req, res) {
       res.status(401).send('denied')
@@ -2046,7 +2046,7 @@ scenarios.push({
 scenarios.push({
   name: 'router at "//" in front of a guarded "/secret"',
   setup: function (app, express) {
-    var open = express.Router()
+    const open = express.Router()
     open.get('/secret', function (req, res) {
       res.send('open')
     })
@@ -2064,8 +2064,8 @@ scenarios.push({
 scenarios.push({
   name: 'router.use(router) on itself',
   setup: function (app, express) {
-    var r = express.Router()
-    var result = 'mounted'
+    const r = express.Router()
+    let result = 'mounted'
     try {
       r.use(r)
     } catch (err) {
@@ -2102,7 +2102,7 @@ scenarios.push({
 scenarios.push({
   name: 'strict router at "/dir" with a "" route: GET /dir',
   setup: function (app, express) {
-    var router = express.Router({ strict: true })
+    const router = express.Router({ strict: true })
     router.get('', function (req, res) {
       res.send('no slash ' + req.url)
     })
@@ -2119,8 +2119,8 @@ scenarios.push({
   name: 'router.use(subApp) then a parent middleware',
   setup: function (app, express) {
     app.set('trust proxy', true)
-    var sub = express()
-    var router = express.Router()
+    const sub = express()
+    const router = express.Router()
     router.use('/sub', sub)
     app.use(router)
     app.use(function (req, res) {
@@ -2146,8 +2146,8 @@ scenarios.push({
 // A regular file that stats as 0 bytes but has content: Express 5.3.0 sends
 // it empty with Content-Length 0; the fork streams it to EOF
 // (src/send/index.ts). Only where /proc exists.
-var PROC_FILE = '/proc/version'
-var HAS_PROC = require('node:fs').existsSync(PROC_FILE)
+const PROC_FILE = '/proc/version'
+const HAS_PROC = require('node:fs').existsSync(PROC_FILE)
 if (HAS_PROC) {
   scenarios.push({
     name: 'res.sendFile /proc file (size 0 with content)',
@@ -2164,7 +2164,7 @@ if (HAS_PROC) {
 // differ from 5.3.0 on purpose. The last one has no effect on a response
 // (res.format only uses the type before the parameters), so it shows what
 // each side's lib/utils parses.
-var UTILS = new Map([
+const UTILS = new Map([
   [require('express-baseline'), require('express-baseline/lib/utils')],
   [require('../..'), require('../../lib/utils')]
 ])
@@ -2215,7 +2215,7 @@ scenarios.push(
     // 5.3.0 cuts foo at the quoted ";" and reads the quoted q=0 as the quality
     name: 'lib/utils normalizeType with a quoted ";"',
     setup: function (app, express) {
-      var utils = UTILS.get(express)
+      const utils = UTILS.get(express)
       route('get', '/', function (req, res) {
         res.json(utils.normalizeType('text/plain; foo="a;q=0"; bar=baz'))
       })(app)
@@ -2277,7 +2277,7 @@ scenarios.push(
 // makes, whatever the status, the method or Cache-Control, and calls a custom
 // `etag` function once for each one, or not at all. None of these may differ:
 // an app sees the header, and each call to its function.
-var ETAG_REQUESTS = {
+const ETAG_REQUESTS = {
   GET: get('/'),
   HEAD: { method: 'HEAD', path: '/', headers: {} },
   // "*" matches any ETag, so only a fresh status (2xx or 304) becomes a 304
@@ -2300,7 +2300,7 @@ function etagScenario(name, setting, handler, req) {
 
 // Every way to answer, including those that go past res.send and so make no
 // ETag (res.end, res.write) or make their own (res.sendFile, through send).
-var ETAG_RESPONDERS = {
+const ETAG_RESPONDERS = {
   'res.send string': function (res) {
     res.send('body')
   },
@@ -2449,14 +2449,14 @@ function etagCallsScenario(name, handler, req, options) {
   return {
     name: 'custom etag calls: ' + name,
     setup: function (app, express) {
-      var calls = []
+      const calls = []
       app.set('etag', function (body, encoding) {
         calls.push([arguments.length, Buffer.isBuffer(body), body.length, typeof encoding])
         if (options.throws) throw new Error('etag failed')
         return Object.hasOwn(options, 'returns') ? options.returns : '"custom"'
       })
       app.use(function (req, res, next) {
-        var writeHead = res.writeHead
+        const writeHead = res.writeHead
         res.writeHead = function () {
           res.setHeader('X-ETag-Calls', JSON.stringify(calls))
           return writeHead.apply(res, arguments)
@@ -2475,14 +2475,14 @@ function etagCallsScenario(name, handler, req, options) {
 }
 
 // Every way to answer, on each of these requests.
-var CUSTOM_ETAG_REQUESTS = {
+const CUSTOM_ETAG_REQUESTS = {
   GET: get('/'),
   HEAD: { method: 'HEAD', path: '/', headers: {} },
   'If-None-Match hit': get('/', { 'if-none-match': '"custom"' }),
   'If-None-Match miss': get('/', { 'if-none-match': '"other"' })
 }
 
-var CUSTOM_ETAG_RESPONDERS = Object.assign({}, ETAG_RESPONDERS, {
+const CUSTOM_ETAG_RESPONDERS = Object.assign({}, ETAG_RESPONDERS, {
   'res.send boolean': function (res) {
     res.send(true)
   },
@@ -2512,7 +2512,7 @@ var CUSTOM_ETAG_RESPONDERS = Object.assign({}, ETAG_RESPONDERS, {
   },
   // the error handler answers
   "res.send object that can't be JSON": function (res) {
-    var cycle = {}
+    const cycle = {}
     cycle.self = cycle
     res.send(cycle)
   },
@@ -2574,7 +2574,7 @@ Object.keys(CUSTOM_ETAG_RESPONDERS).forEach(function (responder) {
 })
 
 // More requests, on two ways to answer.
-var MORE_ETAG_REQUESTS = {
+const MORE_ETAG_REQUESTS = {
   POST: post('/', ''),
   'POST If-None-Match hit': post('/', '', { 'if-none-match': '"custom"' }),
   'HEAD If-None-Match hit': { method: 'HEAD', path: '/', headers: { 'if-none-match': '"custom"' } },
@@ -2637,7 +2637,7 @@ scenarios.push(
   etagCallsScenario(
     'unhandled error',
     function (req, res, next) {
-      var err = new Error('boom')
+      const err = new Error('boom')
       err.status = 503
       res.set('ETag', '"kept"')
       next(err)
@@ -2682,7 +2682,7 @@ scenarios.push(
     get('/sub'),
     {
       setup: function (app, express) {
-        var sub = express()
+        const sub = express()
         sub.get('/', function (req, res) {
           res.send('sub')
         })
@@ -2698,7 +2698,7 @@ scenarios.push(
     get('/sub'),
     {
       setup: function (app, express) {
-        var sub = express()
+        const sub = express()
         sub.get('/', function (req, res) {
           res.send('sub')
         })
@@ -2709,7 +2709,7 @@ scenarios.push(
   )
 )
 
-var allowed = {
+const allowed = {
   'res.render with frozen options':
     "fixed in the fork: `res.render` mutates the caller's options (it now merges res.locals into a copy)",
   'res.render view name ending in a dot':

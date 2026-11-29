@@ -19,7 +19,7 @@ const getBody = require('raw-body') as typeof import('raw-body')
 const iconv = require('iconv-lite') as typeof import('iconv-lite')
 const onFinished = require('../../on-finished') as OnFinished
 const zlib = require('node:zlib') as typeof import('node:zlib')
-const hasBody = (require('type-is') as typeof import('type-is')).hasBody
+const hasBody = (require('../../type-is') as typeof import('../../type-is')).hasBody
 const contentType = require('../../content-type') as { parse: Parse }
 
 import type { Buffer } from 'node:buffer'

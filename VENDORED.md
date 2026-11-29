@@ -11,7 +11,7 @@ This fork keeps its own copies of the packages it needs to change. Each one keep
 | `body-parser` | https://github.com/expressjs/body-parser | 2.4.0 | `b4744d73` | `src/body-parser/` | `test/body-parser/` |
 | `negotiator` | https://github.com/jshttp/negotiator | 1.1.0 | `14b0a7b8` | `src/negotiator/` | `test/negotiator/` |
 | `accepts` | https://github.com/jshttp/accepts | 2.0.0 | `e1c347ee` | `src/accepts/` | `test/accepts/` |
-| `etag` | https://github.com/abedmurrar/etag (our fork of https://github.com/jshttp/etag) | 1.8.2-fork.0 (the fork's `1.x`, with 1.8.1's output) | `8067981e` | `src/etag/` | `test/etag/` |
+| `etag` | https://github.com/abedmurrar/etag (our fork of https://github.com/jshttp/etag) | 1.8.2-fork.0 (the fork's `1.x`, with 1.8.1's output) | `895189a2` | `src/etag/` | `test/etag/` |
 
 Why these eight: most of the routing bugs and routing performance work are in `router`. The empty-body bug for `/proc` files (#4944) is in `send`. `serve-static` is vendored so that `express.static` uses our `send` and gets its fixes: with the `send` that the npm package installs, a `setHeaders` function that throws crashes the process.
 
@@ -23,7 +23,7 @@ Why these eight: most of the routing bugs and routing performance work are in `r
 
 Six of the copies are the same versions Express 5.3.0 installs here, and match the installed packages line for line except for the edits listed below. `router` is one release ahead of the `express-baseline` here, which stays pinned to router 2.2.0, the one Express 5.3.0 was released with (a fresh `npm install express@5.3.0` now gets 2.3.0).
 
-`etag`'s source is our fork, https://github.com/abedmurrar/etag. Its default branch `1.x` starts at upstream's tag `v1.8.1` (`9b1e3e41`) and holds the TypeScript port (abedmurrar/etag#1, merge commit `8067981e2bd06fa30e214c35d4d87abce3127841`). Its `master` mirrors upstream, whose 2.0.0 is ESM-only and changes every tag. `src/etag/index.ts` is the fork's `src/index.ts` with no changes. Its output is 1.8.1's for every input, and the fork's property test checks that against the npm package.
+`etag`'s source is our fork, https://github.com/abedmurrar/etag. Its default branch `1.x` starts at upstream's tag `v1.8.1` (`9b1e3e41`) and holds the TypeScript port (abedmurrar/etag#1) and a string fast path (abedmurrar/etag#2, merge commit `895189a209e8df8a655bd9f5d0d7c67530fda500`). Its `master` mirrors upstream, whose 2.0.0 is ESM-only and changes every tag. `src/etag/index.ts` is the fork's `src/index.ts` with no changes. Its output is 1.8.1's for every input, and the fork's property test checks that against the npm package.
 
 `serve-static`'s source is our fork, https://github.com/abedmurrar/serve-static, created from expressjs/serve-static with only its default branch. Nothing is pushed to it yet: its `master` is upstream's, and the vendored code is upstream's tag `v2.2.1` (commit `76312e12c2754c226a685201ff43d785455d0590`, which the fork's `master` contains; the fork has no tags). Upstream's `master` has one later change to `index.js`, a comment typo fix (`fall-though` to `fall-through`, expressjs/serve-static#246), which is not released and not in our copy.
 
@@ -246,10 +246,11 @@ The source is upstream's tag `2.0.0` (commit `e1c347ee7fa91a74f21484daefd805c0cd
 
 ### etag
 
-The source is our fork's `1.x` at `8067981e` (see above), copied unchanged. `src/etag/LICENSE` is upstream's `LICENSE` (MIT), copied into `lib/etag/` by `scripts/build.js`. Compared with upstream's 1.8.1 `index.js`, the fork:
+The source is our fork's `1.x` at `895189a2` (see above), copied unchanged. `src/etag/LICENSE` is upstream's `LICENSE` (MIT), copied into `lib/etag/` by `scripts/build.js`. Compared with upstream's 1.8.1 `index.js`, the fork:
 
 - is strict TypeScript with no `any`, with built-ins loaded through `require` and typed with `typeof import(...)`. It exports the types `Options`, `StatsLike` and `ETag`.
 - hashes bodies with one-shot `crypto.hash('sha1', entity, 'base64')` in place of `createHash().update(entity, 'utf8').digest('base64')` (the idea is upstream's 359c06c4, which is in 2.0.0). Strings are hashed as they are, and `crypto.hash` encodes them as UTF-8.
+- tags a string first, skipping `isstats` and the type check, which a string can't fail (abedmurrar/etag#2). Without this, `res.send` counted about 470 more instructions per ETag than Express's own copy of the body tag (6,578 against 6,108 per `utils.wetag` call); with it, 6,109.
 - has `isstats` return a boolean: 1.8.1 returned the falsy entity itself, which gave the same tag and the same errors.
 
 Where Express uses it:

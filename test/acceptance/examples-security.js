@@ -4,17 +4,17 @@
 // found inherited properties (expressjs/express#7496), unescaped output
 // (#7495) and a quadratic regular expression (#6689).
 
-var assert = require('node:assert')
-var childProcess = require('node:child_process')
-var fs = require('node:fs')
-var os = require('node:os')
-var path = require('node:path')
-var request = require('supertest')
+const assert = require('node:assert')
+const childProcess = require('node:child_process')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const request = require('supertest')
 
-var examples = path.join(__dirname, '..', '..', 'examples')
+const examples = path.join(__dirname, '..', '..', 'examples')
 
 describe('examples: lookups by a value from the request', function () {
-  var keys = ['__proto__', 'constructor', 'length', 'map', '9']
+  const keys = ['__proto__', 'constructor', 'length', 'map', '9']
 
   afterEach(function () {
     // so that a failing test doesn't break the ones after it
@@ -30,7 +30,7 @@ describe('examples: lookups by a value from the request', function () {
     })
 
     it('mvc should have no user or pet ' + key, async function () {
-      var app = load('mvc')
+      const app = load('mvc')
       await request(app)
         .get('/user/' + key)
         .expect(404)
@@ -84,7 +84,7 @@ describe('examples: lookups by a value from the request', function () {
   })
 
   it('mvc should not change Array.prototype', async function () {
-    var app = load('mvc')
+    const app = load('mvc')
     await request(app)
       .put('/user/__proto__')
       .type('urlencoded')
@@ -120,10 +120,10 @@ describe('examples: output', function () {
 
 describe('examples: templates', function () {
   // the old expression needed over 20 seconds for these, past the test's 10
-  var braces = '{'.repeat(200000)
+  const braces = '{'.repeat(200000)
 
   it('markdown should take a run of braces in linear time', function (done) {
-    var file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'express-markdown-')), 'braces.md')
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'express-markdown-')), 'braces.md')
     fs.writeFileSync(file, braces)
 
     load('markdown').engines['.md'](file, {}, function (err, html) {
@@ -147,13 +147,13 @@ describe('examples: starting', function () {
   // module.parent is undefined in a module loaded with import, so the examples
   // started a server there (#7092). static-files has no check: it always starts.
   it('should not listen when they are imported', function () {
-    var script = [
+    const script = [
       "import http from 'node:http'",
       "import { pathToFileURL } from 'node:url'",
       "http.Server.prototype.listen = function () { throw new Error('listen') }",
       'for (const file of process.argv.slice(1)) await import(pathToFileURL(file))'
     ].join('\n')
-    var files = fs
+    const files = fs
       .readdirSync(examples)
       .filter(function (name) {
         return name !== 'static-files' && fs.statSync(path.join(examples, name)).isDirectory()
@@ -163,7 +163,7 @@ describe('examples: starting', function () {
       })
       .concat(path.join(examples, 'session', 'redis.js'))
 
-    var run = childProcess.spawnSync(process.execPath, ['--input-type=module', '-e', script, '--'].concat(files), {
+    const run = childProcess.spawnSync(process.execPath, ['--input-type=module', '-e', script, '--'].concat(files), {
       encoding: 'utf8'
     })
 

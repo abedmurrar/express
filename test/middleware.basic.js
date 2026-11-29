@@ -1,13 +1,13 @@
 'use strict'
 
-var assert = require('node:assert')
-var express = require('../')
-var request = require('supertest')
+const assert = require('node:assert')
+const express = require('../')
+const request = require('supertest')
 
 describe('middleware', function () {
   describe('.next()', function () {
     it('should behave like connect', function (done) {
-      var app = express(),
+      const app = express(),
         calls = []
 
       app.use(function (req, res, next) {
@@ -21,7 +21,7 @@ describe('middleware', function () {
       })
 
       app.use(function (req, res) {
-        var buf = ''
+        let buf = ''
         res.setHeader('Content-Type', 'application/json')
         req.setEncoding('utf8')
         req.on('data', function (chunk) {

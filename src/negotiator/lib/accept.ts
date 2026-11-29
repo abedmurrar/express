@@ -14,7 +14,7 @@
  * @private
  */
 
-var contentType = require('content-type') as typeof import('content-type')
+const contentType = require('content-type') as typeof import('content-type')
 
 import type { ContentType } from 'content-type'
 
@@ -34,12 +34,12 @@ module.exports = parseAccept
  */
 
 function parseAccept(header: string): ContentType[] {
-  var values: ContentType[] = []
-  var index = 0
+  const values: ContentType[] = []
+  let index = 0
 
   while (index < header.length) {
-    var start = skipOptionalWhitespace(header, index)
-    var parsed = contentType.parse(header, { comma: true, start: start })
+    const start = skipOptionalWhitespace(header, index)
+    const parsed = contentType.parse(header, { comma: true, start: start })
 
     // `content-type` normalizes the type, but accept methods return original casing.
     parsed.type = header.slice(start, start + parsed.type.length)
@@ -57,7 +57,7 @@ function parseAccept(header: string): ContentType[] {
  */
 
 function skipOptionalWhitespace(header: string, index: number): number {
-  var cursor = index
+  let cursor = index
 
   while (header.charCodeAt(cursor) === 0x20 || header.charCodeAt(cursor) === 0x09) {
     cursor++

@@ -7,30 +7,30 @@
 // connection may be left open, req.signal must abort, and the server must
 // keep answering.
 
-var assert = require('node:assert')
-var fs = require('node:fs')
-var { Buffer } = require('node:buffer')
-var { Readable, pipeline } = require('node:stream')
-var express = require('../..')
-var support = require('./support')
+const assert = require('node:assert')
+const fs = require('node:fs')
+const { Buffer } = require('node:buffer')
+const { Readable, pipeline } = require('node:stream')
+const express = require('../..')
+const support = require('./support')
 
-var aborted = support.aborted
-var connect = support.connect
-var deferred = support.deferred
-var rawRequest = support.rawRequest
-var waitFor = support.waitFor
+const aborted = support.aborted
+const connect = support.connect
+const deferred = support.deferred
+const rawRequest = support.rawRequest
+const waitFor = support.waitFor
 
 // Large enough that a response can't fit in the socket buffers, so the
 // client really leaves in the middle of it.
-var BIG = 32 * 1024 * 1024
+const BIG = 32 * 1024 * 1024
 
 // An app whose first middleware keeps each request's signal and response, so
 // the tests can wait on them.
 function tracked() {
-  var app = express()
-  var seen = []
+  const app = express()
+  const seen = []
   app.use(function (req, res, next) {
-    var entry = { url: req.originalUrl, signal: req.signal, res: res, closed: deferred() }
+    const entry = { url: req.originalUrl, signal: req.signal, res: res, closed: deferred() }
     res.on('close', entry.closed.resolve)
     seen.push(entry)
     if (app.onRequest) app.onRequest(entry)
@@ -46,23 +46,23 @@ async function settled(server, file) {
   await waitFor(async function () {
     return (await support.connections(server)) === 0
   }, 'the server to drop the connection')
-  var sockets = support.socketsOnPort(server.address().port)
+  const sockets = support.socketsOnPort(server.address().port)
   await support.close(server)
   await support.noLeakedFds(file, sockets)
 }
 
 // Sends a request on a new connection and resolves with the response.
 function get(server, target) {
-  var socket = connect(server)
-  var responses = support.reader(socket)
+  const socket = connect(server)
+  const responses = support.reader(socket)
   socket.write(rawRequest('GET', target, { Connection: 'close' }))
   return responses.next()
 }
 
 describe('robustness: client aborts', function () {
-  var uncaught = support.trackUncaught()
-  var big
-  var server
+  const uncaught = support.trackUncaught()
+  let big
+  let server
 
   before(function () {
     big = support.bigFile('big.bin', BIG)
@@ -84,7 +84,7 @@ describe('robustness: client aborts', function () {
   })
 
   describe('in the middle of the request body', function () {
-    var parsers = {
+    const parsers = {
       json: { parser: express.json, type: 'application/json', start: '{"name":"tob' },
       urlencoded: { parser: express.urlencoded, type: 'application/x-www-form-urlencoded', start: 'name=tob' },
       raw: { parser: express.raw, type: 'application/octet-stream', start: 'raw bytes' },
@@ -92,13 +92,13 @@ describe('robustness: client aborts', function () {
     }
 
     Object.keys(parsers).forEach(function (name) {
-      var parser = parsers[name]
+      const parser = parsers[name]
 
       it('through express.' + name + ': the handler never runs, the error is request.aborted', async function () {
-        var app = tracked()
-        var errors = []
-        var handled = false
-        var started = deferred()
+        const app = tracked()
+        const errors = []
+        let handled = false
+        const started = deferred()
         app.onRequest = started.resolve
         app.post('/', parser.parser(), function (req, res) {
           handled = true
@@ -110,9 +110,9 @@ describe('robustness: client aborts', function () {
         })
         server = await support.listen(app)
 
-        var socket = connect(server)
+        const socket = connect(server)
         socket.write(rawRequest('POST', '/', { 'Content-Type': parser.type, 'Content-Length': 1000 }, parser.start))
-        var entry = await started.promise
+        const entry = await started.promise
         socket.destroy()
 
         await aborted(entry.signal)
@@ -130,8 +130,8 @@ describe('robustness: client aborts', function () {
     })
 
     it('keeps answering other clients afterwards', async function () {
-      var app = tracked()
-      var started = deferred()
+      const app = tracked()
+      const started = deferred()
       app.onRequest = function (entry) {
         if (entry.url === '/upload') started.resolve(entry)
       }
@@ -143,13 +143,13 @@ describe('robustness: client aborts', function () {
       })
       server = await support.listen(app)
 
-      var socket = connect(server)
+      const socket = connect(server)
       socket.write(rawRequest('POST', '/upload', { 'Content-Type': 'application/json', 'Content-Length': 100 }, '{'))
-      var entry = await started.promise
+      const entry = await started.promise
       socket.destroy()
       await entry.closed.promise
 
-      var response = await get(server, '/')
+      const response = await get(server, '/')
       assert.strictEqual(response.status, 200)
       assert.strictEqual(response.body.toString(), 'still here')
     })
@@ -162,8 +162,8 @@ describe('robustness: client aborts', function () {
     // client left first; it now counts a response as finished only if it
     // finished while the connection was open.
     it('req.signal aborts when the error for an aborted body is written before the response closes', async function () {
-      var app = tracked()
-      var started = deferred()
+      const app = tracked()
+      const started = deferred()
       app.onRequest = started.resolve
       app.post('/upload', express.json(), function (req, res) {
         res.send('parsed')
@@ -173,9 +173,9 @@ describe('robustness: client aborts', function () {
       })
       server = await support.listen(app)
 
-      var socket = connect(server)
+      const socket = connect(server)
       socket.write(rawRequest('POST', '/upload', { 'Content-Type': 'application/json', 'Content-Length': 100 }, '{'))
-      var entry = await started.promise
+      const entry = await started.promise
       socket.destroy()
       await entry.closed.promise
       await settled(server)
@@ -187,7 +187,7 @@ describe('robustness: client aborts', function () {
   describe('in the middle of the response', function () {
     // Sends a GET, waits for the first bytes of the response and leaves.
     async function leaveEarly(target) {
-      var socket = connect(server)
+      const socket = connect(server)
       socket.write(rawRequest('GET', target))
       await new Promise(function (resolve) {
         socket.once('data', resolve)
@@ -196,9 +196,9 @@ describe('robustness: client aborts', function () {
     }
 
     it('of res.sendFile: the callback gets ECONNABORTED and the file is closed', async function () {
-      var app = tracked()
-      var results = []
-      var done = deferred()
+      const app = tracked()
+      const results = []
+      const done = deferred()
       app.get('/', function (req, res) {
         res.sendFile(big.path, function (err) {
           results.push(err)
@@ -218,8 +218,8 @@ describe('robustness: client aborts', function () {
     })
 
     it('of res.sendFile without a callback: nothing reaches the error handler', async function () {
-      var app = tracked()
-      var errors = []
+      const app = tracked()
+      const errors = []
       app.get('/', function (req, res) {
         res.sendFile(big.path)
       })
@@ -237,8 +237,8 @@ describe('robustness: client aborts', function () {
     })
 
     it('of express.static: the file is closed and nothing reaches the error handler', async function () {
-      var app = tracked()
-      var errors = []
+      const app = tracked()
+      const errors = []
       app.use('/files', express.static(big.dir))
       app.use(function (err, req, res, next) {
         errors.push(err)
@@ -255,8 +255,8 @@ describe('robustness: client aborts', function () {
     })
 
     it('of a body streamed with stream.pipeline: the stream ends with a premature close', async function () {
-      var app = tracked()
-      var done = deferred()
+      const app = tracked()
+      const done = deferred()
       app.get('/', function (req, res) {
         res.type('bin')
         pipeline(fs.createReadStream(big.path), res, done.resolve)
@@ -264,7 +264,7 @@ describe('robustness: client aborts', function () {
       server = await support.listen(app)
 
       await leaveEarly('/')
-      var err = await done.promise
+      const err = await done.promise
       await aborted(app.seen[0].signal)
       await settled(server, big.path)
 
@@ -272,10 +272,10 @@ describe('robustness: client aborts', function () {
     })
 
     it('of an endless stream stopped through req.signal', async function () {
-      var app = tracked()
-      var stream
+      const app = tracked()
+      let stream
       app.get('/', function (req, res) {
-        var chunk = Buffer.alloc(16 * 1024, 'x')
+        const chunk = Buffer.alloc(16 * 1024, 'x')
         stream = new Readable({
           read: function () {
             this.push(chunk)
@@ -298,11 +298,11 @@ describe('robustness: client aborts', function () {
 
   describe('before the handler runs', function () {
     it('lets a late handler write to the closed connection without an error', async function () {
-      var app = tracked()
-      var gate = deferred()
-      var started = deferred()
-      var late = deferred()
-      var errors = []
+      const app = tracked()
+      const gate = deferred()
+      const started = deferred()
+      const late = deferred()
+      const errors = []
       app.onRequest = started.resolve
       app.use(function (req, res, next) {
         gate.promise.then(function () {
@@ -310,7 +310,7 @@ describe('robustness: client aborts', function () {
         })
       })
       app.get('/', function (req, res) {
-        var seen = { aborted: req.signal.aborted }
+        const seen = { aborted: req.signal.aborted }
         res.set('X-Late', '1')
         res.send('too late')
         seen.ended = res.writableEnded
@@ -322,9 +322,9 @@ describe('robustness: client aborts', function () {
       })
       server = await support.listen(app)
 
-      var socket = connect(server)
+      const socket = connect(server)
       socket.write(rawRequest('GET', '/'))
-      var entry = await started.promise
+      const entry = await started.promise
       socket.destroy()
       await aborted(entry.signal)
       await entry.closed.promise
@@ -336,9 +336,9 @@ describe('robustness: client aborts', function () {
     })
 
     it('lets an async handler that awaited the signal finish without an error', async function () {
-      var app = tracked()
-      var started = deferred()
-      var finished = deferred()
+      const app = tracked()
+      const started = deferred()
+      const finished = deferred()
       app.onRequest = started.resolve
       app.get('/', async function (req, res) {
         await aborted(req.signal)
@@ -347,7 +347,7 @@ describe('robustness: client aborts', function () {
       })
       server = await support.listen(app)
 
-      var socket = connect(server)
+      const socket = connect(server)
       socket.write(rawRequest('GET', '/'))
       await started.promise
       socket.destroy()
@@ -358,10 +358,10 @@ describe('robustness: client aborts', function () {
 
     it('reads an already-aborted signal when first read after the client left', async function () {
       // no tracking middleware here: it would read the signal early
-      var app = express()
-      var started = deferred()
-      var gate = deferred()
-      var read = deferred()
+      const app = express()
+      const started = deferred()
+      const gate = deferred()
+      const read = deferred()
       app.get('/', function (req, res) {
         started.resolve(res)
         gate.promise.then(function () {
@@ -371,9 +371,9 @@ describe('robustness: client aborts', function () {
       })
       server = await support.listen(app)
 
-      var socket = connect(server)
+      const socket = connect(server)
       socket.write(rawRequest('GET', '/'))
-      var res = await started.promise
+      const res = await started.promise
       socket.destroy()
       await new Promise(function (resolve) {
         res.once('close', resolve)

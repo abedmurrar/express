@@ -1,21 +1,21 @@
 'use strict'
 
-var after = require('after')
-var assert = require('node:assert')
-var AsyncLocalStorage = require('node:async_hooks').AsyncLocalStorage
+const after = require('after')
+const assert = require('node:assert')
+const AsyncLocalStorage = require('node:async_hooks').AsyncLocalStorage
 const { Buffer } = require('node:buffer')
 
-var express = require('..')
-var path = require('node:path')
-var request = require('supertest')
-var utils = require('./support/utils')
+const express = require('..')
+const path = require('node:path')
+const request = require('supertest')
+const utils = require('./support/utils')
 
-var FIXTURES_PATH = path.join(__dirname, 'fixtures')
+const FIXTURES_PATH = path.join(__dirname, 'fixtures')
 
 describe('res', function () {
   describe('.download(path)', function () {
     it('should transfer as an attachment', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.download('test/fixtures/user.html')
@@ -29,7 +29,7 @@ describe('res', function () {
     })
 
     it('should accept range requests', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/', function (req, res) {
         res.download('test/fixtures/user.html')
@@ -39,7 +39,7 @@ describe('res', function () {
     })
 
     it('should respond with requested byte range', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/', function (req, res) {
         res.download('test/fixtures/user.html')
@@ -51,7 +51,7 @@ describe('res', function () {
 
   describe('.download(path, filename)', function () {
     it('should provide an alternate filename', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.download('test/fixtures/user.html', 'document')
@@ -67,8 +67,8 @@ describe('res', function () {
 
   describe('.download(path, fn)', function () {
     it('should invoke the callback', function (done) {
-      var app = express()
-      var cb = after(2, done)
+      const app = express()
+      const cb = after(2, done)
 
       app.use(function (req, res) {
         res.download('test/fixtures/user.html', cb)
@@ -83,9 +83,9 @@ describe('res', function () {
 
     describe('async local storage', function () {
       it('should persist store', function (done) {
-        var app = express()
-        var cb = after(2, done)
-        var store = { foo: 'bar' }
+        const app = express()
+        const cb = after(2, done)
+        const store = { foo: 'bar' }
 
         app.use(function (req, res, next) {
           req.asyncLocalStorage = new AsyncLocalStorage()
@@ -96,7 +96,7 @@ describe('res', function () {
           res.download('test/fixtures/name.txt', function (err) {
             if (err) return cb(err)
 
-            var local = req.asyncLocalStorage.getStore()
+            const local = req.asyncLocalStorage.getStore()
 
             assert.strictEqual(local.foo, 'bar')
             cb()
@@ -111,8 +111,8 @@ describe('res', function () {
       })
 
       it('should persist store on error', function (done) {
-        var app = express()
-        var store = { foo: 'bar' }
+        const app = express()
+        const store = { foo: 'bar' }
 
         app.use(function (req, res, next) {
           req.asyncLocalStorage = new AsyncLocalStorage()
@@ -121,7 +121,7 @@ describe('res', function () {
 
         app.use(function (req, res) {
           res.download('test/fixtures/does-not-exist', function (err) {
-            var local = req.asyncLocalStorage.getStore()
+            const local = req.asyncLocalStorage.getStore()
 
             if (local) {
               res.setHeader('x-store-foo', String(local.foo))
@@ -138,7 +138,7 @@ describe('res', function () {
 
   describe('.download(path, options)', function () {
     it('should allow options to res.sendFile()', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.download('test/fixtures/.name', {
@@ -158,7 +158,7 @@ describe('res', function () {
 
     describe('with "headers" option', function () {
       it('should set headers on response', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.download('test/fixtures/user.html', {
@@ -173,7 +173,7 @@ describe('res', function () {
       })
 
       it('should use last header when duplicated', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.download('test/fixtures/user.html', {
@@ -188,7 +188,7 @@ describe('res', function () {
       })
 
       it('should override Content-Type', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.download('test/fixtures/user.html', {
@@ -202,7 +202,7 @@ describe('res', function () {
       })
 
       it('should not set headers on 404', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.download('test/fixtures/does-not-exist', {
@@ -217,7 +217,7 @@ describe('res', function () {
 
       describe('when headers contains Content-Disposition', function () {
         it('should be ignored', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.download('test/fixtures/user.html', {
@@ -231,7 +231,7 @@ describe('res', function () {
         })
 
         it('should be ignored case-insensitively', function (done) {
-          var app = express()
+          const app = express()
 
           app.use(function (req, res) {
             res.download('test/fixtures/user.html', {
@@ -248,7 +248,7 @@ describe('res', function () {
 
     describe('with "root" option', function () {
       it('should allow relative path', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.download('name.txt', {
@@ -265,7 +265,7 @@ describe('res', function () {
       })
 
       it('should allow up within root', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.download('fake/../name.txt', {
@@ -282,10 +282,10 @@ describe('res', function () {
       })
 
       it('should reject up outside root', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
-          var p = '..' + path.sep + path.relative(path.dirname(FIXTURES_PATH), path.join(FIXTURES_PATH, 'name.txt'))
+          const p = '..' + path.sep + path.relative(path.dirname(FIXTURES_PATH), path.join(FIXTURES_PATH, 'name.txt'))
 
           res.download(p, {
             root: FIXTURES_PATH
@@ -296,7 +296,7 @@ describe('res', function () {
       })
 
       it('should reject reading outside root', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.download('../name.txt', {
@@ -311,8 +311,8 @@ describe('res', function () {
 
   describe('.download(path, filename, fn)', function () {
     it('should invoke the callback', function (done) {
-      var app = express()
-      var cb = after(2, done)
+      const app = express()
+      const cb = after(2, done)
 
       app.use(function (req, res) {
         res.download('test/fixtures/user.html', 'document', cb)
@@ -328,9 +328,9 @@ describe('res', function () {
 
   describe('.download(path, filename, options, fn)', function () {
     it('should invoke the callback', function (done) {
-      var app = express()
-      var cb = after(2, done)
-      var options = {}
+      const app = express()
+      const cb = after(2, done)
+      const options = {}
 
       app.use(function (req, res) {
         res.download('test/fixtures/user.html', 'document', options, cb)
@@ -345,7 +345,7 @@ describe('res', function () {
     })
 
     it('should allow options to res.sendFile()', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.download('test/fixtures/.name', 'document', {
@@ -365,7 +365,7 @@ describe('res', function () {
 
     describe('when options.headers contains Content-Disposition', function () {
       it('should be ignored', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.download('test/fixtures/user.html', 'document', {
@@ -385,7 +385,7 @@ describe('res', function () {
       })
 
       it('should be ignored case-insensitively', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.download('test/fixtures/user.html', 'document', {
@@ -408,7 +408,7 @@ describe('res', function () {
 
   describe('on failure', function () {
     it('should invoke the callback', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res, next) {
         res.download('test/fixtures/foobar.html', function (err) {
@@ -421,7 +421,7 @@ describe('res', function () {
     })
 
     it('should remove Content-Disposition', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res, next) {
         res.download('test/fixtures/foobar.html', function (err) {

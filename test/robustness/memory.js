@@ -13,16 +13,16 @@
 //   HEAP_REQUESTS=100000 npx vitest run test/robustness/memory.js
 //   node --expose-gc scripts/heap-check.js --requests 100000
 
-var assert = require('node:assert')
-var path = require('node:path')
-var { execFile } = require('node:child_process')
+const assert = require('node:assert')
+const path = require('node:path')
+const { execFile } = require('node:child_process')
 
-var SCRIPT = path.join(__dirname, '..', '..', 'scripts', 'heap-check.js')
+const SCRIPT = path.join(__dirname, '..', '..', 'scripts', 'heap-check.js')
 
 function run(args) {
   // no coverage for the child: NODE_V8_COVERAGE keeps per-function
   // counters, and every line of lib/ is covered by the other tests anyway
-  var env = Object.assign({}, process.env)
+  const env = Object.assign({}, process.env)
   delete env.NODE_V8_COVERAGE
   return new Promise(function (resolve) {
     execFile(
@@ -30,7 +30,7 @@ function run(args) {
       ['--expose-gc', SCRIPT].concat(args),
       { env: env, maxBuffer: 1024 * 1024 },
       function (err, stdout, stderr) {
-        var results = stdout
+        const results = stdout
           .trim()
           .split('\n')
           .filter(Boolean)
@@ -43,11 +43,22 @@ function run(args) {
   })
 }
 
-var SCENARIOS = ['hello', 'json', 'params', 'mw10', 'routes100', 'post-json', 'not-found', 'query', 'format', 'signal']
+const SCENARIOS = [
+  'hello',
+  'json',
+  'params',
+  'mw10',
+  'routes100',
+  'post-json',
+  'not-found',
+  'query',
+  'format',
+  'signal'
+]
 
 describe('robustness: memory', function () {
   it('keeps the heap flat over a long run of each scenario', async function () {
-    var out = await run(['--requests', process.env.HEAP_REQUESTS || '2000'])
+    const out = await run(['--requests', process.env.HEAP_REQUESTS || '2000'])
     assert.strictEqual(out.code, 0, out.output)
     assert.deepStrictEqual(
       out.results.map(function (r) {
@@ -58,7 +69,7 @@ describe('robustness: memory', function () {
   }, 60000)
 
   it('catches a planted leak (every request kept in a module-level array)', async function () {
-    var out = await run(['--requests', '300', '--plant-leak'])
+    const out = await run(['--requests', '300', '--plant-leak'])
     assert.strictEqual(out.code, 1, out.output)
     assert.deepStrictEqual(
       out.results.map(function (r) {

@@ -1,13 +1,13 @@
 'use strict'
 
-var after = require('after')
-var express = require('../'),
+const after = require('after')
+const express = require('../'),
   request = require('supertest')
 
 describe('app', function () {
   describe('.request', function () {
     it('should extend the request prototype', function (done) {
-      var app = express()
+      const app = express()
 
       app.request.querystring = function () {
         return require('node:url').parse(this.url).query
@@ -21,9 +21,9 @@ describe('app', function () {
     })
 
     it('should only extend for the referenced app', function (done) {
-      var app1 = express()
-      var app2 = express()
-      var cb = after(2, done)
+      const app1 = express()
+      const app2 = express()
+      const cb = after(2, done)
 
       app1.request.foobar = function () {
         return 'tobi'
@@ -45,9 +45,9 @@ describe('app', function () {
     })
 
     it('should inherit to sub apps', function (done) {
-      var app1 = express()
-      var app2 = express()
-      var cb = after(2, done)
+      const app1 = express()
+      const app2 = express()
+      const cb = after(2, done)
 
       app1.request.foobar = function () {
         return 'tobi'
@@ -69,9 +69,9 @@ describe('app', function () {
     })
 
     it('should allow sub app to override', function (done) {
-      var app1 = express()
-      var app2 = express()
-      var cb = after(2, done)
+      const app1 = express()
+      const app2 = express()
+      const cb = after(2, done)
 
       app1.request.foobar = function () {
         return 'tobi'
@@ -97,9 +97,9 @@ describe('app', function () {
     })
 
     it('should not pollute parent app', function (done) {
-      var app1 = express()
-      var app2 = express()
-      var cb = after(2, done)
+      const app1 = express()
+      const app2 = express()
+      const cb = after(2, done)
 
       app1.request.foobar = function () {
         return 'tobi'

@@ -8,7 +8,7 @@
  * @private
  */
 
-var utils = require('./utils') as Utils
+const utils = require('./utils') as Utils
 
 import type { QsRecord, Utils } from './utils'
 
@@ -78,25 +78,25 @@ interface CopyItem {
   target: object
 }
 
-var has = Object.prototype.hasOwnProperty
-var isArray = Array.isArray as (value: unknown) => value is unknown[]
-var getPrototypeOf = Object.getPrototypeOf
-var fromCharCode = String.fromCharCode
+const has = Object.prototype.hasOwnProperty
+const isArray = Array.isArray as (value: unknown) => value is unknown[]
+const getPrototypeOf = Object.getPrototypeOf
+const fromCharCode = String.fromCharCode
 
-var isPlainContainer = function isPlainContainer(value: unknown): value is unknown[] | QsRecord {
+const isPlainContainer = function isPlainContainer(value: unknown): value is unknown[] | QsRecord {
   if (!value || typeof value !== 'object') {
     return false
   }
   if (isArray(value)) {
     return true
   }
-  var proto = getPrototypeOf(value)
+  const proto = getPrototypeOf(value)
   return proto === Object.prototype || proto === null
 }
 
-var emptyCopyOf = function emptyCopyOf(value: object): unknown[] | QsRecord {
+const emptyCopyOf = function emptyCopyOf(value: object): unknown[] | QsRecord {
   if (isArray(value)) {
-    var arr: unknown[] = []
+    const arr: unknown[] = []
     arr.length = value.length
     return arr
   }
@@ -104,21 +104,21 @@ var emptyCopyOf = function emptyCopyOf(value: object): unknown[] | QsRecord {
 }
 
 // `merge` and `compact` modify the containers they are given, so copy the caller's arrays and plain objects first
-var copyInput = function copyInput(input: object): QsRecord {
-  var copies = new WeakMap<object, unknown[] | QsRecord>()
-  var result: QsRecord = {}
-  var queue: CopyItem[] = [{ source: input, target: result }]
+const copyInput = function copyInput(input: object): QsRecord {
+  const copies = new WeakMap<object, unknown[] | QsRecord>()
+  const result: QsRecord = {}
+  const queue: CopyItem[] = [{ source: input, target: result }]
 
-  for (var i = 0; i < queue.length; ++i) {
-    var source = (queue[i] as CopyItem).source
-    var target = (queue[i] as CopyItem).target
-    var keys = Object.keys(source)
-    for (var j = 0; j < keys.length; ++j) {
-      var value = (source as QsRecord)[keys[j] as string]
+  for (let i = 0; i < queue.length; ++i) {
+    const source = (queue[i] as CopyItem).source
+    const target = (queue[i] as CopyItem).target
+    const keys = Object.keys(source)
+    for (let j = 0; j < keys.length; ++j) {
+      const value = (source as QsRecord)[keys[j] as string]
       // `target[key] =` would invoke the `__proto__` setter. `setProperty` stores that key as data.
       if (isPlainContainer(value)) {
         if (!copies.has(value)) {
-          var copy = emptyCopyOf(value)
+          const copy = emptyCopyOf(value)
           copies.set(value, copy)
           queue[queue.length] = { source: value, target: copy }
         }
@@ -132,7 +132,7 @@ var copyInput = function copyInput(input: object): QsRecord {
   return result
 }
 
-var defaults: NormalizedParseOptions = {
+const defaults: NormalizedParseOptions = {
   allowDots: false,
   allowEmptyArrays: false,
   allowPrototypes: false,
@@ -157,9 +157,9 @@ var defaults: NormalizedParseOptions = {
   throwOnLimitExceeded: false
 }
 
-var interpretNumericEntities = function (str: string): string {
+const interpretNumericEntities = function (str: string): string {
   return str.replace(/&#(\d+);/g, function ($0: string, numberStr: string): string {
-    var c = parseInt(numberStr, 10)
+    let c = parseInt(numberStr, 10)
     if (c > 0xffff && c <= 0x10ffff) {
       // `String.fromCodePoint` is not available in every supported engine, so build the surrogate pair by hand
       c -= 0x10000
@@ -169,11 +169,11 @@ var interpretNumericEntities = function (str: string): string {
   })
 }
 
-var parseArrayValue = function (val: unknown, options: NormalizedParseOptions, currentArrayLength: number): unknown {
+const parseArrayValue = function (val: unknown, options: NormalizedParseOptions, currentArrayLength: number): unknown {
   if (val && typeof val === 'string' && options.comma && val.indexOf(',') > -1) {
     if (options.throwOnLimitExceeded) {
-      var commaCount = 0
-      var commaIndex = val.indexOf(',')
+      let commaCount = 0
+      let commaIndex = val.indexOf(',')
       while (commaIndex > -1) {
         commaCount += 1
         if (commaCount >= options.arrayLimit) {
@@ -209,19 +209,19 @@ var parseArrayValue = function (val: unknown, options: NormalizedParseOptions, c
 // the form is iso-8859-1, or when the submitted form has an accept-charset
 // attribute of iso-8859-1. Presumably also with other charsets that do not contain
 // the ✓ character, such as us-ascii.
-var isoSentinel = 'utf8=%26%2310003%3B' // encodeURIComponent('&#10003;')
+const isoSentinel = 'utf8=%26%2310003%3B' // encodeURIComponent('&#10003;')
 
 // These are the percent-encoded utf-8 octets representing a checkmark, indicating that the request actually is utf-8 encoded.
-var charsetSentinel = 'utf8=%E2%9C%93' // encodeURIComponent('✓')
+const charsetSentinel = 'utf8=%E2%9C%93' // encodeURIComponent('✓')
 
-var parseValues = function parseQueryStringValues(str: string, options: NormalizedParseOptions): QsRecord {
-  var obj: QsRecord = { __proto__: null }
+const parseValues = function parseQueryStringValues(str: string, options: NormalizedParseOptions): QsRecord {
+  const obj: QsRecord = { __proto__: null }
 
-  var cleanStr = options.ignoreQueryPrefix ? str.replace(/^\?/, '') : str
+  let cleanStr = options.ignoreQueryPrefix ? str.replace(/^\?/, '') : str
   cleanStr = cleanStr.replace(/%5B/gi, '[').replace(/%5D/gi, ']')
 
-  var limit = options.parameterLimit === Infinity ? void undefined : options.parameterLimit
-  var parts = cleanStr.split(
+  const limit = options.parameterLimit === Infinity ? void undefined : options.parameterLimit
+  const parts = cleanStr.split(
     options.delimiter,
     options.throwOnLimitExceeded && typeof limit !== 'undefined' ? limit + 1 : limit
   )
@@ -232,10 +232,10 @@ var parseValues = function parseQueryStringValues(str: string, options: Normaliz
     )
   }
 
-  var skipIndex = -1 // Keep track of where the utf8 sentinel was found
-  var i: number
+  let skipIndex = -1 // Keep track of where the utf8 sentinel was found
+  let i: number
 
-  var charset = options.charset
+  let charset = options.charset
   if (options.charsetSentinel) {
     for (i = 0; i < parts.length; ++i) {
       if ((parts[i] as string).indexOf('utf8=') === 0) {
@@ -254,16 +254,16 @@ var parseValues = function parseQueryStringValues(str: string, options: Normaliz
     if (i === skipIndex) {
       continue
     }
-    var part = parts[i] as string
+    const part = parts[i] as string
 
-    var bracketEqualsPos = part.indexOf(']=')
-    var pos = bracketEqualsPos === -1 ? part.indexOf('=') : bracketEqualsPos + 1
+    const bracketEqualsPos = part.indexOf(']=')
+    const pos = bracketEqualsPos === -1 ? part.indexOf('=') : bracketEqualsPos + 1
 
     // `[]` belongs to the key, so look for it at the split point, not anywhere in the part
-    var isEmptyBracketKey = pos > 1 && part.slice(pos - 2, pos) === '[]'
+    const isEmptyBracketKey = pos > 1 && part.slice(pos - 2, pos) === '[]'
 
-    var key: PropertyKey | null
-    var val: unknown
+    let key: PropertyKey | null
+    let val: unknown
     if (pos === -1) {
       key = options.decoder(part, defaults.decoder, charset, 'key') as PropertyKey | null
       val = options.strictNullHandling ? null : ''
@@ -301,7 +301,7 @@ var parseValues = function parseQueryStringValues(str: string, options: Normaliz
     }
 
     if (key !== null) {
-      var existing = has.call(obj, key)
+      const existing = has.call(obj, key)
       if (existing && (options.duplicates === 'combine' || isEmptyBracketKey)) {
         obj[key] = utils.combine(obj[key], val, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded)
       } else if (!existing || options.duplicates === 'last') {
@@ -313,30 +313,30 @@ var parseValues = function parseQueryStringValues(str: string, options: Normaliz
   return obj
 }
 
-var stripWrappingBrackets = function stripWrappingBrackets(key: string): string {
+const stripWrappingBrackets = function stripWrappingBrackets(key: string): string {
   return key.charAt(0) === '[' && key.charAt(key.length - 1) === ']' ? key.slice(1, -1) : key
 }
 
-var parseObject = function (
+const parseObject = function (
   chain: string[],
   val: unknown,
   options: NormalizedParseOptions,
   valuesParsed: boolean
 ): unknown {
-  var currentArrayLength = 0
+  let currentArrayLength = 0
   if (chain.length > 0 && chain[chain.length - 1] === '[]') {
-    var parentKey = chain.slice(0, -1).join('')
+    const parentKey = chain.slice(0, -1).join('')
     currentArrayLength =
       Array.isArray(val) && (val as unknown as QsRecord)[parentKey]
         ? ((val as unknown as QsRecord)[parentKey] as unknown[]).length
         : 0
   }
 
-  var leaf = valuesParsed ? val : parseArrayValue(val, options, currentArrayLength)
+  let leaf = valuesParsed ? val : parseArrayValue(val, options, currentArrayLength)
 
-  for (var i = chain.length - 1; i >= 0; --i) {
-    var obj: QsRecord | unknown[]
-    var root = chain[i] as string
+  for (let i = chain.length - 1; i >= 0; --i) {
+    let obj: QsRecord | unknown[]
+    const root = chain[i] as string
 
     if (root === '[]' && options.parseArrays) {
       if (utils.isOverflow(leaf)) {
@@ -350,10 +350,10 @@ var parseObject = function (
       }
     } else {
       obj = options.plainObjects ? { __proto__: null } : {}
-      var cleanRoot = stripWrappingBrackets(root)
-      var decodedRoot = options.decodeDotInKeys ? cleanRoot.replace(/%2E/gi, '.') : cleanRoot
-      var index = parseInt(decodedRoot, 10)
-      var isValidArrayIndex =
+      const cleanRoot = stripWrappingBrackets(root)
+      const decodedRoot = options.decodeDotInKeys ? cleanRoot.replace(/%2E/gi, '.') : cleanRoot
+      const index = parseInt(decodedRoot, 10)
+      const isValidArrayIndex =
         !isNaN(index) && root !== decodedRoot && String(index) === decodedRoot && index >= 0 && options.parseArrays
       if (!options.parseArrays && decodedRoot === '') {
         obj[0] = leaf
@@ -385,11 +385,11 @@ var parseObject = function (
 // Behaves like `key.replace(/\.([^.[]+)/g, '[$1]')`, but only rewrites a dot
 // that sits at bracket depth 0. A literal dot already inside a `[...]` segment
 // is left untouched instead of corrupting the key (e.g. "outer[a.b]"). (#617)
-var topLevelDotsToBrackets = function topLevelDotsToBrackets(key: string): string {
-  var result = ''
-  var depth = 0
-  for (var i = 0; i < key.length; i += 1) {
-    var cu = key.charCodeAt(i)
+const topLevelDotsToBrackets = function topLevelDotsToBrackets(key: string): string {
+  let result = ''
+  let depth = 0
+  for (let i = 0; i < key.length; i += 1) {
+    const cu = key.charCodeAt(i)
     if (cu === 0x5b) {
       // '['
       depth += 1
@@ -407,8 +407,8 @@ var topLevelDotsToBrackets = function topLevelDotsToBrackets(key: string): strin
       key.charCodeAt(i + 1) !== 0x2e && // not another '.'
       key.charCodeAt(i + 1) !== 0x5b // not '['
     ) {
-      var start = i + 1
-      var j = start
+      const start = i + 1
+      let j = start
       while (j < key.length && key.charCodeAt(j) !== 0x2e && key.charCodeAt(j) !== 0x5b) {
         j += 1
       }
@@ -423,11 +423,11 @@ var topLevelDotsToBrackets = function topLevelDotsToBrackets(key: string): strin
 
 // Split a key like "a[b][c[]]" into ['a', '[b]', '[c[]]'] while preserving
 // qs parse semantics for depth/prototype guards.
-var splitKeyIntoSegments = function splitKeyIntoSegments(
+const splitKeyIntoSegments = function splitKeyIntoSegments(
   originalKey: string,
   options: NormalizedParseOptions
 ): string[] | undefined {
-  var key = options.allowDots ? topLevelDotsToBrackets(originalKey) : originalKey
+  const key = options.allowDots ? topLevelDotsToBrackets(originalKey) : originalKey
 
   // depth <= 0 keeps the whole key as one segment
   if (options.depth <= 0) {
@@ -441,11 +441,11 @@ var splitKeyIntoSegments = function splitKeyIntoSegments(
     return [key]
   }
 
-  var segments: string[] = []
+  const segments: string[] = []
 
   // parent before the first '[' (may be empty if key starts with '[')
-  var first = key.indexOf('[')
-  var parent = first >= 0 ? key.slice(0, first) : key
+  const first = key.indexOf('[')
+  const parent = first >= 0 ? key.slice(0, first) : key
   if (parent) {
     if (!options.plainObjects && has.call(Object.prototype, parent)) {
       if (!options.allowPrototypes) {
@@ -456,18 +456,18 @@ var splitKeyIntoSegments = function splitKeyIntoSegments(
     segments[segments.length] = parent
   }
 
-  var n = key.length
-  var open = first
-  var collected = 0
+  const n = key.length
+  let open = first
+  let collected = 0
 
   while (open >= 0 && collected < options.depth) {
-    var level = 1
-    var i = open + 1
-    var close = -1
+    let level = 1
+    let i = open + 1
+    let close = -1
 
     // balance nested '[' and ']' inside this bracket group using a nesting level counter
     while (i < n && close < 0) {
-      var cu = key.charCodeAt(i)
+      const cu = key.charCodeAt(i)
       if (cu === 0x5b) {
         // '['
         level += 1
@@ -488,9 +488,9 @@ var splitKeyIntoSegments = function splitKeyIntoSegments(
       return segments
     }
 
-    var seg = key.slice(open, close + 1)
+    const seg = key.slice(open, close + 1)
     // prototype guard for the content of this group
-    var content = seg.slice(1, -1)
+    const content = seg.slice(1, -1)
     if (!options.plainObjects && has.call(Object.prototype, content) && !options.allowPrototypes) {
       return
     }
@@ -513,7 +513,7 @@ var splitKeyIntoSegments = function splitKeyIntoSegments(
   return segments
 }
 
-var parseKeys = function parseQueryStringKeys(
+const parseKeys = function parseQueryStringKeys(
   givenKey: string,
   val: unknown,
   options: NormalizedParseOptions,
@@ -523,7 +523,7 @@ var parseKeys = function parseQueryStringKeys(
     return
   }
 
-  var keys = splitKeyIntoSegments(givenKey, options)
+  const keys = splitKeyIntoSegments(givenKey, options)
 
   if (!keys) {
     return
@@ -532,7 +532,7 @@ var parseKeys = function parseQueryStringKeys(
   return parseObject(keys, val, options, valuesParsed)
 }
 
-var normalizeParseOptions = function normalizeParseOptions(opts?: ParseOptions): NormalizedParseOptions {
+const normalizeParseOptions = function normalizeParseOptions(opts?: ParseOptions): NormalizedParseOptions {
   if (!opts) {
     return defaults
   }
@@ -557,15 +557,15 @@ var normalizeParseOptions = function normalizeParseOptions(opts?: ParseOptions):
     throw new TypeError('`throwOnLimitExceeded` option must be a boolean')
   }
 
-  var charset = typeof opts.charset === 'undefined' ? defaults.charset : opts.charset
+  const charset = typeof opts.charset === 'undefined' ? defaults.charset : opts.charset
 
-  var duplicates = typeof opts.duplicates === 'undefined' ? defaults.duplicates : opts.duplicates
+  const duplicates = typeof opts.duplicates === 'undefined' ? defaults.duplicates : opts.duplicates
 
   if (duplicates !== 'combine' && duplicates !== 'first' && duplicates !== 'last') {
     throw new TypeError('The duplicates option must be either combine, first, or last')
   }
 
-  var allowDots =
+  const allowDots =
     typeof opts.allowDots === 'undefined'
       ? opts.decodeDotInKeys === true
         ? true
@@ -605,21 +605,21 @@ var normalizeParseOptions = function normalizeParseOptions(opts?: ParseOptions):
 }
 
 module.exports = function (str: string | object | null | undefined, opts?: ParseOptions): ParsedQs {
-  var options = normalizeParseOptions(opts)
+  const options = normalizeParseOptions(opts)
 
   if (str === '' || str === null || typeof str === 'undefined') {
     return options.plainObjects ? { __proto__: null } : {}
   }
 
-  var tempObj = typeof str === 'string' ? parseValues(str, options) : copyInput(str)
-  var obj: QsRecord = options.plainObjects ? { __proto__: null } : {}
+  const tempObj = typeof str === 'string' ? parseValues(str, options) : copyInput(str)
+  let obj: QsRecord = options.plainObjects ? { __proto__: null } : {}
 
   // Iterate over the keys and setup the new object
 
-  var keys = Object.keys(tempObj)
-  for (var i = 0; i < keys.length; ++i) {
-    var key = keys[i] as string
-    var newObj = parseKeys(key, tempObj[key], options, typeof str === 'string')
+  const keys = Object.keys(tempObj)
+  for (let i = 0; i < keys.length; ++i) {
+    const key = keys[i] as string
+    const newObj = parseKeys(key, tempObj[key], options, typeof str === 'string')
     obj = utils.merge(obj, newObj, options) as QsRecord
   }
 

@@ -1069,7 +1069,7 @@ export interface Response<
    *  the same code, so HTTP cache support etc is identical.
    *
    *     app.get('/user/:uid/photos/:file', function(req, res){
-   *       var uid = req.params.uid
+   *       const uid = req.params.uid
    *         , file = req.params.file;
    *
    *       req.user.mayViewFilesFrom(uid, function(yes){
@@ -1469,7 +1469,7 @@ export interface Application<LocalsObj extends Record<string, any> = Record<stri
    * and HTTPS server you may do so with the "http"
    * and "https" modules as shown here:
    *
-   *    var http = require('http')
+   *    const http = require('http')
    *      , https = require('https')
    *      , express = require('express')
    *      , app = express();

@@ -16,7 +16,7 @@
  * @private
  */
 
-var parseAccept = require('./accept') as ParseAcceptHeader
+const parseAccept = require('./accept') as ParseAcceptHeader
 
 import type { ContentType } from 'content-type'
 import type { ParseAcceptHeader } from './accept'
@@ -55,17 +55,19 @@ module.exports.preferredEncodings = preferredEncodings
  */
 
 function parseAcceptEncoding(accept: string): readonly EncodingSpec[] {
-  var cached = parsedAcceptEncodings.get(accept)
+  const cached = parsedAcceptEncodings.get(accept)
   if (cached !== undefined) {
     return cached
   }
 
-  var accepts: Array<ContentType | EncodingSpec> = parseAccept(accept)
-  var hasIdentity: EncodingPriority | boolean | null = false
-  var minQuality = 1
+  const accepts: Array<ContentType | EncodingSpec> = parseAccept(accept)
+  let hasIdentity: EncodingPriority | boolean | null = false
+  let minQuality = 1
 
-  for (var i = 0, j = 0; i < accepts.length; i++) {
-    var encoding = formatEncoding(accepts[i] as ContentType, i)
+  let i = 0
+  let j = 0
+  for (; i < accepts.length; i++) {
+    const encoding = formatEncoding(accepts[i] as ContentType, i)
 
     if (encoding) {
       accepts[j++] = encoding
@@ -100,7 +102,7 @@ function parseAcceptEncoding(accept: string): readonly EncodingSpec[] {
  */
 
 const CACHE_LIMIT = 100
-var parsedAcceptEncodings = new Map<string, readonly EncodingSpec[]>()
+let parsedAcceptEncodings = new Map<string, readonly EncodingSpec[]>()
 
 function remember(key: string, value: EncodingSpec[]): readonly EncodingSpec[] {
   if (parsedAcceptEncodings.size >= CACHE_LIMIT) {
@@ -131,10 +133,10 @@ function formatEncoding(parsed: ContentType, i: number): EncodingSpec | null {
  */
 
 function getEncodingPriority(encoding: string, accepted: readonly EncodingSpec[], index: number): EncodingPriority {
-  var priority: EncodingPriority = { encoding: encoding, o: -1, q: 0, s: 0 }
+  let priority: EncodingPriority = { encoding: encoding, o: -1, q: 0, s: 0 }
 
-  for (var i = 0; i < accepted.length; i++) {
-    var spec = specify(encoding, accepted[i] as EncodingSpec, index)
+  for (let i = 0; i < accepted.length; i++) {
+    const spec = specify(encoding, accepted[i] as EncodingSpec, index)
 
     if (spec && (priority.s - spec.s || priority.q - spec.q || priority.o - spec.o) < 0) {
       priority = spec
@@ -150,7 +152,7 @@ function getEncodingPriority(encoding: string, accepted: readonly EncodingSpec[]
  */
 
 function specify(encoding: string, spec: EncodingSpec, index?: number): EncodingPriority | null {
-  var s = 0
+  let s = 0
   if (spec.encoding.toLowerCase() === encoding.toLowerCase()) {
     s |= 1
   } else if (spec.encoding !== '*') {
@@ -172,16 +174,16 @@ function specify(encoding: string, spec: EncodingSpec, index?: number): Encoding
  */
 
 function preferredEncodings(accept: string | undefined, provided?: string[], preferred?: string[]): string[] {
-  var accepts = parseAcceptEncoding(accept || '')
+  const accepts = parseAcceptEncoding(accept || '')
 
-  var comparator = preferred
+  const comparator = preferred
     ? function comparator(a: EncodingPriority, b: EncodingPriority): number {
         if (a.q !== b.q) {
           return b.q - a.q // higher quality first
         }
 
-        var aPreferred = preferred.indexOf(a.encoding)
-        var bPreferred = preferred.indexOf(b.encoding)
+        const aPreferred = preferred.indexOf(a.encoding)
+        const bPreferred = preferred.indexOf(b.encoding)
 
         if (aPreferred === -1 && bPreferred === -1) {
           // consider the original specifity/order
@@ -204,7 +206,7 @@ function preferredEncodings(accept: string | undefined, provided?: string[], pre
       .map(getFullEncoding)
   }
 
-  var priorities = provided.map(function getPriority(type, index) {
+  const priorities = provided.map(function getPriority(type, index) {
     return getEncodingPriority(type, accepts, index)
   })
 

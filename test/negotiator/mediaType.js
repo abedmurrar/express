@@ -1,5 +1,5 @@
-var assert = require('assert')
-var Negotiator = require('../../lib/negotiator')
+const assert = require('assert')
+const Negotiator = require('../../lib/negotiator')
 
 describe('negotiator.mediaType()', function () {
   whenAccept(undefined, function () {
@@ -510,7 +510,7 @@ describe('negotiator.mediaTypes(array)', function () {
 })
 
 function createRequest(headers) {
-  var request = {
+  const request = {
     headers: {}
   }
 
@@ -536,7 +536,7 @@ function mediaTypesPreferred(preferredTypes) {
 }
 
 function whenAccept(accept, func) {
-  var description = !accept ? 'when no Accept' : 'when Accept: ' + accept
+  const description = !accept ? 'when no Accept' : 'when Accept: ' + accept
 
   describe(description, function () {
     before(function () {

@@ -56,8 +56,8 @@ const vary = require('vary') as typeof import('vary')
  * @private
  */
 
-var warnedSendJson = false
-var warnedSetTypeShorthand = false
+let warnedSendJson = false
+let warnedSetTypeShorthand = false
 
 /**
  * res.json(body), for res.send() given a value it sends as JSON, with a
@@ -90,7 +90,7 @@ function sendJson(res: ExpressResponse, body: unknown): ExpressResponse {
 const setContentTypeCache = new Map<string, string | false>()
 
 function setContentType(value: string): string | false {
-  var type = setContentTypeCache.get(value)
+  let type = setContentTypeCache.get(value)
 
   if (type === undefined) {
     type = mimeContentType(value)
@@ -217,7 +217,7 @@ const headersSentMessages = new WeakMap<Error, string>()
 
 function headersSent(err: unknown, method: string): unknown {
   if (err instanceof Error && (err as NodeJS.ErrnoException).code === 'ERR_HTTP_HEADERS_SENT') {
-    var message = headersSentMessages.get(err) ?? err.message
+    const message = headersSentMessages.get(err) ?? err.message
     headersSentMessages.set(err, message)
     err.message = message + ': ' + method + ' was called after the response headers were sent'
   }
@@ -229,7 +229,7 @@ function headersSent(err: unknown, method: string): unknown {
  * @public
  */
 
-var res: ExpressResponse = Object.create(http.ServerResponse.prototype)
+const res: ExpressResponse = Object.create(http.ServerResponse.prototype)
 
 /**
  * Module exports.
@@ -294,9 +294,9 @@ res.status = function status(this: ExpressResponse, code: unknown) {
 
 res.links = function (this: ExpressResponse, links: Record<string, string | string[]>) {
   try {
-    var values: string[] = []
+    const values: string[] = []
     Object.keys(links).forEach(function (rel) {
-      var targets = links[rel]
+      const targets = links[rel]
       // Allow multiple links if links[rel] is an array
       if (Array.isArray(targets)) {
         targets.forEach(function (target) {
@@ -311,7 +311,7 @@ res.links = function (this: ExpressResponse, links: Record<string, string | stri
     // as it is, rather than sending an empty Link or a trailing ", "
     if (values.length === 0) return this
 
-    var link = this.get('Link') || ''
+    let link = this.get('Link') || ''
     if (link) link += ', '
     return this.set('Link', link + values.join(', '))
   } catch (err) {
@@ -334,12 +334,12 @@ res.links = function (this: ExpressResponse, links: Record<string, string | stri
 
 res.send = function send(this: ExpressResponse, body?: unknown) {
   try {
-    var chunk: unknown = body
-    var encoding: BufferEncoding | undefined
-    var req = this.req
+    let chunk: unknown = body
+    let encoding: BufferEncoding | undefined
+    const req = this.req
 
     // settings
-    var app = this.app
+    const app = this.app
 
     switch (typeof chunk) {
       // string defaulting to html
@@ -401,7 +401,7 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
     // passed the switch untouched (a function, symbol or bigint), which Buffer
     // rejects below exactly as in Express. The casts keep those reads and calls
     // as they were.
-    var len: number | undefined
+    let len: number | undefined
     if (chunk !== undefined) {
       if (Buffer.isBuffer(chunk)) {
         // get length of Buffer
@@ -426,7 +426,7 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
 
     // populate ETag
     // when generateETag is set, chunk went through Buffer.from above
-    var etag: string
+    let etag: string
     if (generateETag && len !== undefined) {
       if ((etag = etagFn(chunk as Buffer, encoding))) {
         this.set('ETag', etag)
@@ -480,11 +480,11 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
 res.json = function json(this: ExpressResponse, obj?: unknown) {
   try {
     // settings
-    var app = this.app
-    var escape = app.get('json escape')
-    var replacer = app.get('json replacer')
-    var spaces = app.get('json spaces')
-    var body = stringify(obj, replacer, spaces, escape)
+    const app = this.app
+    const escape = app.get('json escape')
+    const replacer = app.get('json replacer')
+    const spaces = app.get('json spaces')
+    const body = stringify(obj, replacer, spaces, escape)
 
     // content-type
     if (!this.get('Content-Type')) {
@@ -512,13 +512,13 @@ res.json = function json(this: ExpressResponse, obj?: unknown) {
 res.jsonp = function jsonp(this: ExpressResponse, obj?: unknown) {
   try {
     // settings
-    var app = this.app
-    var escape = app.get('json escape')
-    var replacer = app.get('json replacer')
-    var spaces = app.get('json spaces')
-    var body = stringify(obj, replacer, spaces, escape)
+    const app = this.app
+    const escape = app.get('json escape')
+    const replacer = app.get('json replacer')
+    const spaces = app.get('json spaces')
+    let body = stringify(obj, replacer, spaces, escape)
     // the setting is used as a property key as it is
-    var callback: unknown = (this.req.query as Record<string, unknown>)[app.get('jsonp callback name') as string]
+    let callback: unknown = (this.req.query as Record<string, unknown>)[app.get('jsonp callback name') as string]
 
     // content-type
     if (!this.get('Content-Type')) {
@@ -581,7 +581,7 @@ res.jsonp = function jsonp(this: ExpressResponse, obj?: unknown) {
 
 res.sendStatus = function sendStatus(this: ExpressResponse, statusCode: number) {
   try {
-    var body = statuses.message[statusCode] || String(statusCode)
+    const body = statuses.message[statusCode] || String(statusCode)
 
     this.status(statusCode)
     this.type('txt')
@@ -618,7 +618,7 @@ res.sendStatus = function sendStatus(this: ExpressResponse, statusCode: number) 
  *  the same code, so HTTP cache support etc is identical.
  *
  *     app.get('/user/:uid/photos/:file', function(req, res){
- *       var uid = req.params.uid
+ *       const uid = req.params.uid
  *         , file = req.params.file;
  *
  *       req.user.mayViewFilesFrom(uid, function(yes){
@@ -639,12 +639,12 @@ res.sendFile = function sendFile(
   options?: SendFileOptions | SendFileCallback,
   callback?: SendFileCallback
 ) {
-  var done = callback
-  var req = this.req
-  var res = this
-  var next = req.next
+  let done = callback
+  const req = this.req
+  const res = this
+  const next = req.next
   // a function here is replaced with {} below, before opts is read
-  var opts = (options || {}) as SendFileOptions
+  let opts = (options || {}) as SendFileOptions
 
   if (!path) {
     throw withCode(new TypeError('path argument is required to res.sendFile'), 'EXPRESS_ERR_SENDFILE_PATH_REQUIRED')
@@ -668,14 +668,14 @@ res.sendFile = function sendFile(
   }
 
   // create file stream
-  var pathname = encodeURI(path)
+  const pathname = encodeURI(path)
 
   // wire application etag option to send, as the default: a per-call etag
   // option wins, and the caller's object is left as it is (send reads the
   // inherited options, as res.download already relies on)
   opts = Object.create(opts) as SendFileOptions
   opts.etag ??= this.app.enabled('etag')
-  var file = send(req, pathname, opts)
+  const file = send(req, pathname, opts)
 
   // transfer
   sendfile(res, file, opts, function (err?: NodeJS.ErrnoException) {
@@ -714,10 +714,10 @@ res.download = function download(
   options?: SendFileOptions | SendFileCallback | null,
   callback?: SendFileCallback
 ) {
-  var done = callback
-  var name = filename
+  let done = callback
+  let name = filename
   // a function here is replaced with null below, before opts is read
-  var opts = (options || null) as SendFileOptions | null
+  let opts = (options || null) as SendFileOptions | null
 
   // support function as second or third arg
   if (typeof filename === 'function') {
@@ -738,16 +738,16 @@ res.download = function download(
   // set Content-Disposition when file is sent. name is a string here, or an
   // object or function when the arguments match no supported form, which
   // basename rejects exactly as in Express.
-  var headers: Record<string, HeaderValue> = {
+  const headers: Record<string, HeaderValue> = {
     'Content-Disposition': contentDisposition.create(basename((name || path) as string))
   }
 
   // merge user-provided headers
   if (opts && opts.headers) {
-    var keys = Object.keys(opts.headers)
+    const keys = Object.keys(opts.headers)
     // the `!`s: i is in bounds, and key is one of the object's own keys
-    for (var i = 0; i < keys.length; i++) {
-      var key = keys[i]!
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i]!
       if (key.toLowerCase() !== 'content-disposition') {
         headers[key] = opts.headers[key]!
       }
@@ -759,7 +759,7 @@ res.download = function download(
   opts.headers = headers
 
   // Resolve the full path for sendFile
-  var fullPath = !opts.root ? resolve(path) : path
+  const fullPath = !opts.root ? resolve(path) : path
 
   // send file
   return this.sendFile(fullPath, opts, done)
@@ -786,7 +786,7 @@ res.download = function download(
 
 res.contentType = res.type = function contentType(this: ExpressResponse, type: string) {
   try {
-    var ct = type.indexOf('/') === -1 ? mimeContentType(type) || 'application/octet-stream' : type
+    const ct = type.indexOf('/') === -1 ? mimeContentType(type) || 'application/octet-stream' : type
 
     return this.set('Content-Type', ct)
   } catch (err) {
@@ -853,15 +853,15 @@ res.contentType = res.type = function contentType(this: ExpressResponse, type: s
  */
 
 res.format = function (this: ExpressResponse, obj: Record<string, FormatHandler>) {
-  var req = this.req
-  var next = req.next
+  const req = this.req
+  const next = req.next
 
-  var keys = Object.keys(obj).filter(function (v) {
+  const keys = Object.keys(obj).filter(function (v) {
     return v !== 'default'
   })
 
   // a non-empty list gives one type, or false
-  var key = keys.length > 0 ? (req.accepts(keys) as string | false) : false
+  const key = keys.length > 0 ? (req.accepts(keys) as string | false) : false
 
   // after another response, this is what throws ERR_HTTP_HEADERS_SENT; a
   // handler below that sends twice names its own method
@@ -933,8 +933,8 @@ res.attachment = function attachment(this: ExpressResponse, filename?: string) {
 
 res.append = function append(this: ExpressResponse, field: string, val: string | string[]) {
   try {
-    var prev = this.get(field)
-    var value: string | string[] | (string | number)[] = val
+    const prev = this.get(field)
+    let value: string | string[] | (string | number)[] = val
 
     // an existing empty value (or a number 0 set through res.setHeader) is
     // still a value: keep it
@@ -976,7 +976,7 @@ res.set = res.header = function header(this: ExpressResponse, field: string | Re
     // casts below say which form each branch handles. A field of the other kind
     // behaves exactly as in Express (toLowerCase throws, or for-in walks it).
     if (arguments.length === 2) {
-      var value: string | string[] = Array.isArray(val) ? val.map(String) : String(val)
+      let value: string | string[] = Array.isArray(val) ? val.map(String) : String(val)
 
       // add charset to content-type
       if ((field as string).toLowerCase() === 'content-type') {
@@ -990,7 +990,7 @@ res.set = res.header = function header(this: ExpressResponse, field: string | Re
 
       this.setHeader(field as string, value)
     } else {
-      for (var key in field as Record<string, unknown>) {
+      for (const key in field as Record<string, unknown>) {
         this.set(key, (field as Record<string, unknown>)[key])
       }
     }
@@ -1060,9 +1060,9 @@ res.clearCookie = function clearCookie(this: ExpressResponse, name: string, opti
 
 res.cookie = function (this: ExpressResponse, name: string, value: unknown, options?: CookieOptions) {
   try {
-    var opts = { ...options }
-    var secret = this.req.secret
-    var signed = opts.signed
+    const opts = { ...options }
+    const secret = this.req.secret
+    const signed = opts.signed
 
     if (signed && !secret) {
       throw withCode(
@@ -1071,7 +1071,7 @@ res.cookie = function (this: ExpressResponse, name: string, value: unknown, opti
       )
     }
 
-    var val = typeof value === 'object' ? 'j:' + JSON.stringify(value) : String(value)
+    let val = typeof value === 'object' ? 'j:' + JSON.stringify(value) : String(value)
 
     if (signed) {
       // the check above threw when signed is set without a secret
@@ -1079,7 +1079,7 @@ res.cookie = function (this: ExpressResponse, name: string, value: unknown, opti
     }
 
     if (opts.maxAge != null) {
-      var maxAge = opts.maxAge - 0
+      const maxAge = opts.maxAge - 0
 
       if (!isNaN(maxAge)) {
         // expires: 0 asks for Max-Age without Expires, so it is kept (cookie
@@ -1141,10 +1141,10 @@ res.location = function location(this: ExpressResponse, url: string) {
 
 res.redirect = function redirect(this: ExpressResponse, url: unknown) {
   try {
-    var address: unknown = url
+    let address: unknown = url
     // set by whichever format handler below runs
-    var body!: string
-    var status: unknown = 302
+    let body!: string
+    let status: unknown = 302
 
     // allow status / url
     if (arguments.length === 2) {
@@ -1170,7 +1170,7 @@ res.redirect = function redirect(this: ExpressResponse, url: unknown) {
 
     // Support text/{plain,html} by default. A status without a standard
     // message is named by its number, as in res.sendStatus
-    var message = statuses.message[status as number] || String(status)
+    const message = statuses.message[status as number] || String(status)
     this.format({
       text: function () {
         body = message + '. Redirecting to ' + address
@@ -1178,7 +1178,7 @@ res.redirect = function redirect(this: ExpressResponse, url: unknown) {
 
       html: function () {
         // location() stored a string
-        var u = escapeHtml(address as string)
+        const u = escapeHtml(address as string)
         body =
           '<!DOCTYPE html><head><title>' +
           message +
@@ -1251,12 +1251,12 @@ res.render = function render(
   options?: RenderOptions | RenderCallback,
   callback?: RenderCallback
 ) {
-  var app = this.req.app
-  var done = callback
+  const app = this.req.app
+  let done = callback
   // a function here is replaced with {} below, before opts is read
-  var opts = (options || {}) as RenderOptions
-  var req = this.req
-  var self = this
+  let opts = (options || {}) as RenderOptions
+  const req = this.req
+  const self = this
 
   // support callback function as second arg
   if (typeof options === 'function') {
@@ -1300,15 +1300,15 @@ res.render = function render(
 
 // pipe the send file stream
 function sendfile(res: ExpressResponse, file: SendStream, options: SendFileOptions, callback: SendFileCallback) {
-  var done = false
-  var streaming: boolean | undefined
+  let done = false
+  let streaming: boolean | undefined
 
   // request aborted
   function onaborted() {
     if (done) return
     done = true
 
-    var err: NodeJS.ErrnoException = new Error('Request aborted')
+    const err: NodeJS.ErrnoException = new Error('Request aborted')
     err.code = 'ECONNABORTED'
     callback(err)
   }
@@ -1321,7 +1321,7 @@ function sendfile(res: ExpressResponse, file: SendStream, options: SendFileOptio
     if (done) return
     done = true
 
-    var err: NodeJS.ErrnoException = new Error('EISDIR, read')
+    const err: NodeJS.ErrnoException = new Error('EISDIR, read')
     err.code = 'EISDIR'
     callback(err)
   }
@@ -1380,11 +1380,11 @@ function sendfile(res: ExpressResponse, file: SendStream, options: SendFileOptio
     file.on('headers', function headers(res: ServerResponse) {
       // the `!`s: headers was checked above, i is in bounds, and k is one of
       // the object's own keys
-      var obj = options.headers!
-      var keys = Object.keys(obj)
+      const obj = options.headers!
+      const keys = Object.keys(obj)
 
-      for (var i = 0; i < keys.length; i++) {
-        var k = keys[i]!
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i]!
         res.setHeader(k, obj[k]!)
       }
     })
@@ -1411,7 +1411,7 @@ function stringify(value: unknown, replacer: unknown, spaces: unknown, escape: u
   // https://bugs.chromium.org/p/v8/issues/detail?id=4730
   // JSON.stringify takes any replacer and space at run time, ignoring the ones
   // it can't use; the casts only pick its overload.
-  var json: string | undefined =
+  let json: string | undefined =
     replacer || spaces
       ? JSON.stringify(value, replacer as (this: unknown, key: string, value: unknown) => unknown, spaces as string)
       : JSON.stringify(value)

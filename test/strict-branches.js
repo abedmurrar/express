@@ -5,21 +5,21 @@
 // and istanbul as a cross-check). Each one pins behaviour Express 5.3.0 has
 // too, and runs on both, except the router tracing, which 5.3.0 doesn't have.
 
-var assert = require('node:assert')
-var { execFileSync } = require('node:child_process')
-var http = require('node:http')
-var path = require('node:path')
-var zlib = require('node:zlib')
-var request = require('supertest')
-var Layer = require('../lib/router/lib/layer')
+const assert = require('node:assert')
+const { execFileSync } = require('node:child_process')
+const http = require('node:http')
+const path = require('node:path')
+const zlib = require('node:zlib')
+const request = require('supertest')
+const Layer = require('../lib/router/lib/layer')
 
 ;['../', 'express-baseline'].forEach(function (name) {
-  var express = require(name)
+  const express = require(name)
 
   describe('strict branches: ' + (name === '../' ? 'express' : 'Express 5.3.0'), function () {
     describe('body parsers and a req.body that is already there', function () {
       function createApp() {
-        var app = express()
+        const app = express()
         app.use(function (req, res, next) {
           req.body = 'set before'
           next()
@@ -60,7 +60,7 @@ var Layer = require('../lib/router/lib/layer')
       })
 
       it('leave it as it is when it was read by an earlier parser', function (done) {
-        var app = express()
+        const app = express()
         app.use(express.json(), express.json(), express.raw({ type: '*/*' }))
         app.post('/', function (req, res) {
           res.json({ body: req.body })
@@ -72,7 +72,7 @@ var Layer = require('../lib/router/lib/layer')
       })
 
       it('keep an own undefined body, and one the request inherits', function (done) {
-        var app = express()
+        const app = express()
         Object.defineProperty(app.request, 'body', { value: 'inherited', configurable: true, writable: true })
         app.use(express.json())
         app.post('/', function (req, res) {
@@ -83,8 +83,8 @@ var Layer = require('../lib/router/lib/layer')
     })
 
     it('a decompression stream that fails after the body was read does not crash the process', function (done) {
-      var app = express()
-      var stream
+      const app = express()
+      let stream
       app.post(
         '/',
         function (req, res, next) {
@@ -115,7 +115,7 @@ var Layer = require('../lib/router/lib/layer')
 
     it('a zstd body gets a 415 on a Node.js without zstd (before 22.15)', function () {
       // Whether Node has zstd is read once, when Express loads.
-      var script = [
+      const script = [
         "delete require('node:zlib').createZstdDecompress",
         'const express = require(' + JSON.stringify(name === '../' ? path.join(__dirname, '..') : name) + ')',
         "const req = Object.assign(new (require('node:stream').Readable)({ read() {} }), {",
@@ -123,7 +123,7 @@ var Layer = require('../lib/router/lib/layer')
         '})',
         'express.json()(req, {}, (err) => console.log(JSON.stringify([err.status, err.type, err.message])))'
       ].join('\n')
-      var out = execFileSync(process.execPath, ['-e', script], {
+      const out = execFileSync(process.execPath, ['-e', script], {
         cwd: path.join(__dirname, '..'),
         encoding: 'utf8'
       })
@@ -131,7 +131,7 @@ var Layer = require('../lib/router/lib/layer')
     })
 
     it('a RegExp group that took no part in the match is not a param', function (done) {
-      var app = express()
+      const app = express()
       app.get(/^\/a(?:\/(?<id>\d+))?(\/b)?$/, function (req, res) {
         res.json([Object.keys(req.params), req.params])
       })
@@ -151,13 +151,13 @@ var Layer = require('../lib/router/lib/layer')
     })
 
     it('an error that is not a URIError, thrown while decoding a param, is passed on as it is', function () {
-      var router = new express.Router()
+      const router = new express.Router()
       router.get('/:id', function () {
         throw new Error('not reached')
       })
-      var thrown = new TypeError('broken decodeURIComponent')
-      var decode = globalThis.decodeURIComponent
-      var passed
+      const thrown = new TypeError('broken decodeURIComponent')
+      const decode = globalThis.decodeURIComponent
+      let passed
       globalThis.decodeURIComponent = function () {
         throw thrown
       }
@@ -179,16 +179,16 @@ describe('strict branches: router tracing', function () {
   // The router never calls an error handler without an error, so nothing was
   // reported for the request before the handler reports its own.
   it('an error handler called without an error can still report one', function () {
-    var { requestChannel } = require('../lib/router/lib/tracing')
-    var failure = new Error('reported')
-    var published = []
-    var passed = []
+    const { requestChannel } = require('../lib/router/lib/tracing')
+    const failure = new Error('reported')
+    const published = []
+    const passed = []
     function onError(ctx) {
       published.push(ctx.error)
     }
     requestChannel.error.subscribe(onError)
     try {
-      var layer = new Layer('/', {}, function (err, req, res, next) {
+      const layer = new Layer('/', {}, function (err, req, res, next) {
         assert.strictEqual(err, undefined)
         next(failure)
       })

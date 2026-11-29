@@ -8,23 +8,23 @@
 //
 //   node scripts/ecosystem-suites.js [package ...]
 
-var { execFileSync } = require('node:child_process')
-var fs = require('node:fs')
-var os = require('node:os')
-var path = require('node:path')
+const { execFileSync } = require('node:child_process')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
 
-var root = path.resolve(__dirname, '..')
+const root = path.resolve(__dirname, '..')
 // Outside the repo, so no config file of ours (.mocharc.yml, package.json,
 // biome.json) is found by the suites' own tools looking in parent folders.
-var cache = process.env.ECOSYSTEM_CACHE || path.join(os.homedir(), '.cache', 'express-fork-ecosystem')
-var baseline = path.join(root, 'node_modules', 'express-baseline')
+const cache = process.env.ECOSYSTEM_CACHE || path.join(os.homedir(), '.cache', 'express-fork-ecosystem')
+const baseline = path.join(root, 'node_modules', 'express-baseline')
 
 // Each suite runs at the release tag for the installed version, with the
 // package's own test command minus lint and coverage and with a JSON reporter.
 // runner: mocha, jest or vitest; args: the runner's arguments; before: a setup
 // command run once after checkout; pretest: one run before every suite run;
 // lockfile: install with `npm ci` from the package's own lock file.
-var PACKAGES = {
+const PACKAGES = {
   cors: { repo: 'expressjs/cors', runner: 'mocha', args: ['--require', 'test/support/env'] },
   'express-session': {
     repo: 'expressjs/session',
@@ -85,11 +85,11 @@ function installedVersion(name) {
 }
 
 function checkout(name, spec) {
-  var version = installedVersion(name)
-  var dir = path.join(cache, name + '-' + version)
+  const version = installedVersion(name)
+  const dir = path.join(cache, name + '-' + version)
   if (!fs.existsSync(path.join(dir, 'package.json'))) {
     fs.mkdirSync(cache, { recursive: true })
-    var url = 'https://github.com/' + spec.repo + '.git'
+    const url = 'https://github.com/' + spec.repo + '.git'
     try {
       sh(
         'git',
@@ -99,7 +99,7 @@ function checkout(name, spec) {
     } catch {
       sh('git', ['-c', 'advice.detachedHead=false', 'clone', '-q', '--depth', '1', '--branch', version, url, dir], root)
     }
-    var install = spec.lockfile ? ['ci'] : ['install', '--no-package-lock']
+    const install = spec.lockfile ? ['ci'] : ['install', '--no-package-lock']
     sh('npm', install.concat(['--ignore-scripts', '--no-audit', '--no-fund']), dir)
     if (spec.before) sh(spec.before[0], spec.before[1], dir)
   }
@@ -109,22 +109,22 @@ function checkout(name, spec) {
 // Point the package's `express` at a directory (installed as a link).
 // With a lock file, npm keeps the locked versions of everything else.
 function useExpress(dir, spec, expressDir) {
-  var keep = spec.lockfile ? [] : ['--no-package-lock']
+  const keep = spec.lockfile ? [] : ['--no-package-lock']
   sh('npm', ['install', '--no-save', '--ignore-scripts', '--no-audit', '--no-fund'].concat(keep, [expressDir]), dir)
-  var linked = fs.realpathSync(path.join(dir, 'node_modules', 'express'))
+  const linked = fs.realpathSync(path.join(dir, 'node_modules', 'express'))
   if (linked !== fs.realpathSync(expressDir)) throw new Error('express in ' + dir + ' did not link to ' + expressDir)
 }
 
 // Run the suite and return a map of test title -> 'passed' | 'failed'.
 function runSuite(dir, spec) {
-  var out
+  let out
   if (spec.pretest) sh(spec.pretest[0], spec.pretest[1], dir)
-  var bin = path.join(dir, 'node_modules', '.bin', spec.runner)
+  const bin = path.join(dir, 'node_modules', '.bin', spec.runner)
   // The JSON report goes to a file, so what the tests print can't corrupt it.
   // Vitest's report has the same shape as Jest's. Mocha before 9 can only
   // print it, after anything the tests print.
-  var report = path.join(dir, 'ecosystem-report.json')
-  var args = {
+  const report = path.join(dir, 'ecosystem-report.json')
+  const args = {
     mocha: ['--no-config'].concat(spec.args, ['--reporter', 'json', '--reporter-options', 'output=' + report]),
     jest: spec.args.concat(['--json', '--outputFile', report, '--silent']),
     vitest: ['run'].concat(spec.args, ['--reporter', 'json', '--outputFile', report, '--silent'])
@@ -137,14 +137,14 @@ function runSuite(dir, spec) {
     if (!fs.existsSync(report) && out.indexOf('{') === -1)
       throw new Error('no test report from ' + dir + ':\n' + err.stderr)
   }
-  var json = fs.existsSync(report)
+  const json = fs.existsSync(report)
     ? JSON.parse(fs.readFileSync(report, 'utf8'))
     : JSON.parse(out.slice(out.lastIndexOf('{\n  "stats"')))
-  var results = {}
+  const results = {}
   // A title used by more than one test gets a number, so each one is compared.
   function add(title, status) {
-    var key = title
-    for (var n = 2; key in results; n++) key = title + ' (' + n + ')'
+    let key = title
+    for (let n = 2; key in results; n++) key = title + ' (' + n + ')'
     results[key] = status
   }
   if (spec.runner === 'mocha') {
@@ -165,27 +165,27 @@ function runSuite(dir, spec) {
 }
 
 function main() {
-  var names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(PACKAGES)
-  var problems = 0
+  const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(PACKAGES)
+  let problems = 0
   names.forEach(function (name) {
-    var spec = PACKAGES[name]
+    const spec = PACKAGES[name]
     if (!spec) throw new Error('unknown package: ' + name)
-    var co = checkout(name, spec)
+    const co = checkout(name, spec)
     useExpress(co.dir, spec, baseline)
-    var before = runSuite(co.dir, spec)
+    const before = runSuite(co.dir, spec)
     useExpress(co.dir, spec, root)
-    var after = runSuite(co.dir, spec)
-    var titles = Object.keys(before)
-    var regressed = titles.filter(function (t) {
+    const after = runSuite(co.dir, spec)
+    const titles = Object.keys(before)
+    const regressed = titles.filter(function (t) {
       return before[t] === 'passed' && after[t] !== 'passed'
     })
-    var alsoFailOn530 = titles.filter(function (t) {
+    const alsoFailOn530 = titles.filter(function (t) {
       return before[t] === 'failed'
     })
-    var missing = titles.filter(function (t) {
+    const missing = titles.filter(function (t) {
       return !(t in after)
     })
-    var passed = titles.length - alsoFailOn530.length
+    const passed = titles.length - alsoFailOn530.length
     console.log(
       name +
         '@' +

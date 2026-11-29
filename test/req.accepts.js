@@ -1,12 +1,12 @@
 'use strict'
 
-var express = require('../'),
+const express = require('../'),
   request = require('supertest')
 
 describe('req', function () {
   describe('.accepts(type)', function () {
     it('should return true when Accept is not present', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res, next) {
         res.end(req.accepts('json') ? 'yes' : 'no')
@@ -16,7 +16,7 @@ describe('req', function () {
     })
 
     it('should return true when present', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res, next) {
         res.end(req.accepts('json') ? 'yes' : 'no')
@@ -26,7 +26,7 @@ describe('req', function () {
     })
 
     it('should return false otherwise', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res, next) {
         res.end(req.accepts('json') ? 'yes' : 'no')
@@ -37,7 +37,7 @@ describe('req', function () {
   })
 
   it('should accept an argument list of type names', function (done) {
-    var app = express()
+    const app = express()
 
     app.use(function (req, res, next) {
       res.end(req.accepts('json', 'html'))
@@ -48,7 +48,7 @@ describe('req', function () {
 
   describe('.accepts(types)', function () {
     it('should return the first when Accept is not present', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res, next) {
         res.end(req.accepts(['json', 'html']))
@@ -58,7 +58,7 @@ describe('req', function () {
     })
 
     it('should return the first acceptable type', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res, next) {
         res.end(req.accepts(['json', 'html']))
@@ -68,7 +68,7 @@ describe('req', function () {
     })
 
     it('should return false when no match is made', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res, next) {
         res.end(req.accepts(['text/html', 'application/json']) ? 'yup' : 'nope')
@@ -78,7 +78,7 @@ describe('req', function () {
     })
 
     it('should take quality into account', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res, next) {
         res.end(req.accepts(['text/html', 'application/json']))
@@ -88,7 +88,7 @@ describe('req', function () {
     })
 
     it('should return the first acceptable type with canonical mime types', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res, next) {
         res.end(req.accepts(['application/json', 'text/html']))

@@ -4,12 +4,12 @@
 // and copies the vendored packages' licences next to their code. Plain Node,
 // so it works on Windows too.
 
-var { execFileSync } = require('node:child_process')
-var fs = require('node:fs')
-var path = require('node:path')
+const { execFileSync } = require('node:child_process')
+const fs = require('node:fs')
+const path = require('node:path')
 
-var root = path.join(__dirname, '..')
-var lib = path.join(root, 'lib')
+const root = path.join(__dirname, '..')
+const lib = path.join(root, 'lib')
 
 fs.rmSync(lib, { recursive: true, force: true })
 execFileSync(
@@ -18,6 +18,6 @@ execFileSync(
   { cwd: root, stdio: 'inherit' }
 )
 
-for (var dir of ['accepts', 'body-parser', 'etag', 'negotiator', 'qs', 'router', 'send', 'serve-static']) {
+for (const dir of ['accepts', 'body-parser', 'etag', 'negotiator', 'qs', 'router', 'send', 'serve-static']) {
   fs.copyFileSync(path.join(root, 'src', dir, 'LICENSE'), path.join(lib, dir, 'LICENSE'))
 }

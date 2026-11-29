@@ -14,14 +14,14 @@
 //   JSON.parse does). It does not pollute anything by itself, but an app that
 //   deep-merges req.body into another object can be polluted by it.
 
-var assert = require('node:assert')
-var express = require('../../')
-var { request } = require('./support')
+const assert = require('node:assert')
+const express = require('../../')
+const { request } = require('./support')
 
-var ORIGINAL = Object.getOwnPropertyNames(Object.prototype).sort()
+const ORIGINAL = Object.getOwnPropertyNames(Object.prototype).sort()
 
 function prototypeName(value) {
-  var proto = Object.getPrototypeOf(value)
+  const proto = Object.getPrototypeOf(value)
   if (proto === null) return 'null'
   if (proto === Object.prototype) return 'Object'
   if (proto === Array.prototype) return 'Array'
@@ -34,7 +34,7 @@ function assertClean() {
 }
 
 // [query string, JSON of req.query, prototype of req.query]
-var EXTENDED_QUERY = [
+const EXTENDED_QUERY = [
   ['__proto__[polluted]=yes', '{}', 'Object'],
   ['__proto__=yes', '{}', 'Object'],
   ['%5F%5Fproto%5F%5F[polluted]=yes', '{}', 'Object'],
@@ -55,7 +55,7 @@ var EXTENDED_QUERY = [
   ['__pro__proto__to__[polluted]=yes', '{"__pro__proto__to__":{"polluted":"yes"}}', 'Object']
 ]
 
-var SIMPLE_QUERY = [
+const SIMPLE_QUERY = [
   ['__proto__[polluted]=yes', '{"__proto__[polluted]":"yes"}', 'null'],
   ['__proto__=yes', '{"__proto__":"yes"}', 'null'],
   ['constructor[prototype][polluted]=yes', '{"constructor[prototype][polluted]":"yes"}', 'null'],
@@ -64,7 +64,7 @@ var SIMPLE_QUERY = [
 ]
 
 // [body parser, content type, body, JSON of req.body, prototype of req.body]
-var BODIES = [
+const BODIES = [
   ['json', 'application/json', '{"__proto__":{"polluted":"yes"}}', '{"__proto__":{"polluted":"yes"}}', 'Object'],
   ['json', 'application/json', '{"\\u005f_proto__":{"polluted":"yes"}}', '{"__proto__":{"polluted":"yes"}}', 'Object'],
   [
@@ -110,7 +110,7 @@ var BODIES = [
   ['urlencoded', 'application/x-www-form-urlencoded', 'hasOwnProperty=yes', '{"hasOwnProperty":"yes"}', 'Object']
 ]
 
-var PARSERS = {
+const PARSERS = {
   json: function () {
     return express.json()
   },
@@ -132,14 +132,14 @@ describe('security: prototype pollution', function () {
     describe(parser + ' query parser', function () {
       cases.forEach(function (c) {
         it('?' + c[0], async function () {
-          var app = express()
-          var seen
+          const app = express()
+          let seen
           app.set('query parser', parser)
           app.get('/', function (req, res) {
             seen = req.query
             res.send('ok')
           })
-          var r = await request(app, '/?' + c[0])
+          const r = await request(app, '/?' + c[0])
           assert.strictEqual(r.status, 200)
           assertClean()
           assert.strictEqual(JSON.stringify(seen), c[1])
@@ -155,14 +155,14 @@ describe('security: prototype pollution', function () {
   describe('body parsers', function () {
     BODIES.forEach(function (c) {
       it(c[0] + ' ' + c[2], async function () {
-        var app = express()
-        var seen
+        const app = express()
+        let seen
         app.use(PARSERS[c[0]]())
         app.post('/', function (req, res) {
           seen = req.body
           res.send('ok')
         })
-        var r = await request(app, { method: 'POST', path: '/', headers: { 'Content-Type': c[1] }, body: c[2] })
+        const r = await request(app, { method: 'POST', path: '/', headers: { 'Content-Type': c[1] }, body: c[2] })
         assert.strictEqual(r.status, 200)
         assertClean()
         assert.strictEqual(JSON.stringify(seen), c[3])
@@ -172,25 +172,25 @@ describe('security: prototype pollution', function () {
   })
 
   it('pinned: ?hasOwnProperty=1 breaks req.query.hasOwnProperty() with the extended parser (dangerous)', async function () {
-    var app = express()
+    const app = express()
     app.get('/', function (req, res) {
       res.send(req.query.hasOwnProperty('a'))
     })
     app.use(function (err, req, res, next) {
       res.status(500).send(err.name)
     })
-    var r = await request(app, '/?hasOwnProperty=1')
+    const r = await request(app, '/?hasOwnProperty=1')
     assert.strictEqual(r.status + ' ' + r.body, '500 TypeError')
   })
 
   it('req.params and res.locals are not polluted by a "__proto__" path segment', async function () {
-    var app = express()
-    var seen
+    const app = express()
+    let seen
     app.get('/:key/{*rest}', function (req, res) {
       seen = [JSON.stringify(req.params), prototypeName(req.params), res.locals.polluted]
       res.send('ok')
     })
-    var r = await request(app, '/__proto__/polluted')
+    const r = await request(app, '/__proto__/polluted')
     assert.strictEqual(r.status, 200)
     assertClean()
     assert.deepStrictEqual(seen, ['{"key":"__proto__","rest":["polluted"]}', 'null', undefined])

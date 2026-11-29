@@ -1,12 +1,12 @@
 'use strict'
 
-var createApp = require('../../examples/online')
-var request = require('supertest')
+const createApp = require('../../examples/online')
+const request = require('supertest')
 
 describe('online', function () {
   it('should list the users of the last 5 minutes, escaped', async function () {
-    var users = new Map([['gone', Date.now() - 6 * 60 * 1000]])
-    var app = createApp({
+    const users = new Map([['gone', Date.now() - 6 * 60 * 1000]])
+    const app = createApp({
       zAdd: async function (key, member) {
         users.set(member.value, member.score)
       },
@@ -31,7 +31,7 @@ describe('online', function () {
   })
 
   it('should pass a Redis error on', function (done) {
-    var app = createApp({
+    const app = createApp({
       zAdd: async function () {
         throw new Error('no redis')
       }

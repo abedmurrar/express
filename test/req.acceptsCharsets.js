@@ -1,13 +1,13 @@
 'use strict'
 
-var express = require('../'),
+const express = require('../'),
   request = require('supertest')
 
 describe('req', function () {
   describe('.acceptsCharsets(type)', function () {
     describe('when Accept-Charset is not present', function () {
       it('should return true', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res, next) {
           res.end(req.acceptsCharsets('utf-8') ? 'yes' : 'no')
@@ -19,7 +19,7 @@ describe('req', function () {
 
     describe('when Accept-Charset is present', function () {
       it('should return true', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res, next) {
           res.end(req.acceptsCharsets('utf-8') ? 'yes' : 'no')
@@ -29,7 +29,7 @@ describe('req', function () {
       })
 
       it('should return false otherwise', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res, next) {
           res.end(req.acceptsCharsets('utf-8') ? 'yes' : 'no')
@@ -39,7 +39,7 @@ describe('req', function () {
       })
 
       it('should return the best matching charset from multiple inputs', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res, next) {
           res.end(req.acceptsCharsets('utf-8', 'iso-8859-1'))

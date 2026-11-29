@@ -1,18 +1,18 @@
 'use strict'
 
-var assert = require('node:assert')
-var express = require('..')
-var request = require('supertest')
+const assert = require('node:assert')
+const express = require('..')
+const request = require('supertest')
 
 describe('app', function () {
   it('should inherit from event emitter', function (done) {
-    var app = express()
+    const app = express()
     app.on('foo', done)
     app.emit('foo')
   })
 
   it('should be callable', function () {
-    var app = express()
+    const app = express()
     assert.equal(typeof app, 'function')
   })
 
@@ -23,7 +23,7 @@ describe('app', function () {
 
 describe('app.parent', function () {
   it('should return the parent when mounted', function () {
-    var app = express(),
+    const app = express(),
       blog = express(),
       blogAdmin = express()
 
@@ -38,10 +38,10 @@ describe('app.parent', function () {
 
 describe('app.mountpath', function () {
   it('should return the mounted path', function () {
-    var admin = express()
-    var app = express()
-    var blog = express()
-    var fallback = express()
+    const admin = express()
+    const app = express()
+    const blog = express()
+    const fallback = express()
 
     app.use('/blog', blog)
     app.use(fallback)
@@ -56,7 +56,7 @@ describe('app.mountpath', function () {
 
 describe('app.path()', function () {
   it('should return the canonical', function () {
-    var app = express(),
+    const app = express(),
       blog = express(),
       blogAdmin = express()
 
@@ -80,7 +80,7 @@ describe('in development', function () {
   })
 
   it('should disable "view cache"', function () {
-    var app = express()
+    const app = express()
     assert.ok(!app.enabled('view cache'))
   })
 })
@@ -96,7 +96,7 @@ describe('in production', function () {
   })
 
   it('should enable "view cache"', function () {
-    var app = express()
+    const app = express()
     assert.ok(app.enabled('view cache'))
   })
 })
@@ -112,7 +112,7 @@ describe('without NODE_ENV', function () {
   })
 
   it('should default to development', function () {
-    var app = express()
+    const app = express()
     assert.strictEqual(app.get('env'), 'development')
   })
 })

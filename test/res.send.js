@@ -1,18 +1,18 @@
 'use strict'
 
-var assert = require('node:assert')
+const assert = require('node:assert')
 const { Buffer } = require('node:buffer')
-var express = require('..')
-var methods = require('../lib/utils').methods
-var request = require('supertest')
-var utils = require('./support/utils')
+const express = require('..')
+const methods = require('../lib/utils').methods
+const request = require('supertest')
+const utils = require('./support/utils')
 
-var shouldSkipQuery = require('./support/utils').shouldSkipQuery
+const shouldSkipQuery = require('./support/utils').shouldSkipQuery
 
 describe('res', function () {
   describe('.send()', function () {
     it('should set body to ""', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.send()
@@ -24,7 +24,7 @@ describe('res', function () {
 
   describe('.send(null)', function () {
     it('should set body to ""', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.send(null)
@@ -36,7 +36,7 @@ describe('res', function () {
 
   describe('.send(undefined)', function () {
     it('should set body to ""', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.send(undefined)
@@ -48,7 +48,7 @@ describe('res', function () {
 
   describe('.send(Number)', function () {
     it('should send as application/json', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.send(1000)
@@ -60,7 +60,7 @@ describe('res', function () {
 
   describe('.send(String)', function () {
     it('should send as html', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.send('<p>hey</p>')
@@ -70,10 +70,10 @@ describe('res', function () {
     })
 
     it('should set ETag', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
-        var str = Array(1000).join('-')
+        const str = Array(1000).join('-')
         res.send(str)
       })
 
@@ -81,7 +81,7 @@ describe('res', function () {
     })
 
     it('should not override Content-Type', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set('Content-Type', 'text/plain').send('hey')
@@ -91,7 +91,7 @@ describe('res', function () {
     })
 
     it('should override charset in Content-Type', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set('Content-Type', 'text/plain; charset=iso-8859-1').send('hey')
@@ -101,7 +101,7 @@ describe('res', function () {
     })
 
     it('should preserve existing parameters when adding charset', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set('Content-Type', 'text/plain; foo=bar').send('hey')
@@ -111,7 +111,7 @@ describe('res', function () {
     })
 
     it('should not throw on a Content-Type that fails to parse', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set('Content-Type', 'text/plain; foo').send('hey')
@@ -121,7 +121,7 @@ describe('res', function () {
     })
 
     it('should keep charset in Content-Type for Buffers', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set('Content-Type', 'text/plain; charset=iso-8859-1').send(Buffer.from('hi'))
@@ -133,7 +133,7 @@ describe('res', function () {
 
   describe('.send(Buffer)', function () {
     it('should send as octet-stream', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.send(Buffer.from('hello'))
@@ -148,7 +148,7 @@ describe('res', function () {
     })
 
     it('should set ETag', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.send(Buffer.alloc(999, '-'))
@@ -158,7 +158,7 @@ describe('res', function () {
     })
 
     it('should not override Content-Type', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.set('Content-Type', 'text/plain').send(Buffer.from('hey'))
@@ -168,7 +168,7 @@ describe('res', function () {
     })
 
     it('should accept Uint8Array', function (done) {
-      var app = express()
+      const app = express()
       app.use(function (req, res) {
         const encodedHey = new TextEncoder().encode('hey')
         res.set('Content-Type', 'text/plain').send(encodedHey)
@@ -178,7 +178,7 @@ describe('res', function () {
     })
 
     it('should not override ETag', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.type('text/plain').set('ETag', '"foo"').send(Buffer.from('hey'))
@@ -190,7 +190,7 @@ describe('res', function () {
 
   describe('.send(Object)', function () {
     it('should send as application/json', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.send({ name: 'tobi' })
@@ -205,7 +205,7 @@ describe('res', function () {
 
   describe('when the request method is HEAD', function () {
     it('should ignore the body', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.send('yay')
@@ -217,7 +217,7 @@ describe('res', function () {
 
   describe('when .statusCode is 204', function () {
     it('should strip Content-* fields, Transfer-Encoding field, and body', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.status(204).set('Transfer-Encoding', 'chunked').send('foo')
@@ -234,7 +234,7 @@ describe('res', function () {
 
   describe('when .statusCode is 205', function () {
     it('should strip Transfer-Encoding field and body, set Content-Length', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.status(205).set('Transfer-Encoding', 'chunked').send('foo')
@@ -250,7 +250,7 @@ describe('res', function () {
 
   describe('when .statusCode is 304', function () {
     it('should strip Content-* fields, Transfer-Encoding field, and body', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.status(304).set('Transfer-Encoding', 'chunked').send('foo')
@@ -266,8 +266,8 @@ describe('res', function () {
   })
 
   it('should always check regardless of length', function (done) {
-    var app = express()
-    var etag = '"asdf"'
+    const app = express()
+    const etag = '"asdf"'
 
     app.use(function (req, res, next) {
       res.set('ETag', etag)
@@ -278,11 +278,11 @@ describe('res', function () {
   })
 
   it('should respond with 304 Not Modified when fresh', function (done) {
-    var app = express()
-    var etag = '"asdf"'
+    const app = express()
+    const etag = '"asdf"'
 
     app.use(function (req, res) {
-      var str = Array(1000).join('-')
+      const str = Array(1000).join('-')
       res.set('ETag', etag)
       res.send(str)
     })
@@ -291,8 +291,8 @@ describe('res', function () {
   })
 
   it('should not perform freshness check unless 2xx or 304', function (done) {
-    var app = express()
-    var etag = '"asdf"'
+    const app = express()
+    const etag = '"asdf"'
 
     app.use(function (req, res, next) {
       res.status(500)
@@ -304,7 +304,7 @@ describe('res', function () {
   })
 
   it('should not support jsonp callbacks', function (done) {
-    var app = express()
+    const app = express()
 
     app.use(function (req, res) {
       res.send({ foo: 'bar' })
@@ -314,7 +314,7 @@ describe('res', function () {
   })
 
   it('should be chainable', function (done) {
-    var app = express()
+    const app = express()
 
     app.use(function (req, res) {
       assert.equal(res.send('hey'), res)
@@ -326,7 +326,7 @@ describe('res', function () {
   describe('"etag" setting', function () {
     describe('when enabled', function () {
       it('should send ETag', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.send('kajdslfkasdf')
@@ -344,7 +344,7 @@ describe('res', function () {
           if (method === 'query' && shouldSkipQuery(process.versions.node)) {
             this.skip()
           }
-          var app = express()
+          const app = express()
 
           app[method]('/', function (req, res) {
             res.send('kajdslfkasdf')
@@ -355,7 +355,7 @@ describe('res', function () {
       })
 
       it('should send ETag for empty string response', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.send('')
@@ -367,10 +367,10 @@ describe('res', function () {
       })
 
       it('should send ETag for long response', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
-          var str = Array(1000).join('-')
+          const str = Array(1000).join('-')
           res.send(str)
         })
 
@@ -380,7 +380,7 @@ describe('res', function () {
       })
 
       it('should not override ETag when manually set', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.set('etag', '"asdf"')
@@ -393,7 +393,7 @@ describe('res', function () {
       })
 
       it('should not send ETag for res.send()', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.send()
@@ -407,10 +407,10 @@ describe('res', function () {
 
     describe('when disabled', function () {
       it('should send no ETag', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
-          var str = Array(1000).join('-')
+          const str = Array(1000).join('-')
           res.send(str)
         })
 
@@ -420,7 +420,7 @@ describe('res', function () {
       })
 
       it('should send ETag when manually set', function (done) {
-        var app = express()
+        const app = express()
 
         app.disable('etag')
 
@@ -435,7 +435,7 @@ describe('res', function () {
 
     describe('when "strong"', function () {
       it('should send strong ETag', function (done) {
-        var app = express()
+        const app = express()
 
         app.set('etag', 'strong')
 
@@ -449,7 +449,7 @@ describe('res', function () {
 
     describe('when "weak"', function () {
       it('should send weak ETag', function (done) {
-        var app = express()
+        const app = express()
 
         app.set('etag', 'weak')
 
@@ -463,10 +463,10 @@ describe('res', function () {
 
     describe('when a function', function () {
       it('should send custom ETag', function (done) {
-        var app = express()
+        const app = express()
 
         app.set('etag', function (body, encoding) {
-          var chunk = !Buffer.isBuffer(body) ? Buffer.from(body, encoding) : body
+          const chunk = !Buffer.isBuffer(body) ? Buffer.from(body, encoding) : body
           assert.strictEqual(chunk.toString(), 'hello, world!')
           return '"custom"'
         })
@@ -479,7 +479,7 @@ describe('res', function () {
       })
 
       it('should not send falsy ETag', function (done) {
-        var app = express()
+        const app = express()
 
         app.set('etag', function (body, encoding) {
           return undefined
@@ -495,11 +495,11 @@ describe('res', function () {
   })
 
   describe('when Transfer-Encoding header is present', function () {
-    var transferEncodings = ['chunked', 'compress', 'deflate', 'gzip']
+    const transferEncodings = ['chunked', 'compress', 'deflate', 'gzip']
 
     transferEncodings.forEach(function (encoding) {
       it('should not add Content-Length header if Transfer-Encoding header is equal to ' + encoding, function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (_, res) {
           res.status(200).set('Transfer-Encoding', encoding).send('')
@@ -514,7 +514,7 @@ describe('res', function () {
     })
 
     it('should still generate an ETag', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (_, res) {
         res.set('Transfer-Encoding', 'chunked').send('hello')

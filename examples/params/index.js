@@ -4,13 +4,13 @@
  * Module dependencies.
  */
 
-var createError = require('http-errors')
-var express = require('../../')
-var app = (module.exports = express())
+const createError = require('http-errors')
+const express = require('../../')
+const app = (module.exports = express())
 
 // Faux database
 
-var users = [{ name: 'tj' }, { name: 'tobi' }, { name: 'loki' }, { name: 'jane' }, { name: 'bandit' }]
+const users = [{ name: 'tj' }, { name: 'tobi' }, { name: 'loki' }, { name: 'jane' }, { name: 'bandit' }]
 
 // Convert :to and :from to integers
 
@@ -56,9 +56,9 @@ app.get('/user/:user', function (req, res) {
  */
 
 app.get('/users/:from-:to', function (req, res) {
-  var from = req.params.from
-  var to = req.params.to
-  var names = users.map(function (user) {
+  const from = req.params.from
+  const to = req.params.to
+  const names = users.map(function (user) {
     return user.name
   })
   res.send('users ' + names.slice(from, to + 1).join(', '))

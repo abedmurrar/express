@@ -1,12 +1,12 @@
 'use strict'
 
-var express = require('../')
-var request = require('supertest')
-var assert = require('node:assert')
+const express = require('../')
+const request = require('supertest')
+const assert = require('node:assert')
 
 describe('HEAD', function () {
   it('should default to GET', function (done) {
-    var app = express()
+    const app = express()
 
     app.get('/tobi', function (req, res) {
       // send() detects HEAD
@@ -17,7 +17,7 @@ describe('HEAD', function () {
   })
 
   it('should output the same headers as GET requests', function (done) {
-    var app = express()
+    const app = express()
 
     app.get('/tobi', function (req, res) {
       // send() detects HEAD
@@ -28,7 +28,7 @@ describe('HEAD', function () {
       .head('/tobi')
       .expect(200, function (err, res) {
         if (err) return done(err)
-        var headers = res.headers
+        const headers = res.headers
         request(app)
           .get('/tobi')
           .expect(200, function (err, res) {
@@ -44,7 +44,7 @@ describe('HEAD', function () {
 
 describe('app.head()', function () {
   it('should override', function (done) {
-    var app = express()
+    const app = express()
 
     app.head('/tobi', function (req, res) {
       res.header('x-method', 'head')

@@ -1,17 +1,17 @@
 'use strict'
 
-var assert = require('node:assert')
-var express = require('..')
-var path = require('node:path')
+const assert = require('node:assert')
+const express = require('..')
+const path = require('node:path')
 const { Buffer } = require('node:buffer')
 
-var request = require('supertest')
-var utils = require('./support/utils')
+const request = require('supertest')
+const utils = require('./support/utils')
 
-var fixtures = path.join(__dirname, '/fixtures')
-var relative = path.relative(process.cwd(), fixtures)
+const fixtures = path.join(__dirname, '/fixtures')
+const relative = path.relative(process.cwd(), fixtures)
 
-var skipRelative = ~relative.indexOf('..') || path.resolve(relative) === relative
+const skipRelative = ~relative.indexOf('..') || path.resolve(relative) === relative
 
 describe('express.static()', function () {
   describe('basic operations', function () {
@@ -79,7 +79,7 @@ describe('express.static()', function () {
     })
 
     it('should support conditional requests', function (done) {
-      var app = this.app
+      const app = this.app
 
       request(app)
         .get('/todo.txt')
@@ -108,7 +108,7 @@ describe('express.static()', function () {
     })
 
     it('should be served with "."', function (done) {
-      var dest = relative.split(path.sep).join('/')
+      const dest = relative.split(path.sep).join('/')
       request(this.app)
         .get('/' + dest + '/todo.txt')
         .expect(200, '- groceries', done)
@@ -233,8 +233,8 @@ describe('express.static()', function () {
       })
 
       it('should fall-through when URL too long', function (done) {
-        var app = express()
-        var root = fixtures + Array(10000).join('/foobar')
+        const app = express()
+        const root = fixtures + Array(10000).join('/foobar')
 
         app.use(express.static(root, { fallthrough: true }))
         app.use(function (req, res, next) {
@@ -297,8 +297,8 @@ describe('express.static()', function () {
       })
 
       it('should 404 when URL too long', function (done) {
-        var app = express()
-        var root = fixtures + Array(10000).join('/foobar')
+        const app = express()
+        const root = fixtures + Array(10000).join('/foobar')
 
         app.use(express.static(root, { fallthrough: false }))
         app.use(function (req, res, next) {
@@ -622,7 +622,7 @@ describe('express.static()', function () {
 
   describe('when responding non-2xx or 304', function () {
     it('should not alter the status', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res, next) {
         res.status(501)
@@ -662,8 +662,8 @@ describe('express.static()', function () {
 })
 
 function createApp(dir, options, fn) {
-  var app = express()
-  var root = dir || fixtures
+  const app = express()
+  const root = dir || fixtures
 
   app.use(express.static(root, options))
 

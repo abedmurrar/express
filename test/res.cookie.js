@@ -1,13 +1,13 @@
 'use strict'
 
-var express = require('../'),
+const express = require('../'),
   request = require('supertest'),
   cookieParser = require('cookie-parser')
 
 describe('res', function () {
   describe('.cookie(name, object)', function () {
     it('should generate a JSON cookie', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.cookie('user', { name: 'tobi' }).end()
@@ -19,7 +19,7 @@ describe('res', function () {
 
   describe('.cookie(name, string)', function () {
     it('should set a cookie', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.cookie('name', 'tobi').end()
@@ -29,7 +29,7 @@ describe('res', function () {
     })
 
     it('should allow multiple calls', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.cookie('name', 'tobi')
@@ -44,7 +44,7 @@ describe('res', function () {
 
   describe('.cookie(name, string, options)', function () {
     it('should set params', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.cookie('name', 'tobi', { httpOnly: true, secure: true })
@@ -56,7 +56,7 @@ describe('res', function () {
 
     describe('expires', function () {
       it('should throw on invalid date', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.cookie('name', 'tobi', { expires: new Date(NaN) })
@@ -71,7 +71,7 @@ describe('res', function () {
 
     describe('partitioned', function () {
       it('should set partitioned', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.cookie('name', 'tobi', { partitioned: true })
@@ -84,7 +84,7 @@ describe('res', function () {
 
     describe('maxAge', function () {
       it('should expire immediately when maxAge is zero', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.cookie('name', 'tobi', { maxAge: 0 })
@@ -98,7 +98,7 @@ describe('res', function () {
       })
 
       it('should set relative expires', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.cookie('name', 'tobi', { maxAge: 1000 })
@@ -112,7 +112,7 @@ describe('res', function () {
       })
 
       it('should set max-age', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.cookie('name', 'tobi', { maxAge: 1000 })
@@ -125,10 +125,10 @@ describe('res', function () {
       })
 
       it('should not mutate the options object', function (done) {
-        var app = express()
+        const app = express()
 
-        var options = { maxAge: 1000 }
-        var optionsCopy = { ...options }
+        const options = { maxAge: 1000 }
+        const optionsCopy = { ...options }
 
         app.use(function (req, res) {
           res.cookie('name', 'tobi', options)
@@ -139,7 +139,7 @@ describe('res', function () {
       })
 
       it('should not throw on null', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.cookie('name', 'tobi', { maxAge: null })
@@ -150,7 +150,7 @@ describe('res', function () {
       })
 
       it('should not throw on undefined', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.cookie('name', 'tobi', { maxAge: undefined })
@@ -161,7 +161,7 @@ describe('res', function () {
       })
 
       it('should throw an error with invalid maxAge', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.cookie('name', 'tobi', { maxAge: 'foobar' })
@@ -176,7 +176,7 @@ describe('res', function () {
 
     describe('priority', function () {
       it('should set low priority', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.cookie('name', 'tobi', { priority: 'low' })
@@ -190,7 +190,7 @@ describe('res', function () {
       })
 
       it('should set medium priority', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.cookie('name', 'tobi', { priority: 'medium' })
@@ -204,7 +204,7 @@ describe('res', function () {
       })
 
       it('should set high priority', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.cookie('name', 'tobi', { priority: 'high' })
@@ -218,7 +218,7 @@ describe('res', function () {
       })
 
       it('should throw with invalid priority', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res) {
           res.cookie('name', 'tobi', { priority: 'foobar' })
@@ -233,7 +233,7 @@ describe('res', function () {
 
     describe('signed', function () {
       it('should generate a signed JSON cookie', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(cookieParser('foo bar baz'))
 
@@ -253,7 +253,7 @@ describe('res', function () {
 
     describe('signed without secret', function () {
       it('should throw an error', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(cookieParser())
 
@@ -269,7 +269,7 @@ describe('res', function () {
 
     describe('.signedCookie(name, string)', function () {
       it('should set a signed cookie', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(cookieParser('foo bar baz'))
 

@@ -3,16 +3,16 @@
 // Tests for code paths no other test reached (found by the coverage
 // report). Each pins today's behaviour.
 
-var assert = require('node:assert')
-var path = require('node:path')
-var express = require('../')
-var request = require('supertest')
+const assert = require('node:assert')
+const path = require('node:path')
+const express = require('../')
+const request = require('supertest')
 
-var FIXTURES = path.join(__dirname, 'fixtures')
+const FIXTURES = path.join(__dirname, 'fixtures')
 
 // depd emits a 'deprecation' event instead of printing when something listens
 function captureDeprecations() {
-  var seen = []
+  const seen = []
   function onDeprecation(err) {
     seen.push(err.message)
   }
@@ -28,8 +28,8 @@ function captureDeprecations() {
 describe('coverage gaps', function () {
   describe('res.redirect deprecations', function () {
     it('warns when no url is given', function (done) {
-      var dep = captureDeprecations()
-      var app = express()
+      const dep = captureDeprecations()
+      const app = express()
       app.get('/', function (req, res) {
         res.redirect()
       })
@@ -44,8 +44,8 @@ describe('coverage gaps', function () {
     })
 
     it('warns when the url is not a string', function (done) {
-      var dep = captureDeprecations()
-      var app = express()
+      const dep = captureDeprecations()
+      const app = express()
       app.get('/', function (req, res) {
         res.redirect(302, 42)
       })
@@ -61,8 +61,8 @@ describe('coverage gaps', function () {
     })
 
     it('warns when the status is not a number', function (done) {
-      var dep = captureDeprecations()
-      var app = express()
+      const dep = captureDeprecations()
+      const app = express()
       app.get('/', function (req, res) {
         res.redirect('302', '/next')
       })
@@ -79,7 +79,7 @@ describe('coverage gaps', function () {
 
   describe('router', function () {
     it('does not treat a mount path as matching a longer segment', function (done) {
-      var app = express()
+      const app = express()
       app.use('/foo', function (req, res) {
         res.send('mounted')
       })
@@ -90,8 +90,8 @@ describe('coverage gaps', function () {
     })
 
     it('accepts a Promise-like value from a handler, with a deprecation', function (done) {
-      var dep = captureDeprecations()
-      var app = express()
+      const dep = captureDeprecations()
+      const app = express()
       app.get('/', function (req, res, next) {
         return {
           then: function (resolve, reject) {
@@ -118,8 +118,8 @@ describe('coverage gaps', function () {
     })
 
     it('accepts a Promise-like value from an error handler, with a deprecation', function (done) {
-      var dep = captureDeprecations()
-      var app = express()
+      const dep = captureDeprecations()
+      const app = express()
       app.get('/', function () {
         throw new Error('first')
       })
@@ -149,8 +149,8 @@ describe('coverage gaps', function () {
     })
 
     it('accepts a Promise-like value from a param callback, with a deprecation', function (done) {
-      var dep = captureDeprecations()
-      var app = express()
+      const dep = captureDeprecations()
+      const app = express()
       app.param('id', function (req, res, next, id) {
         return {
           then: function (resolve, reject) {
@@ -180,7 +180,7 @@ describe('coverage gaps', function () {
     })
 
     it('reports a param callback promise rejected without a reason', function (done) {
-      var app = express()
+      const app = express()
       app.param('id', function () {
         return Promise.reject(undefined)
       })
@@ -196,7 +196,7 @@ describe('coverage gaps', function () {
 
   describe('res.sendFile with a 304 status already set', function () {
     it('treats the response as cacheable and sends no body', function (done) {
-      var app = express()
+      const app = express()
       app.get('/', function (req, res) {
         res.status(304).sendFile(path.join(FIXTURES, 'name.txt'))
       })
@@ -206,11 +206,11 @@ describe('coverage gaps', function () {
 })
 
 describe('coverage gaps: routing edge cases', function () {
-  var http = require('node:http')
-  var Layer = require('../lib/router/lib/layer')
+  const http = require('node:http')
+  const Layer = require('../lib/router/lib/layer')
 
   it('a RegExp mount that matches only part of a segment falls through', function (done) {
-    var app = express()
+    const app = express()
     app.use(/\/foo/, function (req, res) {
       res.send('mounted')
     })
@@ -221,11 +221,11 @@ describe('coverage gaps: routing edge cases', function () {
   })
 
   it('routes an absolute-form URL that has a query string', function (done) {
-    var app = express()
+    const app = express()
     app.get('/path', function (req, res) {
       res.json([req.path, req.query.x])
     })
-    var server = app.listen(0, '127.0.0.1', function () {
+    const server = app.listen(0, '127.0.0.1', function () {
       http.get(
         {
           host: '127.0.0.1',
@@ -234,7 +234,7 @@ describe('coverage gaps: routing edge cases', function () {
           headers: { host: 'example.com' }
         },
         function (res) {
-          var body = ''
+          let body = ''
           res.on('data', function (c) {
             body += c
           })
@@ -250,7 +250,7 @@ describe('coverage gaps: routing edge cases', function () {
   })
 
   it('matches nested path arrays, loosening the trailing slash', function (done) {
-    var app = express()
+    const app = express()
     app.get([['/a', '/b'], '/c'], function (req, res) {
       res.send(req.path)
     })
@@ -258,14 +258,14 @@ describe('coverage gaps: routing edge cases', function () {
   })
 
   it('builds a Layer without an options object', function () {
-    var layer = new Layer('/x', undefined, function named() {})
+    const layer = new Layer('/x', undefined, function named() {})
     assert.strictEqual(layer.name, 'named')
     assert.ok(layer.match('/x'))
     assert.ok(layer.match('/x/'))
   })
 
   it('res.sendFile answers a fresh conditional request with a 304 status already set', function (done) {
-    var app = express()
+    const app = express()
     app.get('/', function (req, res) {
       res.status(304).sendFile(path.join(FIXTURES, 'name.txt'))
     })

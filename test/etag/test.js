@@ -1,11 +1,11 @@
-var assert = require('assert')
-var Buffer = require('node:buffer').Buffer
-var etag = require('../../lib/etag')
-var fs = require('fs')
+const assert = require('assert')
+const Buffer = require('node:buffer').Buffer
+const etag = require('../../lib/etag')
+const fs = require('fs')
 
 // a fixed 5 KB body instead of seedrandom, as upstream's #68 did
-var str5kb = 'beep boop\n'.repeat(512)
-var buf5kb = Buffer.from(str5kb)
+const str5kb = 'beep boop\n'.repeat(512)
+const buf5kb = Buffer.from(str5kb)
 
 describe('etag(entity)', function () {
   it('should require an entity', function () {
@@ -53,7 +53,7 @@ describe('etag(entity)', function () {
 
   describe('when "entity" looks like a stats object', function () {
     it('should generate a weak ETag', function () {
-      var fakeStat = {
+      const fakeStat = {
         ctime: new Date('2014-09-01T14:52:07Z'),
         mtime: new Date('2014-09-01T14:52:07Z'),
         ino: 0,
@@ -107,7 +107,7 @@ describe('etag(entity)', function () {
 })
 
 function isweak(etag) {
-  var weak = /^(W\/|)"([^"]+)"/.exec(etag)
+  const weak = /^(W\/|)"([^"]+)"/.exec(etag)
 
   if (weak === null) {
     throw new Error('invalid ETag: ' + etag)

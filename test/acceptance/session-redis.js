@@ -1,12 +1,12 @@
 'use strict'
 
-var createApp = require('../../examples/session/redis')
-var request = require('supertest')
+const createApp = require('../../examples/session/redis')
+const request = require('supertest')
 
 describe('session/redis', function () {
   it('should keep the session in the Redis client it is given', async function () {
-    var values = new Map()
-    var app = createApp({
+    const values = new Map()
+    const app = createApp({
       get: async function (key) {
         return values.get(key) ?? null
       },
@@ -16,7 +16,7 @@ describe('session/redis', function () {
       expire: async function () {}
     })
 
-    var res = await request(app)
+    const res = await request(app)
       .get('/')
       .expect(200, /First time.*viewed <strong>1<\/strong> times/)
     await request(app)

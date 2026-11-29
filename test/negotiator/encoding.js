@@ -1,5 +1,5 @@
-var assert = require('assert')
-var Negotiator = require('../../lib/negotiator')
+const assert = require('assert')
+const Negotiator = require('../../lib/negotiator')
 
 describe('negotiator.encoding()', function () {
   whenAcceptEncoding(undefined, function () {
@@ -453,7 +453,7 @@ describe('negotiator.encodings(array)', function () {
 })
 
 function createRequest(headers) {
-  var request = {
+  const request = {
     headers: {}
   }
 
@@ -467,7 +467,7 @@ function createRequest(headers) {
 }
 
 function whenAcceptEncoding(acceptEncoding, func) {
-  var description = !acceptEncoding ? 'when no Accept-Encoding' : 'when Accept-Encoding: ' + acceptEncoding
+  const description = !acceptEncoding ? 'when no Accept-Encoding' : 'when Accept-Encoding: ' + acceptEncoding
 
   describe(description, function () {
     before(function () {

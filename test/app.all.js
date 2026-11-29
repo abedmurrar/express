@@ -1,13 +1,13 @@
 'use strict'
 
-var after = require('after')
-var express = require('../'),
+const after = require('after')
+const express = require('../'),
   request = require('supertest')
 
 describe('app.all()', function () {
   it('should add a router per method', function (done) {
-    var app = express()
-    var cb = after(2, done)
+    const app = express()
+    const cb = after(2, done)
 
     app.all('/tobi', function (req, res) {
       res.end(req.method)
@@ -19,7 +19,7 @@ describe('app.all()', function () {
   })
 
   it('should run the callback for a method just once', function (done) {
-    var app = express(),
+    let app = express(),
       n = 0
 
     app.all('/*splat', function (req, res, next) {

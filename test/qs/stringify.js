@@ -1,17 +1,17 @@
 'use strict'
 
-var test = require('./support/tape')
-var qs = require('../../lib/qs')
-var utils = require('../../lib/qs/utils')
-var iconv = require('iconv-lite')
-var SaferBuffer = require('node:buffer').Buffer
-var Buffer = require('node:buffer').Buffer
-var url = require('url')
-var hasSymbols = require('./support/shims').hasSymbols
-var mockProperty = require('./support/tape').mockProperty
-var emptyTestCases = require('./support/empty-keys-cases').emptyTestCases
-var hasProto = require('./support/shims').hasProto()
-var hasBigInt = require('./support/shims').hasBigInts()
+const test = require('./support/tape')
+const qs = require('../../lib/qs')
+const utils = require('../../lib/qs/utils')
+const iconv = require('iconv-lite')
+const SaferBuffer = require('node:buffer').Buffer
+const Buffer = require('node:buffer').Buffer
+const url = require('url')
+const hasSymbols = require('./support/shims').hasSymbols
+const mockProperty = require('./support/tape').mockProperty
+const emptyTestCases = require('./support/empty-keys-cases').emptyTestCases
+const hasProto = require('./support/shims').hasProto()
+const hasBigInt = require('./support/shims').hasBigInts()
 
 test('stringify()', function (t) {
   t.test('stringifies a querystring object', function (st) {
@@ -85,9 +85,9 @@ test('stringify()', function (t) {
   })
 
   t.test('stringifies bigints', { skip: !hasBigInt }, function (st) {
-    var three = BigInt(3)
-    var encodeWithN = function (value, defaultEncoder, charset) {
-      var result = defaultEncoder(value, defaultEncoder, charset)
+    const three = BigInt(3)
+    const encodeWithN = function (value, defaultEncoder, charset) {
+      const result = defaultEncoder(value, defaultEncoder, charset)
       return typeof value === 'bigint' ? result + 'n' : result
     }
     st.equal(qs.stringify(three), '')
@@ -217,7 +217,7 @@ test('stringify()', function (t) {
         'a%252Eb%252Ec=x',
         'encodes every dot in a key'
       )
-      var primitiveKey = qs.stringify({ 'a.b': 'c' }, { allowDots: true, encodeDotInKeys: true }).split('=')[0]
+      const primitiveKey = qs.stringify({ 'a.b': 'c' }, { allowDots: true, encodeDotInKeys: true }).split('=')[0]
       st.equal(
         qs.stringify({ 'a.b': { x: 'c' } }, { allowDots: true, encodeDotInKeys: true }).indexOf(primitiveKey + '.'),
         0,
@@ -446,13 +446,13 @@ test('stringify()', function (t) {
   })
 
   t.test('ignores inherited array format names', function (st) {
-    var array = { a: ['b', 'c'] }
-    var indices = 'a%5B0%5D=b&a%5B1%5D=c'
-    var repeat = 'a=b&a=c'
+    const array = { a: ['b', 'c'] }
+    const indices = 'a%5B0%5D=b&a%5B1%5D=c'
+    const repeat = 'a=b&a=c'
 
     st.equal(qs.stringify(array, { arrayFormat: 'unsupported' }), indices, 'unknown format falls back to `indices`')
 
-    var names = [
+    const names = [
       'constructor',
       'toString',
       '__proto__',
@@ -462,8 +462,8 @@ test('stringify()', function (t) {
       'propertyIsEnumerable',
       'toLocaleString'
     ]
-    for (var i = 0; i < names.length; i++) {
-      var name = names[i]
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i]
       st.equal(qs.stringify(array, { arrayFormat: name }), indices, '`' + name + '` falls back to `indices`')
       st.equal(
         qs.stringify(array, { arrayFormat: name, indices: true }),
@@ -578,7 +578,7 @@ test('stringify()', function (t) {
       'a genuinely empty array is still emitted as `[]`'
     )
 
-    var withKey = []
+    const withKey = []
     withKey.extra = 'x'
     st.equal(
       qs.stringify({ a: withKey }, { allowEmptyArrays: true }),
@@ -591,8 +591,8 @@ test('stringify()', function (t) {
       'the allowEmptyArrays fast path matches the default path when the array has own keys'
     )
 
-    var container = {}
-    var cyclic = []
+    const container = {}
+    const cyclic = []
     cyclic.back = container
     container.a = cyclic
     st['throws'](
@@ -777,7 +777,7 @@ test('stringify()', function (t) {
   t.test(
     'encodes comma array values with the same encoder arguments as other values, with encodeValuesOnly',
     function (st) {
-      var commaValuesOnly = { arrayFormat: 'comma', encodeValuesOnly: true }
+      const commaValuesOnly = { arrayFormat: 'comma', encodeValuesOnly: true }
 
       st.equal(
         qs.stringify({ a: ['é', 'x'], b: 'é' }, utils.assign({ charset: 'iso-8859-1' }, commaValuesOnly)),
@@ -803,7 +803,7 @@ test('stringify()', function (t) {
         'respects format RFC1738'
       )
 
-      var calls = []
+      const calls = []
       st.equal(
         qs.stringify(
           { a: ['b', 'c'] },
@@ -1146,7 +1146,7 @@ test('stringify()', function (t) {
   })
 
   t.test('arrayFormat=comma: does not crash on entries with no callable `toString`', function (st) {
-    var json = JSON.parse('{ "a": ["b", { "toString": "x" }, "c"] }')
+    const json = JSON.parse('{ "a": ["b", { "toString": "x" }, "c"] }')
     st.equal(qs.stringify(json, { arrayFormat: 'comma' }), 'a=b%2C%5Bobject%20Object%5D%2Cc', 'JSON own `toString`')
     st.equal(qs.stringify(json, { arrayFormat: 'comma', encode: false }), 'a=b,[object Object],c', 'with encode: false')
     st.equal(
@@ -1181,7 +1181,7 @@ test('stringify()', function (t) {
       'own `toString` entry from `parse` with allowPrototypes'
     )
 
-    var nested = JSON.parse('{ "a": [[1, [{ "toString": "x" }]], "y"] }')
+    const nested = JSON.parse('{ "a": [[1, [{ "toString": "x" }]], "y"] }')
     st.equal(qs.stringify(nested, { arrayFormat: 'comma', encode: false }), 'a=1,[object Object],y', 'nested array')
     st.equal(
       qs.stringify(nested, { arrayFormat: 'comma', encodeValuesOnly: true }),
@@ -1194,7 +1194,7 @@ test('stringify()', function (t) {
       'nested array is still flattened'
     )
 
-    var cyclic = [{ toString: 'x' }]
+    const cyclic = [{ toString: 'x' }]
     cyclic[cyclic.length] = cyclic
     st.equal(
       qs.stringify({ a: cyclic }, { arrayFormat: 'comma', encode: false }),
@@ -1202,7 +1202,7 @@ test('stringify()', function (t) {
       'cyclic nested array joins its cycle as empty'
     )
 
-    var customJoin = [{ toString: 'x' }]
+    const customJoin = [{ toString: 'x' }]
     customJoin.join = function () {
       return 'j'
     }
@@ -1327,7 +1327,7 @@ test('stringify()', function (t) {
     'arrayFormat=comma: entries with `Symbol.toPrimitive` are unaffected',
     { skip: !hasSymbols() || typeof Symbol.toPrimitive !== 'symbol' },
     function (st) {
-      var entry = { toString: 'x' }
+      const entry = { toString: 'x' }
       entry[Symbol.toPrimitive] = function () {
         return 'p'
       }
@@ -1371,8 +1371,8 @@ test('stringify()', function (t) {
   })
 
   t.test('stringifies a date', function (st) {
-    var now = new Date()
-    var str = 'a=' + encodeURIComponent(now.toISOString())
+    const now = new Date()
+    const str = 'a=' + encodeURIComponent(now.toISOString())
     st.equal(qs.stringify({ a: now }), str)
     st.end()
   })
@@ -1409,7 +1409,7 @@ test('stringify()', function (t) {
   })
 
   t.test('does not throw on a non-callable `constructor.isBuffer` key', function (st) {
-    var input = { a: { constructor: { isBuffer: 'x' } } }
+    const input = { a: { constructor: { isBuffer: 'x' } } }
     st.doesNotThrow(function () {
       qs.stringify(input)
     })
@@ -1424,9 +1424,9 @@ test('stringify()', function (t) {
   })
 
   t.test('round-trips a parsed `constructor[isBuffer]` key', function (st) {
-    var str = 'x%5Bconstructor%5D%5BisBuffer%5D=y'
+    const str = 'x%5Bconstructor%5D%5BisBuffer%5D=y'
 
-    var plain = qs.parse(str, { plainObjects: true })
+    const plain = qs.parse(str, { plainObjects: true })
     st.deepEqual(
       plain,
       { __proto__: null, x: { __proto__: null, constructor: { __proto__: null, isBuffer: 'y' } } },
@@ -1437,7 +1437,7 @@ test('stringify()', function (t) {
     })
     st.equal(qs.stringify(plain), str, 'plainObjects round-trips')
 
-    var proto = qs.parse(str, { allowPrototypes: true })
+    const proto = qs.parse(str, { allowPrototypes: true })
     st.deepEqual(proto, { x: { constructor: { isBuffer: 'y' } } }, 'allowPrototypes keeps the key')
     st.doesNotThrow(function () {
       qs.stringify(proto)
@@ -1454,9 +1454,9 @@ test('stringify()', function (t) {
   })
 
   t.test('does not blow up when Buffer global is missing', function (st) {
-    var restore = mockProperty(global, 'Buffer', { delete: true })
+    const restore = mockProperty(global, 'Buffer', { delete: true })
 
-    var result = qs.stringify({ a: 'b', c: 'd' })
+    const result = qs.stringify({ a: 'b', c: 'd' })
 
     restore()
 
@@ -1465,7 +1465,7 @@ test('stringify()', function (t) {
   })
 
   t.test('does not crash when parsing circular references', function (st) {
-    var a = {}
+    const a = {}
     a.b = a
 
     st['throws'](
@@ -1476,7 +1476,7 @@ test('stringify()', function (t) {
       'cyclic values throw'
     )
 
-    var circular = {
+    const circular = {
       a: 'value'
     }
     circular.a = circular
@@ -1488,7 +1488,7 @@ test('stringify()', function (t) {
       'cyclic values throw'
     )
 
-    var arr = ['a']
+    const arr = ['a']
     st.doesNotThrow(function () {
       qs.stringify({ x: arr, y: arr })
     }, 'non-cyclic values do not throw')
@@ -1497,15 +1497,15 @@ test('stringify()', function (t) {
   })
 
   t.test('non-circular duplicated references can still work', function (st) {
-    var hourOfDay = {
+    const hourOfDay = {
       function: 'hour_of_day'
     }
 
-    var p1 = {
+    const p1 = {
       function: 'gte',
       arguments: [hourOfDay, 0]
     }
-    var p2 = {
+    const p2 = {
       function: 'lte',
       arguments: [hourOfDay, 23]
     }
@@ -1577,10 +1577,10 @@ test('stringify()', function (t) {
   })
 
   t.test('applies sort to nested keys selected by filter=array', function (st) {
-    var asc = function (a, b) {
+    const asc = function (a, b) {
       return a.localeCompare(b)
     }
-    var desc = function (a, b) {
+    const desc = function (a, b) {
       return b.localeCompare(a)
     }
 
@@ -1609,8 +1609,8 @@ test('stringify()', function (t) {
   })
 
   t.test("does not reorder the caller's filter array when sorting", function (st) {
-    var filter = ['z', 'a', 'c', 'b']
-    var asc = function (a, b) {
+    const filter = ['z', 'a', 'c', 'b']
+    const asc = function (a, b) {
       return a.localeCompare(b)
     }
 
@@ -1630,9 +1630,9 @@ test('stringify()', function (t) {
   })
 
   t.test('supports custom representations when filter=function', function (st) {
-    var calls = 0
-    var obj = { a: 'b', c: 'd', e: { f: new Date(1257894000000) } }
-    var filterFunc = function (prefix, value) {
+    let calls = 0
+    const obj = { a: 'b', c: 'd', e: { f: new Date(1257894000000) } }
+    const filterFunc = function (prefix, value) {
       calls += 1
       if (calls === 1) {
         st.equal(prefix, '', 'prefix is empty')
@@ -1652,11 +1652,11 @@ test('stringify()', function (t) {
   })
 
   t.test('serializes Date values unless filter transforms them', function (st) {
-    var obj = {
+    const obj = {
       a: new Date(Date.UTC(2023, 2, 7, 9, 2, 41, 260)),
       b: [new Date(Date.UTC(2023, 2, 7, 9, 2, 41, 260))]
     }
-    var iso = '2023-03-07T09%3A02%3A41.260Z'
+    const iso = '2023-03-07T09%3A02%3A41.260Z'
     st.equal(
       qs.stringify(obj, {
         filter: function (prefix, value) {
@@ -1682,9 +1682,9 @@ test('stringify()', function (t) {
   })
 
   t.test('applies default Date handling to whatever a filter function returns', function (st) {
-    var date = new Date(Date.UTC(2023, 2, 7, 9, 2, 41, 260))
-    var iso = '2023-03-07T09%3A02%3A41.260Z'
-    var identity = function (prefix, value) {
+    const date = new Date(Date.UTC(2023, 2, 7, 9, 2, 41, 260))
+    const iso = '2023-03-07T09%3A02%3A41.260Z'
+    const identity = function (prefix, value) {
       return value
     }
 
@@ -1742,7 +1742,7 @@ test('stringify()', function (t) {
   })
 
   t.test('can sort the keys', function (st) {
-    var sort = function (a, b) {
+    const sort = function (a, b) {
       return a.localeCompare(b)
     }
     st.equal(qs.stringify({ a: 'c', z: 'y', b: 'f' }, { sort: sort }), 'a=c&b=f&z=y')
@@ -1751,7 +1751,7 @@ test('stringify()', function (t) {
   })
 
   t.test('can sort the keys at depth 3 or more too', function (st) {
-    var sort = function (a, b) {
+    const sort = function (a, b) {
       return a.localeCompare(b)
     }
     st.equal(
@@ -1780,9 +1780,9 @@ test('stringify()', function (t) {
             if (str.length === 0) {
               return ''
             }
-            var buf = iconv.encode(str, 'shiftjis')
-            var result = []
-            for (var i = 0; i < buf.length; ++i) {
+            const buf = iconv.encode(str, 'shiftjis')
+            const result = []
+            for (let i = 0; i < buf.length; ++i) {
               result.push(buf.readUInt8(i).toString(16))
             }
             return '%' + result.join('%')
@@ -1863,10 +1863,10 @@ test('stringify()', function (t) {
   })
 
   t.test('serializeDate option', function (st) {
-    var date = new Date()
+    const date = new Date()
     st.equal(qs.stringify({ a: date }), 'a=' + date.toISOString().replace(/:/g, '%3A'), 'default is toISOString')
 
-    var mutatedDate = new Date()
+    const mutatedDate = new Date()
     mutatedDate.toISOString = function () {
       throw new SyntaxError()
     }
@@ -1879,7 +1879,7 @@ test('stringify()', function (t) {
       'toISOString works even when method is not locally present'
     )
 
-    var specificDate = new Date(6)
+    const specificDate = new Date(6)
     st.equal(
       qs.stringify(
         { a: specificDate },
@@ -2006,17 +2006,17 @@ test('stringify()', function (t) {
     st.end()
   })
 
-  var USP = typeof URLSearchParams === 'function' ? URLSearchParams : url.URLSearchParams
+  const USP = typeof URLSearchParams === 'function' ? URLSearchParams : url.URLSearchParams
 
   t.test('WHATWG serialization matches URLSearchParams', { skip: typeof USP !== 'function' }, function (st) {
-    var chars = []
-    for (var c = 0; c < 0x80; c++) {
+    const chars = []
+    for (let c = 0; c < 0x80; c++) {
       chars[chars.length] = String.fromCharCode(c)
     }
     chars.push('\u00e9', '\u20ac', '\uFFFF', '\uD83D\uDCA9', 'a b~c*d(e)f', '\uD800', '\uDC00', 'x\uDC00y')
 
-    for (var i = 0; i < chars.length; i++) {
-      var key = {}
+    for (let i = 0; i < chars.length; i++) {
+      const key = {}
       key[chars[i]] = 'v'
       st.equal(
         qs.stringify({ k: chars[i] }, { format: qs.formats.WHATWG }),
@@ -2168,34 +2168,34 @@ test('stringify()', function (t) {
   })
 
   t.test('does not mutate the options argument', function (st) {
-    var options = {}
+    const options = {}
     qs.stringify({}, options)
     st.deepEqual(options, {})
     st.end()
   })
 
   t.test('strictNullHandling works with custom filter', function (st) {
-    var filter = function (prefix, value) {
+    const filter = function (prefix, value) {
       return value
     }
 
-    var options = { strictNullHandling: true, filter: filter }
+    const options = { strictNullHandling: true, filter: filter }
     st.equal(qs.stringify({ key: null }, options), 'key')
     st.end()
   })
 
   t.test('strictNullHandling works with null serializeDate', function (st) {
-    var serializeDate = function () {
+    const serializeDate = function () {
       return null
     }
-    var options = { strictNullHandling: true, serializeDate: serializeDate }
-    var date = new Date()
+    const options = { strictNullHandling: true, serializeDate: serializeDate }
+    const date = new Date()
     st.equal(qs.stringify({ key: date }, options), 'key')
     st.end()
   })
 
   t.test('allows for encoding keys and values differently', function (st) {
-    var encoder = function (str, defaultEncoder, charset, type) {
+    const encoder = function (str, defaultEncoder, charset, type) {
       if (type === 'key') {
         return defaultEncoder(str, defaultEncoder, charset, type).toLowerCase()
       }
@@ -2207,7 +2207,7 @@ test('stringify()', function (t) {
 
     st.deepEqual(qs.stringify({ KeY: 'vAlUe' }, { encoder: encoder }), 'key=VALUE')
 
-    var noopEncoder = function () {
+    const noopEncoder = function () {
       return 'x'
     }
     noopEncoder()
@@ -2223,8 +2223,8 @@ test('stringify()', function (t) {
   })
 
   t.test('objects inside arrays', function (st) {
-    var obj = { a: { b: { c: 'd', e: 'f' } } }
-    var withArray = { a: { b: [{ c: 'd', e: 'f' }] } }
+    const obj = { a: { b: { c: 'd', e: 'f' } } }
+    const withArray = { a: { b: [{ c: 'd', e: 'f' }] } }
 
     st.equal(qs.stringify(obj, { encode: false }), 'a[b][c]=d&a[b][e]=f', 'no array, no arrayFormat')
     st.equal(qs.stringify(obj, { encode: false, arrayFormat: 'brackets' }), 'a[b][c]=d&a[b][e]=f', 'no array, bracket')
@@ -2300,15 +2300,15 @@ test('stringify()', function (t) {
   })
 
   t.test('encodes a very long string', function (st) {
-    var chars = []
-    var expected = []
-    for (var i = 0; i < 5e3; i++) {
+    const chars = []
+    const expected = []
+    for (let i = 0; i < 5e3; i++) {
       chars.push(' ' + i)
 
       expected.push('%20' + i)
     }
 
-    var obj = {
+    const obj = {
       foo: chars.join('')
     }
 
@@ -2356,11 +2356,11 @@ test('stringifies empty keys', function (t) {
   })
 
   t.test('stringifies non-string keys', function (st) {
-    var S = Object('abc')
+    const S = Object('abc')
     S.toString = function () {
       return 'd'
     }
-    var actual = qs.stringify(
+    const actual = qs.stringify(
       { a: 'b', false: {}, 1e22: 'c', d: 'e' },
       {
         filter: ['a', false, null, 10000000000000000000000, S],
@@ -2375,7 +2375,7 @@ test('stringifies empty keys', function (t) {
   })
 
   t.test('round-trips keys containing percent-encoded bracket text', function (st) {
-    var cases = [
+    const cases = [
       { 'a%5Bb': 'c' },
       { 'a%5Db': 'c' },
       { 'a%255Bb': 'c' },
@@ -2384,7 +2384,7 @@ test('stringifies empty keys', function (t) {
       { a: { 'b%255Bc': 'd' } },
       { 'a%5B%255Bb': 'c' }
     ]
-    for (var i = 0; i < cases.length; i++) {
+    for (let i = 0; i < cases.length; i++) {
       st.deepEqual(qs.parse(qs.stringify(cases[i])), cases[i], 'round-trips ' + JSON.stringify(cases[i]))
     }
 
@@ -2426,9 +2426,9 @@ test('stringifies empty keys', function (t) {
     )
     st.equal(qs.stringify({ a: 'b' }, { depth: 0 }), 'a=b', 'a flat object serializes with a depth of 0')
 
-    var deep = {}
-    var cursor = deep
-    for (var i = 0; i < 250; i++) {
+    const deep = {}
+    let cursor = deep
+    for (let i = 0; i < 250; i++) {
       cursor.a = {}
       cursor = cursor.a
     }
@@ -2450,7 +2450,7 @@ test('stringifies empty keys', function (t) {
       'a depth of 0 throws for any nested object'
     )
 
-    var caught
+    let caught
     try {
       qs.stringify({ a: { b: { c: { d: 'e' } } } }, { depth: 2 })
     } catch (e) {

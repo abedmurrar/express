@@ -9,12 +9,12 @@
 // strictDepth) set; stringify runs on random values, with shared references
 // and cycles.
 
-var assert = require('node:assert')
-var { Buffer } = require('node:buffer')
-var fc = require('fast-check')
-var upstream = require('qs')
-var ours = require('../../lib/qs')
-var { check, timeout, PROPERTY } = require('./support')
+const assert = require('node:assert')
+const { Buffer } = require('node:buffer')
+const fc = require('fast-check')
+const upstream = require('qs')
+const ours = require('../../lib/qs')
+const { check, timeout, PROPERTY } = require('./support')
 
 // The outcome of a call: its value, or the error it threw.
 function outcome(fn) {
@@ -26,10 +26,10 @@ function outcome(fn) {
 }
 
 function same(fn) {
-  var expected = outcome(function () {
+  const expected = outcome(function () {
     return fn(upstream)
   })
-  var actual = outcome(function () {
+  const actual = outcome(function () {
     return fn(ours)
   })
   assert.deepStrictEqual(actual, expected)
@@ -39,7 +39,7 @@ function same(fn) {
 // percent-encoded), dots, delimiters, numeric indices around arrayLimit,
 // prototype keys, the charset sentinels, numeric entities, '+', bad escapes
 // and lone surrogates, plus random text.
-var piece = fc.oneof(
+const piece = fc.oneof(
   fc.constantFrom(
     'a',
     'b',
@@ -94,11 +94,11 @@ var piece = fc.oneof(
   ),
   fc.string({ maxLength: 4 })
 )
-var queryString = fc.array(piece, { maxLength: 24 }).map(function (pieces) {
+const queryString = fc.array(piece, { maxLength: 24 }).map(function (pieces) {
   return pieces.join('')
 })
 
-var parseOptions = fc.record(
+const parseOptions = fc.record(
   {
     allowPrototypes: fc.boolean(),
     arrayLimit: fc.oneof(fc.integer({ min: -1, max: 25 }), fc.constant(100)),
@@ -115,7 +115,7 @@ var parseOptions = fc.record(
 // Values to stringify: nested objects and arrays (some with a null
 // prototype or holes) of strings, numbers, booleans, null, undefined, dates,
 // bigints, symbols and Buffers.
-var leaf = fc.oneof(
+const leaf = fc.oneof(
   fc.string({ maxLength: 6 }),
   fc.integer(),
   fc.double(),
@@ -129,8 +129,11 @@ var leaf = fc.oneof(
     return Buffer.from(bytes)
   })
 )
-var stringKey = fc.oneof(fc.constantFrom('a', 'b', 'a.b', 'a[b]', '0', '1', '', ' ', 'é'), fc.string({ maxLength: 3 }))
-var tree = fc.letrec(function (tie) {
+const stringKey = fc.oneof(
+  fc.constantFrom('a', 'b', 'a.b', 'a[b]', '0', '1', '', ' ', 'é'),
+  fc.string({ maxLength: 3 })
+)
+const tree = fc.letrec(function (tie) {
   return {
     node: fc.oneof({ depthSize: 'small', withCrossShrink: true }, leaf, tie('object'), tie('array')),
     object: fc.tuple(fc.dictionary(stringKey, tie('node'), { maxKeys: 4 }), fc.boolean()).map(function (pair) {
@@ -155,16 +158,16 @@ function containers(value, list) {
 // A value where one container gets a property pointing at another: an
 // ancestor (a cycle), itself, or a sibling (a shared reference, which is not
 // a cycle).
-var linked = fc.tuple(tree, fc.nat(), fc.nat(), stringKey, fc.boolean()).map(function (t) {
-  var value = t[0]
+const linked = fc.tuple(tree, fc.nat(), fc.nat(), stringKey, fc.boolean()).map(function (t) {
+  const value = t[0]
   if (t[4]) {
-    var list = containers(value, [])
+    const list = containers(value, [])
     list[t[1] % list.length][t[3]] = list[t[2] % list.length]
   }
   return value
 })
 
-var stringifyOptions = fc.record(
+const stringifyOptions = fc.record(
   {
     addQueryPrefix: fc.boolean(),
     allowDots: fc.boolean(),
@@ -187,9 +190,9 @@ var stringifyOptions = fc.record(
 // A filter that turns every string value equal to `from` into an object
 // whose properties hold `from` again, up to a depth: the channel then sees
 // primitives as keys, which is why stringify's channels are Maps.
-var expandingFilter = fc.tuple(fc.constantFrom('', 'a', 'x', '0'), fc.integer({ min: 1, max: 6 })).map(function (t) {
-  var from = t[0]
-  var maxDepth = t[1]
+const expandingFilter = fc.tuple(fc.constantFrom('', 'a', 'x', '0'), fc.integer({ min: 1, max: 6 })).map(function (t) {
+  const from = t[0]
+  const maxDepth = t[1]
   return function filter(prefix, value) {
     if (value === from && prefix.split('[').length <= maxDepth) {
       return { k: from, l: [from, 1] }

@@ -4,31 +4,31 @@
 // that reads a large response slowly, which must hold the server back
 // (backpressure) rather than make it read the whole file into memory.
 
-var assert = require('node:assert')
-var { Buffer } = require('node:buffer')
-var express = require('../..')
-var support = require('./support')
+const assert = require('node:assert')
+const { Buffer } = require('node:buffer')
+const express = require('../..')
+const support = require('./support')
 
-var connect = support.connect
-var deferred = support.deferred
-var rawRequest = support.rawRequest
-var waitFor = support.waitFor
+const connect = support.connect
+const deferred = support.deferred
+const rawRequest = support.rawRequest
+const waitFor = support.waitFor
 
-var BIG = 32 * 1024 * 1024
+const BIG = 32 * 1024 * 1024
 
 // Most a server may hold in memory for a response it can't send yet. Node
 // stops reading the file once the socket's buffer is past its high-water
 // mark (16 KiB) and the file stream holds one 64 KiB chunk, so a server that
 // respects backpressure stays far below this; one that doesn't buffers what
 // the kernel won't take, tens of megabytes here.
-var MAX_BUFFERED = 1024 * 1024
+const MAX_BUFFERED = 1024 * 1024
 
 // Counts the body bytes the server has read, and lets the client wait until
 // the server has read a given number of them.
 function bodyCounter() {
-  var seen = 0
-  var chunks = 0
-  var waiting = []
+  let seen = 0
+  let chunks = 0
+  let waiting = []
   return {
     middleware: function (req, res, next) {
       req.on('data', function (chunk) {
@@ -58,17 +58,17 @@ function bodyCounter() {
 // one before, so every byte reaches the app as a chunk of its own. `frame`
 // wraps each byte (for chunked encoding).
 async function writeSlowly(socket, counter, body, frame) {
-  for (var i = 0; i < body.length; i++) {
-    var byte = body.subarray(i, i + 1)
+  for (let i = 0; i < body.length; i++) {
+    const byte = body.subarray(i, i + 1)
     socket.write(frame ? frame(byte) : byte)
     await counter.seen(i + 1)
   }
 }
 
 describe('robustness: slow clients', function () {
-  var uncaught = support.trackUncaught()
-  var server
-  var big
+  const uncaught = support.trackUncaught()
+  let server
+  let big
 
   before(function () {
     big = support.bigFile('big.bin', BIG)
@@ -90,7 +90,7 @@ describe('robustness: slow clients', function () {
   })
 
   describe('a body sent one byte at a time', function () {
-    var cases = {
+    const cases = {
       json: {
         parser: express.json,
         type: 'application/json',
@@ -112,22 +112,22 @@ describe('robustness: slow clients', function () {
     }
 
     Object.keys(cases).forEach(function (name) {
-      var c = cases[name]
+      const c = cases[name]
 
       it('is parsed whole by express.' + name + ', with multi-byte characters split across chunks', async function () {
-        var app = express()
-        var counter = bodyCounter()
+        const app = express()
+        const counter = bodyCounter()
         app.post('/', counter.middleware, c.parser(), function (req, res) {
           res.json(req.body)
         })
         server = await support.listen(app)
 
-        var body = Buffer.from(c.body)
-        var socket = connect(server)
-        var responses = support.reader(socket)
+        const body = Buffer.from(c.body)
+        const socket = connect(server)
+        const responses = support.reader(socket)
         socket.write(rawRequest('POST', '/', { 'Content-Type': c.type, 'Content-Length': body.length }))
         await writeSlowly(socket, counter, body)
-        var response = await responses.next()
+        const response = await responses.next()
 
         assert.strictEqual(response.status, 200)
         assert.deepStrictEqual(JSON.parse(response.body.toString()), c.expected)
@@ -136,22 +136,22 @@ describe('robustness: slow clients', function () {
     })
 
     it('in chunked encoding, with each chunk one byte', async function () {
-      var app = express()
-      var counter = bodyCounter()
+      const app = express()
+      const counter = bodyCounter()
       app.post('/', counter.middleware, express.json(), function (req, res) {
         res.json(req.body)
       })
       server = await support.listen(app)
 
-      var json = Buffer.from('{"chunked":true}')
-      var socket = connect(server)
-      var responses = support.reader(socket)
+      const json = Buffer.from('{"chunked":true}')
+      const socket = connect(server)
+      const responses = support.reader(socket)
       socket.write(rawRequest('POST', '/', { 'Content-Type': 'application/json', 'Transfer-Encoding': 'chunked' }))
       await writeSlowly(socket, counter, json, function (byte) {
         return Buffer.concat([Buffer.from('1\r\n'), byte, Buffer.from('\r\n')])
       })
       socket.write('0\r\n\r\n')
-      var response = await responses.next()
+      const response = await responses.next()
 
       assert.strictEqual(response.status, 200)
       assert.deepStrictEqual(JSON.parse(response.body.toString()), { chunked: true })
@@ -165,13 +165,13 @@ describe('robustness: slow clients', function () {
     // amount it has taken on stops changing), checks how much it holds, then
     // reads the rest and checks the whole body arrived.
     async function readSlowly(app, target) {
-      var responded = deferred()
+      const responded = deferred()
       app.onResponse = responded.resolve
       server = await support.listen(app)
 
-      var socket = connect(server)
-      var received = 0
-      var paused = deferred()
+      const socket = connect(server)
+      let received = 0
+      const paused = deferred()
       socket.once('data', function () {
         socket.pause()
         paused.resolve()
@@ -181,21 +181,21 @@ describe('robustness: slow clients', function () {
       })
       socket.write(rawRequest('GET', target, { Connection: 'close' }))
       await paused.promise
-      var res = await responded.promise
+      const res = await responded.promise
 
-      var last = -1
-      var steady = 0
+      let last = -1
+      let steady = 0
       await waitFor(function () {
-        var taken = res.socket ? res.socket.bytesWritten : 0
+        const taken = res.socket ? res.socket.bytesWritten : 0
         steady = taken === last ? steady + 1 : 0
         last = taken
         // held back, or (where the system's socket buffers are huge) the
         // whole file went to the kernel and nothing is left to hold
         return (res.writableNeedDrain || res.writableFinished) && steady >= 10
       }, 'the server to be held back by the paused client')
-      var buffered = res.writableLength
+      const buffered = res.writableLength
 
-      var ended = new Promise(function (resolve) {
+      const ended = new Promise(function (resolve) {
         socket.on('end', resolve)
       })
       socket.resume()
@@ -213,22 +213,22 @@ describe('robustness: slow clients', function () {
     }
 
     it('through res.sendFile holds back instead of buffering the file', async function () {
-      var app = tracking(express())
+      const app = tracking(express())
       app.get('/', function (req, res) {
         res.sendFile(big.path)
       })
 
-      var result = await readSlowly(app, '/')
+      const result = await readSlowly(app, '/')
       assert.ok(result.buffered < MAX_BUFFERED, 'the server buffered ' + result.buffered + ' bytes')
       assert.ok(result.received > BIG, 'received ' + result.received + ' bytes')
       await support.noLeakedFds(big.path)
     })
 
     it('through express.static holds back instead of buffering the file', async function () {
-      var app = tracking(express())
+      const app = tracking(express())
       app.use(express.static(big.dir))
 
-      var result = await readSlowly(app, '/big.bin')
+      const result = await readSlowly(app, '/big.bin')
       assert.ok(result.buffered < MAX_BUFFERED, 'the server buffered ' + result.buffered + ' bytes')
       assert.ok(result.received > BIG, 'received ' + result.received + ' bytes')
       await support.noLeakedFds(big.path)

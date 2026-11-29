@@ -1,5 +1,5 @@
-var app = require('../../examples/auth')
-var request = require('supertest')
+const app = require('../../examples/auth')
+const request = require('supertest')
 
 function getCookie(res) {
   return res.headers['set-cookie'][0].split(';')[0]

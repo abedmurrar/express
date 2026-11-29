@@ -71,11 +71,11 @@ export interface ViewConstructor {
  * @private
  */
 
-var dirname = path.dirname
-var basename = path.basename
-var extname = path.extname
-var join = path.join
-var resolve = path.resolve
+const dirname = path.dirname
+const basename = path.basename
+const extname = path.extname
+const join = path.join
+const resolve = path.resolve
 
 /**
  * Module exports.
@@ -100,7 +100,7 @@ module.exports = View
  */
 
 function View(this: View, name: string, options: ViewOptions) {
-  var opts = options || {}
+  const opts = options || {}
 
   this.defaultEngine = opts.defaultEngine
   this.ext = extname(name)
@@ -118,7 +118,7 @@ function View(this: View, name: string, options: ViewOptions) {
   // the "view engines" setting (opt-in): a name without a known extension
   // tries the default engine's extension, then each listed one, in order,
   // and takes the first that has a file
-  var extensions = opts.extensions ? engineExtensions(this.defaultEngine, opts.extensions) : undefined
+  const extensions = opts.extensions ? engineExtensions(this.defaultEngine, opts.extensions) : undefined
 
   if (extensions && !knownExtension(this.ext, extensions, opts.engines)) {
     this.extensions = extensions
@@ -133,11 +133,11 @@ function View(this: View, name: string, options: ViewOptions) {
     )
   }
 
-  var fileName = name
+  let fileName = name
 
   if (!this.ext) {
     // get extension from default engine name (set, as checked above)
-    var defaultEngine = this.defaultEngine as string
+    const defaultEngine = this.defaultEngine as string
     this.ext = defaultEngine[0] !== '.' ? '.' + defaultEngine : defaultEngine
 
     fileName += this.ext
@@ -165,18 +165,18 @@ const proto = View.prototype as View
  */
 
 proto.lookup = function lookup(name) {
-  var path: string | undefined
-  var roots = ([] as string[]).concat(this.root)
+  let path: string | undefined
+  const roots = ([] as string[]).concat(this.root)
 
   debug('lookup "%s"', name)
 
-  for (var i = 0; i < roots.length && !path; i++) {
-    var root = roots[i] as string
+  for (let i = 0; i < roots.length && !path; i++) {
+    const root = roots[i] as string
 
     // resolve the path
-    var loc = resolve(root, name)
-    var dir = dirname(loc)
-    var file = basename(loc)
+    const loc = resolve(root, name)
+    const dir = dirname(loc)
+    const file = basename(loc)
 
     // resolve the file
     path = this.resolve(dir, file)
@@ -194,7 +194,7 @@ proto.lookup = function lookup(name) {
  */
 
 proto.render = function render(options, callback) {
-  var sync = true
+  let sync = true
 
   debug('render "%s"', this.path)
 
@@ -205,7 +205,7 @@ proto.render = function render(options, callback) {
     }
 
     // keep the context, for the callback below
-    var cntx = this
+    const cntx = this
 
     // force callback to be async
     return process.nextTick(function renderTick() {
@@ -225,11 +225,11 @@ proto.render = function render(options, callback) {
  */
 
 proto.resolve = function resolve(dir, file) {
-  var ext = this.ext
+  const ext = this.ext
 
   // <path>.<ext>
-  var path = join(dir, file)
-  var stat = tryStat(path)
+  let path = join(dir, file)
+  let stat = tryStat(path)
 
   if (stat && stat.isFile()) {
     return path
@@ -267,12 +267,12 @@ function lookupExtensions(
   extensions: string[],
   engines: Record<string, Engine>
 ): string | undefined {
-  var ext = view.ext
+  const ext = view.ext
 
-  for (var i = 0; i < extensions.length; i++) {
+  for (let i = 0; i < extensions.length; i++) {
     view.ext = extensions[i] as string
 
-    var path = view.lookup(name + view.ext)
+    const path = view.lookup(name + view.ext)
 
     if (path) {
       view.engine = loadEngine(engines, view.ext)
@@ -296,18 +296,18 @@ function lookupExtensions(
  */
 
 function loadEngine(engines: Record<string, Engine>, ext: string): Engine {
-  var engine = engines[ext] || engineIgnoringCase(engines, ext)
+  const engine = engines[ext] || engineIgnoringCase(engines, ext)
 
   if (engine) {
     return engine
   }
 
   // load engine
-  var mod = ext.slice(1)
+  const mod = ext.slice(1)
   debug('require "%s"', mod)
 
   // default engine export
-  var fn: unknown = (require(mod) as { __express?: unknown }).__express
+  const fn: unknown = (require(mod) as { __express?: unknown }).__express
 
   if (typeof fn !== 'function') {
     throw withCode(
@@ -331,16 +331,16 @@ function loadEngine(engines: Record<string, Engine>, ext: string): Engine {
  */
 
 function engineExtensions(defaultEngine: string | undefined, setting: string | string[]): string[] | undefined {
-  var listed = ([] as string[]).concat(setting)
+  const listed = ([] as string[]).concat(setting)
 
   if (listed.length === 0) {
     return undefined
   }
 
-  var extensions: string[] = []
+  const extensions: string[] = []
 
-  for (var name of defaultEngine ? [defaultEngine, ...listed] : listed) {
-    var ext = name[0] !== '.' ? '.' + name : name
+  for (const name of defaultEngine ? [defaultEngine, ...listed] : listed) {
+    const ext = name[0] !== '.' ? '.' + name : name
 
     if (!extensions.includes(ext)) {
       extensions.push(ext)
@@ -372,7 +372,7 @@ function knownExtension(ext: string, extensions: string[], engines: Record<strin
     return true
   }
 
-  var wanted = ext.toLowerCase()
+  const wanted = ext.toLowerCase()
 
   return extensions.some(function sameExtension(known) {
     return known.toLowerCase() === wanted
@@ -391,10 +391,10 @@ function knownExtension(ext: string, extensions: string[], engines: Record<strin
  */
 
 function engineIgnoringCase(engines: Record<string, Engine>, ext: string): Engine | undefined {
-  var wanted = ext.toLowerCase()
+  const wanted = ext.toLowerCase()
 
-  for (var key in engines) {
-    var engine = engines[key]
+  for (const key in engines) {
+    const engine = engines[key]
 
     if (engine && key.toLowerCase() === wanted) {
       return engine

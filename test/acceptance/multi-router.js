@@ -1,5 +1,5 @@
-var app = require('../../examples/multi-router')
-var request = require('supertest')
+const app = require('../../examples/multi-router')
+const request = require('supertest')
 
 describe('multi-router', function () {
   describe('GET /', function () {

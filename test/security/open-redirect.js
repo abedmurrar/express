@@ -16,12 +16,12 @@
 // - 'back' is not special in Express 5: it is sent as the relative URL
 //   "back", whatever the Referer says.
 
-var assert = require('node:assert')
-var express = require('../../')
-var { serve } = require('./support')
+const assert = require('node:assert')
+const express = require('../../')
+const { serve } = require('./support')
 
 // [what the app passes, the Location header sent]
-var TARGETS = [
+const TARGETS = [
   ['back', 'back'],
   ['//evil.example', '//evil.example'],
   ['///evil.example', '///evil.example'],
@@ -56,10 +56,10 @@ var TARGETS = [
 ]
 
 describe('security: open redirects', function () {
-  var send
-  var target
+  let send
+  let target
   before(function () {
-    var app = express()
+    const app = express()
     app.get('/redirect', function (req, res) {
       res.redirect(target)
     })
@@ -79,20 +79,20 @@ describe('security: open redirects', function () {
       })
 
       it('res.location sends ' + JSON.stringify(pair[1]), async function () {
-        var r = await send('/location')
+        const r = await send('/location')
         assert.strictEqual(r.headers.location, pair[1])
       })
 
       it('res.redirect sends the same Location and a text body', async function () {
-        var r = await send({ path: '/redirect', headers: { Accept: 'text/plain' } })
+        const r = await send({ path: '/redirect', headers: { Accept: 'text/plain' } })
         assert.strictEqual(r.status, 302)
         assert.strictEqual(r.headers.location, pair[1])
         assert.strictEqual(r.body, 'Found. Redirecting to ' + pair[1])
       })
 
       it('res.redirect escapes the address in its HTML body and adds no link', async function () {
-        var r = await send({ path: '/redirect', headers: { Accept: 'text/html' } })
-        var escaped = pair[1]
+        const r = await send({ path: '/redirect', headers: { Accept: 'text/html' } })
+        const escaped = pair[1]
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;')
@@ -110,19 +110,19 @@ describe('security: open redirects', function () {
 
   it("'back' ignores the Referer header", async function () {
     target = 'back'
-    var r = await send({ path: '/redirect', headers: { Referer: 'https://evil.example/', Accept: 'text/plain' } })
+    const r = await send({ path: '/redirect', headers: { Referer: 'https://evil.example/', Accept: 'text/plain' } })
     assert.strictEqual(r.headers.location, 'back')
   })
 
   it('a Host header does not change a relative redirect', async function () {
     target = '/home'
-    var r = await send({ path: '/redirect', headers: { Host: 'evil.example' } })
+    const r = await send({ path: '/redirect', headers: { Host: 'evil.example' } })
     assert.strictEqual(r.headers.location, '/home')
   })
 
   it('a HEAD redirect sends the Location and no body', async function () {
     target = '//evil.example'
-    var r = await send({ method: 'HEAD', path: '/redirect' })
+    const r = await send({ method: 'HEAD', path: '/redirect' })
     assert.strictEqual(r.status, 302)
     assert.strictEqual(r.headers.location, '//evil.example')
     assert.strictEqual(r.raw.slice(r.raw.indexOf('\r\n\r\n') + 4), '')

@@ -312,8 +312,7 @@ proto.handle = function handleRequest(req, res, callback) {
   // has subscribers, checked once here rather than for every layer. Only a
   // traced router keeps the matched pattern, so only it restores it (2.3.0
   // always restores it, with baseUrl, next and params).
-  // `var`, so the closures below read it without a temporal-dead-zone check
-  var traced = requestChannel.hasSubscribers
+  const traced = requestChannel.hasSubscribers
   if (traced) done = restore(done, req as RouterRequest & MatchedRequest, matchedRoute)
 
   // setup next layer

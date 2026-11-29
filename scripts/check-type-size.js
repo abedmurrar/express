@@ -7,24 +7,24 @@
 // The budget is about 20% above the size when it was set (62,551 bytes). Raise
 // it on purpose, in the same PR as the growth, and say why.
 
-var { execFileSync } = require('node:child_process')
-var path = require('node:path')
+const { execFileSync } = require('node:child_process')
+const path = require('node:path')
 
-var LIMIT = 75000
+const LIMIT = 75000
 
-var root = path.join(__dirname, '..')
-var npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-var pack = JSON.parse(
+const root = path.join(__dirname, '..')
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+const pack = JSON.parse(
   execFileSync(npm, ['pack', '--dry-run', '--json', '--ignore-scripts'], {
     cwd: root,
     encoding: 'utf8',
     shell: process.platform === 'win32'
   })
 )
-var files = pack[0].files.filter(function (file) {
+const files = pack[0].files.filter(function (file) {
   return /\.d\.[cm]?ts$/.test(file.path)
 })
-var total = files.reduce(function (sum, file) {
+const total = files.reduce(function (sum, file) {
   return sum + file.size
 }, 0)
 

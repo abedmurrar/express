@@ -4,11 +4,11 @@
 // docs/api/request.md. From expressjs/express#7452 by krzysdz, with the rest
 // of the examples of these methods.
 
-var assert = require('node:assert')
-var express = require('../')
-var http = require('node:http')
+const assert = require('node:assert')
+const express = require('../')
+const http = require('node:http')
 
-var examples = [
+const examples = [
   // [headers, method, arguments, result]
   [{ Accept: 'text/html' }, 'accepts', ['html'], 'html'],
   [{ Accept: 'text/html' }, 'accepts', [], ['text/html']],
@@ -70,12 +70,12 @@ var examples = [
 ]
 
 describe('JSDoc examples', function () {
-  var current
-  var result
-  var server
+  let current
+  let result
+  let server
 
   before(function (done) {
-    var app = express()
+    const app = express()
 
     app.use(function (req, res) {
       result = req[current[1]].apply(req, current[2])

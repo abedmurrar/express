@@ -6,8 +6,8 @@
 // vitest.config.js's timeouts. Inside a running test a call can't raise the
 // timer Vitest has already started, so one that asks for more throws.
 
-var assert = require('node:assert')
-var config = require('../vitest.config.js').test
+const assert = require('node:assert')
+const config = require('../vitest.config.js').test
 
 function currentTimeout() {
   return import('vitest').then(function (vitest) {
@@ -70,7 +70,7 @@ describe('this.timeout() on Vitest', function () {
 
   describe('inside a running test', function () {
     it('throws when asked for more than the configured timeout', function () {
-      var context = this
+      const context = this
       assert.throws(function () {
         context.timeout(config.testTimeout + 1)
       }, /cannot raise its timeout: pass it as the third argument of it\(\)/)

@@ -5,21 +5,21 @@
 // Express can reach throws, and so does a store bound on `start`. Prints the
 // handlers that ran, the responses and the uncaught exceptions as JSON.
 
-var { AsyncLocalStorage } = require('node:async_hooks')
-var dc = require('node:diagnostics_channel')
-var http = require('node:http')
-var express = require('../../')
+const { AsyncLocalStorage } = require('node:async_hooks')
+const dc = require('node:diagnostics_channel')
+const http = require('node:http')
+const express = require('../../')
 
-var uncaught = []
-var calls = []
+const uncaught = []
+const calls = []
 
 process.on('uncaughtException', function (err) {
   uncaught.push(err.message)
 })
 
 if (process.argv[2] === 'throwing') {
-  var channel = dc.tracingChannel('express.router.request')
-  var handlers = {}
+  const channel = dc.tracingChannel('express.router.request')
+  const handlers = {}
   ;['start', 'end', 'asyncStart', 'asyncEnd', 'error'].forEach(function (phase) {
     handlers[phase] = function () {
       throw new Error('subscriber ' + phase)
@@ -34,8 +34,8 @@ if (process.argv[2] === 'throwing') {
   })
 }
 
-var app = express()
-var api = express.Router()
+const app = express()
+const api = express.Router()
 
 app.param('id', function loadId(req, res, next) {
   calls.push('param')
@@ -71,9 +71,9 @@ app.use(function last(err, req, res, next) {
   res.status(500).send(err.message)
 })
 
-var server = app.listen(0, '127.0.0.1', async function () {
-  var results = []
-  for (var url of ['/api/9', '/ok', '/throw', '/missing']) {
+const server = app.listen(0, '127.0.0.1', async function () {
+  const results = []
+  for (const url of ['/api/9', '/ok', '/throw', '/missing']) {
     results.push(await get(url))
   }
   server.close()
@@ -87,7 +87,7 @@ function get(url) {
   return new Promise(function (resolve, reject) {
     http
       .get({ host: '127.0.0.1', port: server.address().port, path: url, agent: false }, function (res) {
-        var body = ''
+        let body = ''
         res.setEncoding('utf8')
         res.on('data', function (chunk) {
           body += chunk

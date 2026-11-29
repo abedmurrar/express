@@ -1,13 +1,13 @@
 'use strict'
 
-var express = require('../'),
+const express = require('../'),
   request = require('supertest'),
   cookieParser = require('cookie-parser')
 
 describe('req', function () {
   describe('.signedCookies', function () {
     it('should return a signed JSON cookie', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(cookieParser('secret'))
 
@@ -24,7 +24,7 @@ describe('req', function () {
         .get('/set')
         .end(function (err, res) {
           if (err) return done(err)
-          var cookie = res.header['set-cookie']
+          const cookie = res.header['set-cookie']
 
           request(app)
             .get('/')

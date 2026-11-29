@@ -2,3 +2,5 @@
 # blame.ignoreRevsFile is set (GitHub uses this file automatically).
 # Biome formatting pass
 dd6a48825fa2af03da2d0e022f1c86165113d4f7
+# Ban var: const, or let where reassigned (#111)
+4da1c04e4d5c7801a227303d46e76fad4f2d1ae8

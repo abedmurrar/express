@@ -25,7 +25,7 @@ const fresh = require('../fresh') as Fresh
 const fs = require('fs') as typeof import('fs')
 const mime = require('mime-types') as typeof import('mime-types')
 const ms = require('ms') as typeof import('ms')
-const onFinished = require('on-finished') as typeof import('on-finished')
+const onFinished = require('../on-finished') as OnFinished
 const parseRange = require('range-parser') as typeof import('range-parser')
 const path = require('path') as typeof import('path')
 const statuses = require('statuses') as typeof import('statuses')
@@ -42,6 +42,7 @@ import type { StringValue } from 'ms'
 import type { ErrorCode } from '../error-code'
 import type { ETag } from '../etag'
 import type { Fresh } from '../fresh'
+import type { OnFinished } from '../on-finished'
 
 /** `fs.createReadStream()`'s options object (`@types/node` doesn't export its name). */
 type ReadStreamOptions = Exclude<Parameters<typeof fs.createReadStream>[1], BufferEncoding | undefined>

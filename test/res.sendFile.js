@@ -7,7 +7,7 @@ const { Buffer } = require('node:buffer')
 
 const express = require('../'),
   request = require('supertest')
-const onFinished = require('on-finished')
+const onFinished = require('../lib/on-finished')
 const path = require('node:path')
 const fixtures = path.join(__dirname, 'fixtures')
 const utils = require('./support/utils')

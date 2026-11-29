@@ -87,6 +87,21 @@ describe('req', function () {
 
       request(app).get('/').set('Range', 'bytes 0-2').expect(200, '-2', done)
     })
+
+    // range-parser 1.3.0 and later: a position must be all digits, and every
+    // range needs its dash. 1.2.1's parseInt read these as ranges (1-2, 0-1,
+    // 0-20, and 0-1 plus 5-), which is why the dependency range starts at 1.3.0
+    for (const range of ['bytes=1a-2', 'bytes=0-1x', 'bytes=0x10-20', 'bytes=0-1,5']) {
+      it('should return -2 if a range is malformed: ' + range, function (done) {
+        const app = express()
+
+        app.use(function (req, res) {
+          res.json(req.range(120))
+        })
+
+        request(app).get('/').set('Range', range).expect(200, '-2', done)
+      })
+    }
   })
 
   describe('.range(size, options)', function () {

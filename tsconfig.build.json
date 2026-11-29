@@ -19,7 +19,6 @@
     "noImplicitReturns": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
-    "erasableSyntaxOnly": true,
     "isolatedModules": true,
     "removeComments": false,
     "sourceMap": true,

@@ -609,6 +609,13 @@ describe('express.json()', function () {
       test.expect(200, '{"name":"论"}', done)
     })
 
+    it('should parse an upper-case charset', function (done) {
+      const test = request(this.app).post('/')
+      test.set('Content-Type', 'application/json; charset=UTF-8')
+      test.write(Buffer.from('7b226e616d65223a22e8aeba227d', 'hex'))
+      test.expect(200, '{"name":"论"}', done)
+    })
+
     it('should parse utf-16', function (done) {
       const test = request(this.app).post('/')
       test.set('Content-Type', 'application/json; charset=utf-16')

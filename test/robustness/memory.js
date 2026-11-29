@@ -64,12 +64,18 @@ describe('robustness: memory', function () {
       out.results.map(function (r) {
         return r.scenario + (r.leaked ? ' leaked' : '')
       }),
-      SCENARIOS
+      SCENARIOS,
+      out.output
     )
   }, 60000)
 
+  // at CI's batch size: 2,000 requests a batch, where keeping each request
+  // grows the heap by 7 MB or more a batch, 25 times the limit. At 300 the
+  // margin was 4 times (1.1 MB), and the first scenario's first batch,
+  // which can free more than 150 KB left from startup, once came under the
+  // limit on a loaded machine and passed as clean
   it('catches a planted leak (every request kept in a module-level array)', async function () {
-    const out = await run(['--requests', '300', '--plant-leak'])
+    const out = await run(['--requests', '2000', '--plant-leak'])
     assert.strictEqual(out.code, 1, out.output)
     assert.deepStrictEqual(
       out.results.map(function (r) {
@@ -77,7 +83,8 @@ describe('robustness: memory', function () {
       }),
       SCENARIOS.map(function (name) {
         return name + ' leaked'
-      })
+      }),
+      out.output
     )
   }, 60000)
 })

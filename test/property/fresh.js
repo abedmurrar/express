@@ -5,7 +5,7 @@
 const assert = require('node:assert')
 const http = require('node:http')
 const fc = require('fast-check')
-const fresh = require('fresh')
+const fresh = require('fresh-2.0.0')
 const express = require('../../')
 const { check, timeout, listen, PROPERTY } = require('./support')
 

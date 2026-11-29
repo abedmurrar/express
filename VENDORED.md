@@ -19,7 +19,7 @@ Why these eight: most of the routing bugs and routing performance work are in `r
 
 `negotiator` is vendored so it can remember parsed `Accept`, `Accept-Charset`, `Accept-Encoding` and `Accept-Language` headers (see its edits below): re-parsing the header was most of what `req.accepts()` cost. `accepts` is vendored so `req.accepts*` and `res.format` use our `negotiator`: the npm `accepts` requires the npm `negotiator`.
 
-`etag` is the first package vendored from a fork that has code of its own. `res.send`'s ETags already came from a copy of 1.8.1's body tag in `src/utils.ts` (on `crypto.hash()`), and `send` used the npm `etag` for file tags. Now both use the one copy, and `etag` is no longer a production dependency.
+`etag` is the first package vendored from a fork that has code of its own. `send` uses it for file ETags, where it used the npm `etag`, so `etag` is no longer a production dependency. `res.send` keeps its own copy of 1.8.1's body tag in `src/utils.ts` (on `crypto.hash()`): `res.send` always hashes a Buffer, and the shared `etag()` has to test every Buffer for the stats-object shape (an `instanceof` and four `in` checks up the typed-array prototype chain) to give 1.8.1's tags. Calling it from `res.send` cost about 440 instructions per request (+0.32% to +0.57% in every ETag scenario of the instruction count), and the copy costs nothing.
 
 Six of the copies are the same versions Express 5.3.0 installs here, and match the installed packages line for line except for the edits listed below. `router` is one release ahead of the `express-baseline` here, which stays pinned to router 2.2.0, the one Express 5.3.0 was released with (a fresh `npm install express@5.3.0` now gets 2.3.0).
 
@@ -250,19 +250,19 @@ The source is our fork's `1.x` at `895189a2` (see above), copied unchanged. `src
 
 - is strict TypeScript with no `any`, with built-ins loaded through `require` and typed with `typeof import(...)`. It exports the types `Options`, `StatsLike` and `ETag`.
 - hashes bodies with one-shot `crypto.hash('sha1', entity, 'base64')` in place of `createHash().update(entity, 'utf8').digest('base64')` (the idea is upstream's 359c06c4, which is in 2.0.0). Strings are hashed as they are, and `crypto.hash` encodes them as UTF-8.
-- tags a string first, skipping `isstats` and the type check, which a string can't fail (abedmurrar/etag#2). Without this, `res.send` counted about 470 more instructions per ETag than Express's own copy of the body tag (6,578 against 6,108 per `utils.wetag` call); with it, 6,109.
+- tags a string first, skipping `isstats` and the type check, which a string can't fail (abedmurrar/etag#2): 469 fewer instructions per call for a string.
 - has `isstats` return a boolean: 1.8.1 returned the falsy entity itself, which gave the same tag and the same errors.
 
 Where Express uses it:
 
 - `src/send/index.ts` loads it with `require('../etag') as ETag`, where it was `require('etag')`.
-- `src/utils.ts`'s `createETagGenerator` (`utils.etag` and `utils.wetag`, the `etag` setting's `'strong'` and `'weak'`) calls it with `{ weak }`. It still passes UTF-8 strings as they are and turns other encodings and binary bodies into a Buffer first, as before. The copy of the body tag (`entityTag`) that `src/utils.ts` had is gone.
+- `src/utils.ts` doesn't use it (see above): `createETagGenerator` and its `entityTag` are unchanged.
 
 ### etag tests
 
 - `test/etag/test.js` is the fork's `test/test.js`: 1.8.1's tests, with the 5 KB body made by `'beep boop\n'.repeat(512)` instead of `seedrandom` (as upstream did in jshttp/etag#68), and the expected tags 1.8.1 gives for it. Here, `require('..')` becomes `require('../../lib/etag')`, and the `node:test` import goes, because Vitest provides `describe` and `it`.
 - `test/etag/property.js` is the fork's `test/property.js`: the output, or the error, must equal npm `etag@1.8.1`'s (installed as the dev dependency `etag-1.8.1`) for random strings, Buffers, stats-shaped objects and anything else, and for fixed cases. Here it uses `test/property/support`'s `check`, so `PROPERTY_RUNS` and `PROPERTY_SEED` apply.
-- `test/property/etag.js`'s generator test compares `utils.etag` and `utils.wetag` with `etag-1.8.1`, where it used the npm `etag`.
+- `test/property/etag.js`'s generator test compares `utils.etag` and `utils.wetag` (`res.send`'s copy) with `etag-1.8.1`, where it used the npm `etag`.
 
 ### accepts tests
 

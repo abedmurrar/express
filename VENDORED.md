@@ -11,7 +11,7 @@ This fork keeps its own copies of the packages it needs to change. Each one keep
 | `body-parser` | https://github.com/expressjs/body-parser | 2.4.0 | `b4744d73` | `src/body-parser/` | `test/body-parser/` |
 | `negotiator` | https://github.com/jshttp/negotiator | 1.1.0 | `14b0a7b8` | `src/negotiator/` | `test/negotiator/` |
 | `accepts` | https://github.com/jshttp/accepts | 2.0.0 | `e1c347ee` | `src/accepts/` | `test/accepts/` |
-| `etag` | https://github.com/abedmurrar/etag (our fork of https://github.com/jshttp/etag) | 1.8.2-fork.0 (the fork's `1.x`, with 1.8.1's output) | `c38232e4` | `src/etag/` | `test/etag/` |
+| `etag` | https://github.com/abedmurrar/etag (our fork of https://github.com/jshttp/etag) | 1.8.2-fork.0 (the fork's `1.x`, with 1.8.1's output) | `58556101` | `src/etag/` | `test/etag/` |
 
 Why these eight: most of the routing bugs and routing performance work are in `router`. The empty-body bug for `/proc` files (#4944) is in `send`. `serve-static` is vendored so that `express.static` uses our `send` and gets its fixes: with the `send` that the npm package installs, a `setHeaders` function that throws crashes the process.
 
@@ -23,7 +23,7 @@ Why these eight: most of the routing bugs and routing performance work are in `r
 
 Six of the copies are the same versions Express 5.3.0 installs here, and match the installed packages line for line except for the edits listed below. `router` is one release ahead of the `express-baseline` here, which stays pinned to router 2.2.0, the one Express 5.3.0 was released with (a fresh `npm install express@5.3.0` now gets 2.3.0).
 
-`etag`'s source is our fork, https://github.com/abedmurrar/etag. Its default branch `1.x` starts at upstream's tag `v1.8.1` (`9b1e3e41`) and holds the TypeScript port (abedmurrar/etag#1) a string fast path (abedmurrar/etag#2) and no `var` (abedmurrar/etag#3, merge commit `c38232e4cd68074f9ed426802375fb08598ce9d9`). Its `master` mirrors upstream, whose 2.0.0 is ESM-only and changes every tag. `src/etag/index.ts` is the fork's `src/index.ts` with no changes. Its output is 1.8.1's for every input, and the fork's property test checks that against the npm package.
+`etag`'s source is our fork, https://github.com/abedmurrar/etag. Its default branch `1.x` starts at upstream's tag `v1.8.1` (`9b1e3e41`) and holds the TypeScript port (abedmurrar/etag#1) a string fast path (abedmurrar/etag#2) no `var` (abedmurrar/etag#3), and the names `import` sees as in 1.8.1 (abedmurrar/etag#4, merge commit `58556101de51c56e11cd05f1b68590db7db0718b`). Its `master` mirrors upstream, whose 2.0.0 is ESM-only and changes every tag. `src/etag/index.ts` is the fork's `src/index.ts` with no changes. Its output is 1.8.1's for every input, and the fork's property test checks that against the npm package.
 
 `serve-static`'s source is our fork, https://github.com/abedmurrar/serve-static, created from expressjs/serve-static with only its default branch. Nothing is pushed to it yet: its `master` is upstream's, and the vendored code is upstream's tag `v2.2.1` (commit `76312e12c2754c226a685201ff43d785455d0590`, which the fork's `master` contains; the fork has no tags). Upstream's `master` has one later change to `index.js`, a comment typo fix (`fall-though` to `fall-through`, expressjs/serve-static#246), which is not released and not in our copy.
 
@@ -245,9 +245,10 @@ The source is upstream's tag `2.0.0` (commit `e1c347ee7fa91a74f21484daefd805c0cd
 
 ### etag
 
-The source is our fork's `1.x` at `c38232e4` (see above), copied unchanged. `src/etag/LICENSE` is upstream's `LICENSE` (MIT), copied into `lib/etag/` by `scripts/build.js`. Compared with upstream's 1.8.1 `index.js`, the fork:
+The source is our fork's `1.x` at `58556101` (see above), copied unchanged. `src/etag/LICENSE` is upstream's `LICENSE` (MIT), copied into `lib/etag/` by `scripts/build.js`. Compared with upstream's 1.8.1 `index.js`, the fork:
 
 - is strict TypeScript with no `any`, with built-ins loaded through `require` and typed with `typeof import(...)`. It exports the types `Options`, `StatsLike` and `ETag`.
+- exports the function with `export = etag`, and the types in a `declare namespace etag` merged with it, so the compiled file is `module.exports = etag` with no `__esModule` marker, and `import` lists the names 1.8.1 has (abedmurrar/etag#4). tsc adds that marker to any file with an ES `export`, even of types only. `tsconfig.build.json` no longer sets `erasableSyntaxOnly`, which rejects `export =`; nothing runs `src/` without compiling it, and the benchmarks that Node runs as `.ts` keep it in their own tsconfigs.
 - hashes bodies with one-shot `crypto.hash('sha1', entity, 'base64')` in place of `createHash().update(entity, 'utf8').digest('base64')` (the idea is upstream's 359c06c4, which is in 2.0.0). Strings are hashed as they are, and `crypto.hash` encodes them as UTF-8.
 - tags a string first, skipping `isstats` and the type check, which a string can't fail (abedmurrar/etag#2): 469 fewer instructions per call for a string.
 - has `isstats` return a boolean: 1.8.1 returned the falsy entity itself, which gave the same tag and the same errors.
@@ -260,7 +261,7 @@ Where Express uses it:
 ### etag tests
 
 - `test/etag/test.js` is the fork's `test/test.js`: 1.8.1's tests, with the 5 KB body made by `'beep boop\n'.repeat(512)` instead of `seedrandom` (as upstream did in jshttp/etag#68), and the expected tags 1.8.1 gives for it. Here, `require('..')` becomes `require('../../lib/etag')`, and the `node:test` import goes, because Vitest provides `describe` and `it`.
-- `test/etag/property.js` is the fork's `test/property.js`: the output, or the error, must equal npm `etag@1.8.1`'s (installed as the dev dependency `etag-1.8.1`) for random strings, Buffers, stats-shaped objects and anything else, and for fixed cases. Here it uses `test/property/support`'s `check`, so `PROPERTY_RUNS` and `PROPERTY_SEED` apply.
+- `test/etag/property.js` is the fork's `test/property.js`: the output, or the error, must equal npm `etag@1.8.1`'s (installed as the dev dependency `etag-1.8.1`) for random strings, Buffers, stats-shaped objects and anything else, and for fixed cases. Here it uses `test/property/support`'s `check`, so `PROPERTY_RUNS` and `PROPERTY_SEED` apply. Its last test runs Node's own `import` of `lib/etag` and of `etag-1.8.1` in a child process (Vitest's `import()` adds `default` to files it transforms) and checks they list the same names.
 - `test/property/etag.js`'s generator test compares `utils.etag` and `utils.wetag` (`res.send`'s copy) with `etag-1.8.1`, where it used the npm `etag`.
 
 ### accepts tests

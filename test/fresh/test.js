@@ -33,6 +33,57 @@ describe('fresh(reqHeaders, resHeaders)', function () {
         const resHeaders = { etag: '"foo"' }
         assert.ok(fresh(reqHeaders, resHeaders))
       })
+
+      // from jshttp/fresh#77
+      it('should be fresh when the list is separated with tabs', function () {
+        const reqHeaders = { 'if-none-match': '"bar",\t"foo"' }
+        const resHeaders = { etag: '"foo"' }
+        assert.ok(fresh(reqHeaders, resHeaders))
+      })
+    })
+
+    describe('when the list has tabs', function () {
+      it('should be fresh with a tab before a comma', function () {
+        const reqHeaders = { 'if-none-match': '"foo"\t,"bar"' }
+        const resHeaders = { etag: '"foo"' }
+        assert.ok(fresh(reqHeaders, resHeaders))
+      })
+
+      it('should be fresh with a tab before and after a comma', function () {
+        const reqHeaders = { 'if-none-match': '"bar"\t,\t"foo"' }
+        const resHeaders = { etag: '"foo"' }
+        assert.ok(fresh(reqHeaders, resHeaders))
+      })
+
+      it('should be fresh with a leading tab', function () {
+        const reqHeaders = { 'if-none-match': '\t"foo"' }
+        const resHeaders = { etag: '"foo"' }
+        assert.ok(fresh(reqHeaders, resHeaders))
+      })
+
+      it('should be fresh with a trailing tab', function () {
+        const reqHeaders = { 'if-none-match': '"foo"\t' }
+        const resHeaders = { etag: '"foo"' }
+        assert.ok(fresh(reqHeaders, resHeaders))
+      })
+
+      it('should be fresh with tabs and spaces mixed', function () {
+        const reqHeaders = { 'if-none-match': ' \t"bar" \t, \tW/"foo"\t ' }
+        const resHeaders = { etag: '"foo"' }
+        assert.ok(fresh(reqHeaders, resHeaders))
+      })
+
+      it('should be stale when only a tab separates ETags', function () {
+        // like a space, a tab alone does not separate list members
+        const reqHeaders = { 'if-none-match': '"bar"\t"foo"' }
+        const resHeaders = { etag: '"foo"' }
+        assert.ok(!fresh(reqHeaders, resHeaders))
+      })
+
+      it('should keep a tab inside an ETag', function () {
+        assert.ok(fresh({ 'if-none-match': '"a\tb"' }, { etag: '"a\tb"' }))
+        assert.ok(!fresh({ 'if-none-match': '"a\tb"' }, { etag: '"a b"' }))
+      })
     })
 
     describe('when etag is missing', function () {
@@ -181,6 +232,20 @@ describe('fresh(reqHeaders, resHeaders)', function () {
       it('should be stale', function () {
         const reqHeaders = { 'cache-control': ' no-cache', 'if-modified-since': 'Sat, 01 Jan 2000 01:00:00 GMT' }
         const resHeaders = { 'last-modified': 'Sat, 01 Jan 2000 00:00:00 GMT' }
+        assert.ok(!fresh(reqHeaders, resHeaders))
+      })
+    })
+
+    describe('when Cache-Control has tabs', function () {
+      it('should be stale with a tab after a comma', function () {
+        const reqHeaders = { 'cache-control': 'max-age=0,\tno-cache', 'if-none-match': '"foo"' }
+        const resHeaders = { etag: '"foo"' }
+        assert.ok(!fresh(reqHeaders, resHeaders))
+      })
+
+      it('should be stale with a leading tab', function () {
+        const reqHeaders = { 'cache-control': '\tno-cache', 'if-none-match': '"foo"' }
+        const resHeaders = { etag: '"foo"' }
         assert.ok(!fresh(reqHeaders, resHeaders))
       })
     })

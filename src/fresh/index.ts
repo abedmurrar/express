@@ -8,7 +8,8 @@
 'use strict'
 
 /**
- * RegExp to check for no-cache token in Cache-Control.
+ * RegExp to check for no-cache token in Cache-Control. `\s` already
+ * matches a tab, so jshttp/fresh#77 left it as it is.
  * @private
  */
 
@@ -121,9 +122,12 @@ function parseTokenList(str: string): string[] {
   const list: string[] = []
   let start = 0
 
-  // gather tokens
+  // gather tokens; a space or a tab (optional whitespace, RFC 9110
+  // section 5.6.3) is dropped before and after a token, and kept inside one
+  // (tab from jshttp/fresh#77 by spokodev)
   for (let i = 0, len = str.length; i < len; i++) {
     switch (str.charCodeAt(i)) {
+      case 0x09 /* HTAB */:
       case 0x20 /*   */:
         if (start === end) {
           start = end = i + 1

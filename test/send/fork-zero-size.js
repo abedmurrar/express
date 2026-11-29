@@ -7,22 +7,22 @@
 // changed to size 0, so these tests run on every platform; the /proc tests
 // run where /proc exists.
 
-var assert = require('node:assert')
-var fs = require('node:fs')
-var http = require('node:http')
-var os = require('node:os')
-var path = require('node:path')
-var request = require('supertest')
-var express = require('../../')
-var send = require('../../lib/send')
+const assert = require('node:assert')
+const fs = require('node:fs')
+const http = require('node:http')
+const os = require('node:os')
+const path = require('node:path')
+const request = require('supertest')
+const express = require('../../')
+const send = require('../../lib/send')
 
-var FIXTURES = path.join(__dirname, 'fixtures')
-var NAME = path.join(FIXTURES, 'name.txt') // "tobi"
+const FIXTURES = path.join(__dirname, 'fixtures')
+const NAME = path.join(FIXTURES, 'name.txt') // "tobi"
 
 // Make fs.stat report size 0 for `file`, and count the calls that did.
 function statAsZero(file) {
-  var realStat = fs.stat
-  var stub = {
+  const realStat = fs.stat
+  const stub = {
     calls: 0,
     restore: function () {
       fs.stat = realStat
@@ -46,7 +46,7 @@ function sendServer(file, options) {
 }
 
 describe('send: files that stat as 0 bytes', function () {
-  var stub
+  let stub
 
   afterEach(function () {
     if (stub) stub.restore()
@@ -70,9 +70,9 @@ describe('send: files that stat as 0 bytes', function () {
     })
 
     it('streams past the first chunk', function () {
-      var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'express-zero-size-'))
-      var file = path.join(dir, 'big.txt')
-      var body = 'x'.repeat(300 * 1024)
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'express-zero-size-'))
+      const file = path.join(dir, 'big.txt')
+      const body = 'x'.repeat(300 * 1024)
       fs.writeFileSync(file, body)
       stub = statAsZero(file)
       return request(sendServer(file))
@@ -118,7 +118,7 @@ describe('send: files that stat as 0 bytes', function () {
 
     it('still answers a fresh conditional GET with 304', function () {
       stub = statAsZero(NAME)
-      var server = sendServer(NAME)
+      const server = sendServer(NAME)
       return request(server)
         .get('/')
         .expect(200, 'tobi')
@@ -143,7 +143,7 @@ describe('send: files that stat as 0 bytes', function () {
 
     it('drops a Content-Length set before it', function () {
       stub = statAsZero(NAME)
-      var app = express()
+      const app = express()
       app.get('/', function (req, res) {
         res.sendFile(NAME, { headers: { 'Content-Length': '99' } })
       })
@@ -157,7 +157,7 @@ describe('send: files that stat as 0 bytes', function () {
 
     it('works through res.sendFile and res.download', function () {
       stub = statAsZero(NAME)
-      var app = express()
+      const app = express()
       app.get('/file', function (req, res) {
         res.sendFile(NAME)
       })
@@ -181,14 +181,14 @@ describe('send: files that stat as 0 bytes', function () {
 
     it('works through express.static', function () {
       stub = statAsZero(NAME)
-      var app = express()
+      const app = express()
       app.use(express.static(FIXTURES))
       return request(app).get('/name.txt').expect(200, 'tobi')
     })
   })
 
   describe('really empty', function () {
-    var EMPTY = path.join(FIXTURES, 'empty.txt')
+    const EMPTY = path.join(FIXTURES, 'empty.txt')
 
     it('is sent with Content-Length 0, as before', function () {
       return request(sendServer(EMPTY)).get('/').expect('Content-Length', '0').expect(200, '')
@@ -217,9 +217,9 @@ describe('send: files that stat as 0 bytes', function () {
 
   describe('when the first byte cannot be read', function () {
     it('answers 404 when the file is gone by then', function () {
-      var gone = path.join(FIXTURES, 'gone.txt')
-      var realStat = fs.stat
-      var emptyStat = fs.statSync(path.join(FIXTURES, 'empty.txt'))
+      const gone = path.join(FIXTURES, 'gone.txt')
+      const realStat = fs.stat
+      const emptyStat = fs.statSync(path.join(FIXTURES, 'empty.txt'))
       fs.stat = function (p, cb) {
         if (p === gone) return process.nextTick(cb, null, emptyStat)
         return realStat.apply(fs, arguments)
@@ -234,12 +234,12 @@ describe('send: files that stat as 0 bytes', function () {
 
     it('answers 500 and closes the file when the read fails', function () {
       stub = statAsZero(NAME)
-      var realRead = fs.read
-      var realClose = fs.close
-      var closed = 0
+      const realRead = fs.read
+      const realClose = fs.close
+      let closed = 0
       fs.read = function (fd, buffer, offset, length, position, cb) {
         fs.read = realRead
-        var err = new Error('EIO: i/o error, read')
+        const err = new Error('EIO: i/o error, read')
         err.code = 'EIO'
         process.nextTick(cb, err, 0, buffer)
       }
@@ -267,9 +267,9 @@ describe('send: files that stat as 0 bytes', function () {
   // skipped where there is no /proc (Windows, macOS)
   ;(fs.existsSync('/proc/version') ? describe : describe.skip)('/proc files', function () {
     it('sends /proc/version whole', function () {
-      var expected = fs.readFileSync('/proc/version', 'utf8')
+      const expected = fs.readFileSync('/proc/version', 'utf8')
       assert.strictEqual(fs.statSync('/proc/version').size, 0)
-      var app = express()
+      const app = express()
       app.get('/', function (req, res) {
         res.sendFile('/proc/version')
       })
@@ -283,7 +283,7 @@ describe('send: files that stat as 0 bytes', function () {
     })
 
     it('sends /proc/self/status, which is longer than one byte read', function () {
-      var app = express()
+      const app = express()
       app.get('/', function (req, res) {
         res.sendFile('/proc/self/status')
       })

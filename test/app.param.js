@@ -1,12 +1,12 @@
 'use strict'
 
-var express = require('../'),
+const express = require('../'),
   request = require('supertest')
 
 describe('app', function () {
   describe('.param(names, fn)', function () {
     it('should map the array', function (done) {
-      var app = express()
+      const app = express()
 
       app.param(['id', 'uid'], function (req, res, next, id) {
         id = Number(id)
@@ -16,12 +16,12 @@ describe('app', function () {
       })
 
       app.get('/post/:id', function (req, res) {
-        var id = req.params.id
+        const id = req.params.id
         res.send(typeof id + ':' + id)
       })
 
       app.get('/user/:uid', function (req, res) {
-        var id = req.params.id
+        const id = req.params.id
         res.send(typeof id + ':' + id)
       })
 
@@ -36,7 +36,7 @@ describe('app', function () {
 
   describe('.param(name, fn)', function () {
     it('should map logic for a single param', function (done) {
-      var app = express()
+      const app = express()
 
       app.param('id', function (req, res, next, id) {
         id = Number(id)
@@ -46,7 +46,7 @@ describe('app', function () {
       })
 
       app.get('/user/:id', function (req, res) {
-        var id = req.params.id
+        const id = req.params.id
         res.send(typeof id + ':' + id)
       })
 
@@ -54,9 +54,9 @@ describe('app', function () {
     })
 
     it('should only call once per request', function (done) {
-      var app = express()
-      var called = 0
-      var count = 0
+      const app = express()
+      let called = 0
+      let count = 0
 
       app.param('user', function (req, res, next, user) {
         called++
@@ -80,9 +80,9 @@ describe('app', function () {
     })
 
     it('should call when values differ', function (done) {
-      var app = express()
-      var called = 0
-      var count = 0
+      const app = express()
+      let called = 0
+      let count = 0
 
       app.param('user', function (req, res, next, user) {
         called++
@@ -106,7 +106,7 @@ describe('app', function () {
     })
 
     it('should support altering req.params across routes', function (done) {
-      var app = express()
+      const app = express()
 
       app.param('user', function (req, res, next, user) {
         req.params.user = 'loki'
@@ -124,7 +124,7 @@ describe('app', function () {
     })
 
     it('should not invoke without route handler', function (done) {
-      var app = express()
+      const app = express()
 
       app.param('thing', function (req, res, next, thing) {
         req.thing = thing
@@ -147,7 +147,7 @@ describe('app', function () {
     })
 
     it('should work with encoded values', function (done) {
-      var app = express()
+      const app = express()
 
       app.param('name', function (req, res, next, name) {
         req.params.name = name
@@ -155,7 +155,7 @@ describe('app', function () {
       })
 
       app.get('/user/:name', function (req, res) {
-        var name = req.params.name
+        const name = req.params.name
         res.send('' + name)
       })
 
@@ -163,14 +163,14 @@ describe('app', function () {
     })
 
     it('should catch thrown error', function (done) {
-      var app = express()
+      const app = express()
 
       app.param('id', function (req, res, next, id) {
         throw new Error('err!')
       })
 
       app.get('/user/:id', function (req, res) {
-        var id = req.params.id
+        const id = req.params.id
         res.send('' + id)
       })
 
@@ -178,7 +178,7 @@ describe('app', function () {
     })
 
     it('should catch thrown secondary error', function (done) {
-      var app = express()
+      const app = express()
 
       app.param('id', function (req, res, next, val) {
         process.nextTick(next)
@@ -189,7 +189,7 @@ describe('app', function () {
       })
 
       app.get('/user/:id', function (req, res) {
-        var id = req.params.id
+        const id = req.params.id
         res.send('' + id)
       })
 
@@ -197,14 +197,14 @@ describe('app', function () {
     })
 
     it('should defer to next route', function (done) {
-      var app = express()
+      const app = express()
 
       app.param('id', function (req, res, next, id) {
         next('route')
       })
 
       app.get('/user/:id', function (req, res) {
-        var id = req.params.id
+        const id = req.params.id
         res.send('' + id)
       })
 
@@ -216,7 +216,7 @@ describe('app', function () {
     })
 
     it('should defer all the param routes', function (done) {
-      var app = express()
+      const app = express()
 
       app.param('id', function (req, res, next, val) {
         if (val === 'new') return next('route')
@@ -239,9 +239,9 @@ describe('app', function () {
     })
 
     it('should not call when values differ on error', function (done) {
-      var app = express()
-      var called = 0
-      var count = 0
+      const app = express()
+      let called = 0
+      let count = 0
 
       app.param('user', function (req, res, next, user) {
         called++
@@ -268,9 +268,9 @@ describe('app', function () {
     })
 
     it('should call when values differ when using "next"', function (done) {
-      var app = express()
-      var called = 0
-      var count = 0
+      const app = express()
+      let called = 0
+      let count = 0
 
       app.param('user', function (req, res, next, user) {
         called++

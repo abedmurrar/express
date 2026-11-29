@@ -2,13 +2,13 @@
 
 const { Buffer } = require('node:buffer')
 
-var express = require('../'),
+const express = require('../'),
   request = require('supertest')
 
 describe('res', function () {
   describe('.attachment()', function () {
     it('should Content-Disposition to attachment', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.attachment().send('foo')
@@ -20,7 +20,7 @@ describe('res', function () {
 
   describe('.attachment(filename)', function () {
     it('should add the filename param', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.attachment('/path/to/image.png')
@@ -31,7 +31,7 @@ describe('res', function () {
     })
 
     it('should quote file names that are not a valid token', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.attachment('/path/to/my report.png')
@@ -42,7 +42,7 @@ describe('res', function () {
     })
 
     it('should handle an empty file name', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.attachment('')
@@ -53,7 +53,7 @@ describe('res', function () {
     })
 
     it('should set the Content-Type', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.attachment('/path/to/image.png')
@@ -66,7 +66,7 @@ describe('res', function () {
 
   describe('.attachment(utf8filename)', function () {
     it('should add the filename and filename* params', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.attachment('/locales/日本語.txt')
@@ -83,7 +83,7 @@ describe('res', function () {
     })
 
     it('should encode latin1 file names with an ASCII fallback and filename* param', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.attachment('/locales/café.txt')
@@ -97,7 +97,7 @@ describe('res', function () {
     })
 
     it('should set the Content-Type', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.attachment('/locales/日本語.txt')

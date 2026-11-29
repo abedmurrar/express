@@ -6,10 +6,10 @@
 // at a path routes "/blog" to its "" route (#3798). The bug tests themselves are
 // in test/regressions/request-and-routing.js.
 
-var assert = require('node:assert')
-var http = require('node:http')
-var express = require('..')
-var request = require('supertest')
+const assert = require('node:assert')
+const http = require('node:http')
+const express = require('..')
+const request = require('supertest')
 
 // Responds with which app req and res belong to, by the name setting.
 function report(req, res) {
@@ -21,14 +21,14 @@ function report(req, res) {
 }
 
 function named(name) {
-  var app = express()
+  const app = express()
   app.set('name', name)
   return app
 }
 
 // A sub-app that passes every request on.
 function passing(name) {
-  var sub = named(name)
+  const sub = named(name)
   sub.use(function (req, res, next) {
     next()
   })
@@ -37,8 +37,8 @@ function passing(name) {
 
 describe('router.use(subApp)', function () {
   it("gives the parent app's prototypes back after the sub-app calls next()", function (done) {
-    var app = named('parent')
-    var router = express.Router()
+    const app = named('parent')
+    const router = express.Router()
     router.use('/blog', passing('blog'))
     app.use(router)
     app.use(report)
@@ -48,9 +48,9 @@ describe('router.use(subApp)', function () {
   })
 
   it('reads the parent\'s "trust proxy" again', function (done) {
-    var app = named('parent')
+    const app = named('parent')
     app.set('trust proxy', true)
-    var router = express.Router()
+    const router = express.Router()
     router.use(passing('blog'))
     app.use(router)
     app.use(function (req, res) {
@@ -60,9 +60,9 @@ describe('router.use(subApp)', function () {
   })
 
   it('gives them back after next(err), for the parent error handler', function (done) {
-    var app = named('parent')
-    var router = express.Router()
-    var blog = named('blog')
+    const app = named('parent')
+    const router = express.Router()
+    const blog = named('blog')
     blog.use(function (req, res, next) {
       next(new Error('boom'))
     })
@@ -75,11 +75,11 @@ describe('router.use(subApp)', function () {
   })
 
   it('keeps the parent request and response methods', function (done) {
-    var app = named('parent')
+    const app = named('parent')
     app.request.who = function () {
       return 'parent helper'
     }
-    var router = express.Router()
+    const router = express.Router()
     router.use(passing('blog'))
     app.use(router)
     app.use(function (req, res) {
@@ -89,8 +89,8 @@ describe('router.use(subApp)', function () {
   })
 
   it('restores req.url, req.baseUrl and req.originalUrl as before', function (done) {
-    var app = named('parent')
-    var router = express.Router()
+    const app = named('parent')
+    const router = express.Router()
     router.use('/blog', passing('blog'))
     app.use('/site', router)
     app.use(function (req, res) {
@@ -100,10 +100,10 @@ describe('router.use(subApp)', function () {
   })
 
   it('gives each level its own app back through nested sub-apps', function (done) {
-    var app = named('parent')
-    var outer = express.Router()
-    var blog = named('blog')
-    var inner = express.Router()
+    const app = named('parent')
+    const outer = express.Router()
+    const blog = named('blog')
+    const inner = express.Router()
     inner.use('/post', passing('post'))
     blog.use(inner)
     blog.use(function (req, res, next) {
@@ -120,9 +120,9 @@ describe('router.use(subApp)', function () {
   })
 
   it('sets the sub-app prototypes inside the sub-app', function (done) {
-    var app = named('parent')
-    var router = express.Router()
-    var blog = named('blog')
+    const app = named('parent')
+    const router = express.Router()
+    const blog = named('blog')
     blog.get('/', report)
     router.use('/blog', blog)
     app.use(router)
@@ -132,8 +132,8 @@ describe('router.use(subApp)', function () {
   })
 
   it('works for a sub-app called as plain middleware', function (done) {
-    var app = named('parent')
-    var blog = passing('blog')
+    const app = named('parent')
+    const blog = passing('blog')
     app.use(function (req, res, next) {
       blog(req, res, next)
     })
@@ -144,13 +144,13 @@ describe('router.use(subApp)', function () {
   })
 
   it('keeps the sub-app prototypes for a caller that is not an Express app, as 5.3.0 does', function (done) {
-    var blog = passing('blog')
-    var router = express.Router()
+    const blog = passing('blog')
+    const router = express.Router()
     router.use(blog)
     router.use(function (req, res) {
       res.send('still ' + req.app.get('name'))
     })
-    var server = http.createServer(function (req, res) {
+    const server = http.createServer(function (req, res) {
       router(req, res, function (err) {
         res.statusCode = err ? 500 : 404
         res.end()
@@ -160,8 +160,8 @@ describe('router.use(subApp)', function () {
   })
 
   it('leaves app.use(subApp) as it was', function (done) {
-    var app = named('parent')
-    var blog = named('blog')
+    const app = named('parent')
+    const blog = named('blog')
     blog.use(function (req, res, next) {
       res.set('X-Inside', req.app.get('name'))
       next()
@@ -175,13 +175,13 @@ describe('router.use(subApp)', function () {
   })
 
   it('does not restore when the app is the top-level handler', function (done) {
-    var app = named('top')
-    var seen
+    const app = named('top')
+    let seen
     app.use(function (req, res, next) {
       seen = Object.getPrototypeOf(req) === app.request
       next()
     })
-    var server = http.createServer(app)
+    const server = http.createServer(app)
     request(server)
       .get('/')
       .expect(404, function (err) {
@@ -194,7 +194,7 @@ describe('router.use(subApp)', function () {
 
 describe('sub-app with "strict routing" mounted at a path', function () {
   function blogApp() {
-    var blog = express()
+    const blog = express()
     blog.enable('strict routing')
     blog.get('', function (req, res) {
       res.send('empty ' + req.baseUrl + ' ' + req.url)
@@ -206,7 +206,7 @@ describe('sub-app with "strict routing" mounted at a path', function () {
   }
 
   it('routes "/blog" to get("") and "/blog/" to get("/")', function (done) {
-    var app = express()
+    const app = express()
     app.use('/blog', blogApp())
     request(app)
       .get('/blog')
@@ -217,8 +217,8 @@ describe('sub-app with "strict routing" mounted at a path', function () {
   })
 
   it('does the same through router.use()', function (done) {
-    var app = express()
-    var router = express.Router()
+    const app = express()
+    const router = express.Router()
     router.use('/blog', blogApp())
     app.use(router)
     request(app)
@@ -235,7 +235,7 @@ describe('sub-app with "strict routing" mounted at a path', function () {
 // routing" its get('/') answers "/blog/" and not "/blog".
 describe('sub-app with "strict mount routing" mounted at a path', function () {
   function slashApp(configure) {
-    var blog = express()
+    const blog = express()
     configure(blog)
     blog.get('/', function (req, res) {
       res.send('slash ' + req.baseUrl + ' ' + req.url)
@@ -256,7 +256,7 @@ describe('sub-app with "strict mount routing" mounted at a path', function () {
   }
 
   it('routes "/blog" past get("/") with "strict routing"', function (done) {
-    var app = express()
+    const app = express()
     app.use(
       '/blog',
       slashApp(function (blog) {
@@ -276,7 +276,7 @@ describe('sub-app with "strict mount routing" mounted at a path', function () {
   })
 
   it('does nothing without "strict routing"', function (done) {
-    var app = express()
+    const app = express()
     app.use(
       '/blog',
       slashApp(function (blog) {
@@ -294,10 +294,10 @@ describe('sub-app with "strict mount routing" mounted at a path', function () {
   })
 
   it('is inherited from the parent, like "strict routing"', function (done) {
-    var app = express()
+    const app = express()
     app.enable('strict routing')
     app.enable('strict mount routing')
-    var blog = express()
+    const blog = express()
     app.use('/blog', blog)
     blog.get('/', function (req, res) {
       res.send('slash')
@@ -313,7 +313,7 @@ describe('sub-app with "strict mount routing" mounted at a path', function () {
   })
 
   it("is read when the app's router is created", function (done) {
-    var app = express()
+    const app = express()
     app.use(
       '/blog',
       slashApp(function (blog) {

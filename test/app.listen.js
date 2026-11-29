@@ -1,27 +1,27 @@
 'use strict'
 
-var express = require('../')
-var assert = require('node:assert')
-var crypto = require('node:crypto')
-var http = require('node:http')
-var http2 = require('node:http2')
-var https = require('node:https')
-var stream = require('node:stream')
-var request = require('supertest')
+const express = require('../')
+const assert = require('node:assert')
+const crypto = require('node:crypto')
+const http = require('node:http')
+const http2 = require('node:http2')
+const https = require('node:https')
+const stream = require('node:stream')
+const request = require('supertest')
 
 describe('app.listen()', function () {
   it('should wrap with an HTTP server', function (done) {
-    var app = express()
+    const app = express()
 
-    var server = app.listen(0, function () {
+    const server = app.listen(0, function () {
       server.close(done)
     })
   })
   it('should callback on HTTP server errors', function (done) {
-    var app1 = express()
-    var app2 = express()
+    const app1 = express()
+    const app2 = express()
 
-    var server1 = app1.listen(0, function (err) {
+    const server1 = app1.listen(0, function (err) {
       assert(!err)
       app2.listen(server1.address().port, function (err) {
         assert(err.code === 'EADDRINUSE')
@@ -49,10 +49,10 @@ describe('app.listen()', function () {
   })
 
   it('should not invoke callback more than once', function (done) {
-    var app = express()
-    var count = 0
-    var seen = []
-    var server = app.listen(0, function () {
+    const app = express()
+    let count = 0
+    const seen = []
+    const server = app.listen(0, function () {
       count++
     })
 
@@ -73,13 +73,13 @@ describe('app.listen()', function () {
 
   describe('the startup error listener', function () {
     // Node's own http.Server has 'listening' listeners of its own
-    var NODE_LISTENING = http.createServer().listenerCount('listening')
+    const NODE_LISTENING = http.createServer().listenerCount('listening')
 
     it('should be removed once the server is listening', function (done) {
-      var app = express()
-      var server = app.listen(0, '127.0.0.1', function () {
-        var errors = server.listenerCount('error')
-        var listening = server.listenerCount('listening')
+      const app = express()
+      const server = app.listen(0, '127.0.0.1', function () {
+        const errors = server.listenerCount('error')
+        const listening = server.listenerCount('listening')
         server.close(function (err) {
           assert.ifError(err)
           assert.strictEqual(errors, 0)
@@ -90,8 +90,8 @@ describe('app.listen()', function () {
     })
 
     it('should not be added without a callback', function (done) {
-      var app = express()
-      var server = app.listen(0, '127.0.0.1')
+      const app = express()
+      const server = app.listen(0, '127.0.0.1')
       assert.strictEqual(server.listenerCount('error'), 0)
       server.on('listening', function () {
         server.close(done)
@@ -99,9 +99,9 @@ describe('app.listen()', function () {
     })
 
     it('should leave a later error to the server error listeners', function (done) {
-      var app = express()
-      var calls = []
-      var server = app.listen(0, '127.0.0.1', function (err) {
+      const app = express()
+      const calls = []
+      const server = app.listen(0, '127.0.0.1', function (err) {
         calls.push(err)
         server.on('error', function (err) {
           server.close(function () {
@@ -115,9 +115,9 @@ describe('app.listen()', function () {
     })
 
     it('should not swallow a later error when the app has no error listener', function (done) {
-      var app = express()
-      var server = app.listen(0, '127.0.0.1', function () {
-        var later = new Error('later failure')
+      const app = express()
+      const server = app.listen(0, '127.0.0.1', function () {
+        const later = new Error('later failure')
         assert.throws(function () {
           server.emit('error', later)
         }, later)
@@ -126,16 +126,16 @@ describe('app.listen()', function () {
     })
 
     it('should not catch an EADDRINUSE from listening again', function (done) {
-      var app = express()
-      var server = app.listen(0, '127.0.0.1', function (err) {
+      const app = express()
+      const server = app.listen(0, '127.0.0.1', function (err) {
         if (err) return done(err)
         server.close(function (err) {
           if (err) return done(err)
-          var blocker = app.listen(0, '127.0.0.1', function (err) {
+          const blocker = app.listen(0, '127.0.0.1', function (err) {
             if (err) return done(err)
             // first in line, so it counts the listeners before any other runs
             server.prependOnceListener('error', function (err) {
-              var left = server.listenerCount('error')
+              const left = server.listenerCount('error')
               blocker.close(function (closeErr) {
                 assert.ifError(closeErr)
                 assert.strictEqual(err.code, 'EADDRINUSE')
@@ -150,11 +150,11 @@ describe('app.listen()', function () {
     })
 
     it('should pass a failed start to the callback and remove both listeners', function (done) {
-      var app = express()
-      var blocker = app.listen(0, '127.0.0.1', function () {
-        var server = app.listen(blocker.address().port, '127.0.0.1', function (err) {
-          var errors = server.listenerCount('error')
-          var listening = server.listenerCount('listening')
+      const app = express()
+      const blocker = app.listen(0, '127.0.0.1', function () {
+        const server = app.listen(blocker.address().port, '127.0.0.1', function (err) {
+          const errors = server.listenerCount('error')
+          const listening = server.listenerCount('listening')
           blocker.close(function () {
             assert.strictEqual(err.code, 'EADDRINUSE')
             assert.strictEqual(errors, 0)
@@ -180,10 +180,10 @@ describe('app.listen()', function () {
 
   describe('req and res prototypes', function () {
     it('should make req and res with the app prototypes, with no swap', function (done) {
-      var app = express()
-      var setPrototypeOf = Object.setPrototypeOf
-      var swaps = 0
-      var made
+      const app = express()
+      const setPrototypeOf = Object.setPrototypeOf
+      let swaps = 0
+      let made
 
       Object.setPrototypeOf = function (obj, proto) {
         if (proto === app.request || proto === app.response) swaps++
@@ -205,7 +205,7 @@ describe('app.listen()', function () {
         })
       })
 
-      var server = app.listen(0, function () {
+      const server = app.listen(0, function () {
         // runs before the app, so it sees req and res as they were made
         server.prependListener('request', function (req, res) {
           made = Object.getPrototypeOf(req) === app.request && Object.getPrototypeOf(res) === app.response
@@ -237,9 +237,9 @@ describe('app.listen()', function () {
     })
 
     it('should swap to a mounted app and back to the parent', function (done) {
-      var app = express()
-      var blog = express()
-      var seen = []
+      const app = express()
+      const blog = express()
+      let seen = []
 
       function record(name, owner) {
         return function (req, res) {
@@ -276,7 +276,7 @@ describe('app.listen()', function () {
         res.status(500).send(err.message + ': ' + seen.join(', '))
       })
 
-      var server = app.listen(0, function () {
+      const server = app.listen(0, function () {
         request(server)
           .get('/blog')
           .expect(200, 'blog true true true, app true true true', function (err) {
@@ -294,13 +294,13 @@ describe('app.listen()', function () {
     })
 
     it('should see properties added to app.request and app.response after listen()', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.send(req.greeting() + ' ' + res.farewell())
       })
 
-      var server = app.listen(0, function () {
+      const server = app.listen(0, function () {
         app.request.greeting = function () {
           return 'hello'
         }
@@ -319,12 +319,12 @@ describe('app.listen()', function () {
     })
 
     it('should use app.request and app.response replaced after listen()', function (done) {
-      var app = express()
-      var replacedRequest = Object.create(express.request, {
+      const app = express()
+      const replacedRequest = Object.create(express.request, {
         app: { configurable: true, enumerable: true, writable: true, value: app },
         greeting: { value: 'hello' }
       })
-      var replacedResponse = Object.create(express.response, {
+      const replacedResponse = Object.create(express.response, {
         app: { configurable: true, enumerable: true, writable: true, value: app },
         farewell: { value: 'bye' }
       })
@@ -338,7 +338,7 @@ describe('app.listen()', function () {
         })
       })
 
-      var server = app.listen(0, function () {
+      const server = app.listen(0, function () {
         app.request = replacedRequest
         app.response = replacedResponse
 
@@ -353,10 +353,10 @@ describe('app.listen()', function () {
     })
 
     it('should swap as before when app.request and app.response are not http objects at listen()', function (done) {
-      var app = express()
-      var request0 = app.request
-      var response0 = app.response
-      var made
+      const app = express()
+      const request0 = app.request
+      const response0 = app.response
+      let made
 
       app.request = {}
       app.response = {}
@@ -369,7 +369,7 @@ describe('app.listen()', function () {
         })
       })
 
-      var server = app.listen(0, function () {
+      const server = app.listen(0, function () {
         app.request = request0
         app.response = response0
 
@@ -390,13 +390,13 @@ describe('app.listen()', function () {
     })
 
     it('should swap as before when the app.request and app.response chains change after listen()', function (done) {
-      var app = express()
+      const app = express()
 
       // The "Prototype" section of the overriding guide: stand-ins for
       // http.IncomingMessage and http.ServerResponse that work the same but
       // are other classes. Here they're set on this app's chains only.
       function copy(sources, base, extra) {
-        var obj = Object.create(base)
+        const obj = Object.create(base)
         sources.forEach(function (source) {
           Reflect.ownKeys(source).forEach(function (key) {
             if (key !== 'constructor' && !Object.hasOwn(obj, key)) {
@@ -406,8 +406,8 @@ describe('app.listen()', function () {
         })
         return Object.assign(obj, extra)
       }
-      var fakeIncoming = copy([http.IncomingMessage.prototype], stream.Readable.prototype, { fake: 'req' })
-      var fakeOutgoing = copy(
+      const fakeIncoming = copy([http.IncomingMessage.prototype], stream.Readable.prototype, { fake: 'req' })
+      const fakeOutgoing = copy(
         [http.ServerResponse.prototype, http.OutgoingMessage.prototype],
         stream.Stream.prototype,
         {
@@ -424,7 +424,7 @@ describe('app.listen()', function () {
         })
       })
 
-      var server = app.listen(0, function () {
+      const server = app.listen(0, function () {
         Object.setPrototypeOf(app.request, copy([express.request], fakeIncoming))
         Object.setPrototypeOf(app.response, copy([express.response], fakeOutgoing))
 
@@ -439,13 +439,13 @@ describe('app.listen()', function () {
     })
 
     it('should leave upgrade requests to the upgrade listener', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/', function (req, res) {
         res.send('plain')
       })
 
-      var server = app.listen(0, '127.0.0.1', function () {
+      const server = app.listen(0, '127.0.0.1', function () {
         server.on('upgrade', function (req, socket) {
           assert.ok(req instanceof http.IncomingMessage)
           assert.strictEqual(req.headers.upgrade, 'test')
@@ -487,14 +487,14 @@ describe('app.listen()', function () {
       }
     }
 
-    var expected = { req: true, res: true, reqInstance: true, resInstance: true }
+    const expected = { req: true, res: true, reqInstance: true, resInstance: true }
 
     it('should swap for http.createServer(app)', function (done) {
-      var app = express()
-      var made
+      const app = express()
+      let made
       app.use(checks(app))
 
-      var server = http.createServer(app)
+      const server = http.createServer(app)
       server.prependListener('request', function (req, res) {
         made =
           Object.getPrototypeOf(req) === http.IncomingMessage.prototype &&
@@ -514,21 +514,21 @@ describe('app.listen()', function () {
     })
 
     it('should swap for request(app) in supertest', function (done) {
-      var app = express()
+      const app = express()
       app.use(checks(app))
 
       request(app).get('/').expect(200, expected, done)
     })
 
     it('should swap for https.createServer(options, app)', function (done) {
-      var app = express()
-      var made
+      const app = express()
+      let made
       app.use(checks(app))
 
       // TLS with a pre-shared key needs no certificate
-      var psk = crypto.randomBytes(32)
-      var tls = { ciphers: 'PSK-AES128-GCM-SHA256', maxVersion: 'TLSv1.2' }
-      var server = https.createServer(
+      const psk = crypto.randomBytes(32)
+      const tls = { ciphers: 'PSK-AES128-GCM-SHA256', maxVersion: 'TLSv1.2' }
+      const server = https.createServer(
         Object.assign(
           {
             pskCallback: function () {
@@ -560,7 +560,7 @@ describe('app.listen()', function () {
               tls
             ),
             function (res) {
-              var body = ''
+              let body = ''
               res.setEncoding('utf8')
               res.on('data', function (chunk) {
                 body += chunk
@@ -580,15 +580,15 @@ describe('app.listen()', function () {
     })
 
     it('should swap for an http2 compatibility server', function (done) {
-      var app = express()
-      var seen
+      const app = express()
+      let seen
 
       // Express 5.3.0 can't route an http2 compatibility request (its url is
       // lost with the swap), so the app is called with a next callback and
       // the answer goes out on the raw stream.
-      var server = http2.createServer(function (req, res) {
-        var stream = res.stream
-        var made = Object.getPrototypeOf(req) === http2.Http2ServerRequest.prototype
+      const server = http2.createServer(function (req, res) {
+        const stream = res.stream
+        const made = Object.getPrototypeOf(req) === http2.Http2ServerRequest.prototype
         app(req, res, function () {
           seen = {
             made: made,
@@ -603,8 +603,8 @@ describe('app.listen()', function () {
       })
 
       server.listen(0, '127.0.0.1', function () {
-        var client = http2.connect('http://127.0.0.1:' + server.address().port)
-        var stream = client.request({ ':path': '/' })
+        const client = http2.connect('http://127.0.0.1:' + server.address().port)
+        const stream = client.request({ ':path': '/' })
         stream.resume()
         stream.on('end', function () {
           client.close()

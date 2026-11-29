@@ -8,17 +8,17 @@
 //
 // Adapted from the objection fork (abedmurrar/objection.js, scripts/release.js).
 
-var { execFileSync } = require('node:child_process')
-var fs = require('node:fs')
-var path = require('node:path')
-var changelog = require('./changelog')
+const { execFileSync } = require('node:child_process')
+const fs = require('node:fs')
+const path = require('node:path')
+const changelog = require('./changelog')
 
-var root = path.join(__dirname, '..')
-var RELEASE_BRANCH = 'master'
-var INCREMENTS = ['patch', 'minor', 'major', 'prerelease', 'prepatch', 'preminor', 'premajor']
+const root = path.join(__dirname, '..')
+const RELEASE_BRANCH = 'master'
+const INCREMENTS = ['patch', 'minor', 'major', 'prerelease', 'prepatch', 'preminor', 'premajor']
 
 function run(cmd, args, opts) {
-  var out = execFileSync(cmd, args, Object.assign({ cwd: root, encoding: 'utf8' }, opts))
+  const out = execFileSync(cmd, args, Object.assign({ cwd: root, encoding: 'utf8' }, opts))
   return out === null ? '' : out.trim()
 }
 
@@ -32,14 +32,14 @@ function currentVersion() {
 }
 
 function preid(version) {
-  var match = /-([a-z]+)\./.exec(version)
+  const match = /-([a-z]+)\./.exec(version)
   return match ? match[1] : 'fork'
 }
 
 function main() {
-  var args = process.argv.slice(2)
-  var dryRun = args.includes('--dry-run')
-  var target = args.find(function (a) {
+  const args = process.argv.slice(2)
+  const dryRun = args.includes('--dry-run')
+  const target = args.find(function (a) {
     return !a.startsWith('--')
   })
 
@@ -47,20 +47,20 @@ function main() {
     fail('usage: npm run release -- <version|' + INCREMENTS.join('|') + '> [--dry-run]')
   }
 
-  var branch = run('git', ['branch', '--show-current'])
+  const branch = run('git', ['branch', '--show-current'])
   if (branch !== RELEASE_BRANCH && !dryRun)
     fail('releases are made from "' + RELEASE_BRANCH + '", not "' + branch + '"')
   if (run('git', ['status', '--porcelain']) !== '' && !dryRun) fail('the working tree has uncommitted changes')
 
-  var notes = changelog.unreleasedNotes(changelog.read())
+  const notes = changelog.unreleasedNotes(changelog.read())
   if (!notes) fail('the "Unreleased (fork)" section of History.md is empty')
 
   console.log('Checking lint and tests. The full matrix runs again in CI on the tag.')
-  var checks = [
+  const checks = [
     ['npm', ['run', 'lint']],
     ['npm', ['test']]
   ]
-  for (var check of checks) {
+  for (const check of checks) {
     try {
       run(check[0], check[1], { stdio: 'inherit' })
     } catch {
@@ -68,8 +68,8 @@ function main() {
     }
   }
 
-  var from = currentVersion()
-  var versionArgs = ['version', target, '--no-git-tag-version', '--preid', preid(from)]
+  const from = currentVersion()
+  const versionArgs = ['version', target, '--no-git-tag-version', '--preid', preid(from)]
 
   if (dryRun) {
     console.log('\nDry run: would run "npm ' + versionArgs.join(' ') + '" (now ' + from + '),')
@@ -79,15 +79,15 @@ function main() {
   }
 
   run('npm', versionArgs)
-  var version = currentVersion()
-  var date = new Date().toISOString().slice(0, 10)
+  const version = currentVersion()
+  const date = new Date().toISOString().slice(0, 10)
   changelog.write(changelog.release(changelog.read(), version, date))
 
   run('git', ['add', 'package.json', changelog.historyPath])
   run('git', ['commit', '-m', 'Release v' + version])
   run('git', ['tag', '-a', 'v' + version, '-m', 'v' + version])
 
-  var distTag = version.includes('-') ? 'next' : 'latest'
+  const distTag = version.includes('-') ? 'next' : 'latest'
   console.log(
     '\nCommitted and tagged v' + version + ' (' + from + ' -> ' + version + ', npm dist-tag "' + distTag + '").'
   )

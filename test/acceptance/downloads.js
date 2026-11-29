@@ -1,4 +1,4 @@
-var app = require('../../examples/downloads'),
+const app = require('../../examples/downloads'),
   request = require('supertest')
 
 describe('downloads', function () {

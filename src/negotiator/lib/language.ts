@@ -16,8 +16,8 @@
  * @private
  */
 
-var contentType = require('content-type') as typeof import('content-type')
-var parseAccept = require('./accept') as ParseAcceptHeader
+const contentType = require('content-type') as typeof import('content-type')
+const parseAccept = require('./accept') as ParseAcceptHeader
 
 import type { ContentType } from 'content-type'
 import type { ParseAcceptHeader } from './accept'
@@ -57,15 +57,16 @@ module.exports.preferredLanguages = preferredLanguages
  */
 
 function parseAcceptLanguage(accept: string): readonly LanguageSpec[] {
-  var cached = parsedAcceptLanguages.get(accept)
+  const cached = parsedAcceptLanguages.get(accept)
   if (cached !== undefined) {
     return cached
   }
 
-  var accepts: Array<ContentType | LanguageSpec> = parseAccept(accept)
+  const accepts: Array<ContentType | LanguageSpec> = parseAccept(accept)
 
-  for (var i = 0, j = 0; i < accepts.length; i++) {
-    var language = formatLanguage(accepts[i] as ContentType, i)
+  let j = 0
+  for (let i = 0; i < accepts.length; i++) {
+    const language = formatLanguage(accepts[i] as ContentType, i)
     if (language) accepts[j++] = language
   }
 
@@ -83,7 +84,7 @@ function parseAcceptLanguage(accept: string): readonly LanguageSpec[] {
  */
 
 const CACHE_LIMIT = 100
-var parsedAcceptLanguages = new Map<string, readonly LanguageSpec[]>()
+let parsedAcceptLanguages = new Map<string, readonly LanguageSpec[]>()
 
 function remember(key: string, value: LanguageSpec[]): readonly LanguageSpec[] {
   if (parsedAcceptLanguages.size >= CACHE_LIMIT) {
@@ -101,9 +102,9 @@ function remember(key: string, value: LanguageSpec[]): readonly LanguageSpec[] {
 function formatLanguage(parsed: ContentType, i: number): LanguageSpec | null {
   if (!parsed.type) return null
 
-  var hyphen = parsed.type.indexOf('-')
-  var prefix = hyphen === -1 ? parsed.type : parsed.type.slice(0, hyphen)
-  var suffix = hyphen === -1 ? undefined : parsed.type.slice(hyphen + 1)
+  const hyphen = parsed.type.indexOf('-')
+  const prefix = hyphen === -1 ? parsed.type : parsed.type.slice(0, hyphen)
+  const suffix = hyphen === -1 ? undefined : parsed.type.slice(hyphen + 1)
 
   return {
     prefix: prefix,
@@ -120,10 +121,10 @@ function formatLanguage(parsed: ContentType, i: number): LanguageSpec | null {
  */
 
 function getLanguagePriority(language: string, accepted: readonly LanguageSpec[], index: number): LanguagePriority {
-  var priority: LanguagePriority = { o: -1, q: 0, s: 0 }
+  let priority: LanguagePriority = { o: -1, q: 0, s: 0 }
 
-  for (var i = 0; i < accepted.length; i++) {
-    var spec = specify(language, accepted[i] as LanguageSpec, index)
+  for (let i = 0; i < accepted.length; i++) {
+    const spec = specify(language, accepted[i] as LanguageSpec, index)
 
     if (spec && (priority.s - spec.s || priority.q - spec.q || priority.o - spec.o) < 0) {
       priority = spec
@@ -139,9 +140,9 @@ function getLanguagePriority(language: string, accepted: readonly LanguageSpec[]
  */
 
 function specify(language: string, spec: LanguageSpec, index: number): LanguagePriority | null {
-  var p = formatLanguage(contentType.parse(language), 0)
+  const p = formatLanguage(contentType.parse(language), 0)
   if (!p) return null
-  var s = 0
+  let s = 0
   if (spec.full.toLowerCase() === p.full.toLowerCase()) {
     s |= 4
   } else if (spec.prefix.toLowerCase() === p.full.toLowerCase()) {
@@ -167,7 +168,7 @@ function specify(language: string, spec: LanguageSpec, index: number): LanguageP
 
 function preferredLanguages(accept: string | undefined, provided?: string[]): string[] {
   // RFC 2616 sec 14.4: no header = *
-  var accepts = parseAcceptLanguage(accept === undefined ? '*' : accept || '')
+  const accepts = parseAcceptLanguage(accept === undefined ? '*' : accept || '')
 
   if (!provided) {
     // sorted list of all languages
@@ -177,7 +178,7 @@ function preferredLanguages(accept: string | undefined, provided?: string[]): st
       .map(getFullLanguage)
   }
 
-  var priorities = provided.map(function getPriority(type, index) {
+  const priorities = provided.map(function getPriority(type, index) {
     return getLanguagePriority(type, accepts, index)
   })
 

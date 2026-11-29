@@ -7,20 +7,20 @@
 // The calls whose arguments are now read differently are checked against
 // Express 5.3.0 too: same result, or the same error.
 
-var assert = require('node:assert')
-var express = require('../')
-var baseline = require('express-baseline')
+const assert = require('node:assert')
+const express = require('../')
+const baseline = require('express-baseline')
 
 function functionsOf(obj) {
-  var out = Object.create(null)
+  const out = Object.create(null)
   Object.getOwnPropertyNames(obj).forEach(function (key) {
-    var desc = Object.getOwnPropertyDescriptor(obj, key)
+    const desc = Object.getOwnPropertyDescriptor(obj, key)
     if (typeof desc.value === 'function') out[key] = desc.value
   })
   return out
 }
 
-var targets = {
+const targets = {
   express: function (e) {
     return e
   },
@@ -43,7 +43,7 @@ var targets = {
 
 // Names the fork changed on purpose, before this check existed (VENDORED.md,
 // "router"): the coverage merge rejects a file with two functions of one name.
-var renamed = {
+const renamed = {
   'Router.handle': 'handleRequest'
 }
 
@@ -62,9 +62,9 @@ function sameOutcome(call) {
 describe('fork: public function signatures', function () {
   Object.keys(targets).forEach(function (label) {
     it('keeps the name and length of every ' + label + ' function', function () {
-      var ours = functionsOf(targets[label](express))
-      var theirs = functionsOf(targets[label](baseline))
-      var keys = Object.keys(theirs)
+      const ours = functionsOf(targets[label](express))
+      const theirs = functionsOf(targets[label](baseline))
+      const keys = Object.keys(theirs)
 
       assert.ok(keys.length > 0)
       keys.forEach(function (key) {
@@ -80,25 +80,25 @@ describe('fork: public function signatures', function () {
 
   // Every function the fork adds to these objects, so that none is added unseen
   it('adds only the functions declared here', function () {
-    var added = { Router: ['error', 'listRoutes'] }
+    const added = { Router: ['error', 'listRoutes'] }
     Object.keys(targets).forEach(function (label) {
-      var theirs = Object.keys(functionsOf(targets[label](baseline)))
-      var extra = Object.keys(functionsOf(targets[label](express))).filter(function (key) {
+      const theirs = Object.keys(functionsOf(targets[label](baseline)))
+      const extra = Object.keys(functionsOf(targets[label](express))).filter(function (key) {
         return !theirs.includes(key)
       })
       assert.deepStrictEqual(extra.sort(), added[label] || [], label)
     })
 
     // and to each app
-    var theirApp = Object.keys(functionsOf(baseline()))
-    var appExtra = Object.keys(functionsOf(express())).filter(function (key) {
+    const theirApp = Object.keys(functionsOf(baseline()))
+    const appExtra = Object.keys(functionsOf(express())).filter(function (key) {
       return !theirApp.includes(key)
     })
     assert.deepStrictEqual(appExtra.sort(), ['error', 'listRoutes'])
   })
 
   it('checks every public function of Express 5.3.0', function () {
-    var count = Object.keys(targets).reduce(function (sum, label) {
+    const count = Object.keys(targets).reduce(function (sum, label) {
       return sum + Object.keys(functionsOf(targets[label](baseline))).length
     }, 0)
     assert.ok(count >= 168, String(count))
@@ -173,7 +173,7 @@ describe('fork: arguments read as Express 5.3.0 reads them', function () {
       e().all('/')
     })
     sameOutcome(function (e) {
-      var router = e.Router()
+      const router = e.Router()
       router.put('/', noop, [noop, [noop]])
       router.all('/', noop)
       return router.stack.map(function (layer) {
@@ -187,7 +187,7 @@ describe('fork: arguments read as Express 5.3.0 reads them', function () {
 
   it('req.is() reads its arguments as a list, or takes an array as given', function () {
     function is(e, args) {
-      var req = Object.create(e.request)
+      const req = Object.create(e.request)
       req.headers = { 'content-type': 'application/json', 'transfer-encoding': 'chunked' }
       return req.is.apply(req, args)
     }

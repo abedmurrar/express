@@ -85,7 +85,7 @@ exports = module.exports = createApplication
 
 function createApplication(): Application {
   // the methods and state below are mixed in and set before it is returned
-  var app = function (req: Request, res: ExpressResponse, next?: NextFunction) {
+  const app = function (req: Request, res: ExpressResponse, next?: NextFunction) {
     app.handle(req, res, next)
   } as Application
 

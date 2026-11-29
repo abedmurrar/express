@@ -7,9 +7,9 @@
  * @private
  */
 
-var utils = require('./utils') as Utils
-var formats = require('./formats') as Formats
-var has = Object.prototype.hasOwnProperty
+const utils = require('./utils') as Utils
+const formats = require('./formats') as Formats
+const has = Object.prototype.hasOwnProperty
 
 import type { FormatName, Formats, Formatter } from './formats'
 import type { QsRecord, Utils } from './utils'
@@ -96,7 +96,7 @@ type GenerateArrayPrefix = ((prefix: string, key: string) => string) | 'comma'
  */
 type Channel = Map<unknown, unknown>
 
-var arrayPrefixGenerators = {
+const arrayPrefixGenerators = {
   brackets: function brackets(prefix: string): string {
     return prefix + '[]'
   },
@@ -109,16 +109,16 @@ var arrayPrefixGenerators = {
   }
 }
 
-var isArray = Array.isArray as (value: unknown) => value is unknown[]
-var push = Array.prototype.push
-var pushToArray = function (arr: string[], valueOrArray: string | string[]): void {
+const isArray = Array.isArray as (value: unknown) => value is unknown[]
+const push = Array.prototype.push
+const pushToArray = function (arr: string[], valueOrArray: string | string[]): void {
   push.apply(arr, isArray(valueOrArray) ? valueOrArray : [valueOrArray])
 }
 
-var toISO = Date.prototype.toISOString
+const toISO = Date.prototype.toISOString
 
-var defaultFormat = formats['default']
-var defaults: NormalizedStringifyOptions = {
+const defaultFormat = formats['default']
+const defaults: NormalizedStringifyOptions = {
   addQueryPrefix: false,
   allowDots: false,
   allowEmptyArrays: false,
@@ -144,7 +144,7 @@ var defaults: NormalizedStringifyOptions = {
   strictNullHandling: false
 }
 
-var isNonNullishPrimitive = function isNonNullishPrimitive(
+const isNonNullishPrimitive = function isNonNullishPrimitive(
   v: unknown
 ): v is string | number | boolean | symbol | bigint {
   return (
@@ -156,9 +156,9 @@ var isNonNullishPrimitive = function isNonNullishPrimitive(
   )
 }
 
-var sentinel = {}
+const sentinel = {}
 
-var stringify = function stringify(
+const stringify = function stringify(
   object: unknown,
   prefix: string,
   generateArrayPrefix: GenerateArrayPrefix,
@@ -180,18 +180,18 @@ var stringify = function stringify(
   depth: number,
   currentDepth: number
 ): string | string[] {
-  var obj = object
+  let obj = object
 
   if (currentDepth > depth) {
     throw new RangeError('Input depth exceeded depth option of ' + depth)
   }
 
-  var tmpSc: Channel | undefined = sideChannel
-  var step = 0
-  var findFlag = false
+  let tmpSc: Channel | undefined = sideChannel
+  let step = 0
+  let findFlag = false
   while ((tmpSc = (tmpSc as Channel).get(sentinel) as Channel | undefined) !== void undefined && !findFlag) {
     // Where object last appeared in the ref tree
-    var pos = tmpSc.get(object)
+    const pos = tmpSc.get(object)
     step += 1
     if (typeof pos !== 'undefined') {
       if (pos === step) {
@@ -230,19 +230,19 @@ var stringify = function stringify(
 
   if (isNonNullishPrimitive(obj) || utils.isBuffer(obj)) {
     if (encoder) {
-      var keyValue = encodeValuesOnly ? prefix : encoder(prefix, defaults.encoder, charset, 'key', format)
+      const keyValue = encodeValuesOnly ? prefix : encoder(prefix, defaults.encoder, charset, 'key', format)
       return [formatter(keyValue) + '=' + formatter(encoder(obj, defaults.encoder, charset, 'value', format))]
     }
     return [formatter(prefix) + '=' + formatter(String(obj))]
   }
 
-  var values: string[] = []
+  const values: string[] = []
 
   if (typeof obj === 'undefined') {
     return values
   }
 
-  var objKeys: unknown[]
+  let objKeys: unknown[]
   if (generateArrayPrefix === 'comma' && isArray(obj)) {
     // we need to join elements in
     if (encodeValuesOnly && encoder) {
@@ -258,13 +258,13 @@ var stringify = function stringify(
   } else if (isArray(filter)) {
     objKeys = filter
   } else {
-    var keys = Object.keys(obj as object)
+    const keys = Object.keys(obj as object)
     objKeys = sort ? keys.sort(sort) : keys
   }
 
-  var encodedPrefix = String(prefix)
+  const encodedPrefix = String(prefix)
 
-  var adjustedPrefix = commaRoundTrip && isArray(obj) && obj.length === 1 ? encodedPrefix + '[]' : encodedPrefix
+  const adjustedPrefix = commaRoundTrip && isArray(obj) && obj.length === 1 ? encodedPrefix + '[]' : encodedPrefix
 
   if (allowEmptyArrays && isArray(obj) && obj.length === 0 && Object.keys(obj).length === 0) {
     return (
@@ -276,9 +276,9 @@ var stringify = function stringify(
     )
   }
 
-  for (var j = 0; j < objKeys.length; ++j) {
-    var key = objKeys[j]
-    var value =
+  for (let j = 0; j < objKeys.length; ++j) {
+    const key = objKeys[j]
+    const value =
       typeof key === 'object' && key && typeof (key as { value?: unknown }).value !== 'undefined'
         ? (key as { value?: unknown }).value
         : (obj as QsRecord)[key as PropertyKey]
@@ -287,15 +287,15 @@ var stringify = function stringify(
       continue
     }
 
-    var encodedKey = allowDots && encodeDotInKeys ? String(key).replace(/\./g, '%2E') : String(key)
-    var keyPrefix = isArray(obj)
+    const encodedKey = allowDots && encodeDotInKeys ? String(key).replace(/\./g, '%2E') : String(key)
+    const keyPrefix = isArray(obj)
       ? typeof generateArrayPrefix === 'function'
         ? generateArrayPrefix(adjustedPrefix, encodedKey)
         : adjustedPrefix
       : adjustedPrefix + (allowDots ? '.' + encodedKey : '[' + encodedKey + ']')
 
     sideChannel.set(object, step)
-    var valueSideChannel: Channel = new Map()
+    const valueSideChannel: Channel = new Map()
     valueSideChannel.set(sentinel, sideChannel)
     pushToArray(
       values,
@@ -327,7 +327,7 @@ var stringify = function stringify(
   return values
 }
 
-var normalizeStringifyOptions = function normalizeStringifyOptions(
+const normalizeStringifyOptions = function normalizeStringifyOptions(
   opts?: StringifyOptions
 ): NormalizedStringifyOptions {
   if (!opts) {
@@ -346,26 +346,26 @@ var normalizeStringifyOptions = function normalizeStringifyOptions(
     throw new TypeError('Encoder has to be a function.')
   }
 
-  var charset = opts.charset || defaults.charset
+  const charset = opts.charset || defaults.charset
   if (typeof opts.charset !== 'undefined' && opts.charset !== 'utf-8' && opts.charset !== 'iso-8859-1') {
     throw new TypeError('The charset option must be either utf-8, iso-8859-1, or undefined')
   }
 
-  var format: FormatName = formats['default']
+  let format: FormatName = formats['default']
   if (typeof opts.format !== 'undefined') {
     if (!has.call(formats.formatters, opts.format)) {
       throw new TypeError('Unknown format option provided.')
     }
     format = opts.format
   }
-  var formatter = formats.formatters[format]
+  const formatter = formats.formatters[format]
 
-  var filter = defaults.filter
+  let filter = defaults.filter
   if (typeof opts.filter === 'function' || isArray(opts.filter)) {
     filter = opts.filter
   }
 
-  var arrayFormat: ArrayFormat
+  let arrayFormat: ArrayFormat
   if (has.call(arrayPrefixGenerators, opts.arrayFormat as PropertyKey)) {
     arrayFormat = opts.arrayFormat as ArrayFormat
   } else if ('indices' in opts) {
@@ -378,7 +378,7 @@ var normalizeStringifyOptions = function normalizeStringifyOptions(
     throw new TypeError('`commaRoundTrip` must be a boolean, or absent')
   }
 
-  var allowDots =
+  const allowDots =
     typeof opts.allowDots === 'undefined'
       ? opts.encodeDotInKeys === true
         ? true
@@ -411,11 +411,11 @@ var normalizeStringifyOptions = function normalizeStringifyOptions(
 }
 
 module.exports = function (object: unknown, opts?: StringifyOptions): string {
-  var obj = object
-  var options = normalizeStringifyOptions(opts)
+  let obj = object
+  const options = normalizeStringifyOptions(opts)
 
-  var objKeys: unknown[] | undefined
-  var filter: FilterFunction | unknown[] | undefined
+  let objKeys: unknown[] | undefined
+  let filter: FilterFunction | unknown[] | undefined
 
   if (typeof options.filter === 'function') {
     filter = options.filter
@@ -427,14 +427,14 @@ module.exports = function (object: unknown, opts?: StringifyOptions): string {
     objKeys = filter
   }
 
-  var keys: string[] = []
+  const keys: string[] = []
 
   if (typeof obj !== 'object' || obj === null) {
     return ''
   }
 
-  var generateArrayPrefix = arrayPrefixGenerators[options.arrayFormat]
-  var commaRoundTrip = generateArrayPrefix === 'comma' && options.commaRoundTrip
+  const generateArrayPrefix = arrayPrefixGenerators[options.arrayFormat]
+  const commaRoundTrip = generateArrayPrefix === 'comma' && options.commaRoundTrip
 
   if (!objKeys) {
     objKeys = Object.keys(obj)
@@ -444,21 +444,21 @@ module.exports = function (object: unknown, opts?: StringifyOptions): string {
     objKeys.sort(options.sort as (a: unknown, b: unknown) => number)
   }
 
-  var sideChannel: Channel = new Map()
-  for (var i = 0; i < objKeys.length; ++i) {
-    var key = objKeys[i]
+  const sideChannel: Channel = new Map()
+  for (let i = 0; i < objKeys.length; ++i) {
+    const key = objKeys[i]
 
     if (typeof key === 'undefined' || key === null) {
       continue
     }
 
-    var value = (obj as QsRecord)[key as PropertyKey]
+    const value = (obj as QsRecord)[key as PropertyKey]
 
     if (options.skipNulls && value === null) {
       continue
     }
 
-    var encodedKey = options.encodeDotInKeys ? String(key).replace(/\./g, '%2E') : String(key)
+    const encodedKey = options.encodeDotInKeys ? String(key).replace(/\./g, '%2E') : String(key)
 
     pushToArray(
       keys,
@@ -487,8 +487,8 @@ module.exports = function (object: unknown, opts?: StringifyOptions): string {
     )
   }
 
-  var joined = keys.join(options.delimiter)
-  var prefix = options.addQueryPrefix === true ? '?' : ''
+  const joined = keys.join(options.delimiter)
+  let prefix = options.addQueryPrefix === true ? '?' : ''
 
   if (options.charsetSentinel) {
     if (options.charset === 'iso-8859-1') {

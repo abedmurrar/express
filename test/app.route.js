@@ -1,11 +1,11 @@
 'use strict'
 
-var express = require('../')
-var request = require('supertest')
+const express = require('../')
+const request = require('supertest')
 
 describe('app.route', function () {
   it('should return a new route', function (done) {
-    var app = express()
+    const app = express()
 
     app
       .route('/foo')
@@ -20,7 +20,7 @@ describe('app.route', function () {
   })
 
   it('should all .VERB after .all', function (done) {
-    var app = express()
+    const app = express()
 
     app
       .route('/foo')
@@ -38,7 +38,7 @@ describe('app.route', function () {
   })
 
   it('should support dynamic routes', function (done) {
-    var app = express()
+    const app = express()
 
     app.route('/:foo').get(function (req, res) {
       res.send(req.params.foo)
@@ -48,7 +48,7 @@ describe('app.route', function () {
   })
 
   it('should not error on empty routes', function (done) {
-    var app = express()
+    const app = express()
 
     app.route('/:foo')
 
@@ -57,8 +57,8 @@ describe('app.route', function () {
 
   describe('promise support', function () {
     it('should pass rejected promise value', function (done) {
-      var app = express()
-      var route = app.route('/foo')
+      const app = express()
+      const route = app.route('/foo')
 
       route.all(function createError(req, res, next) {
         return Promise.reject(new Error('boom!'))
@@ -77,8 +77,8 @@ describe('app.route', function () {
     })
 
     it('should pass rejected promise without value', function (done) {
-      var app = express()
-      var route = app.route('/foo')
+      const app = express()
+      const route = app.route('/foo')
 
       route.all(function createError(req, res, next) {
         return Promise.reject()
@@ -97,8 +97,8 @@ describe('app.route', function () {
     })
 
     it('should ignore resolved promise', function (done) {
-      var app = express()
-      var route = app.route('/foo')
+      const app = express()
+      const route = app.route('/foo')
 
       route.all(function createError(req, res, next) {
         res.send('saw GET /foo')
@@ -114,8 +114,8 @@ describe('app.route', function () {
 
     describe('error handling', function () {
       it('should pass rejected promise value', function (done) {
-        var app = express()
-        var route = app.route('/foo')
+        const app = express()
+        const route = app.route('/foo')
 
         route.all(function createError(req, res, next) {
           return Promise.reject(new Error('boom!'))
@@ -134,8 +134,8 @@ describe('app.route', function () {
       })
 
       it('should pass rejected promise without value', function (done) {
-        var app = express()
-        var route = app.route('/foo')
+        const app = express()
+        const route = app.route('/foo')
 
         route.all(function createError(req, res, next) {
           return Promise.reject(new Error('boom!'))
@@ -154,8 +154,8 @@ describe('app.route', function () {
       })
 
       it('should ignore resolved promise', function (done) {
-        var app = express()
-        var route = app.route('/foo')
+        const app = express()
+        const route = app.route('/foo')
 
         route.all(function createError(req, res, next) {
           return Promise.reject(new Error('boom!'))

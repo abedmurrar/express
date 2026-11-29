@@ -15,23 +15,23 @@
  * @private
  */
 
-var Buffer = (require('node:buffer') as typeof import('node:buffer')).Buffer
-var createError = require('http-errors') as typeof import('http-errors')
-var debug = (require('debug') as typeof import('debug'))('send')
-var encodeUrl = require('encodeurl') as typeof import('encodeurl')
-var escapeHtml = require('escape-html') as typeof import('escape-html')
-var etag = require('../etag') as ETag
-var fresh = require('fresh') as typeof import('fresh')
-var fs = require('fs') as typeof import('fs')
-var mime = require('mime-types') as typeof import('mime-types')
-var ms = require('ms') as typeof import('ms')
-var onFinished = require('on-finished') as typeof import('on-finished')
-var parseRange = require('range-parser') as typeof import('range-parser')
-var path = require('path') as typeof import('path')
-var statuses = require('statuses') as typeof import('statuses')
-var Stream = require('stream') as typeof import('stream')
-var util = require('util') as typeof import('util')
-var withCode = (require('../error-code') as typeof import('../error-code')).withCode
+const Buffer = (require('node:buffer') as typeof import('node:buffer')).Buffer
+const createError = require('http-errors') as typeof import('http-errors')
+const debug = (require('debug') as typeof import('debug'))('send')
+const encodeUrl = require('encodeurl') as typeof import('encodeurl')
+const escapeHtml = require('escape-html') as typeof import('escape-html')
+const etag = require('../etag') as ETag
+const fresh = require('fresh') as typeof import('fresh')
+const fs = require('fs') as typeof import('fs')
+const mime = require('mime-types') as typeof import('mime-types')
+const ms = require('ms') as typeof import('ms')
+const onFinished = require('on-finished') as typeof import('on-finished')
+const parseRange = require('range-parser') as typeof import('range-parser')
+const path = require('path') as typeof import('path')
+const statuses = require('statuses') as typeof import('statuses')
+const Stream = require('stream') as typeof import('stream')
+const util = require('util') as typeof import('util')
+const withCode = (require('../error-code') as typeof import('../error-code')).withCode
 
 import type { EventEmitter } from 'node:events'
 import type { Stats } from 'node:fs'
@@ -156,32 +156,32 @@ type SendStreamInit = Omit<SendStream, '_maxage'> & { _maxage: number | string |
  * @private
  */
 
-var extname = path.extname
-var join = path.join
-var normalize = path.normalize
-var resolve = path.resolve
-var sep = path.sep
+const extname = path.extname
+const join = path.join
+const normalize = path.normalize
+const resolve = path.resolve
+const sep = path.sep
 
 /**
  * Regular expression for identifying a bytes Range header.
  * @private
  */
 
-var BYTES_RANGE_REGEXP = /^ *bytes=/
+const BYTES_RANGE_REGEXP = /^ *bytes=/
 
 /**
  * Maximum value allowed for the max age.
  * @private
  */
 
-var MAX_MAXAGE = 60 * 60 * 24 * 365 * 1000 // 1 year
+const MAX_MAXAGE = 60 * 60 * 24 * 365 * 1000 // 1 year
 
 /**
  * Regular expression to match a path with a directory up component.
  * @private
  */
 
-var UP_PATH_REGEXP = /(?:^|[\\/])\.\.(?:[\\/]|$)/
+const UP_PATH_REGEXP = /(?:^|[\\/])\.\.(?:[\\/]|$)/
 
 /**
  * Module exports.
@@ -216,7 +216,7 @@ function send(req: IncomingMessage, path: string, options?: SendOptions): SendSt
 function SendStream(this: SendStreamInit, req: IncomingMessage, path: string, options?: SendOptions) {
   Stream.call(this)
 
-  var opts = options || {}
+  const opts = options || {}
 
   this.options = opts
   this.path = path
@@ -286,10 +286,10 @@ proto.error = function error(status, err, code): boolean | void {
     return this.emit('error', createHttpError(status, err, code))
   }
 
-  var res = this.res
+  const res = this.res
   // every caller passes a standard status (400, 403, 404, 412, 416 or 500)
-  var msg = statuses.message[status]
-  var doc = createHtmlDocument('Error', escapeHtml(msg))
+  const msg = statuses.message[status]
+  const doc = createHtmlDocument('Error', escapeHtml(msg))
 
   // clear existing headers
   clearHeaders(res)
@@ -343,13 +343,13 @@ proto.isConditionalGET = function isConditionalGET() {
  */
 
 proto.isPreconditionFailure = function isPreconditionFailure() {
-  var req = this.req
-  var res = this.res
+  const req = this.req
+  const res = this.res
 
   // if-match
-  var match = req.headers['if-match']
+  const match = req.headers['if-match']
   if (match) {
-    var etag = res.getHeader('ETag')
+    const etag = res.getHeader('ETag')
     return (
       !etag ||
       (match !== '*' &&
@@ -360,9 +360,9 @@ proto.isPreconditionFailure = function isPreconditionFailure() {
   }
 
   // if-unmodified-since
-  var unmodifiedSince = parseHttpDate(req.headers['if-unmodified-since'])
+  const unmodifiedSince = parseHttpDate(req.headers['if-unmodified-since'])
   if (!isNaN(unmodifiedSince)) {
-    var lastModified = parseHttpDate(res.getHeader('Last-Modified'))
+    const lastModified = parseHttpDate(res.getHeader('Last-Modified'))
     return isNaN(lastModified) || lastModified > unmodifiedSince
   }
 
@@ -376,7 +376,7 @@ proto.isPreconditionFailure = function isPreconditionFailure() {
  */
 
 proto.removeContentHeaderFields = function removeContentHeaderFields() {
-  var res = this.res
+  const res = this.res
 
   res.removeHeader('Content-Encoding')
   res.removeHeader('Content-Language')
@@ -392,7 +392,7 @@ proto.removeContentHeaderFields = function removeContentHeaderFields() {
  */
 
 proto.notModified = function notModified() {
-  var res = this.res
+  const res = this.res
   debug('not modified')
   this.removeContentHeaderFields()
   res.statusCode = 304
@@ -406,7 +406,7 @@ proto.notModified = function notModified() {
  */
 
 proto.headersAlreadySent = function headersAlreadySent() {
-  var err = withCode(new Error("Can't set headers after they are sent."), 'EXPRESS_ERR_SEND_HEADERS_SENT')
+  const err = withCode(new Error("Can't set headers after they are sent."), 'EXPRESS_ERR_SEND_HEADERS_SENT')
   debug('headers already sent')
   this.error(500, err)
 }
@@ -420,7 +420,7 @@ proto.headersAlreadySent = function headersAlreadySent() {
  */
 
 proto.isCachable = function isCachable() {
-  var statusCode = this.res.statusCode
+  const statusCode = this.res.statusCode
   return (statusCode >= 200 && statusCode < 300) || statusCode === 304
 }
 
@@ -466,7 +466,7 @@ proto.isFresh = function isFresh() {
  */
 
 proto.isRangeFresh = function isRangeFresh() {
-  var ifRange = this.req.headers['if-range']
+  const ifRange = this.req.headers['if-range']
 
   if (!ifRange) {
     return true
@@ -474,12 +474,12 @@ proto.isRangeFresh = function isRangeFresh() {
 
   // if-range as etag
   if (ifRange.indexOf('"') !== -1) {
-    var etag = this.res.getHeader('ETag')
+    const etag = this.res.getHeader('ETag')
     return Boolean(etag && ifRange.indexOf(etag as string) !== -1)
   }
 
   // if-range as modified date
-  var lastModified = this.res.getHeader('Last-Modified')
+  const lastModified = this.res.getHeader('Last-Modified')
   return parseHttpDate(lastModified) <= parseHttpDate(ifRange)
 }
 
@@ -491,7 +491,7 @@ proto.isRangeFresh = function isRangeFresh() {
  */
 
 proto.redirect = function redirect(path) {
-  var res = this.res
+  const res = this.res
 
   if (hasListeners(this, 'directory')) {
     this.emit('directory', res, path)
@@ -503,8 +503,8 @@ proto.redirect = function redirect(path) {
     return
   }
 
-  var loc = encodeUrl(collapseLeadingSlashes(this.path + '/'))
-  var doc = createHtmlDocument('Redirecting', 'Redirecting to ' + escapeHtml(loc))
+  const loc = encodeUrl(collapseLeadingSlashes(this.path + '/'))
+  const doc = createHtmlDocument('Redirecting', 'Redirecting to ' + escapeHtml(loc))
 
   // redirect
   res.statusCode = 301
@@ -526,13 +526,13 @@ proto.redirect = function redirect(path) {
 
 proto.pipe = function pipe(res) {
   // root path
-  var root = this._root
+  const root = this._root
 
   // references
   this.res = res as unknown as ServerResponse
 
   // decode the path
-  var path = decode(this.path)
+  let path = decode(this.path)
   if (path === -1) {
     this.error(400, undefined, 'EXPRESS_ERR_SEND_INVALID_PATH')
     return res
@@ -544,7 +544,7 @@ proto.pipe = function pipe(res) {
     return res
   }
 
-  var parts: string[]
+  let parts: string[]
   if (root !== null) {
     // normalize
     if (path) {
@@ -612,13 +612,13 @@ proto.pipe = function pipe(res) {
  */
 
 proto.send = function sendPath(path, stat, sizeUnknown) {
-  var len = stat.size
-  var options = this.options
-  var opts: SendOptions = {}
-  var res = this.res
-  var req = this.req
-  var ranges: string | undefined | RangeResult | Ranges = req.headers.range
-  var offset = options.start || 0
+  let len = stat.size
+  const options = this.options
+  const opts: SendOptions = {}
+  const res = this.res
+  const req = this.req
+  let ranges: string | undefined | RangeResult | Ranges = req.headers.range
+  let offset = options.start || 0
 
   // A regular file that stats as 0 bytes may still have content: Linux /proc
   // and /sys files report 0 and are made as they're read (express#4944).
@@ -626,7 +626,7 @@ proto.send = function sendPath(path, stat, sizeUnknown) {
   // first byte tells the two apart: an empty file is sent as before, and one
   // with content is streamed to EOF with no Content-Length and no ranges.
   if (sizeUnknown === undefined && len === 0 && stat.isFile()) {
-    var self = this
+    const self = this
     hasContent(path, function onprobe(err, content) {
       if (err) return self.onStatError(err)
       self.send(path, stat, content)
@@ -673,7 +673,7 @@ proto.send = function sendPath(path, stat, sizeUnknown) {
   // adjust len to start/end options
   len = Math.max(0, len - offset)
   if (options.end !== undefined) {
-    var bytes = options.end - offset + 1
+    const bytes = options.end - offset + 1
     if (len > bytes) len = bytes
   }
 
@@ -723,7 +723,7 @@ proto.send = function sendPath(path, stat, sizeUnknown) {
   }
 
   // clone options
-  for (var prop in options) {
+  for (const prop in options) {
     opts[prop] = options[prop]
   }
 
@@ -757,12 +757,12 @@ proto.send = function sendPath(path, stat, sizeUnknown) {
  * @api private
  */
 proto.sendFile = function sendFile(path) {
-  var i = 0
-  var self = this
+  let i = 0
+  const self = this
 
   debug('stat "%s"', path)
   fs.stat(path, function onstat(err, stat) {
-    var pathEndsWithSep = path[path.length - 1] === sep
+    const pathEndsWithSep = path[path.length - 1] === sep
     if (err && err.code === 'ENOENT' && !extname(path) && !pathEndsWithSep) {
       // not found, check extensions
       return nextExtension(err)
@@ -779,7 +779,7 @@ proto.sendFile = function sendFile(path) {
       return err ? self.onStatError(err) : self.error(404, undefined, 'EXPRESS_ERR_SEND_NOT_FOUND')
     }
 
-    var p = path + '.' + self._extensions[i++]
+    const p = path + '.' + self._extensions[i++]
 
     debug('stat "%s"', p)
     fs.stat(p, function (err, stat) {
@@ -798,8 +798,8 @@ proto.sendFile = function sendFile(path) {
  * @api private
  */
 proto.sendIndex = function sendIndex(path) {
-  var i = -1
-  var self = this
+  let i = -1
+  const self = this
 
   function nextIndex(err?: NodeJS.ErrnoException) {
     if (++i >= self._index.length) {
@@ -807,7 +807,7 @@ proto.sendIndex = function sendIndex(path) {
       return self.error(404, undefined, 'EXPRESS_ERR_SEND_NOT_FOUND')
     }
 
-    var p = join(path, self._index[i] as string)
+    const p = join(path, self._index[i] as string)
 
     debug('stat "%s"', p)
     fs.stat(p, function (err, stat) {
@@ -830,11 +830,11 @@ proto.sendIndex = function sendIndex(path) {
  */
 
 proto.stream = function stream(path, options) {
-  var self = this
-  var res = this.res
+  const self = this
+  const res = this.res
 
   // pipe
-  var stream = fs.createReadStream(path, options)
+  const stream = fs.createReadStream(path, options)
   this.emit('stream', stream)
   stream.pipe(res)
 
@@ -870,12 +870,12 @@ proto.stream = function stream(path, options) {
  */
 
 proto.type = function type(path) {
-  var res = this.res
+  const res = this.res
 
   if (res.getHeader('Content-Type')) return
 
-  var ext = extname(path)
-  var type = mime.contentType(ext) || 'application/octet-stream'
+  const ext = extname(path)
+  const type = mime.contentType(ext) || 'application/octet-stream'
 
   debug('content-type %s', type)
   res.setHeader('Content-Type', type)
@@ -891,7 +891,7 @@ proto.type = function type(path) {
  */
 
 proto.setHeader = function setHeader(path, stat) {
-  var res = this.res
+  const res = this.res
 
   this.emit('headers', res, path, stat)
 
@@ -901,7 +901,7 @@ proto.setHeader = function setHeader(path, stat) {
   }
 
   if (this._cacheControl && !res.getHeader('Cache-Control')) {
-    var cacheControl = 'public, max-age=' + Math.floor(this._maxage / 1000)
+    let cacheControl = 'public, max-age=' + Math.floor(this._maxage / 1000)
 
     if (this._immutable) {
       cacheControl += ', immutable'
@@ -912,13 +912,13 @@ proto.setHeader = function setHeader(path, stat) {
   }
 
   if (this._lastModified && !res.getHeader('Last-Modified')) {
-    var modified = stat.mtime.toUTCString()
+    const modified = stat.mtime.toUTCString()
     debug('modified %s', modified)
     res.setHeader('Last-Modified', modified)
   }
 
   if (this._etag && !res.getHeader('ETag')) {
-    var val = etag(stat)
+    const val = etag(stat)
     debug('etag %s', val)
     res.setHeader('ETag', val)
   }
@@ -944,7 +944,8 @@ function clearHeaders(res: ServerResponse): void {
  * @private
  */
 function collapseLeadingSlashes(str: string): string {
-  for (var i = 0; i < str.length; i++) {
+  let i = 0
+  for (; i < str.length; i++) {
     if (str[i] !== '/') {
       break
     }
@@ -960,8 +961,8 @@ function collapseLeadingSlashes(str: string): string {
  */
 
 function containsDotFile(parts: string[]): boolean {
-  for (var i = 0; i < parts.length; i++) {
-    var part = parts[i] as string
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i] as string
     if (part.length > 1 && part[0] === '.') {
       return true
     }
@@ -1023,7 +1024,7 @@ function createHttpError(status: number, err?: (Error & SendErrorDetails) | Send
     return createError(status, err, { expose: false })
   }
 
-  var httpError = err ? createError(status, err) : createError(status)
+  const httpError = err ? createError(status, err) : createError(status)
   return code === undefined ? httpError : withCode(httpError, code)
 }
 
@@ -1092,9 +1093,9 @@ function hasListeners(emitter: EventEmitter, type: string): boolean {
  */
 
 function normalizeList(val: string | string[] | false, name: string, code: ErrorCode): string[] {
-  var list = ([] as string[]).concat(val || [])
+  const list = ([] as string[]).concat(val || [])
 
-  for (var i = 0; i < list.length; i++) {
+  for (let i = 0; i < list.length; i++) {
     if (typeof list[i] !== 'string') {
       throw withCode(new TypeError(name + ' must be array of strings or false'), code)
     }
@@ -1111,7 +1112,7 @@ function normalizeList(val: string | string[] | false, name: string, code: Error
  */
 
 function parseHttpDate(date: OutgoingHttpHeader | undefined): number {
-  var timestamp = date && Date.parse(date as string)
+  const timestamp = date && Date.parse(date as string)
 
   return typeof timestamp === 'number' ? timestamp : NaN
 }
@@ -1124,12 +1125,12 @@ function parseHttpDate(date: OutgoingHttpHeader | undefined): number {
  */
 
 function parseTokenList(str: string): string[] {
-  var end = 0
-  var list: string[] = []
-  var start = 0
+  let end = 0
+  const list: string[] = []
+  let start = 0
 
   // gather tokens
-  for (var i = 0, len = str.length; i < len; i++) {
+  for (let i = 0, len = str.length; i < len; i++) {
     switch (str.charCodeAt(i)) {
       case 0x20 /*   */:
         if (start === end) {
@@ -1165,10 +1166,10 @@ function parseTokenList(str: string): string[] {
  */
 
 function setHeaders(res: ServerResponse, headers: OutgoingHttpHeaders): void {
-  var keys = Object.keys(headers)
+  const keys = Object.keys(headers)
 
-  for (var i = 0; i < keys.length; i++) {
-    var key = keys[i] as string
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i] as string
     res.setHeader(key, headers[key] as OutgoingHttpHeader)
   }
 }

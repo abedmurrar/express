@@ -1,15 +1,15 @@
 'use strict'
 
-var assert = require('node:assert')
-var app = require('../../examples/cookies-behind-proxy')
-var cookieSession = require('cookie-session')
-var express = require('../..')
-var request = require('supertest')
-var session = require('express-session')
+const assert = require('node:assert')
+const app = require('../../examples/cookies-behind-proxy')
+const cookieSession = require('cookie-session')
+const express = require('../..')
+const request = require('supertest')
+const session = require('express-session')
 
 describe('cookies-behind-proxy', function () {
   it('should set the session cookie when the proxy says HTTPS', async function () {
-    var res = await request(app).get('/').set('X-Forwarded-Proto', 'https').expect(200, { secure: true, views: 1 })
+    const res = await request(app).get('/').set('X-Forwarded-Proto', 'https').expect(200, { secure: true, views: 1 })
 
     assert.match(res.headers['set-cookie'][0], /^__Host-sid=[^;]+; Path=\/; HttpOnly; Secure; SameSite=Lax$/)
 
@@ -21,13 +21,13 @@ describe('cookies-behind-proxy', function () {
   })
 
   it('should not set the session cookie over plain HTTP', async function () {
-    var res = await request(app).get('/').expect(200, { secure: false, views: 1 })
+    const res = await request(app).get('/').expect(200, { secure: false, views: 1 })
 
     assert.strictEqual(res.headers['set-cookie'], undefined)
   })
 
   it('should set and clear a cookie with res.cookie() whatever the protocol', async function () {
-    var res = await request(app).get('/theme').expect(200)
+    let res = await request(app).get('/theme').expect(200)
 
     assert.match(
       res.headers['set-cookie'][0],
@@ -49,7 +49,7 @@ describe('cookies-behind-proxy', function () {
     ['cookie-session, secure: true', null, 'secure', undefined]
   ].forEach(function (args) {
     it(args[0] + ', over HTTPS and HTTP', async function () {
-      var app = express()
+      const app = express()
       app.set('trust proxy', 'loopback')
       app.use(
         args[1]
@@ -61,14 +61,14 @@ describe('cookies-behind-proxy', function () {
         res.end()
       })
 
-      var attributes = function (res) {
-        var header = res.headers['set-cookie']
+      const attributes = function (res) {
+        const header = res.headers['set-cookie']
         return header && header[0].split('; ').slice(2).join('; ')
       }
 
-      var https = await request(app).get('/').set('X-Forwarded-Proto', 'https').expect(200)
+      const https = await request(app).get('/').set('X-Forwarded-Proto', 'https').expect(200)
       assert.strictEqual(attributes(https), args[2])
-      var http = await request(app).get('/').expect(200)
+      const http = await request(app).get('/').expect(200)
       assert.strictEqual(attributes(http), args[3])
     })
   })
@@ -80,7 +80,7 @@ describe('cookies-behind-proxy', function () {
     [{ domain: 'example.com' }, 'a=1; Domain=example.com; Path=/']
   ].forEach(function (args) {
     it('res.cookie with ' + JSON.stringify(args[0]), function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/', function (req, res) {
         res.cookie('a', '1', args[0])

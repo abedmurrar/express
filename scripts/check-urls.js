@@ -10,25 +10,25 @@
 // research/ and docs/ (the docs credit expressjs.com on purpose, as their
 // CC BY 4.0 licence asks). Plain Node, so it runs on every system in CI.
 
-var { execFileSync } = require('node:child_process')
-var fs = require('node:fs')
-var path = require('node:path')
+const { execFileSync } = require('node:child_process')
+const fs = require('node:fs')
+const path = require('node:path')
 
-var root = path.join(__dirname, '..')
+const root = path.join(__dirname, '..')
 
-var CODE = /\.(js|ts|mjs|cjs|mts|cts)$/
-var SKIP = /^(research|docs|node_modules)\//
-var UPSTREAM = /https?:\/\/(?:www\.)?(?:expressjs\.com|github\.com\/expressjs\/express)\b[^\s'"`)>\]}]*/g
-var CITATION =
+const CODE = /\.(js|ts|mjs|cjs|mts|cts)$/
+const SKIP = /^(research|docs|node_modules)\//
+const UPSTREAM = /https?:\/\/(?:www\.)?(?:expressjs\.com|github\.com\/expressjs\/express)\b[^\s'"`)>\]}]*/g
+const CITATION =
   /^https?:\/\/github\.com\/expressjs\/express\/(?:issues|pull|commit|discussions|security\/advisories|compare|releases\/tag)\/|^https?:\/\/github\.com\/expressjs\/express\/(?:blob|tree)\/(?:[0-9a-f]{7,40}|v?\d+\.\d+\.\d+)\//
 
 function check(files, read) {
-  var found = []
-  for (var file of files) {
+  const found = []
+  for (const file of files) {
     if (!CODE.test(file) || SKIP.test(file)) continue
-    var lines = read(file).split('\n')
-    for (var i = 0; i < lines.length; i++) {
-      for (var url of lines[i].match(UPSTREAM) || []) {
+    const lines = read(file).split('\n')
+    for (let i = 0; i < lines.length; i++) {
+      for (const url of lines[i].match(UPSTREAM) || []) {
         if (!CITATION.test(url)) found.push(file + ':' + (i + 1) + ': ' + url)
       }
     }
@@ -39,14 +39,14 @@ function check(files, read) {
 module.exports = { check }
 
 if (require.main === module) {
-  var files = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean)
-  var found = check(files, function (file) {
+  const files = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean)
+  const found = check(files, function (file) {
     return fs.readFileSync(path.join(root, file), 'utf8')
   })
 
   if (found.length > 0) {
     console.error('Upstream links in code (point them at the fork, or cite an issue, PR or commit):')
-    for (var line of found) console.error('  ' + line)
+    for (const line of found) console.error('  ' + line)
     process.exit(1)
   }
 

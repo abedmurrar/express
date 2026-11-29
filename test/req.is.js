@@ -1,13 +1,13 @@
 'use strict'
 
-var assert = require('node:assert')
-var express = require('..')
-var request = require('supertest')
-var after = require('after')
+const assert = require('node:assert')
+const express = require('..')
+const request = require('supertest')
+const after = require('after')
 
 describe('req.is()', function () {
   it('should return null when the request has no body, even if content-type matches', function (done) {
-    var app = express()
+    const app = express()
 
     app.use(function (req, res) {
       res.json(req.is('application/json'))
@@ -18,7 +18,7 @@ describe('req.is()', function () {
 
   describe('when given a mime type', function () {
     it('should return the type when matching', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.json(req.is('application/json'))
@@ -28,7 +28,7 @@ describe('req.is()', function () {
     })
 
     it('should return false when not matching', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.json(req.is('image/jpeg'))
@@ -38,7 +38,7 @@ describe('req.is()', function () {
     })
 
     it('should return false when none in list matches', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.json(req.is(['image/jpeg', 'text/html']))
@@ -48,7 +48,7 @@ describe('req.is()', function () {
     })
 
     it('should ignore charset', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.json(req.is('application/json'))
@@ -60,7 +60,7 @@ describe('req.is()', function () {
 
   describe('when content-type is not present', function () {
     it('should return false for single type', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         assert.strictEqual(req.get('Content-Type'), undefined)
@@ -71,7 +71,7 @@ describe('req.is()', function () {
     })
 
     it('should return false for multiple types', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         assert.strictEqual(req.get('Content-Type'), undefined)
@@ -84,7 +84,7 @@ describe('req.is()', function () {
 
   describe('when given an extension', function () {
     it('should lookup the mime type', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.json(req.is('json'))
@@ -94,8 +94,8 @@ describe('req.is()', function () {
     })
 
     it('should lookup the first matching extension from list', function (done) {
-      var app = express()
-      var cb = after(2, done)
+      const app = express()
+      const cb = after(2, done)
 
       app.use(function (req, res) {
         res.json(req.is(['json', 'html']))
@@ -109,7 +109,7 @@ describe('req.is()', function () {
 
   describe('when given */subtype', function () {
     it('should return the full type when matching', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.json(req.is('*/json'))
@@ -119,7 +119,7 @@ describe('req.is()', function () {
     })
 
     it('should return false when not matching', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.json(req.is('*/html'))
@@ -129,7 +129,7 @@ describe('req.is()', function () {
     })
 
     it('should ignore charset', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.json(req.is('*/json'))
@@ -141,7 +141,7 @@ describe('req.is()', function () {
 
   describe('when given type/*', function () {
     it('should return the full type when matching', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.json(req.is('application/*'))
@@ -151,7 +151,7 @@ describe('req.is()', function () {
     })
 
     it('should return false when not matching', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.json(req.is('text/*'))
@@ -161,7 +161,7 @@ describe('req.is()', function () {
     })
 
     it('should ignore charset', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.json(req.is('application/*'))
@@ -173,7 +173,7 @@ describe('req.is()', function () {
 
   describe('when given an array of types', function () {
     it('should return the first match when multiple types match', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.json({
@@ -193,7 +193,7 @@ describe('req.is()', function () {
     })
 
     it('should not flatten the argument', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.json(req.is(['text/*', 'application/json']))
@@ -204,8 +204,8 @@ describe('req.is()', function () {
   })
 
   it('should match wildcards in list and return full type or false', function (done) {
-    var app = express()
-    var cb = after(3, done)
+    const app = express()
+    const cb = after(3, done)
 
     app.use(function (req, res) {
       res.json(req.is(['application/*', '*/jpeg']))

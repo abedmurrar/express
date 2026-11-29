@@ -1,12 +1,12 @@
 'use strict'
 
-var express = require('../'),
+const express = require('../'),
   request = require('supertest')
 
 describe('req', function () {
   describe('.acceptsEncodings', function () {
     it('should return encoding if accepted', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/', function (req, res) {
         res.send({
@@ -22,7 +22,7 @@ describe('req', function () {
     })
 
     it('should be false if encoding not accepted', function (done) {
-      var app = express()
+      const app = express()
 
       app.get('/', function (req, res) {
         res.send({

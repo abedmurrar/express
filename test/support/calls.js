@@ -1,6 +1,6 @@
 'use strict'
 
-var timers = require('node:timers/promises')
+const timers = require('node:timers/promises')
 
 // An array that records calls: `record(value)` adds one, and `settled()`
 // resolves once there is one, plus a little longer so that a second call would
@@ -8,9 +8,9 @@ var timers = require('node:timers/promises')
 // engine reading its file, where a fixed wait can be too short on a busy
 // machine.
 module.exports = function recordCalls() {
-  var calls = []
-  var first
-  var called = new Promise(function (resolve) {
+  const calls = []
+  let first
+  const called = new Promise(function (resolve) {
     first = resolve
   })
   return {

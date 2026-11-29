@@ -1,30 +1,30 @@
 'use strict'
 
-var after = require('after')
-var assert = require('node:assert')
-var express = require('../'),
+const after = require('after')
+const assert = require('node:assert')
+const express = require('../'),
   Route = express.Route,
   methods = require('../lib/utils').methods
 
 describe('Route', function () {
   it('should work without handlers', function (done) {
-    var req = { method: 'GET', url: '/' }
-    var route = new Route('/foo')
+    const req = { method: 'GET', url: '/' }
+    const route = new Route('/foo')
     route.dispatch(req, {}, done)
   })
 
   it('should not stack overflow with a large sync stack', function (done) {
     this.timeout(5000) // long-running test
 
-    var req = { method: 'GET', url: '/' }
-    var route = new Route('/foo')
+    const req = { method: 'GET', url: '/' }
+    const route = new Route('/foo')
 
     route.get(function (req, res, next) {
       req.counter = 0
       next()
     })
 
-    for (var i = 0; i < 6000; i++) {
+    for (let i = 0; i < 6000; i++) {
       route.all(function (req, res, next) {
         req.counter++
         next()
@@ -46,8 +46,8 @@ describe('Route', function () {
 
   describe('.all', function () {
     it('should add handler', function (done) {
-      var req = { method: 'GET', url: '/' }
-      var route = new Route('/foo')
+      const req = { method: 'GET', url: '/' }
+      const route = new Route('/foo')
 
       route.all(function (req, res, next) {
         req.called = true
@@ -62,9 +62,9 @@ describe('Route', function () {
     })
 
     it('should handle VERBS', function (done) {
-      var count = 0
-      var route = new Route('/foo')
-      var cb = after(methods.length, function (err) {
+      let count = 0
+      const route = new Route('/foo')
+      const cb = after(methods.length, function (err) {
         if (err) return done(err)
         assert.strictEqual(count, methods.length)
         done()
@@ -76,14 +76,14 @@ describe('Route', function () {
       })
 
       methods.forEach(function testMethod(method) {
-        var req = { method: method, url: '/' }
+        const req = { method: method, url: '/' }
         route.dispatch(req, {}, cb)
       })
     })
 
     it('should stack', function (done) {
-      var req = { count: 0, method: 'GET', url: '/' }
-      var route = new Route('/foo')
+      const req = { count: 0, method: 'GET', url: '/' }
+      const route = new Route('/foo')
 
       route.all(function (req, res, next) {
         req.count++
@@ -105,8 +105,8 @@ describe('Route', function () {
 
   describe('.VERB', function () {
     it('should support .get', function (done) {
-      var req = { method: 'GET', url: '/' }
-      var route = new Route('')
+      const req = { method: 'GET', url: '/' }
+      const route = new Route('')
 
       route.get(function (req, res, next) {
         req.called = true
@@ -121,8 +121,8 @@ describe('Route', function () {
     })
 
     it('should limit to just .VERB', function (done) {
-      var req = { method: 'POST', url: '/' }
-      var route = new Route('')
+      const req = { method: 'POST', url: '/' }
+      const route = new Route('')
 
       route.get(function () {
         throw new Error('not me!')
@@ -141,8 +141,8 @@ describe('Route', function () {
     })
 
     it('should allow fallthrough', function (done) {
-      var req = { order: '', method: 'GET', url: '/' }
-      var route = new Route('')
+      const req = { order: '', method: 'GET', url: '/' }
+      const route = new Route('')
 
       route.get(function (req, res, next) {
         req.order += 'a'
@@ -169,8 +169,8 @@ describe('Route', function () {
 
   describe('errors', function () {
     it('should handle errors via arity 4 functions', function (done) {
-      var req = { order: '', method: 'GET', url: '/' }
-      var route = new Route('')
+      const req = { order: '', method: 'GET', url: '/' }
+      const route = new Route('')
 
       route.all(function (req, res, next) {
         next(new Error('foobar'))
@@ -195,8 +195,8 @@ describe('Route', function () {
     })
 
     it('should handle throw', function (done) {
-      var req = { order: '', method: 'GET', url: '/' }
-      var route = new Route('')
+      const req = { order: '', method: 'GET', url: '/' }
+      const route = new Route('')
 
       route.all(function () {
         throw new Error('foobar')
@@ -221,8 +221,8 @@ describe('Route', function () {
     })
 
     it('should handle throwing inside error handlers', function (done) {
-      var req = { method: 'GET', url: '/' }
-      var route = new Route('')
+      const req = { method: 'GET', url: '/' }
+      const route = new Route('')
 
       route.get(function () {
         throw new Error('boom!')
@@ -245,8 +245,8 @@ describe('Route', function () {
     })
 
     it('should handle throw in .all', function (done) {
-      var req = { method: 'GET', url: '/' }
-      var route = new Route('')
+      const req = { method: 'GET', url: '/' }
+      const route = new Route('')
 
       route.all(function (req, res, next) {
         throw new Error('boom!')
@@ -260,8 +260,8 @@ describe('Route', function () {
     })
 
     it('should handle single error handler', function (done) {
-      var req = { method: 'GET', url: '/' }
-      var route = new Route('')
+      const req = { method: 'GET', url: '/' }
+      const route = new Route('')
 
       route.all(function (err, req, res, next) {
         // this should not execute

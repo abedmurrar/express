@@ -5,37 +5,37 @@
 // for morgan, identical log lines). Values that legitimately differ between
 // two runs, such as random session ids, are normalised first.
 
-var assert = require('node:assert')
-var baseline = require('express-baseline')
-var ours = require('../..')
-var { serve, sequence, close } = require('../differential/support')
+const assert = require('node:assert')
+const baseline = require('express-baseline')
+const ours = require('../..')
+const { serve, sequence, close } = require('../differential/support')
 
-var bodyParser = require('body-parser')
-var compression = require('compression')
-var cookieParser = require('cookie-parser')
-var cors = require('cors')
-var helmet = require('helmet')
-var morgan = require('morgan')
-var multer = require('multer')
-var passport = require('passport')
-var LocalStrategy = require('passport-local').Strategy
-var rateLimit = require('express-rate-limit').rateLimit
-var session = require('express-session')
-var signature = require('cookie-signature')
+const bodyParser = require('body-parser')
+const compression = require('compression')
+const cookieParser = require('cookie-parser')
+const cors = require('cors')
+const helmet = require('helmet')
+const morgan = require('morgan')
+const multer = require('multer')
+const passport = require('passport')
+const LocalStrategy = require('passport-local').Strategy
+const rateLimit = require('express-rate-limit').rateLimit
+const session = require('express-session')
+const signature = require('cookie-signature')
 
-var get = function (path, headers) {
+const get = function (path, headers) {
   return { method: 'GET', path: path, headers: headers || {} }
 }
 
-var post = function (path, body, headers) {
+const post = function (path, body, headers) {
   return { method: 'POST', path: path, headers: headers || {}, body: body }
 }
 
 // Carry the session cookie from the previous response into the next request.
 function withCookieFrom(path) {
   return function (previous) {
-    var setCookie = previous.rawHeaders['set-cookie'] || []
-    var cookie = setCookie
+    const setCookie = previous.rawHeaders['set-cookie'] || []
+    const cookie = setCookie
       .map(function (c) {
         return c.split(';')[0]
       })
@@ -45,7 +45,7 @@ function withCookieFrom(path) {
 }
 
 function multipart(boundary, fields, file) {
-  var parts = Object.keys(fields).map(function (name) {
+  const parts = Object.keys(fields).map(function (name) {
     return '--' + boundary + '\r\nContent-Disposition: form-data; name="' + name + '"\r\n\r\n' + fields[name] + '\r\n'
   })
   if (file) {
@@ -66,9 +66,9 @@ function multipart(boundary, fields, file) {
   return parts.join('') + '--' + boundary + '--\r\n'
 }
 
-var BOUNDARY = 'ecosystemboundary'
+const BOUNDARY = 'ecosystemboundary'
 
-var scenarios = [
+const scenarios = [
   // body-parser, used directly rather than through express.json()
   {
     name: 'body-parser json',
@@ -210,7 +210,7 @@ var scenarios = [
   {
     name: 'multer multipart upload',
     setup: function (app) {
-      var upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 1000 } })
+      const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 1000 } })
       app.post('/upload', upload.single('doc'), function (req, res) {
         res.json({
           fields: req.body,
@@ -253,7 +253,7 @@ var scenarios = [
   {
     name: 'passport local strategy',
     setup: function (app, express) {
-      var auth = new passport.Passport()
+      const auth = new passport.Passport()
       auth.use(
         new LocalStrategy(function (username, password, done) {
           if (username === 'tobi' && password === 'ferret') return done(null, { id: 1, username: username })
@@ -298,17 +298,19 @@ var scenarios = [
 describe('ecosystem: community middleware behaves the same as on Express 5.3.0', function () {
   scenarios.forEach(function (scenario) {
     it(scenario.name, async function () {
-      var logsA = []
-      var logsB = []
-      var a = await serve(baseline, function (app, express) {
+      const logsA = []
+      const logsB = []
+      const a = await serve(baseline, function (app, express) {
         scenario.setup(app, express, logsA)
       })
-      var b = await serve(ours, function (app, express) {
+      const b = await serve(ours, function (app, express) {
         scenario.setup(app, express, logsB)
       })
+      let expected
+      let actual
       try {
-        var expected = await sequence(a, scenario.steps, scenario.normalise)
-        var actual = await sequence(b, scenario.steps, scenario.normalise)
+        expected = await sequence(a, scenario.steps, scenario.normalise)
+        actual = await sequence(b, scenario.steps, scenario.normalise)
       } finally {
         await close(a)
         await close(b)

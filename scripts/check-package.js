@@ -7,17 +7,17 @@
 //
 //   npm run test:package
 
-var assert = require('node:assert')
-var { execFileSync } = require('node:child_process')
-var fs = require('node:fs')
-var { isBuiltin } = require('node:module')
-var os = require('node:os')
-var path = require('node:path')
+const assert = require('node:assert')
+const { execFileSync } = require('node:child_process')
+const fs = require('node:fs')
+const { isBuiltin } = require('node:module')
+const os = require('node:os')
+const path = require('node:path')
 
-var root = path.join(__dirname, '..')
+const root = path.join(__dirname, '..')
 
 // npm runs scripts with the path of its own cli.js, which needs no shell on Windows.
-var npmCli = process.env.npm_execpath
+const npmCli = process.env.npm_execpath
 if (!npmCli) {
   console.error('run it through npm: npm run test:package')
   process.exit(1)
@@ -58,7 +58,7 @@ function expectedFiles() {
 
 // The app the two module systems run. Written to the project as check.cjs and
 // check.mjs, with a header that loads Express the way each one does.
-var APP = `
+const APP = `
 async function main() {
   const http = require('node:http')
   assert.strictEqual(express, require('express'))
@@ -113,7 +113,7 @@ main().catch((err) => {
 })
 `
 
-var HEADERS = {
+const HEADERS = {
   'check.cjs': "const assert = require('node:assert')\nconst express = require('express')\nconst named = express\n",
   'check.mjs': [
     "import assert from 'node:assert'",
@@ -126,7 +126,7 @@ var HEADERS = {
 }
 
 // Compiled by this repository's tsc, against the installed declarations.
-var TYPES = `
+const TYPES = `
 import express, { type Request, type Response, type Router, json } from 'express'
 
 const app = express()
@@ -139,7 +139,7 @@ app.use('/users', json(), router)
 app.get('/', (_req, res) => res.status('200'))
 `
 
-var TSCONFIG = {
+const TSCONFIG = {
   compilerOptions: {
     module: 'nodenext',
     target: 'es2022',
@@ -152,7 +152,7 @@ var TSCONFIG = {
   files: ['types.cts', 'types.mts']
 }
 
-var project = fs.mkdtempSync(path.join(os.tmpdir(), 'express-package-'))
+const project = fs.mkdtempSync(path.join(os.tmpdir(), 'express-package-'))
 
 function write(name, content) {
   fs.writeFileSync(path.join(project, name), content)
@@ -164,15 +164,15 @@ function run(label, args) {
 }
 
 try {
-  var tarball = JSON.parse(npm(['pack', '--json', '--pack-destination', project], root))[0].filename
+  const tarball = JSON.parse(npm(['pack', '--json', '--pack-destination', project], root))[0].filename
 
   // The release-age window applies to what an install gets here too.
   fs.copyFileSync(path.join(root, '.npmrc'), path.join(project, '.npmrc'))
   write('package.json', '{ "name": "express-package-check", "private": true }')
   npm(['install', '--no-audit', '--no-fund', './' + tarball], project)
 
-  var installed = path.join(project, 'node_modules', 'express')
-  var packed = files(installed)
+  const installed = path.join(project, 'node_modules', 'express')
+  const packed = files(installed)
     .filter(function (file) {
       return !file.startsWith('node_modules/')
     })
@@ -180,19 +180,19 @@ try {
   assert.deepStrictEqual(packed, expectedFiles())
   console.log('ok: ' + packed.length + ' files, the expected list')
 
-  var libFiles = packed.filter(function (file) {
+  const libFiles = packed.filter(function (file) {
     return /^lib\/.*\.js$/.test(file)
   })
 
   // An undeclared package can still load, when another dependency brings it in.
-  var required = new Set()
+  const required = new Set()
   libFiles.forEach(function (file) {
-    var code = fs.readFileSync(path.join(installed, file), 'utf8')
-    for (var match of code.matchAll(/^(?:var|const) .*\brequire\(["']([^."'][^"']*)["']\)/gm)) {
+    const code = fs.readFileSync(path.join(installed, file), 'utf8')
+    for (const match of code.matchAll(/^(?:var|const) .*\brequire\(["']([^."'][^"']*)["']\)/gm)) {
       if (!isBuiltin(match[1])) required.add(match[1])
     }
   })
-  var { dependencies } = JSON.parse(fs.readFileSync(path.join(installed, 'package.json'), 'utf8'))
+  const { dependencies } = JSON.parse(fs.readFileSync(path.join(installed, 'package.json'), 'utf8'))
   assert.deepStrictEqual(Array.from(required).sort(), Object.keys(dependencies).sort())
   console.log('ok: ' + required.size + ' packages required, each a dependency')
 

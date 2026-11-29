@@ -5,12 +5,12 @@
 // res.redirect with Transfer-Encoding, and res.jsonp's sanitised callback.
 // The bug tests themselves are in test/regressions/response.js.
 
-var assert = require('node:assert')
-var { Buffer } = require('node:buffer')
-var vm = require('node:vm')
-var express = require('..')
-var request = require('supertest')
-var utils = require('./support/utils')
+const assert = require('node:assert')
+const { Buffer } = require('node:buffer')
+const vm = require('node:vm')
+const express = require('..')
+const request = require('supertest')
+const utils = require('./support/utils')
 
 // the bytes a view covers, in the host's byte order
 function bytesOf(view) {
@@ -23,7 +23,7 @@ function detach(arrayBuffer) {
 }
 
 function appSending(body, etag) {
-  var app = express()
+  const app = express()
   if (etag !== undefined) app.set('etag', etag)
   app.use(function (req, res) {
     res.send(typeof body === 'function' ? body() : body)
@@ -39,7 +39,7 @@ function expectBytes(expected) {
 }
 
 describe('res.send with binary bodies (fork)', function () {
-  var TYPED = [
+  const TYPED = [
     'Int8Array',
     'Uint8Array',
     'Uint8ClampedArray',
@@ -59,20 +59,20 @@ describe('res.send with binary bodies (fork)', function () {
 
   // 6 elements, every byte distinct, so a lost or reordered byte shows
   function fill(Ctor) {
-    var bytes = new Uint8Array(6 * Ctor.BYTES_PER_ELEMENT)
-    for (var i = 0; i < bytes.length; i++) bytes[i] = (i * 37 + 11) & 0xff
+    const bytes = new Uint8Array(6 * Ctor.BYTES_PER_ELEMENT)
+    for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 37 + 11) & 0xff
     return new Ctor(bytes.buffer)
   }
 
   TYPED.forEach(function (name) {
-    var Ctor = globalThis[name]
+    const Ctor = globalThis[name]
 
     ;[true, false].forEach(function (etag) {
       it('sends the bytes of a whole ' + name + ' with etag ' + etag, function (done) {
-        var body = fill(Ctor)
-        var app = appSending(body, etag)
-        var expected = bytesOf(body)
-        var req = request(app)
+        const body = fill(Ctor)
+        const app = appSending(body, etag)
+        const expected = bytesOf(body)
+        const req = request(app)
           .get('/')
           .expect('Content-Type', 'application/octet-stream')
           .expect('Content-Length', String(expected.length))
@@ -85,11 +85,11 @@ describe('res.send with binary bodies (fork)', function () {
       })
 
       it('sends only the byteOffset and byteLength window of a ' + name + ' with etag ' + etag, function (done) {
-        var body = fill(Ctor).subarray(2, 5)
+        const body = fill(Ctor).subarray(2, 5)
         assert.ok(body.byteOffset > 0)
-        var app = appSending(body, etag)
-        var expected = bytesOf(body)
-        var req = request(app)
+        const app = appSending(body, etag)
+        const expected = bytesOf(body)
+        const req = request(app)
           .get('/')
           .expect('Content-Length', String(3 * Ctor.BYTES_PER_ELEMENT))
           .expect(expectBytes(expected))
@@ -119,7 +119,7 @@ describe('res.send with binary bodies (fork)', function () {
     })
 
     it('sends a large Uint16Array (the Buffer.from path) with etag ' + etag, function (done) {
-      var body = new Uint16Array(1001).fill(0x0102)
+      const body = new Uint16Array(1001).fill(0x0102)
       request(appSending(body, etag))
         .get('/')
         .expect('Content-Length', '2002')
@@ -138,7 +138,7 @@ describe('res.send with binary bodies (fork)', function () {
   it('sends a view of a detached buffer as an empty body, as before', function (done) {
     request(
       appSending(function () {
-        var view = new Uint16Array(4)
+        const view = new Uint16Array(4)
         detach(view.buffer)
         return view
       })
@@ -158,7 +158,7 @@ describe('res.send with binary bodies (fork)', function () {
   })
 
   it('keeps a Content-Type set before the view is sent', function (done) {
-    var app = express()
+    const app = express()
     app.use(function (req, res) {
       res.type('text/plain').send(new Uint16Array(new Uint8Array([104, 101, 121, 33]).buffer))
     })
@@ -167,8 +167,8 @@ describe('res.send with binary bodies (fork)', function () {
   })
 
   it('gives HEAD the length and ETag of the bytes, with no body', function (done) {
-    var body = new Uint16Array([0xffff, 0x0102, 0x0304, 0xeeee]).subarray(1, 3)
-    var app = appSending(body)
+    const body = new Uint16Array([0xffff, 0x0102, 0x0304, 0xeeee]).subarray(1, 3)
+    const app = appSending(body)
     request(app)
       .head('/')
       .expect('Content-Length', '4')
@@ -178,8 +178,8 @@ describe('res.send with binary bodies (fork)', function () {
   })
 
   it('answers 304 to an If-None-Match of the bytes ETag', function (done) {
-    var body = new Uint16Array([0x0102, 0x0304])
-    var app = appSending(body)
+    const body = new Uint16Array([0x0102, 0x0304])
+    const app = appSending(body)
     request(app)
       .get('/')
       .set('If-None-Match', app.get('etag fn')(bytesOf(body)))
@@ -188,7 +188,7 @@ describe('res.send with binary bodies (fork)', function () {
 
   describe('an ArrayBuffer or SharedArrayBuffer', function () {
     function shared(bytes) {
-      var sab = new SharedArrayBuffer(bytes.length)
+      const sab = new SharedArrayBuffer(bytes.length)
       new Uint8Array(sab).set(bytes)
       return sab
     }
@@ -200,8 +200,8 @@ describe('res.send with binary bodies (fork)', function () {
     ].forEach(function (kind) {
       ;[true, false].forEach(function (etag) {
         it('sends the bytes of an ' + kind[0] + ' as octet-stream, with etag ' + etag, function (done) {
-          var app = appSending(kind[1]([0, 1, 254, 255]), etag)
-          var req = request(app)
+          const app = appSending(kind[1]([0, 1, 254, 255]), etag)
+          const req = request(app)
             .get('/')
             .expect('Content-Type', 'application/octet-stream')
             .expect('Content-Length', '4')
@@ -215,7 +215,7 @@ describe('res.send with binary bodies (fork)', function () {
     })
 
     it('keeps a Content-Type set before it is sent', function (done) {
-      var app = express()
+      const app = express()
       app.use(function (req, res) {
         res.set('Content-Type', 'text/plain').send(shared([104, 101, 121]))
       })
@@ -226,7 +226,7 @@ describe('res.send with binary bodies (fork)', function () {
     it('sends a detached ArrayBuffer as an empty body', function (done) {
       request(
         appSending(function () {
-          var ab = new ArrayBuffer(8)
+          const ab = new ArrayBuffer(8)
           detach(ab)
           return ab
         })
@@ -246,7 +246,7 @@ describe('res.send with binary bodies (fork)', function () {
   })
 
   it('still sends a Buffer as it is', function (done) {
-    var app = appSending(Buffer.from('hello'))
+    const app = appSending(Buffer.from('hello'))
     request(app)
       .get('/')
       .expect('ETag', app.get('etag fn')(Buffer.from('hello')))
@@ -257,7 +257,7 @@ describe('res.send with binary bodies (fork)', function () {
 
 describe('res.set with an unknown Content-Type (fork)', function () {
   function appWith(fn) {
-    var app = express()
+    const app = express()
     app.use(fn)
     return app
   }
@@ -329,7 +329,7 @@ describe('res.set with an unknown Content-Type (fork)', function () {
   })
 
   it('still rejects an invalid type with a "/" in res.send, as before', function (done) {
-    var app = appWith(function (req, res) {
+    const app = appWith(function (req, res) {
       res.set('Content-Type', 'foo/bar baz').send('x')
     })
     app.use(function (err, req, res, next) {
@@ -342,7 +342,7 @@ describe('res.set with an unknown Content-Type (fork)', function () {
 
 describe('res.cookie with expires: 0 (fork)', function () {
   function cookieFor(options, done) {
-    var app = express()
+    const app = express()
     app.use(function (req, res) {
       res.cookie('name', 'tobi', options).end()
     })
@@ -372,7 +372,7 @@ describe('res.cookie with expires: 0 (fork)', function () {
   })
 
   it('does not change the options object', function (done) {
-    var options = { maxAge: 60000, expires: 0 }
+    const options = { maxAge: 60000, expires: 0 }
     cookieFor(options, function (err) {
       if (err) return done(err)
       assert.deepStrictEqual(options, { maxAge: 60000, expires: 0 })
@@ -393,10 +393,10 @@ describe('res.cookie with expires: 0 (fork)', function () {
   })
 
   it('still replaces a Date expires with the maxAge one', function (done) {
-    var before = Date.now()
+    const before = Date.now()
     cookieFor({ maxAge: 3600000, expires: new Date(0) }, function (err, cookie) {
       if (err) return done(err)
-      var expires = Date.parse(/Expires=([^;]+)/.exec(cookie)[1])
+      const expires = Date.parse(/Expires=([^;]+)/.exec(cookie)[1])
       assert.ok(expires >= before + 3600000 - 1000, cookie)
       done()
     })
@@ -405,7 +405,7 @@ describe('res.cookie with expires: 0 (fork)', function () {
 
 describe('res.redirect with Transfer-Encoding (fork)', function () {
   function appRedirecting() {
-    var app = express()
+    const app = express()
     app.use(function (req, res) {
       res.set('Transfer-Encoding', 'chunked')
       res.redirect(301, 'http://example.com/')
@@ -432,7 +432,7 @@ describe('res.redirect with Transfer-Encoding (fork)', function () {
   })
 
   it('still sends Content-Length without Transfer-Encoding', function (done) {
-    var app = express()
+    const app = express()
     app.use(function (req, res) {
       res.redirect('http://example.com/')
     })
@@ -447,7 +447,7 @@ describe('res.redirect with Transfer-Encoding (fork)', function () {
 
 describe('res.jsonp with a callback that sanitises to nothing (fork)', function () {
   function appJsonp() {
-    var app = express()
+    const app = express()
     app.use(function (req, res) {
       res.jsonp({ count: 1 })
     })

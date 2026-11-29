@@ -6,9 +6,9 @@
 // cases throw "Invalid value used as weak map key" with a WeakMap; each must
 // give what npm qs 6.17.1 gives.
 
-var assert = require('node:assert')
-var upstream = require('qs')
-var ours = require('../../lib/qs')
+const assert = require('node:assert')
+const upstream = require('qs')
+const ours = require('../../lib/qs')
 
 function outcome(fn) {
   try {
@@ -18,7 +18,7 @@ function outcome(fn) {
   }
 }
 
-var cases = [
+const cases = [
   ['a filter that turns a string into an object', { a: 'x' }, (p, v) => (p === 'a' ? { b: 1 } : v), 'a%5Bb%5D=1'],
   [
     'a filter whose object repeats the string',
@@ -43,7 +43,7 @@ var cases = [
 describe('qs fork additions: stringify filters that turn primitives into objects', function () {
   cases.forEach(function (c) {
     it(c[0], function () {
-      var expected = outcome(() => upstream.stringify(c[1], { filter: c[2] }))
+      const expected = outcome(() => upstream.stringify(c[1], { filter: c[2] }))
       assert.strictEqual(expected, c[3])
       assert.strictEqual(
         outcome(() => ours.stringify(c[1], { filter: c[2] })),
@@ -53,8 +53,8 @@ describe('qs fork additions: stringify filters that turn primitives into objects
   })
 
   it('with a depth, a filter that expands forever throws the same RangeError', function () {
-    var filter = (p, v) => (v === 'x' ? { b: 'x' } : v)
-    var expected = outcome(() => upstream.stringify({ a: 'x' }, { filter: filter, depth: 10 }))
+    const filter = (p, v) => (v === 'x' ? { b: 'x' } : v)
+    const expected = outcome(() => upstream.stringify({ a: 'x' }, { filter: filter, depth: 10 }))
     assert.strictEqual(expected, 'RangeError: Cyclic object value')
     assert.strictEqual(
       outcome(() => ours.stringify({ a: 'x' }, { filter: filter, depth: 10 })),

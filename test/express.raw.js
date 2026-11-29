@@ -1,10 +1,10 @@
 'use strict'
 
-var assert = require('node:assert')
-var AsyncLocalStorage = require('node:async_hooks').AsyncLocalStorage
+const assert = require('node:assert')
+const AsyncLocalStorage = require('node:async_hooks').AsyncLocalStorage
 
-var express = require('..')
-var request = require('supertest')
+const express = require('..')
+const request = require('supertest')
 const { Buffer } = require('node:buffer')
 
 describe('express.raw()', function () {
@@ -21,7 +21,7 @@ describe('express.raw()', function () {
   })
 
   it('should 400 when invalid content-length', function (done) {
-    var app = express()
+    const app = express()
 
     app.use(function (req, res, next) {
       req.headers['content-length'] = '20' // bad length
@@ -63,7 +63,7 @@ describe('express.raw()', function () {
   })
 
   it('should handle duplicated middleware', function (done) {
-    var app = express()
+    const app = express()
 
     app.use(express.raw())
     app.use(express.raw())
@@ -85,9 +85,9 @@ describe('express.raw()', function () {
 
   describe('with limit option', function () {
     it('should 413 when over limit with Content-Length', function (done) {
-      var buf = Buffer.alloc(1028, '.')
-      var app = createApp({ limit: '1kb' })
-      var test = request(app).post('/')
+      const buf = Buffer.alloc(1028, '.')
+      const app = createApp({ limit: '1kb' })
+      const test = request(app).post('/')
       test.set('Content-Type', 'application/octet-stream')
       test.set('Content-Length', '1028')
       test.write(buf)
@@ -95,9 +95,9 @@ describe('express.raw()', function () {
     })
 
     it('should 413 when over limit with chunked encoding', function (done) {
-      var buf = Buffer.alloc(1028, '.')
-      var app = createApp({ limit: '1kb' })
-      var test = request(app).post('/')
+      const buf = Buffer.alloc(1028, '.')
+      const app = createApp({ limit: '1kb' })
+      const test = request(app).post('/')
       test.set('Content-Type', 'application/octet-stream')
       test.set('Transfer-Encoding', 'chunked')
       test.write(buf)
@@ -105,8 +105,8 @@ describe('express.raw()', function () {
     })
 
     it('should 413 when inflated body over limit', function (done) {
-      var app = createApp({ limit: '1kb' })
-      var test = request(app).post('/')
+      const app = createApp({ limit: '1kb' })
+      const test = request(app).post('/')
       test.set('Content-Encoding', 'gzip')
       test.set('Content-Type', 'application/octet-stream')
       test.write(Buffer.from('1f8b080000000000000ad3d31b05a360148c64000087e5a14704040000', 'hex'))
@@ -114,31 +114,31 @@ describe('express.raw()', function () {
     })
 
     it('should accept number of bytes', function (done) {
-      var buf = Buffer.alloc(1028, '.')
-      var app = createApp({ limit: 1024 })
-      var test = request(app).post('/')
+      const buf = Buffer.alloc(1028, '.')
+      const app = createApp({ limit: 1024 })
+      const test = request(app).post('/')
       test.set('Content-Type', 'application/octet-stream')
       test.write(buf)
       test.expect(413, done)
     })
 
     it('should not change when options altered', function (done) {
-      var buf = Buffer.alloc(1028, '.')
-      var options = { limit: '1kb' }
-      var app = createApp(options)
+      const buf = Buffer.alloc(1028, '.')
+      const options = { limit: '1kb' }
+      const app = createApp(options)
 
       options.limit = '100kb'
 
-      var test = request(app).post('/')
+      const test = request(app).post('/')
       test.set('Content-Type', 'application/octet-stream')
       test.write(buf)
       test.expect(413, done)
     })
 
     it('should not hang response', function (done) {
-      var buf = Buffer.alloc(10240, '.')
-      var app = createApp({ limit: '8kb' })
-      var test = request(app).post('/')
+      const buf = Buffer.alloc(10240, '.')
+      const app = createApp({ limit: '8kb' })
+      const test = request(app).post('/')
       test.set('Content-Type', 'application/octet-stream')
       test.write(buf)
       test.write(buf)
@@ -147,8 +147,8 @@ describe('express.raw()', function () {
     })
 
     it('should not error when inflating', function (done) {
-      var app = createApp({ limit: '1kb' })
-      var test = request(app).post('/')
+      const app = createApp({ limit: '1kb' })
+      const test = request(app).post('/')
       test.set('Content-Encoding', 'gzip')
       test.set('Content-Type', 'application/octet-stream')
       test.write(Buffer.from('1f8b080000000000000ad3d31b05a360148c64000087e5a147040400', 'hex'))
@@ -163,7 +163,7 @@ describe('express.raw()', function () {
       })
 
       it('should not accept content-encoding', function (done) {
-        var test = request(this.app).post('/')
+        const test = request(this.app).post('/')
         test.set('Content-Encoding', 'gzip')
         test.set('Content-Type', 'application/octet-stream')
         test.write(Buffer.from('1f8b080000000000000bcb4bcc4db57db16e170099a4bad608000000', 'hex'))
@@ -177,7 +177,7 @@ describe('express.raw()', function () {
       })
 
       it('should accept content-encoding', function (done) {
-        var test = request(this.app).post('/')
+        const test = request(this.app).post('/')
         test.set('Content-Encoding', 'gzip')
         test.set('Content-Type', 'application/octet-stream')
         test.write(Buffer.from('1f8b080000000000000bcb4bcc4db57db16e170099a4bad608000000', 'hex'))
@@ -193,14 +193,14 @@ describe('express.raw()', function () {
       })
 
       it('should parse for custom type', function (done) {
-        var test = request(this.app).post('/')
+        const test = request(this.app).post('/')
         test.set('Content-Type', 'application/vnd+octets')
         test.write(Buffer.from('000102', 'hex'))
         test.expect(200, { buf: '000102' }, done)
       })
 
       it('should ignore standard type', function (done) {
-        var test = request(this.app).post('/')
+        const test = request(this.app).post('/')
         test.set('Content-Type', 'application/octet-stream')
         test.write(Buffer.from('000102', 'hex'))
         test.expect(200, '', done)
@@ -215,21 +215,21 @@ describe('express.raw()', function () {
       })
 
       it('should parse "application/octet-stream"', function (done) {
-        var test = request(this.app).post('/')
+        const test = request(this.app).post('/')
         test.set('Content-Type', 'application/octet-stream')
         test.write(Buffer.from('000102', 'hex'))
         test.expect(200, { buf: '000102' }, done)
       })
 
       it('should parse "application/vnd+octets"', function (done) {
-        var test = request(this.app).post('/')
+        const test = request(this.app).post('/')
         test.set('Content-Type', 'application/vnd+octets')
         test.write(Buffer.from('000102', 'hex'))
         test.expect(200, { buf: '000102' }, done)
       })
 
       it('should ignore "application/x-foo"', function (done) {
-        var test = request(this.app).post('/')
+        const test = request(this.app).post('/')
         test.set('Content-Type', 'application/x-foo')
         test.write(Buffer.from('000102', 'hex'))
         test.expect(200, '', done)
@@ -238,32 +238,32 @@ describe('express.raw()', function () {
 
     describe('when a function', function () {
       it('should parse when truthy value returned', function (done) {
-        var app = createApp({ type: accept })
+        const app = createApp({ type: accept })
 
         function accept(req) {
           return req.headers['content-type'] === 'application/vnd.octet'
         }
 
-        var test = request(app).post('/')
+        const test = request(app).post('/')
         test.set('Content-Type', 'application/vnd.octet')
         test.write(Buffer.from('000102', 'hex'))
         test.expect(200, { buf: '000102' }, done)
       })
 
       it('should work without content-type', function (done) {
-        var app = createApp({ type: accept })
+        const app = createApp({ type: accept })
 
         function accept(req) {
           return true
         }
 
-        var test = request(app).post('/')
+        const test = request(app).post('/')
         test.write(Buffer.from('000102', 'hex'))
         test.expect(200, { buf: '000102' }, done)
       })
 
       it('should not invoke without a body', function (done) {
-        var app = createApp({ type: accept })
+        const app = createApp({ type: accept })
 
         function accept(req) {
           throw new Error('oops!')
@@ -280,42 +280,42 @@ describe('express.raw()', function () {
     })
 
     it('should error from verify', function (done) {
-      var app = createApp({
+      const app = createApp({
         verify: function (req, res, buf) {
           if (buf[0] === 0x00) throw new Error('no leading null')
         }
       })
 
-      var test = request(app).post('/')
+      const test = request(app).post('/')
       test.set('Content-Type', 'application/octet-stream')
       test.write(Buffer.from('000102', 'hex'))
       test.expect(403, '[entity.verify.failed] no leading null', done)
     })
 
     it('should allow custom codes', function (done) {
-      var app = createApp({
+      const app = createApp({
         verify: function (req, res, buf) {
           if (buf[0] !== 0x00) return
-          var err = new Error('no leading null')
+          const err = new Error('no leading null')
           err.status = 400
           throw err
         }
       })
 
-      var test = request(app).post('/')
+      const test = request(app).post('/')
       test.set('Content-Type', 'application/octet-stream')
       test.write(Buffer.from('000102', 'hex'))
       test.expect(400, '[entity.verify.failed] no leading null', done)
     })
 
     it('should allow pass-through', function (done) {
-      var app = createApp({
+      const app = createApp({
         verify: function (req, res, buf) {
           if (buf[0] === 0x00) throw new Error('no leading null')
         }
       })
 
-      var test = request(app).post('/')
+      const test = request(app).post('/')
       test.set('Content-Type', 'application/octet-stream')
       test.write(Buffer.from('0102', 'hex'))
       test.expect(200, { buf: '0102' }, done)
@@ -324,8 +324,8 @@ describe('express.raw()', function () {
 
   describe('async local storage', function () {
     before(function () {
-      var app = express()
-      var store = { foo: 'bar' }
+      const app = express()
+      const store = { foo: 'bar' }
 
       app.use(function (req, res, next) {
         req.asyncLocalStorage = new AsyncLocalStorage()
@@ -335,7 +335,7 @@ describe('express.raw()', function () {
       app.use(express.raw())
 
       app.use(function (req, res, next) {
-        var local = req.asyncLocalStorage.getStore()
+        const local = req.asyncLocalStorage.getStore()
 
         if (local) {
           res.setHeader('x-store-foo', String(local.foo))
@@ -345,7 +345,7 @@ describe('express.raw()', function () {
       })
 
       app.use(function (err, req, res, next) {
-        var local = req.asyncLocalStorage.getStore()
+        const local = req.asyncLocalStorage.getStore()
 
         if (local) {
           res.setHeader('x-store-foo', String(local.foo))
@@ -388,7 +388,7 @@ describe('express.raw()', function () {
     })
 
     it('should persist store when inflated', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Encoding', 'gzip')
       test.set('Content-Type', 'application/octet-stream')
       test.write(Buffer.from('1f8b080000000000000bcb4bcc4db57db16e170099a4bad608000000', 'hex'))
@@ -399,7 +399,7 @@ describe('express.raw()', function () {
     })
 
     it('should persist store when inflate error', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Encoding', 'gzip')
       test.set('Content-Type', 'application/octet-stream')
       test.write(Buffer.from('1f8b080000000000000bcb4bcc4db57db16e170099a4bad6080000', 'hex'))
@@ -425,7 +425,7 @@ describe('express.raw()', function () {
     })
 
     it('should ignore charset', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Type', 'application/octet-stream; charset=utf-8')
       test.write(Buffer.from('6e616d6520697320e8aeba', 'hex'))
       test.expect(200, { buf: '6e616d6520697320e8aeba' }, done)
@@ -438,14 +438,14 @@ describe('express.raw()', function () {
     })
 
     it('should parse without encoding', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Type', 'application/octet-stream')
       test.write(Buffer.from('6e616d653de8aeba', 'hex'))
       test.expect(200, { buf: '6e616d653de8aeba' }, done)
     })
 
     it('should support identity encoding', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Encoding', 'identity')
       test.set('Content-Type', 'application/octet-stream')
       test.write(Buffer.from('6e616d653de8aeba', 'hex'))
@@ -453,7 +453,7 @@ describe('express.raw()', function () {
     })
 
     it('should support gzip encoding', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Encoding', 'gzip')
       test.set('Content-Type', 'application/octet-stream')
       test.write(Buffer.from('1f8b080000000000000bcb4bcc4db57db16e170099a4bad608000000', 'hex'))
@@ -461,7 +461,7 @@ describe('express.raw()', function () {
     })
 
     it('should support deflate encoding', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Encoding', 'deflate')
       test.set('Content-Type', 'application/octet-stream')
       test.write(Buffer.from('789ccb4bcc4db57db16e17001068042f', 'hex'))
@@ -469,7 +469,7 @@ describe('express.raw()', function () {
     })
 
     it('should be case-insensitive', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Encoding', 'GZIP')
       test.set('Content-Type', 'application/octet-stream')
       test.write(Buffer.from('1f8b080000000000000bcb4bcc4db57db16e170099a4bad608000000', 'hex'))
@@ -477,7 +477,7 @@ describe('express.raw()', function () {
     })
 
     it('should 415 on unknown encoding', function (done) {
-      var test = request(this.app).post('/')
+      const test = request(this.app).post('/')
       test.set('Content-Encoding', 'nulls')
       test.set('Content-Type', 'application/octet-stream')
       test.write(Buffer.from('000000000000', 'hex'))
@@ -487,7 +487,7 @@ describe('express.raw()', function () {
 })
 
 function createApp(options) {
-  var app = express()
+  const app = express()
 
   app.use(express.raw(options))
 

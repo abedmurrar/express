@@ -1,13 +1,13 @@
 'use strict'
 
-var assert = require('node:assert')
-var express = require('../'),
+const assert = require('node:assert')
+const express = require('../'),
   request = require('supertest')
 
 describe('app', function () {
   describe('.VERB()', function () {
     it('should not get invoked without error handler on error', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res, next) {
         next(new Error('boom!'))
@@ -23,12 +23,12 @@ describe('app', function () {
     })
 
     it('should only call an error handling routing callback when an error is propagated', function (done) {
-      var app = express()
+      const app = express()
 
-      var a = false
-      var b = false
-      var c = false
-      var d = false
+      let a = false
+      let b = false
+      let c = false
+      let d = false
 
       app.get(
         '/',

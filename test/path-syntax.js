@@ -3,16 +3,16 @@
 // What docs/guide/path-syntax.md says about path strings. Every path and
 // message here is on that page, and the first test checks that they still are.
 
-var assert = require('node:assert')
-var express = require('../')
-var fs = require('node:fs')
-var path = require('node:path')
-var request = require('supertest')
+const assert = require('node:assert')
+const express = require('../')
+const fs = require('node:fs')
+const path = require('node:path')
+const request = require('supertest')
 
-var page = fs.readFileSync(path.join(__dirname, '../docs/guide/path-syntax.md'), 'utf8')
+const page = fs.readFileSync(path.join(__dirname, '../docs/guide/path-syntax.md'), 'utf8')
 
 // [path, message]: Express 4 paths, and others, that throw
-var throwing = [
+const throwing = [
   ['*', 'Missing parameter name at index 1: *; visit https://git.new/pathToRegexpError for info'],
   ['/*', 'Missing parameter name at index'],
   ['/api/*', 'Missing parameter name at index'],
@@ -37,7 +37,7 @@ var throwing = [
 ]
 
 // [path, url, params or null for no match]
-var matching = [
+const matching = [
   ['/*splat', '/', null],
   ['/*splat', '/a/b', { splat: ['a', 'b'] }],
   ['/{*splat}', '/', {}],
@@ -87,13 +87,13 @@ var matching = [
 describe('path syntax guide', function () {
   it('should have every path and message tested here', function () {
     throwing.forEach(function (args) {
-      var text = args[2] || '`' + args[0].replaceAll('|', '\\|').replaceAll('\\d', '\\\\d') + '`'
+      const text = args[2] || '`' + args[0].replaceAll('|', '\\|').replaceAll('\\d', '\\\\d') + '`'
       assert.ok(page.includes(text), text)
       if (!args[2]) assert.ok(page.includes(args[1].replace('"b"', '"…"')), args[1])
     })
 
     matching.forEach(function (args) {
-      var source = [].concat(args[0])[0]
+      let source = [].concat(args[0])[0]
       source = source instanceof RegExp ? String(source) : source.replaceAll('\\', '\\\\')
       assert.ok(page.includes(source), source)
     })
@@ -124,20 +124,20 @@ describe('path syntax guide', function () {
 
   matching.forEach(function (args) {
     it(args[0] + ' should ' + (args[2] ? '' : 'not ') + 'match ' + args[1], function (done) {
-      var app = express()
+      const app = express()
 
       app.get(args[0], function (req, res) {
         res.json(req.params)
       })
 
-      var req = request(app).get(args[1])
+      const req = request(app).get(args[1])
       if (args[2]) req.expect(200, args[2], done)
       else req.expect(404, done)
     })
   })
 
   it('should read req.params as the page says', function (done) {
-    var app = express()
+    const app = express()
 
     app.get(/^\/user\/(?<id>\d+)\/?$/i, function (req, res, next) {
       assert.strictEqual(Object.getPrototypeOf(req.params), Object.prototype)
@@ -152,7 +152,7 @@ describe('path syntax guide', function () {
   })
 
   it('should run middleware without a path, or with a prefix, for every request under it', async function () {
-    var app = express()
+    const app = express()
 
     app.use('/api', function (req, res) {
       res.send('api ' + req.baseUrl)
@@ -172,7 +172,7 @@ describe('path syntax guide', function () {
   })
 
   it('should leave a path to the next route when the handler checks it', async function () {
-    var app = express()
+    const app = express()
 
     app.get('/user/:id', function (req, res, next) {
       if (!/^\d+$/.test(req.params.id)) return next('route')

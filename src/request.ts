@@ -48,8 +48,8 @@ const deprecate = (require('depd') as typeof import('depd'))('express')
  * @private
  */
 
-var warnedReferrer = false
-var warnedQueryLimit = false
+let warnedReferrer = false
+let warnedQueryLimit = false
 
 /**
  * The port of a Host header: digits only, possibly none (RFC 3986 section 3.2.3).
@@ -122,7 +122,7 @@ export interface Request extends IncomingMessage {
  * @public
  */
 
-var req = Object.create(http.IncomingMessage.prototype) as Request
+const req = Object.create(http.IncomingMessage.prototype) as Request
 
 /**
  * Module exports.
@@ -168,7 +168,7 @@ function header(this: Request, name: string): string | string[] | undefined {
     throw withCode(new TypeError('name must be a string to req.get'), 'EXPRESS_ERR_HEADER_NAME_NOT_STRING')
   }
 
-  var lc = name.toLowerCase()
+  const lc = name.toLowerCase()
 
   switch (lc) {
     case 'referer':
@@ -238,7 +238,7 @@ function header(this: Request, name: string): string | string[] | undefined {
  */
 
 req.accepts = function (this: Request, ...types: string[]) {
-  var accept = accepts(this)
+  const accept = accepts(this)
   return accept.types.apply(accept, types)
 } as Request['accepts']
 
@@ -279,7 +279,7 @@ req.accepts = function (this: Request, ...types: string[]) {
  */
 
 req.acceptsEncodings = function (this: Request, ...encodings: string[]) {
-  var accept = accepts(this)
+  const accept = accepts(this)
   return accept.encodings.apply(accept, encodings)
 } as Request['acceptsEncodings']
 
@@ -377,7 +377,7 @@ req.acceptsLanguages = function (this: Request, ...languages: string[]) {
  */
 
 req.range = function range(size, options) {
-  var range = this.get('Range')
+  const range = this.get('Range')
   if (!range) return
   return parseRange(size, range, options)
 }
@@ -393,7 +393,7 @@ req.range = function range(size, options) {
  */
 
 defineGetter(req, 'query', function query() {
-  var queryparse = this.app.get('query parser fn')
+  const queryparse = this.app.get('query parser fn')
 
   if (!queryparse) {
     // parsing is disabled
@@ -402,7 +402,7 @@ defineGetter(req, 'query', function query() {
 
   // parseurl leaves the query unparsed: a string, or null when there is none,
   // which the query parsers accept
-  var querystring = parse(this)!.query as string
+  const querystring = parse(this)!.query as string
 
   // Not in Express 5.3.0: a deprecation for more than 1,000 parameters
   // (#5878). Counting needs at least 1,000 characters, so most requests skip it.
@@ -438,11 +438,11 @@ function warnReferrer(name: string, referrer: string | string[], referer: string
 
 function warnQueryLimit(req: Request, str: string): void {
   if (warnedQueryLimit) return
-  var setting = req.app.get('query parser')
+  const setting = req.app.get('query parser')
   if (setting !== 'simple' && setting !== 'extended' && setting !== true) return
 
-  var count = 0
-  for (var i = str.indexOf('&'); i !== -1; i = str.indexOf('&', i + 1)) {
+  let count = 0
+  for (let i = str.indexOf('&'); i !== -1; i = str.indexOf('&', i + 1)) {
     if (++count === 1000) {
       warnedQueryLimit = true
       deprecate(
@@ -484,12 +484,12 @@ function warnQueryLimit(req: Request, str: string): void {
  */
 
 req.is = function is(types) {
-  var arr = types
+  let arr = types
 
   // support flattened arguments
   if (!Array.isArray(types)) {
     arr = new Array<string>(arguments.length)
-    for (var i = 0; i < arr.length; i++) {
+    for (let i = 0; i < arr.length; i++) {
       arr[i] = arguments[i]
     }
   }
@@ -513,8 +513,8 @@ req.is = function is(types) {
  */
 
 defineGetter(req, 'protocol', function protocol() {
-  var proto = this.socket.encrypted ? 'https' : 'http'
-  var trust = this.app.get('trust proxy fn')
+  const proto = this.socket.encrypted ? 'https' : 'http'
+  const trust = this.app.get('trust proxy fn')
 
   // the address is passed as is, even when the socket is closed and it is undefined
   if (!trust(this.socket.remoteAddress as string, 0)) {
@@ -523,8 +523,8 @@ defineGetter(req, 'protocol', function protocol() {
 
   // Note: X-Forwarded-Proto is normally only ever a
   //       single value, but this is to be safe.
-  var header = this.get('X-Forwarded-Proto') || proto
-  var index = header.indexOf(',')
+  const header = this.get('X-Forwarded-Proto') || proto
+  const index = header.indexOf(',')
 
   // A URI scheme is case-insensitive (RFC 3986 section 3.1), so a proxy that
   // sends "HTTPS" means https, and req.secure must say so
@@ -555,7 +555,7 @@ defineGetter(req, 'secure', function secure() {
  */
 
 defineGetter(req, 'ip', function ip() {
-  var trust = this.app.get('trust proxy fn')
+  const trust = this.app.get('trust proxy fn')
   return proxyaddr(this, trust)
 })
 
@@ -572,8 +572,8 @@ defineGetter(req, 'ip', function ip() {
  */
 
 defineGetter(req, 'ips', function ips() {
-  var trust = this.app.get('trust proxy fn')
-  var addrs = proxyaddr.all(this, trust)
+  const trust = this.app.get('trust proxy fn')
+  const addrs = proxyaddr.all(this, trust)
 
   // reverse the order (to farthest -> closest)
   // and remove socket address
@@ -598,7 +598,7 @@ defineGetter(req, 'ips', function ips() {
  */
 
 defineGetter(req, 'subdomains', function subdomains() {
-  var hostname = this.hostname
+  let hostname = this.hostname
 
   // A fully qualified name ends in the DNS root's empty label
   // ("tobi.example.com."), the same host as "tobi.example.com". Left in, the
@@ -607,12 +607,12 @@ defineGetter(req, 'subdomains', function subdomains() {
 
   if (!hostname) return []
 
-  var offset = this.app.get('subdomain offset')
+  const offset = this.app.get('subdomain offset')
 
   // An IPv6 literal keeps its brackets in req.hostname, and net.isIP() needs
   // them gone, or "[::ffff:127.0.0.1]" is split on its dots
-  var address = hostname[0] === '[' ? hostname.slice(1, -1) : hostname
-  var subdomains = !isIP(address) ? hostname.split('.').reverse() : [hostname]
+  const address = hostname[0] === '[' ? hostname.slice(1, -1) : hostname
+  const subdomains = !isIP(address) ? hostname.split('.').reverse() : [hostname]
 
   return subdomains.slice(offset)
 })
@@ -643,8 +643,8 @@ defineGetter(req, 'path', function path() {
  */
 
 defineGetter(req, 'host', function host() {
-  var trust = this.app.get('trust proxy fn')
-  var val = this.get('X-Forwarded-Host')
+  const trust = this.app.get('trust proxy fn')
+  let val = this.get('X-Forwarded-Host')
 
   if (!val || !trust(this.socket.remoteAddress as string, 0)) {
     val = this.get('Host')
@@ -660,13 +660,13 @@ defineGetter(req, 'host', function host() {
   // and a client must not send it (RFC 9110 section 4.2.4). Without this,
   // "evil.example:x@good.example" gave req.hostname "evil.example". The host
   // is what follows the last "@".
-  var at = val.lastIndexOf('@')
+  const at = val.lastIndexOf('@')
   if (at !== -1) val = val.substring(at + 1)
 
   // The port is digits only (RFC 3986 section 3.2.3). Anything else is not a
   // host, for example an encoded "@" in "evil.example:x%40good.example".
-  var offset = val[0] === '[' ? val.indexOf(']') + 1 : 0
-  var colon = val.indexOf(':', offset)
+  const offset = val[0] === '[' ? val.indexOf(']') + 1 : 0
+  const colon = val.indexOf(':', offset)
   if (colon !== -1 && !PORT_REGEXP.test(val.substring(colon + 1))) return undefined
 
   return val || undefined
@@ -684,13 +684,13 @@ defineGetter(req, 'host', function host() {
  */
 
 defineGetter(req, 'hostname', function hostname() {
-  var host = this.host
+  const host = this.host
 
   if (!host) return
 
   // IPv6 literal support
-  var offset = host[0] === '[' ? host.indexOf(']') + 1 : 0
-  var index = host.indexOf(':', offset)
+  const offset = host[0] === '[' ? host.indexOf(']') + 1 : 0
+  const index = host.indexOf(':', offset)
 
   return index !== -1 ? host.substring(0, index) : host
 })
@@ -705,9 +705,9 @@ defineGetter(req, 'hostname', function hostname() {
  */
 
 defineGetter(req, 'fresh', function () {
-  var method = this.method
-  var res = this.res
-  var status = res.statusCode
+  const method = this.method
+  const res = this.res
+  const status = res.statusCode
 
   // GET, HEAD, or QUERY for weak freshness validation only
   if ('GET' !== method && 'HEAD' !== method && 'QUERY' !== method) return false
@@ -744,7 +744,7 @@ defineGetter(req, 'stale', function stale() {
  */
 
 defineGetter(req, 'xhr', function xhr() {
-  var val = this.get('X-Requested-With') || ''
+  const val = this.get('X-Requested-With') || ''
   return val.toLowerCase() === 'xmlhttprequest'
 })
 
@@ -779,10 +779,10 @@ Object.defineProperty(req, 'signal', {
   configurable: true,
   enumerable: false,
   get: function signal(this: Request & { [kAbortController]?: AbortController }) {
-    var controller = this[kAbortController]
+    const controller = this[kAbortController]
     if (controller) return controller.signal
 
-    var res = this.res
+    const res = this.res
 
     // No Express app has handled this request yet (for example in an
     // 'upgrade' or 'checkContinue' listener on an app.listen() server), so
@@ -790,8 +790,8 @@ Object.defineProperty(req, 'signal', {
     // own signal (Node 24.16 and 26.1 added it), or undefined on Node 22
     if (!res) return Reflect.get(http.IncomingMessage.prototype, 'signal', this)
 
-    var request = this
-    var ac = new AbortController()
+    const request = this
+    const ac = new AbortController()
     this[kAbortController] = ac
 
     // a finished response never aborts, so nothing to listen for
@@ -807,8 +807,8 @@ Object.defineProperty(req, 'signal', {
     // connection was still open. A response ended after the client left (an
     // error handler's 400 for an aborted body, say) is finished by the time
     // 'close' comes, but the client never got it, so the signal aborts.
-    var finishedOpen = false
-    var onfinish = function onfinish() {
+    let finishedOpen = false
+    const onfinish = function onfinish() {
       finishedOpen = !request.socket.destroyed
     }
 
@@ -818,7 +818,7 @@ Object.defineProperty(req, 'signal', {
     // no 'close' on Node 22 when the connection closes. A request's 'close'
     // can come early, once its body is read, so the socket decides. Each
     // event fires once per request, so the listeners go away with it.
-    var onclose = function onclose() {
+    const onclose = function onclose() {
       if (!finishedOpen && request.socket.destroyed) ac.abort()
     }
 

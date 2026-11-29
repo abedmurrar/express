@@ -6,11 +6,11 @@
 // router. They print only with DEBUG=express:router (or express:*), and are
 // worked out only then, when the path or route is registered.
 
-var assert = require('node:assert')
-var util = require('node:util')
-var debug = require('debug')
-var express = require('../')
-var request = require('supertest')
+const assert = require('node:assert')
+const util = require('node:util')
+const debug = require('debug')
+const express = require('../')
+const request = require('supertest')
 
 function noop(req, res) {
   res.end()
@@ -19,9 +19,9 @@ function noop(req, res) {
 // Runs fn with the express:router namespace enabled (or not), and returns the
 // lines it logged through debug.
 function logged(fn, enabled) {
-  var previous = debug.disable()
-  var log = debug.log
-  var lines = []
+  const previous = debug.disable()
+  const log = debug.log
+  const lines = []
 
   debug.log = function () {
     lines.push(util.format.apply(util, arguments))
@@ -48,7 +48,7 @@ function only(lines) {
 describe('express:router warnings', function () {
   describe('a path that can never match', function () {
     it('should name a space, and its encoded form', function () {
-      var line = only(
+      const line = only(
         logged(function () {
           express().get('/foo bar', noop)
         })
@@ -61,7 +61,7 @@ describe('express:router warnings', function () {
     })
 
     it('should let the encoded form match', function (done) {
-      var app = express()
+      const app = express()
       app.get('/foo%20bar', function (req, res) {
         res.send('matched')
       })
@@ -69,7 +69,7 @@ describe('express:router warnings', function () {
     })
 
     it('should name control characters', function () {
-      var line = only(
+      const line = only(
         logged(function () {
           express().get('/a\tb', noop)
         })
@@ -90,8 +90,8 @@ describe('express:router warnings', function () {
     })
 
     it('should name non-ASCII characters, with their UTF-8 encoding', function () {
-      var lines = logged(function () {
-        var app = express()
+      const lines = logged(function () {
+        const app = express()
         app.get('/café', noop)
         app.get('/中', noop)
       })
@@ -101,7 +101,7 @@ describe('express:router warnings', function () {
     })
 
     it('should give no encoded form for a lone surrogate', function () {
-      var line = only(
+      const line = only(
         logged(function () {
           express().get('/\ud800', noop)
         })
@@ -143,9 +143,9 @@ describe('express:router warnings', function () {
     })
 
     it('should check app.use() and router.use() paths', function () {
-      var lines = logged(function () {
-        var app = express()
-        var router = express.Router()
+      const lines = logged(function () {
+        const app = express()
+        const router = express.Router()
         router.use('/a b', noop)
         app.use('api', router)
         app.use('/sub app', express())
@@ -157,7 +157,7 @@ describe('express:router warnings', function () {
     })
 
     it('should check router.route() and app.route() paths', function () {
-      var lines = logged(function () {
+      const lines = logged(function () {
         express.Router().route('/a b')
         express().route('/c d')
       })
@@ -167,7 +167,7 @@ describe('express:router warnings', function () {
     })
 
     it('should check each string of a path array, nested ones included', function () {
-      var lines = logged(function () {
+      const lines = logged(function () {
         express().get(['/ok', ['/bad one', ['/fine']], /^\/re gex/, 'two'], noop)
       })
       assert.strictEqual(lines.length, 2)
@@ -176,8 +176,8 @@ describe('express:router warnings', function () {
     })
 
     it('should not warn for paths a request can match', function () {
-      var lines = logged(function () {
-        var app = express()
+      const lines = logged(function () {
+        const app = express()
         app.get('/users/:id', noop)
         app.get('/a%20b', noop)
         app.get('/files/*path', noop)
@@ -195,7 +195,7 @@ describe('express:router warnings', function () {
     })
 
     it('should print nothing when express:router is not enabled', function () {
-      var lines = logged(function () {
+      const lines = logged(function () {
         express().get('/foo bar', noop)
       }, false)
       assert.deepStrictEqual(lines, [])
@@ -204,9 +204,9 @@ describe('express:router warnings', function () {
 
   describe('a duplicate route', function () {
     it('should name both registrations', function () {
-      var line = only(
+      const line = only(
         logged(function () {
-          var app = express()
+          const app = express()
           app.use(function first(req, res, next) {
             next()
           })
@@ -226,8 +226,8 @@ describe('express:router warnings', function () {
     })
 
     it('should warn for every later duplicate, against the first', function () {
-      var lines = logged(function () {
-        var router = express.Router()
+      const lines = logged(function () {
+        const router = express.Router()
         router.get('/x', noop)
         router.get('/x', noop)
         router.get('/x', noop)
@@ -238,9 +238,9 @@ describe('express:router warnings', function () {
     })
 
     it('should find routes made with router.route()', function () {
-      var line = only(
+      const line = only(
         logged(function () {
-          var router = express.Router()
+          const router = express.Router()
           router.route('/x').get(noop)
           router.get('/x', noop)
         })
@@ -249,8 +249,8 @@ describe('express:router warnings', function () {
     })
 
     it('should compare .all() handlers as one method', function () {
-      var lines = logged(function () {
-        var router = express.Router()
+      const lines = logged(function () {
+        const router = express.Router()
         router.all('/x', noop)
         router.get('/x', noop)
         router.all('/x', noop)
@@ -263,8 +263,8 @@ describe('express:router warnings', function () {
     })
 
     it('should compare identical arrays and RegExps', function () {
-      var lines = logged(function () {
-        var router = express.Router()
+      const lines = logged(function () {
+        const router = express.Router()
         router.get(['/a', ['/b']], noop)
         router.get(['/a', ['/b']], noop)
         router.get(/^\/r$/i, noop)
@@ -276,8 +276,8 @@ describe('express:router warnings', function () {
     })
 
     it('should not warn for different paths or methods', function () {
-      var lines = logged(function () {
-        var router = express.Router()
+      const lines = logged(function () {
+        const router = express.Router()
         router.get('/x', noop)
         router.get('/x/', noop)
         router.get('/X', noop)
@@ -291,8 +291,8 @@ describe('express:router warnings', function () {
     })
 
     it('should not warn for more handlers on the same route', function () {
-      var lines = logged(function () {
-        var router = express.Router()
+      const lines = logged(function () {
+        const router = express.Router()
         router.route('/x').get(noop).get(noop)
         router.get('/y', noop, noop)
       })
@@ -300,10 +300,10 @@ describe('express:router warnings', function () {
     })
 
     it('should not compare routes of different routers', function () {
-      var lines = logged(function () {
-        var app = express()
-        var router = express.Router()
-        var sub = express()
+      const lines = logged(function () {
+        const app = express()
+        const router = express.Router()
+        const sub = express()
         app.get('/x', noop)
         router.get('/x', noop)
         sub.get('/x', noop)
@@ -314,8 +314,8 @@ describe('express:router warnings', function () {
     })
 
     it('should print nothing, and keep nothing, when express:router is not enabled', function () {
-      var router = express.Router()
-      var lines = logged(function () {
+      const router = express.Router()
+      let lines = logged(function () {
         router.get('/x', noop)
         router.get('/x', noop)
       }, false)

@@ -1,11 +1,11 @@
 'use strict'
 
-var after = require('after')
-var express = require('../'),
+const after = require('after')
+const express = require('../'),
   request = require('supertest'),
   assert = require('node:assert')
 
-var app1 = express()
+const app1 = express()
 
 app1.use(function (req, res, next) {
   res.format({
@@ -32,7 +32,7 @@ app1.use(function (err, req, res, next) {
   res.send('Supports: ' + err.types.join(', '))
 })
 
-var app2 = express()
+const app2 = express()
 
 app2.use(function (req, res, next) {
   res.format({
@@ -53,7 +53,7 @@ app2.use(function (err, req, res, next) {
   res.send('Supports: ' + err.types.join(', '))
 })
 
-var app3 = express()
+const app3 = express()
 
 app3.use(function (req, res, next) {
   res.format({
@@ -69,7 +69,7 @@ app3.use(function (req, res, next) {
   })
 })
 
-var app4 = express()
+const app4 = express()
 
 app4.get('/', function (req, res) {
   res.format({
@@ -90,7 +90,7 @@ app4.use(function (err, req, res, next) {
   res.send('Supports: ' + err.types.join(', '))
 })
 
-var app5 = express()
+const app5 = express()
 
 app5.use(function (req, res, next) {
   res.format({
@@ -111,7 +111,7 @@ describe('res', function () {
     })
 
     describe('with parameters', function () {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res, next) {
         res.format({
@@ -145,7 +145,7 @@ describe('res', function () {
       })
 
       it('should be able to invoke other formatter', function (done) {
-        var app = express()
+        const app = express()
 
         app.use(function (req, res, next) {
           res.format({
@@ -168,8 +168,8 @@ describe('res', function () {
     })
 
     describe('in router', function () {
-      var app = express()
-      var router = express.Router()
+      const app = express()
+      const router = express.Router()
 
       router.get('/', function (req, res) {
         res.format({
@@ -215,7 +215,7 @@ function test(app) {
   })
 
   it('should set the correct charset for the Content-Type', function (done) {
-    var cb = after(3, done)
+    const cb = after(3, done)
 
     request(app).get('/').set('Accept', 'text/html').expect('Content-Type', 'text/html; charset=utf-8', cb)
 

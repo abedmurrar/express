@@ -111,17 +111,17 @@ export function normalizeTypes(types: string[]): NormalizedType[] {
  */
 
 function acceptParams(str: string): NormalizedType {
-  var length = str.length
-  var colonIndex = str.indexOf(';')
-  var index = colonIndex === -1 ? length : colonIndex
-  var ret: NormalizedType & { quality: number } = { value: str.slice(0, index).trim(), quality: 1, params: {} }
+  const length = str.length
+  const colonIndex = str.indexOf(';')
+  let index = colonIndex === -1 ? length : colonIndex
+  const ret: NormalizedType & { quality: number } = { value: str.slice(0, index).trim(), quality: 1, params: {} }
 
   // the first "=" at or after the current parameter's start, kept across
   // parameters without one so the string is scanned once
-  var splitIndex = -1
+  let splitIndex = -1
 
   while (index < length) {
-    var start = index + 1
+    const start = index + 1
     index = paramEnd(str, start)
 
     if (splitIndex < start) splitIndex = str.indexOf('=', start)
@@ -129,8 +129,8 @@ function acceptParams(str: string): NormalizedType {
     // a parameter without "=" is skipped
     if (splitIndex > index) continue
 
-    var key = str.slice(start, splitIndex).trim()
-    var value = str.slice(splitIndex + 1, index).trim()
+    const key = str.slice(start, splitIndex).trim()
+    const value = str.slice(splitIndex + 1, index).trim()
 
     if (key === 'q') {
       ret.quality = parseFloat(value)
@@ -155,10 +155,10 @@ function acceptParams(str: string): NormalizedType {
  */
 
 function paramEnd(str: string, from: number): number {
-  var quoted = false
+  let quoted = false
 
-  for (var i = from; i < str.length; i++) {
-    var c = str[i]
+  for (let i = from; i < str.length; i++) {
+    const c = str[i]
 
     if (quoted) {
       if (c === '\\') {
@@ -185,7 +185,7 @@ function paramEnd(str: string, from: number): number {
  */
 
 export function compileETag(val: unknown): ETagFunction | undefined {
-  var fn: ETagFunction | undefined
+  let fn: ETagFunction | undefined
 
   if (typeof val === 'function') {
     return val as ETagFunction
@@ -220,7 +220,7 @@ export function compileETag(val: unknown): ETagFunction | undefined {
  */
 
 export function compileQueryParser(val: unknown): QueryParser | undefined {
-  var fn: QueryParser | undefined
+  let fn: QueryParser | undefined
 
   if (typeof val === 'function') {
     return val as QueryParser
@@ -289,14 +289,14 @@ export function compileTrust(val: unknown): TrustFunction {
 
 function compileTrustList(val: unknown): TrustFunction {
   // Support comma-separated values
-  var subnets = (
+  const subnets = (
     typeof val === 'string'
       ? val.split(',').map(function (v) {
           return v.trim()
         })
       : val || []
   ) as string | string[]
-  var compiled = proxyaddr.compile(subnets)
+  const compiled = proxyaddr.compile(subnets)
 
   // @types/proxy-addr declares (addr, i), but the compiled function only
   // reads the address (trustSingle and trustMulti take one parameter)
@@ -318,10 +318,10 @@ function compileTrustList(val: unknown): TrustFunction {
 const TRUST_CACHE_LIMIT = 1000
 
 function rememberTrust(compiled: (addr: string) => boolean): TrustFunction {
-  var decisions = new Map<string, boolean>()
+  const decisions = new Map<string, boolean>()
 
   return function trust(addr: string): boolean {
-    var decision = decisions.get(addr)
+    let decision = decisions.get(addr)
 
     if (decision === undefined) {
       decision = compiled(addr)
@@ -351,12 +351,12 @@ export function setCharset(type: string | undefined, charset: string | undefined
     return type
   }
 
-  var byType = setCharsetCache.get(charset)
-  var formatted = byType && byType.get(type)
+  let byType = setCharsetCache.get(charset)
+  let formatted = byType && byType.get(type)
 
   if (formatted === undefined) {
     // parse type (throws on an invalid type, before anything is cached)
-    var parsed = contentType.parse(type)
+    const parsed = contentType.parse(type)
 
     // set charset
     parsed.parameters.charset = charset
@@ -385,7 +385,7 @@ export function setCharset(type: string | undefined, charset: string | undefined
  */
 
 export function mimeContentType(value: string): string | false {
-  var resolved = mimeContentTypeCache.get(value)
+  let resolved = mimeContentTypeCache.get(value)
 
   if (resolved === undefined) {
     resolved = remember(mimeContentTypeCache, value, mime.contentType(value))
@@ -425,7 +425,7 @@ function remember<V>(cache: Map<string, V>, key: string, value: V): V {
  */
 
 function createETagGenerator(options: { weak: boolean }): ETagFunction {
-  var prefix = options.weak ? 'W/' : ''
+  const prefix = options.weak ? 'W/' : ''
 
   return function generateETag(body, encoding) {
     // UTF-8 strings are hashed as they are, which skips copying them into a
@@ -435,7 +435,7 @@ function createETagGenerator(options: { weak: boolean }): ETagFunction {
       return prefix + entityTag(body, Buffer.byteLength(body, 'utf8'))
     }
 
-    var buf = !Buffer.isBuffer(body) ? Buffer.from(body, encoding) : body
+    const buf = !Buffer.isBuffer(body) ? Buffer.from(body, encoding) : body
 
     return prefix + entityTag(buf, buf.length)
   }
@@ -480,7 +480,7 @@ function parseExtendedQueryString(str: string | null | undefined): object {
   }
 
   if (typeof str === 'string' && !QS_NESTING.test(str)) {
-    var flat = parseFlatQueryString(str)
+    const flat = parseFlatQueryString(str)
     if (flat !== undefined) return flat
   }
 
@@ -520,25 +520,25 @@ const QS_ARRAY_LIMIT = 20
  */
 
 function parseFlatQueryString(str: string): Record<string, string | string[]> | undefined {
-  var result: Record<string, string | string[]> = {}
-  var length = str.length
-  var start = 0
+  const result: Record<string, string | string[]> = {}
+  const length = str.length
+  let start = 0
   // the first "=" at or after `start`, or -1 when there is none; found again
   // only once a part has gone past it, so the whole string is scanned once
-  var eq = str.indexOf('=')
+  let eq = str.indexOf('=')
 
   // what str.split('&', QS_PARAMETER_LIMIT) gives, without making the parts
-  for (var parts = 0; parts < QS_PARAMETER_LIMIT; parts++) {
-    var end = str.indexOf('&', start)
+  for (let parts = 0; parts < QS_PARAMETER_LIMIT; parts++) {
+    let end = str.indexOf('&', start)
     if (end === -1) end = length
     if (eq !== -1 && eq < start) eq = str.indexOf('=', start)
 
-    var pair = eq !== -1 && eq < end
-    var key = decodeQueryComponent(str.slice(start, pair ? eq : end))
+    const pair = eq !== -1 && eq < end
+    const key = decodeQueryComponent(str.slice(start, pair ? eq : end))
 
     if (key !== '' && key !== '__proto__') {
-      var value = pair ? decodeQueryComponent(str.slice(eq + 1, end)) : ''
-      var existing = Object.hasOwn(result, key) ? result[key] : undefined
+      const value = pair ? decodeQueryComponent(str.slice(eq + 1, end)) : ''
+      const existing = Object.hasOwn(result, key) ? result[key] : undefined
 
       if (existing === undefined) {
         result[key] = value
@@ -573,7 +573,7 @@ function decodeQueryComponent(str: string): string {
     return str.indexOf('+') === -1 ? str : str.replace(/\+/g, ' ')
   }
 
-  var spaced = str.replace(/\+/g, ' ')
+  const spaced = str.replace(/\+/g, ' ')
   try {
     return decodeURIComponent(spaced)
   } catch {

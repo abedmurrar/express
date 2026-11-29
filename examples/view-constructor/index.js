@@ -4,17 +4,17 @@
  * Module dependencies.
  */
 
-var escapeHtml = require('escape-html')
-var express = require('../../')
-var GithubView = require('./github-view')
-var md = require('marked').parse
+const escapeHtml = require('escape-html')
+const express = require('../../')
+const GithubView = require('./github-view')
+const md = require('marked').parse
 
-var app = (module.exports = express())
+const app = (module.exports = express())
 
 // register .md as an engine in express view system
 app.engine('md', function (str, options, fn) {
   try {
-    var html = md(str)
+    let html = md(str)
     html = html.replace(/\{([^{}]+)\}/g, function (_, name) {
       return escapeHtml(options[name] || '')
     })

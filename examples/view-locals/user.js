@@ -27,7 +27,7 @@ User.count = function (fn) {
 
 // faux database
 
-var users = []
+const users = []
 
 users.push(new User('Tobi', 2, 'ferret'))
 users.push(new User('Loki', 1, 'ferret'))

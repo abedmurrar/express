@@ -4,19 +4,19 @@
 // test/ecosystem and test/property/differential-fuzz.js): start the same app on two Express copies, send the same
 // requests to both, and collect comparable responses.
 
-var http = require('node:http')
-var { Buffer } = require('node:buffer')
+const http = require('node:http')
+const { Buffer } = require('node:buffer')
 
 // Headers whose value depends on the moment, not on Express.
-var VOLATILE = new Set(['date'])
+const VOLATILE = new Set(['date'])
 
 // `listen` true starts the app with app.listen() instead of
 // http.createServer(app); the fork skips the prototype swap there.
 function serve(express, setup, listen) {
-  var app = express()
+  const app = express()
   setup(app, express)
   return new Promise(function (resolve) {
-    var server = (listen ? app : http.createServer(app)).listen(0, '127.0.0.1', function () {
+    const server = (listen ? app : http.createServer(app)).listen(0, '127.0.0.1', function () {
       resolve(server)
     })
   })
@@ -33,29 +33,29 @@ function normaliseBody(text) {
 // legitimately differs between runs (a random session id, a timestamp).
 function request(server, req, normalise) {
   return new Promise(function (resolve) {
-    var headers = Object.assign({ host: 'localhost', connection: 'close' }, req.headers)
-    var body = req.body === undefined ? null : Buffer.from(req.body)
+    const headers = Object.assign({ host: 'localhost', connection: 'close' }, req.headers)
+    const body = req.body === undefined ? null : Buffer.from(req.body)
     if (body) headers['content-length'] = String(body.length)
-    var r = http.request(
+    const r = http.request(
       { port: server.address().port, host: '127.0.0.1', method: req.method, path: req.path, headers: headers },
       function (res) {
-        var chunks = []
+        const chunks = []
         res.on('data', function (c) {
           chunks.push(c)
         })
         res.on('end', function () {
-          var pairs = []
-          for (var i = 0; i < res.rawHeaders.length; i += 2) {
-            var name = res.rawHeaders[i].toLowerCase()
+          let pairs = []
+          for (let i = 0; i < res.rawHeaders.length; i += 2) {
+            const name = res.rawHeaders[i].toLowerCase()
             if (VOLATILE.has(name)) continue
-            var value = normalise ? normalise(name, res.rawHeaders[i + 1]) : res.rawHeaders[i + 1]
+            const value = normalise ? normalise(name, res.rawHeaders[i + 1]) : res.rawHeaders[i + 1]
             pairs.push(name + ': ' + value)
           }
-          var raw = Buffer.concat(chunks).toString('latin1')
-          var text = normaliseBody(raw)
+          const raw = Buffer.concat(chunks).toString('latin1')
+          const text = normaliseBody(raw)
           // A HEAD error page has no body to normalise, but its length still
           // counts the stack trace.
-          var headErrorPage =
+          const headErrorPage =
             req.method === 'HEAD' &&
             res.statusCode >= 400 &&
             res.headers['content-security-policy'] === "default-src 'none'"
@@ -86,15 +86,15 @@ function close(server) {
 // Run a list of requests against one server in order. A request may be a
 // function of the previous response (to carry a cookie forward).
 async function sequence(server, steps, normalise) {
-  var results = []
-  var previous
-  for (var step of steps) {
-    var req = typeof step === 'function' ? step(previous) : step
+  const results = []
+  let previous
+  for (const step of steps) {
+    const req = typeof step === 'function' ? step(previous) : step
     previous = await request(server, req, normalise)
     results.push(previous)
   }
   return results.map(function (r) {
-    var copy = Object.assign({}, r)
+    const copy = Object.assign({}, r)
     delete copy.rawHeaders
     return copy
   })
@@ -104,10 +104,10 @@ async function sequence(server, steps, normalise) {
 // Expires from Date.now(), and two requests a few milliseconds apart can fall
 // on either side of a second. Call in a describe block; every test in it runs
 // with Date.now() fixed.
-var FIXED_NOW = Date.UTC(2026, 0, 1, 12, 0, 0)
+const FIXED_NOW = Date.UTC(2026, 0, 1, 12, 0, 0)
 
 function useFixedClock() {
-  var realNow = Date.now
+  const realNow = Date.now
   beforeEach(function () {
     Date.now = function now() {
       return FIXED_NOW

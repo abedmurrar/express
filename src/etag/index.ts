@@ -14,9 +14,9 @@
  * @private
  */
 
-var Buffer = (require('node:buffer') as typeof import('node:buffer')).Buffer
-var hash = (require('node:crypto') as typeof import('node:crypto')).hash
-var Stats = (require('node:fs') as typeof import('node:fs')).Stats
+const Buffer = (require('node:buffer') as typeof import('node:buffer')).Buffer
+const hash = (require('node:crypto') as typeof import('node:crypto')).hash
+const Stats = (require('node:fs') as typeof import('node:fs')).Stats
 
 import type { Buffer as NodeBuffer } from 'node:buffer'
 
@@ -49,7 +49,7 @@ module.exports = etag
  * @private
  */
 
-var toString = Object.prototype.toString
+const toString = Object.prototype.toString
 
 /**
  * Generate an entity tag: the byte length in hex and the first 27
@@ -71,7 +71,7 @@ function entitytag(entity: string | NodeBuffer): string {
   }
 
   // compute length of entity
-  var len = typeof entity === 'string' ? Buffer.byteLength(entity, 'utf8') : entity.length
+  const len = typeof entity === 'string' ? Buffer.byteLength(entity, 'utf8') : entity.length
 
   return '"' + len.toString(16) + '-' + hash('sha1', entity, 'base64').substring(0, 27) + '"'
 }
@@ -91,7 +91,7 @@ function etag(entity: string | NodeBuffer | StatsLike, options?: Options): strin
   // checks: the same tag as below, with about 470 fewer instructions per
   // call (strong by default, weak only with `weak: true`).
   if (typeof entity === 'string') {
-    var stringTag = entitytag(entity)
+    const stringTag = entitytag(entity)
     return options && typeof options.weak === 'boolean' && options.weak ? 'W/' + stringTag : stringTag
   }
 
@@ -100,8 +100,8 @@ function etag(entity: string | NodeBuffer | StatsLike, options?: Options): strin
   }
 
   // support fs.Stats object
-  var isStats = isstats(entity)
-  var weak = options && typeof options.weak === 'boolean' ? options.weak : isStats
+  const isStats = isstats(entity)
+  const weak = options && typeof options.weak === 'boolean' ? options.weak : isStats
 
   // validate argument
   if (!isStats && !Buffer.isBuffer(entity)) {
@@ -109,7 +109,7 @@ function etag(entity: string | NodeBuffer | StatsLike, options?: Options): strin
   }
 
   // generate entity tag
-  var tag = isStats ? stattag(entity as StatsLike) : entitytag(entity as NodeBuffer)
+  const tag = isStats ? stattag(entity as StatsLike) : entitytag(entity as NodeBuffer)
 
   return weak ? 'W/' + tag : tag
 }
@@ -133,7 +133,7 @@ function isstats(obj: unknown): boolean {
     return false
   }
 
-  var o = obj as Record<string, unknown>
+  const o = obj as Record<string, unknown>
 
   return (
     'ctime' in o &&
@@ -156,8 +156,8 @@ function isstats(obj: unknown): boolean {
  */
 
 function stattag(stat: StatsLike): string {
-  var mtime = stat.mtime.getTime().toString(16)
-  var size = stat.size.toString(16)
+  const mtime = stat.mtime.getTime().toString(16)
+  const size = stat.size.toString(16)
 
   return '"' + size + '-' + mtime + '"'
 }

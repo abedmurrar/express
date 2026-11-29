@@ -16,7 +16,7 @@
  * @private
  */
 
-var parseAccept = require('./accept') as ParseAcceptHeader
+const parseAccept = require('./accept') as ParseAcceptHeader
 
 import type { ContentType } from 'content-type'
 import type { ParseAcceptHeader } from './accept'
@@ -54,15 +54,16 @@ module.exports.preferredCharsets = preferredCharsets
  */
 
 function parseAcceptCharset(accept: string): readonly CharsetSpec[] {
-  var cached = parsedAcceptCharsets.get(accept)
+  const cached = parsedAcceptCharsets.get(accept)
   if (cached !== undefined) {
     return cached
   }
 
-  var accepts: Array<ContentType | CharsetSpec> = parseAccept(accept)
+  const accepts: Array<ContentType | CharsetSpec> = parseAccept(accept)
 
-  for (var i = 0, j = 0; i < accepts.length; i++) {
-    var charset = formatCharset(accepts[i] as ContentType, i)
+  let j = 0
+  for (let i = 0; i < accepts.length; i++) {
+    const charset = formatCharset(accepts[i] as ContentType, i)
     if (charset) accepts[j++] = charset
   }
 
@@ -80,7 +81,7 @@ function parseAcceptCharset(accept: string): readonly CharsetSpec[] {
  */
 
 const CACHE_LIMIT = 100
-var parsedAcceptCharsets = new Map<string, readonly CharsetSpec[]>()
+let parsedAcceptCharsets = new Map<string, readonly CharsetSpec[]>()
 
 function remember(key: string, value: CharsetSpec[]): readonly CharsetSpec[] {
   if (parsedAcceptCharsets.size >= CACHE_LIMIT) {
@@ -111,10 +112,10 @@ function formatCharset(parsed: ContentType, i: number): CharsetSpec | null {
  */
 
 function getCharsetPriority(charset: string, accepted: readonly CharsetSpec[], index: number): CharsetPriority {
-  var priority: CharsetPriority = { o: -1, q: 0, s: 0 }
+  let priority: CharsetPriority = { o: -1, q: 0, s: 0 }
 
-  for (var i = 0; i < accepted.length; i++) {
-    var spec = specify(charset, accepted[i] as CharsetSpec, index)
+  for (let i = 0; i < accepted.length; i++) {
+    const spec = specify(charset, accepted[i] as CharsetSpec, index)
 
     if (spec && (priority.s - spec.s || priority.q - spec.q || priority.o - spec.o) < 0) {
       priority = spec
@@ -130,7 +131,7 @@ function getCharsetPriority(charset: string, accepted: readonly CharsetSpec[], i
  */
 
 function specify(charset: string, spec: CharsetSpec, index: number): CharsetPriority | null {
-  var s = 0
+  let s = 0
   if (spec.charset.toLowerCase() === charset.toLowerCase()) {
     s |= 1
   } else if (spec.charset !== '*') {
@@ -152,7 +153,7 @@ function specify(charset: string, spec: CharsetSpec, index: number): CharsetPrio
 
 function preferredCharsets(accept: string | undefined, provided?: string[]): string[] {
   // RFC 2616 sec 14.2: no header = *
-  var accepts = parseAcceptCharset(accept === undefined ? '*' : accept || '')
+  const accepts = parseAcceptCharset(accept === undefined ? '*' : accept || '')
 
   if (!provided) {
     // sorted list of all charsets
@@ -162,7 +163,7 @@ function preferredCharsets(accept: string | undefined, provided?: string[]): str
       .map(getFullCharset)
   }
 
-  var priorities = provided.map(function getPriority(type, index) {
+  const priorities = provided.map(function getPriority(type, index) {
     return getCharsetPriority(type, accepts, index)
   })
 

@@ -1,12 +1,12 @@
 'use strict'
 
-var express = require('../'),
+const express = require('../'),
   request = require('supertest')
 
 describe('res', function () {
   describe('.locals', function () {
     it('should be empty by default', function (done) {
-      var app = express()
+      const app = express()
 
       app.use(function (req, res) {
         res.json(res.locals)
@@ -17,8 +17,8 @@ describe('res', function () {
   })
 
   it('should work when mounted', function (done) {
-    var app = express()
-    var blog = express()
+    const app = express()
+    const blog = express()
 
     app.use(blog)
 

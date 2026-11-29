@@ -4,10 +4,10 @@
  * Module dependencies.
  */
 
-var express = require('../..')
-var path = require('node:path')
-var User = require('./user')
-var app = express()
+const express = require('../..')
+const path = require('node:path')
+const User = require('./user')
+const app = express()
 
 app.set('views', path.join(__dirname, 'views'))
 app.set('view engine', 'ejs')

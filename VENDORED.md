@@ -11,14 +11,19 @@ This fork keeps its own copies of the packages it needs to change. Each one keep
 | `body-parser` | https://github.com/expressjs/body-parser | 2.4.0 | `b4744d73` | `src/body-parser/` | `test/body-parser/` |
 | `negotiator` | https://github.com/jshttp/negotiator | 1.1.0 | `14b0a7b8` | `src/negotiator/` | `test/negotiator/` |
 | `accepts` | https://github.com/jshttp/accepts | 2.0.0 | `e1c347ee` | `src/accepts/` | `test/accepts/` |
+| `etag` | https://github.com/abedmurrar/etag (our fork of https://github.com/jshttp/etag) | 1.8.2-fork.0 (the fork's `1.x`, with 1.8.1's output) | `895189a2` | `src/etag/` | `test/etag/` |
 
-Why these seven: most of the routing bugs and routing performance work are in `router`. The empty-body bug for `/proc` files (#4944) is in `send`. `serve-static` is vendored so that `express.static` uses our `send` and gets its fixes: with the `send` that the npm package installs, a `setHeaders` function that throws crashes the process.
+Why these eight: most of the routing bugs and routing performance work are in `router`. The empty-body bug for `/proc` files (#4944) is in `send`. `serve-static` is vendored so that `express.static` uses our `send` and gets its fixes: with the `send` that the npm package installs, a `setHeaders` function that throws crashes the process.
 
 `qs` is vendored so the extended query parser needs no dependencies: qs's two, `side-channel` (with its chain: `side-channel-list`, `side-channel-map`, `side-channel-weakmap`, `call-bound`, `get-intrinsic` and the rest) and `es-define-property`, are replaced by `WeakMap`, `Map` and `Object.defineProperty`. `body-parser` is vendored so `express.urlencoded({ extended: true })` uses our `qs` too: the npm `body-parser` required the npm `qs`, which kept `side-channel` and its chain installed. With both vendored, a production install has 38 packages instead of 58 (`npm ls --omit=dev --all --parseable` prints 39 lines instead of 59, the first being Express itself): `body-parser`, `qs`, and the 18 packages under `qs` (`side-channel`, `side-channel-list`, `side-channel-map`, `side-channel-weakmap`, `call-bound`, `call-bind-apply-helpers`, `get-intrinsic`, `es-define-property`, `es-errors`, `es-object-atoms`, `function-bind`, `get-proto`, `dunder-proto`, `gopd`, `has-symbols`, `hasown`, `math-intrinsics` and `object-inspect`) are gone.
 
 `negotiator` is vendored so it can remember parsed `Accept`, `Accept-Charset`, `Accept-Encoding` and `Accept-Language` headers (see its edits below): re-parsing the header was most of what `req.accepts()` cost. `accepts` is vendored so `req.accepts*` and `res.format` use our `negotiator`: the npm `accepts` requires the npm `negotiator`.
 
+`etag` is the first package vendored from a fork that has code of its own. `send` uses it for file ETags, where it used the npm `etag`, so `etag` is no longer a production dependency. `res.send` keeps its own copy of 1.8.1's body tag in `src/utils.ts` (on `crypto.hash()`): `res.send` always hashes a Buffer, and the shared `etag()` has to test every Buffer for the stats-object shape (an `instanceof` and four `in` checks up the typed-array prototype chain) to give 1.8.1's tags. Calling it from `res.send` cost about 440 instructions per request (+0.32% to +0.57% in every ETag scenario of the instruction count), and the copy costs nothing.
+
 Six of the copies are the same versions Express 5.3.0 installs here, and match the installed packages line for line except for the edits listed below. `router` is one release ahead of the `express-baseline` here, which stays pinned to router 2.2.0, the one Express 5.3.0 was released with (a fresh `npm install express@5.3.0` now gets 2.3.0).
+
+`etag`'s source is our fork, https://github.com/abedmurrar/etag. Its default branch `1.x` starts at upstream's tag `v1.8.1` (`9b1e3e41`) and holds the TypeScript port (abedmurrar/etag#1) and a string fast path (abedmurrar/etag#2, merge commit `895189a209e8df8a655bd9f5d0d7c67530fda500`). Its `master` mirrors upstream, whose 2.0.0 is ESM-only and changes every tag. `src/etag/index.ts` is the fork's `src/index.ts` with no changes. Its output is 1.8.1's for every input, and the fork's property test checks that against the npm package.
 
 `serve-static`'s source is our fork, https://github.com/abedmurrar/serve-static, created from expressjs/serve-static with only its default branch. Nothing is pushed to it yet: its `master` is upstream's, and the vendored code is upstream's tag `v2.2.1` (commit `76312e12c2754c226a685201ff43d785455d0590`, which the fork's `master` contains; the fork has no tags). Upstream's `master` has one later change to `index.js`, a comment typo fix (`fall-though` to `fall-through`, expressjs/serve-static#246), which is not released and not in our copy.
 
@@ -239,6 +244,26 @@ The source is upstream's tag `2.0.0` (commit `e1c347ee7fa91a74f21484daefd805c0cd
   - `validMime` is a type guard (`type is string`), so `mimes.filter(validMime)` is a `string[]`.
   - Every other line gained parameter and return types only.
 
+### etag
+
+The source is our fork's `1.x` at `895189a2` (see above), copied unchanged. `src/etag/LICENSE` is upstream's `LICENSE` (MIT), copied into `lib/etag/` by `scripts/build.js`. Compared with upstream's 1.8.1 `index.js`, the fork:
+
+- is strict TypeScript with no `any`, with built-ins loaded through `require` and typed with `typeof import(...)`. It exports the types `Options`, `StatsLike` and `ETag`.
+- hashes bodies with one-shot `crypto.hash('sha1', entity, 'base64')` in place of `createHash().update(entity, 'utf8').digest('base64')` (the idea is upstream's 359c06c4, which is in 2.0.0). Strings are hashed as they are, and `crypto.hash` encodes them as UTF-8.
+- tags a string first, skipping `isstats` and the type check, which a string can't fail (abedmurrar/etag#2): 469 fewer instructions per call for a string.
+- has `isstats` return a boolean: 1.8.1 returned the falsy entity itself, which gave the same tag and the same errors.
+
+Where Express uses it:
+
+- `src/send/index.ts` loads it with `require('../etag') as ETag`, where it was `require('etag')`.
+- `src/utils.ts` doesn't use it (see above): `createETagGenerator` and its `entityTag` are unchanged.
+
+### etag tests
+
+- `test/etag/test.js` is the fork's `test/test.js`: 1.8.1's tests, with the 5 KB body made by `'beep boop\n'.repeat(512)` instead of `seedrandom` (as upstream did in jshttp/etag#68), and the expected tags 1.8.1 gives for it. Here, `require('..')` becomes `require('../../lib/etag')`, and the `node:test` import goes, because Vitest provides `describe` and `it`.
+- `test/etag/property.js` is the fork's `test/property.js`: the output, or the error, must equal npm `etag@1.8.1`'s (installed as the dev dependency `etag-1.8.1`) for random strings, Buffers, stats-shaped objects and anything else, and for fixed cases. Here it uses `test/property/support`'s `check`, so `PROPERTY_RUNS` and `PROPERTY_SEED` apply.
+- `test/property/etag.js`'s generator test compares `utils.etag` and `utils.wetag` (`res.send`'s copy) with `etag-1.8.1`, where it used the npm `etag`.
+
 ### accepts tests
 
 - `test/accepts/charset.js`, `encoding.js`, `language.js` and `type.js` are upstream's `test/` files, with `require('..')` changed to `require('../../lib/accepts')` and `require('deep-equal')` to Node's `require('node:util').isDeepStrictEqual` (each test compares arrays of strings, for which both give the same answer), so `deep-equal` isn't a dev dependency.
@@ -246,7 +271,7 @@ The source is upstream's tag `2.0.0` (commit `e1c347ee7fa91a74f21484daefd805c0cd
 
 ## Formatting
 
-Our copies of `router`, `send`, `serve-static`, `qs`, `body-parser`, `negotiator` and `accepts` live in `src/` and are compiled into `lib/` with the rest of the code. They, and their tests, are formatted with Biome like the rest of the repo (the commit listed in `.git-blame-ignore-revs`), and their unused catch bindings are written as `catch {}`. When re-syncing, diff upstream's changes between versions and apply them by hand; don't copy upstream files over ours. The `eslint-disable` comments in the copied tests are left as they are. They do nothing now. `serve-static` came in after that commit and was formatted in the commit that vendored it, so Biome's layout (the `onDirectory` and `collapseLeadingSlashes` ternaries on one line, `createHtmlDocument`'s return in parentheses, and the chained supertest calls in its tests joined up) is part of that diff. `qs` came in the same way: Biome's layout of upstream's 4-space, semicolon files (and `'default':` written as `default:`) is part of the commit that vendored it. So is `body-parser`'s: Biome removes the space before function parentheses, splits `JSON.parse(partial); /* istanbul ignore next */ throw ...` into two lines, joins the `shouldParse` ternary in `normalizeOptions`, the `str` ternary in `read` and the `parameterLimit` ternary in `createQueryParser` onto one line each, and wraps the `next(createError(...))` calls. In the tests it joins short chained supertest calls and `assert.throws` calls onto one line. `negotiator` and `accepts` came in the same way: Biome removes upstream's semicolons (including the stray `};` after two `specify` functions), the parentheses in `compareSpecs` and the space in `if(`, wraps `accepts`' chained prototype assignment for languages, and in the tests removes the space before function parentheses, puts the `whenAccept*` description ternaries on one line and adds spaces inside object braces.
+Our copies of `router`, `send`, `serve-static`, `qs`, `body-parser`, `negotiator`, `accepts` and `etag` live in `src/` and are compiled into `lib/` with the rest of the code. They, and their tests, are formatted with Biome like the rest of the repo (the commit listed in `.git-blame-ignore-revs`), and their unused catch bindings are written as `catch {}`. When re-syncing, diff upstream's changes between versions and apply them by hand; don't copy upstream files over ours. The `eslint-disable` comments in the copied tests are left as they are. They do nothing now. `serve-static` came in after that commit and was formatted in the commit that vendored it, so Biome's layout (the `onDirectory` and `collapseLeadingSlashes` ternaries on one line, `createHtmlDocument`'s return in parentheses, and the chained supertest calls in its tests joined up) is part of that diff. `qs` came in the same way: Biome's layout of upstream's 4-space, semicolon files (and `'default':` written as `default:`) is part of the commit that vendored it. So is `body-parser`'s: Biome removes the space before function parentheses, splits `JSON.parse(partial); /* istanbul ignore next */ throw ...` into two lines, joins the `shouldParse` ternary in `normalizeOptions`, the `str` ternary in `read` and the `parameterLimit` ternary in `createQueryParser` onto one line each, and wraps the `next(createError(...))` calls. In the tests it joins short chained supertest calls and `assert.throws` calls onto one line. `negotiator` and `accepts` came in the same way: Biome removes upstream's semicolons (including the stray `};` after two `specify` functions), the parentheses in `compareSpecs` and the space in `if(`, wraps `accepts`' chained prototype assignment for languages, and in the tests removes the space before function parentheses, puts the `whenAccept*` description ternaries on one line and adds spaces inside object braces. `etag` is formatted with the same Biome config in the fork, so it came in unchanged.
 
 ## Dependencies
 
@@ -258,9 +283,11 @@ These were moved from the vendored packages to Express's own `dependencies`: `is
 
 `accepts` and `negotiator` need nothing at runtime that Express didn't already depend on (`mime-types` and `content-type`, whose range is now `^2.1.0`), and are no longer production dependencies. `negotiator` is a dev dependency, pinned at 1.1.0, for the property test and `test/negotiator/fork-additions.js`, which compare our copy with it. `@types/accepts` (used only by the old `import type { Accepts } from 'accepts'` in `src/request.ts`) was removed. The production package count (`npm ls --omit=dev --all --parseable | wc -l`) went from 39 to 37.
 
+`etag` needs nothing at runtime. It is no longer a production dependency. `etag-1.8.1` (`npm:etag@1.8.1`) is a dev dependency, for the property tests that compare our copy with it, and `@types/etag` (used only by the old `require('etag')` in `src/send/index.ts`) was removed. The `express-baseline` pins in `overrides` are unchanged, because Express 5.3.0 still installs the npm `etag`. The production package count went from 37 to 36.
+
 ## Re-syncing
 
-1. Check the upstream releases after the version above.
+1. Check the upstream releases after the version above. For `etag`, re-sync from our fork's `1.x` (copy `src/index.ts` and the tests as listed above); the fork follows jshttp/etag itself.
 2. Diff upstream between our commit and the new tag.
 3. Apply the changes by hand, keeping the edits listed above.
 4. Update this file.

@@ -1,0 +1,106 @@
+'use strict'
+
+// The fork must give exactly what etag 1.8.1 gives, for every input: the
+// same tag, or the same TypeError. `reference` is the npm package itself,
+// installed as etag-1.8.1. From abedmurrar/etag's test/property.js, with
+// Express's shared property settings (PROPERTY_RUNS, PROPERTY_SEED).
+
+var assert = require('node:assert')
+var { Buffer } = require('node:buffer')
+var fs = require('node:fs')
+var fc = require('fast-check')
+var etag = require('../../lib/etag')
+var reference = require('etag-1.8.1')
+
+var { check } = require('../property/support')
+
+// what etag() returns, or the message it throws
+function outcome(fn, entity, options) {
+  try {
+    return fn(entity, options)
+  } catch (err) {
+    return 'throws ' + err.constructor.name + ': ' + err.message
+  }
+}
+
+function same(entity, options) {
+  assert.strictEqual(outcome(etag, entity, options), outcome(reference, entity, options))
+}
+
+var strings = fc.oneof(
+  fc.string({ unit: 'binary', maxLength: 3000 }),
+  fc.string({ unit: 'grapheme', maxLength: 300 }),
+  // lone surrogates, which UTF-8 encodes as U+FFFD
+  fc.string({ unit: fc.integer({ min: 0xd800, max: 0xdfff }).map((c) => String.fromCharCode(c)), maxLength: 20 })
+)
+var buffers = fc.uint8Array({ maxLength: 3000 }).map((a) => Buffer.from(a))
+var dates = fc.date({ noInvalidDate: false })
+var stats = fc.record({ ctime: dates, mtime: dates, ino: fc.nat(), size: fc.maxSafeNat() })
+var options = fc.oneof(
+  fc.constant(undefined),
+  fc.constant(null),
+  fc.constant({}),
+  fc.record({ weak: fc.oneof(fc.boolean(), fc.constant(undefined), fc.constant(1), fc.constant('true')) })
+)
+
+describe('property: the same output as etag 1.8.1', function () {
+  it('strings', function () {
+    check(fc.property(strings, options, same))
+  })
+
+  it('Buffers', function () {
+    check(fc.property(buffers, options, same))
+  })
+
+  it('stats-shaped objects, including invalid dates and sizes up to 2^53 - 1', function () {
+    check(fc.property(stats, options, same))
+  })
+
+  it('anything else: the same TypeError, or the same tag', function () {
+    var notEntity = fc.oneof(
+      fc.anything(),
+      fc.uint8Array({ maxLength: 10 }),
+      // a stats object with one field of the wrong type
+      fc.tuple(stats, fc.constantFrom('ctime', 'mtime', 'ino', 'size'), fc.anything()).map(([s, k, v]) => {
+        s[k] = v
+        return s
+      })
+    )
+    check(fc.property(notEntity, options, same))
+  })
+
+  it('fixed cases: empty bodies, NUL, the 1000-character boundary, large bodies and real fs.Stats', function () {
+    var cases = [
+      undefined,
+      null,
+      0,
+      '',
+      Buffer.alloc(0),
+      '\u0000',
+      '\ud800',
+      'a\udc00b',
+      'x'.repeat(999),
+      'x'.repeat(1000),
+      'é'.repeat(700),
+      'x'.repeat(200 * 1024),
+      Buffer.alloc(1024 * 1024, 7),
+      fs.statSync(__filename),
+      fs.statSync(__dirname),
+      // fs.Stats instances that fail the duck-type check: only instanceof
+      // makes them stats (a tag for the first, 1.8.1's TypeError for the second)
+      Object.assign(Object.create(fs.Stats.prototype), { mtime: new Date(5), size: 3 }),
+      Object.create(fs.Stats.prototype)
+    ]
+    // a field that `in` hides but a read still returns: each of the four
+    // `in` checks decides on its own (1.8.1 throws for all of these)
+    for (const hidden of ['ctime', 'mtime', 'ino', 'size']) {
+      const fields = { ctime: new Date(0), mtime: new Date(0), ino: 1, size: 2 }
+      cases.push(new Proxy(fields, { has: (target, key) => key !== hidden && key in target }))
+    }
+    for (var entity of cases) {
+      for (var opts of [undefined, { weak: true }, { weak: false }]) {
+        same(entity, opts)
+      }
+    }
+  })
+})

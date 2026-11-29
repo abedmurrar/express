@@ -16,10 +16,10 @@
  * @private
  */
 
-const contentType = require('content-type') as typeof import('content-type')
+const contentType = require('../../content-type') as { parse: Parse }
 const parseAcceptHeader = require('./accept') as ParseAcceptHeader
 
-import type { ContentType } from 'content-type'
+import type { ContentType, Parse } from '../../content-type'
 import type { ParseAcceptHeader } from './accept'
 
 /** A media range from an Accept header, as negotiation compares it. */

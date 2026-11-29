@@ -18,6 +18,17 @@ execFileSync(
   { cwd: root, stdio: 'inherit' }
 )
 
-for (const dir of ['accepts', 'body-parser', 'etag', 'fresh', 'negotiator', 'qs', 'router', 'send', 'serve-static']) {
+for (const dir of [
+  'accepts',
+  'body-parser',
+  'content-type',
+  'etag',
+  'fresh',
+  'negotiator',
+  'qs',
+  'router',
+  'send',
+  'serve-static'
+]) {
   fs.copyFileSync(path.join(root, 'src', dir, 'LICENSE'), path.join(lib, dir, 'LICENSE'))
 }

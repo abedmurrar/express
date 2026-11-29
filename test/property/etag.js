@@ -128,7 +128,7 @@ describe('property: ETag', function () {
 // what the etag package (1.8.1) gives for the body's bytes, for every
 // encoding res.send can pass.
 describe('property: the ETag generator matches the etag package', function () {
-  var etagPackage = require('etag')
+  var etagPackage = require('etag-1.8.1')
   var utils = require('../../lib/utils')
   var encodings = [undefined, 'utf8', 'utf-8', 'latin1', 'binary', 'ascii', 'hex', 'base64', 'ucs2', 'utf16le']
   var anyBody = fc.oneof(

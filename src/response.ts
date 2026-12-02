@@ -19,6 +19,7 @@ import { Buffer } from 'node:buffer'
 import type { ServerResponse } from 'node:http'
 import type { CookieSerializeOptions } from 'cookie'
 import type { Application } from './application'
+import type { OnFinished } from './on-finished'
 import type { Request } from './request'
 import type { SendFunction, SendStream } from './send'
 import type { ETagFunction } from './utils'
@@ -30,7 +31,7 @@ const encodeUrl = require('encodeurl') as typeof import('encodeurl')
 const escapeHtml = require('escape-html') as typeof import('escape-html')
 const http = require('node:http') as typeof import('node:http')
 const isAnyArrayBuffer = (require('node:util') as typeof import('node:util')).types.isAnyArrayBuffer
-const onFinished = require('on-finished') as typeof import('on-finished')
+const onFinished = require('./on-finished') as OnFinished
 const path = require('node:path') as typeof import('node:path')
 const pathIsAbsolute = (require('node:path') as typeof import('node:path')).isAbsolute
 const statuses = require('statuses') as typeof import('statuses')

@@ -17,7 +17,7 @@
 const createError = require('http-errors') as typeof import('http-errors')
 const getBody = require('raw-body') as typeof import('raw-body')
 const iconv = require('iconv-lite') as typeof import('iconv-lite')
-const onFinished = require('on-finished') as typeof import('on-finished')
+const onFinished = require('../../on-finished') as OnFinished
 const zlib = require('node:zlib') as typeof import('node:zlib')
 const hasBody = (require('type-is') as typeof import('type-is')).hasBody
 const contentType = require('../../content-type') as { parse: Parse }
@@ -29,6 +29,7 @@ import type { Parse } from '../../content-type'
 import type { Debugger } from 'debug'
 import type { HttpError } from 'http-errors'
 import type { Options as RawBodyOptions } from 'raw-body'
+import type { OnFinished } from '../../on-finished'
 import type { NormalizedOptions } from './utils'
 
 /** The request a parser reads: `req.body` is what it parsed. */

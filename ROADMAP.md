@@ -108,7 +108,7 @@ Of the 64 packages Express installs today, 33 are forked (below), 30 are shims a
 | [ ] | `mime-db` | jshttp/mime-db | Fork |
 | [ ] | `mime-types` | jshttp/mime-types | Fork |
 | [~] | `negotiator` | jshttp/negotiator | Fork. 1.1.0 (`14b0a7b`) is vendored into `src/negotiator` ([#60](https://github.com/abedmurrar/express/pull/60)), and remembers parsed `Accept*` headers (Performance section); its 253 tests pass on the copy (3 skipped upstream). With `accepts` vendored too, neither is a production dependency (39 to 37 lines of `npm ls --omit=dev --all --parseable`). Still to do: a fork repository as its source |
-| [ ] | `on-finished` | jshttp/on-finished | Fork; drop `ee-first` |
+| [x] | `on-finished` | jshttp/on-finished | Fork. Forked to https://github.com/abedmurrar/on-finished: its default branch `2.x` is on-finished 2.4.2 in strict TypeScript, compiled to CommonJS, on Node.js 22+, with 2.4.2's behaviour for every message, listener and event order (a differential test against the npm package on EventEmitters and real HTTP servers), `ee-first` ported in (no production dependencies), and 100% coverage on Node.js 22, 24 and 26 on Linux and Windows (abedmurrar/on-finished#1). Vendored into `src/on-finished` for `res.sendFile`, `send` and body-parser |
 | [ ] | `proxy-addr` | jshttp/proxy-addr | Fork |
 | [ ] | `range-parser` | jshttp/range-parser | Fork |
 | [ ] | `statuses` | jshttp/statuses | Fork |
@@ -200,7 +200,7 @@ Each dependency is moved to its latest release once it is outside the 7-day npm 
 | [ ] | `iconv-lite` | ^0.7.3 | 0.7.3 | Keep (body-parser's charset decoding; was a dev dependency); fork to drop `safer-buffer` (Forks section) | master |
 | [x] | `merge-descriptors` | ^2.0.0 | 2.0.0 | Dropped (#24): a three-line `mixin` with `Object.getOwnPropertyNames` and `Object.defineProperty`, same semantics (skips names the app already has) | master |
 | [x] | `mime-types` | ^3.0.2 | 3.0.2 | Updated ([#91](https://github.com/abedmurrar/express/pull/91)): the range starts at 3.0.2, which installed already. Against 3.0.0, 2 of 1,239 extensions differ: `mp4` and `mpg4` are `video/mp4`, not `application/mp4` | master |
-| [x] | `on-finished` | ^2.4.2 | 2.4.2 | Updated ([#91](https://github.com/abedmurrar/express/pull/91)): the range starts at 2.4.2, which installed already. Against 2.4.1 it reads `writableEnded` before the deprecated `finished` | master |
+| [x] | `on-finished` | vendored from our fork (2.4.2's behaviour) | 2.4.2 | Vendored from abedmurrar/on-finished, and no longer a direct dependency (`finalhandler` still installs it). Before that, updated ([#91](https://github.com/abedmurrar/express/pull/91)): the range started at 2.4.2, which installed already; against 2.4.1 it reads `writableEnded` before the deprecated `finished` | master |
 | [x] | `once` | ^1.4.0 | 1.4.0 | Dropped (#24): a small local `once` in `app.listen`; this also removes `wrappy` | master |
 | [ ] | `parseurl` | ^1.3.3 | 1.3.3 | Keep (WHATWG `URL` parses differently) | master |
 | [ ] | `proxy-addr` | ^2.0.8 | 2.0.8 | Keep | master |

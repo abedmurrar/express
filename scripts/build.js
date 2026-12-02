@@ -25,6 +25,7 @@ for (const dir of [
   'etag',
   'fresh',
   'negotiator',
+  'on-finished',
   'qs',
   'router',
   'send',

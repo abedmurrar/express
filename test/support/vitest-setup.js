@@ -13,6 +13,8 @@
 //   call can't raise it: one asking for more than the configured timeout
 //   throws, and the test passes its timeout as it()'s third argument instead;
 // - `before` and `after` are `beforeAll` and `afterAll`;
+// - in `beforeEach` and `afterEach`, `this.currentTest` is the test, with
+//   mocha's `title` and `state` (`'passed'` or `'failed'` once it has run);
 // - mocha's --check-leaks: a test file must not add properties to globalThis.
 
 // mocha shares one `this` between a describe block's hooks and tests, and a
@@ -136,6 +138,27 @@ function wrapHook(original) {
   }
 }
 
+// mocha's `this.currentTest` in beforeEach and afterEach, from the test
+// Vitest passes the hook (its result is set before afterEach runs)
+const MOCHA_STATES = { pass: 'passed', fail: 'failed' }
+
+function wrapEachHook(original) {
+  return function (fn, timeout) {
+    if (typeof fn !== 'function') return wrapHook(original)(fn, timeout)
+    const context = currentContext
+    const hook = withDone(fn)
+    // no declared parameters, as in withDone()
+    return original(
+      function () {
+        const task = arguments[0].task
+        context.currentTest = { title: task.name, state: MOCHA_STATES[task.result && task.result.state] }
+        return hook.apply(this, arguments)
+      },
+      timeout === undefined ? blockTimeout(config.hookTimeout) : timeout
+    )
+  }
+}
+
 globalThis.describe = wrapDescribe(globalThis.describe)
 globalThis.it = wrapTest(globalThis.it)
 globalThis.test = wrapTest(globalThis.test)
@@ -143,8 +166,8 @@ globalThis.before = wrapHook(globalThis.beforeAll)
 globalThis.after = wrapHook(globalThis.afterAll)
 globalThis.beforeAll = wrapHook(globalThis.beforeAll)
 globalThis.afterAll = wrapHook(globalThis.afterAll)
-globalThis.beforeEach = wrapHook(globalThis.beforeEach)
-globalThis.afterEach = wrapHook(globalThis.afterEach)
+globalThis.beforeEach = wrapEachHook(globalThis.beforeEach)
+globalThis.afterEach = wrapEachHook(globalThis.afterEach)
 
 // mocha's --check-leaks, per test file
 const globalsAtStart = new Set(Object.keys(globalThis))

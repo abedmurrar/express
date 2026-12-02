@@ -7,7 +7,7 @@ const { createHash } = require('node:crypto')
 const { once } = require('node:events')
 const http = require('node:http')
 const zlib = require('node:zlib')
-const onFinished = require('on-finished')
+const onFinished = require('../../lib/on-finished')
 const request = require('supertest')
 
 const bodyParser = require('../../lib/body-parser')

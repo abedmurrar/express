@@ -27,7 +27,7 @@ import type { ETagFunction } from './utils'
 const contentDisposition = require('content-disposition') as typeof import('content-disposition')
 const createError = require('http-errors') as typeof import('http-errors')
 const deprecate = (require('depd') as typeof import('depd'))('express')
-const encodeUrl = require('encodeurl') as typeof import('encodeurl')
+const encodeUrl = require('./encodeurl') as typeof import('./encodeurl')
 const escapeHtml = require('escape-html') as typeof import('escape-html')
 const http = require('node:http') as typeof import('node:http')
 const isAnyArrayBuffer = (require('node:util') as typeof import('node:util')).types.isAnyArrayBuffer

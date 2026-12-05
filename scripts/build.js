@@ -29,7 +29,8 @@ for (const dir of [
   'qs',
   'router',
   'send',
-  'serve-static'
+  'serve-static',
+  'type-is'
 ]) {
   fs.copyFileSync(path.join(root, 'src', dir, 'LICENSE'), path.join(lib, dir, 'LICENSE'))
 }

@@ -8,7 +8,7 @@
  */
 
 const bytes = require('bytes') as typeof import('bytes')
-const typeis = require('type-is') as typeof import('type-is')
+const typeis = require('../../type-is') as typeof import('../../type-is')
 
 import type { Buffer } from 'node:buffer'
 import type { IncomingMessage, ServerResponse } from 'node:http'

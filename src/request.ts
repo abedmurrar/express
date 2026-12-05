@@ -32,7 +32,7 @@ import type { Route } from './router/lib/route'
 
 const accepts = require('./accepts') as AcceptsConstructor
 const isIP = (require('node:net') as typeof import('node:net')).isIP
-const typeis = require('type-is') as typeof import('type-is')
+const typeis = require('./type-is') as typeof import('./type-is')
 const http = require('node:http') as typeof import('node:http')
 const fresh = require('./fresh') as Fresh
 const parseRange = require('range-parser') as typeof import('range-parser')

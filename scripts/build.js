@@ -27,6 +27,7 @@ for (const dir of [
   'negotiator',
   'on-finished',
   'qs',
+  'raw-body',
   'router',
   'send',
   'serve-static',

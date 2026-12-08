@@ -18,7 +18,7 @@
 
 const Buffer = (require('node:buffer') as typeof import('node:buffer')).Buffer
 const encodeUrl = require('../encodeurl') as typeof import('../encodeurl')
-const escapeHtml = require('escape-html') as typeof import('escape-html')
+const escapeHtml = require('../escape-html') as typeof import('../escape-html')
 const parseUrl = require('../parseurl') as typeof import('../parseurl')
 const resolve = (require('path') as typeof import('path')).resolve
 const send = require('../send') as SendFunction

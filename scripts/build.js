@@ -23,6 +23,7 @@ for (const dir of [
   'body-parser',
   'content-type',
   'encodeurl',
+  'escape-html',
   'etag',
   'fresh',
   'negotiator',
@@ -33,7 +34,8 @@ for (const dir of [
   'router',
   'send',
   'serve-static',
-  'type-is'
+  'type-is',
+  'vary'
 ]) {
   fs.copyFileSync(path.join(root, 'src', dir, 'LICENSE'), path.join(lib, dir, 'LICENSE'))
 }

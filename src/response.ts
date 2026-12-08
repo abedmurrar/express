@@ -28,7 +28,7 @@ const contentDisposition = require('content-disposition') as typeof import('cont
 const createError = require('http-errors') as typeof import('http-errors')
 const deprecate = (require('depd') as typeof import('depd'))('express')
 const encodeUrl = require('./encodeurl') as typeof import('./encodeurl')
-const escapeHtml = require('escape-html') as typeof import('escape-html')
+const escapeHtml = require('./escape-html') as typeof import('./escape-html')
 const http = require('node:http') as typeof import('node:http')
 const isAnyArrayBuffer = (require('node:util') as typeof import('node:util')).types.isAnyArrayBuffer
 const onFinished = require('./on-finished') as OnFinished
@@ -46,7 +46,7 @@ const { withCode } = require('./error-code') as typeof import('./error-code')
 const extname = path.extname
 const resolve = path.resolve
 const basename = path.basename
-const vary = require('vary') as typeof import('vary')
+const vary = require('./vary') as typeof import('./vary')
 
 /**
  * Not in Express 5.3.0: whether the res.send(object) and the res.set

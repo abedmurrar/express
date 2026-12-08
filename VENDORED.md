@@ -408,7 +408,7 @@ The source is our fork's `1.x` at `c5899c0c` (see above), copied unchanged. It n
 Where Express uses it:
 
 - `src/response.ts` (`res.redirect`'s HTML body) loads it with `require('./escape-html')`, and `src/send/index.ts` and `src/serve-static/index.ts` with `require('../escape-html')`, where all used `require('escape-html')`. `@types/escape-html` was removed: the types come from our copy, in the same shape.
-- The examples (`examples/markdown`, `online`, `route-map`, `vhost` and `view-constructor`) still `require('escape-html')`, as upstream's do. That is the npm package, which `finalhandler` installs.
+- The examples (`examples/markdown`, `online`, `route-map`, `vhost` and `view-constructor`) still `require('escape-html')`, as upstream's do, so app code copied from them works unchanged. That is the npm package, a dev dependency like the examples' other packages (`ejs`, `marked`, `vhost` and the rest).
 
 ### escape-html tests
 

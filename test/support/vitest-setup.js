@@ -5,6 +5,7 @@
 //
 // - a test or hook function that takes an argument gets mocha's `done`
 //   callback: done() passes, done(err) fails, and a second call is an error;
+//   an uncaught exception while it runs fails it at once, as in mocha;
 // - functions run with a mocha-like `this`: `this.skip()` skips, `this.slow()`
 //   does nothing, and `this.timeout(ms)` in a describe block raises the timeout
 //   of the tests and hooks registered after it in that block and the blocks
@@ -47,6 +48,16 @@ const rootContext = {
 }
 let currentContext = rootContext
 
+// mocha fails the running test on an uncaught exception, such as an assertion
+// thrown inside a callback, at once. Without this, `done` is never called and
+// the test waits for its timeout. Vitest still reports the error as well, so
+// only a run that already fails changes. Tests in a file run one at a time,
+// so the exception belongs to the done-style test that is running.
+let failRunning = null
+process.on('uncaughtException', function (err) {
+  if (failRunning) failRunning(err)
+})
+
 function withDone(fn) {
   if (typeof fn !== 'function') return fn
   const context = currentContext
@@ -62,17 +73,25 @@ function withDone(fn) {
     }
     return new Promise(function (resolve, reject) {
       let called = false
+      function fail(err) {
+        if (failRunning === fail) failRunning = null
+        reject(err instanceof Error ? err : new Error(String(err)))
+      }
       function done(err) {
         if (called) throw new Error('done() called multiple times')
         called = true
-        if (err) reject(err instanceof Error ? err : new Error(String(err)))
-        else resolve()
+        if (err) fail(err)
+        else {
+          if (failRunning === fail) failRunning = null
+          resolve()
+        }
       }
+      failRunning = fail
       running = true
       try {
         fn.call(context, done)
       } catch (err) {
-        reject(err)
+        fail(err)
       } finally {
         running = false
       }

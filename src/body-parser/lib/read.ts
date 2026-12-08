@@ -15,7 +15,7 @@
  */
 
 const createError = require('http-errors') as typeof import('http-errors')
-const getBody = require('raw-body') as typeof import('raw-body')
+const getBody = require('../../raw-body') as typeof import('../../raw-body')
 const iconv = require('iconv-lite') as typeof import('iconv-lite')
 const onFinished = require('../../on-finished') as OnFinished
 const zlib = require('node:zlib') as typeof import('node:zlib')
@@ -28,7 +28,7 @@ import type { Transform } from 'node:stream'
 import type { Parse } from '../../content-type'
 import type { Debugger } from 'debug'
 import type { HttpError } from 'http-errors'
-import type { Options as RawBodyOptions } from 'raw-body'
+import type { Options as RawBodyOptions, RawBodyError } from '../../raw-body'
 import type { OnFinished } from '../../on-finished'
 import type { NormalizedOptions } from './utils'
 
@@ -182,7 +182,7 @@ function read(
 
   // read body
   debug('read body')
-  getBody(stream, rawBodyOptions, function (error, body: Buffer | string) {
+  getBody(stream, rawBodyOptions, function (error: RawBodyError, body: Buffer | string) {
     if (error) {
       let _error: HttpError
 

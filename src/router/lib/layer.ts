@@ -16,7 +16,7 @@
  */
 
 const isPromise = require('is-promise') as typeof import('is-promise').default
-const pathRegexp = require('path-to-regexp') as typeof import('path-to-regexp')
+const pathRegexp = require('../../path-to-regexp') as typeof import('../../path-to-regexp')
 const debug = (require('debug') as typeof import('debug'))('router:layer')
 const deprecate = (require('depd') as typeof import('depd'))('router')
 const { withCode } = require('../../error-code') as typeof import('../../error-code')
@@ -25,7 +25,7 @@ const { publishEnd, recordThrown, requestChannel, traceAsyncEnd, wrapNext } =
   require('./tracing') as typeof import('./tracing')
 const matchedRoute: typeof symbols.matchedRoute = symbols.matchedRoute
 
-import type { MatchFunction, MatchOptions, ParamData } from 'path-to-regexp'
+import type { MatchFunction, MatchOptions, ParamData } from '../../path-to-regexp'
 import type { Request } from '../../request'
 import type { ExpressResponse } from '../../response'
 import type { Route } from './route'

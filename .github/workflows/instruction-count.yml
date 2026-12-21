@@ -75,11 +75,10 @@ jobs:
 
       - name: Compare the instructions per request with the merge-base
         # The table also goes to the job summary, with any scenario more than 1%
-        # worse listed. Report only for now: delete the --report-only line to
-        # make that fail the pull request.
+        # worse listed. Such a scenario is counted twice more, and the pull
+        # request fails if the median of the three is still over 1%.
         env:
           BASE_REF: ${{ github.base_ref || 'master' }}
         run: >
           node benchmarks/count/run.ts --against "origin/$BASE_REF" --max-change 1
           --counter valgrind --runs 1 --jobs "$(nproc)"
-          --report-only

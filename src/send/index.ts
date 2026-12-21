@@ -26,7 +26,7 @@ const fs = require('fs') as typeof import('fs')
 const mime = require('mime-types') as typeof import('mime-types')
 const ms = require('ms') as typeof import('ms')
 const onFinished = require('../on-finished') as OnFinished
-const parseRange = require('range-parser') as typeof import('range-parser')
+const parseRange = require('../range-parser') as typeof import('../range-parser')
 const path = require('path') as typeof import('path')
 const statuses = require('statuses') as typeof import('statuses')
 const Stream = require('stream') as typeof import('stream')
@@ -37,7 +37,7 @@ import type { EventEmitter } from 'node:events'
 import type { Stats } from 'node:fs'
 import type { IncomingMessage, OutgoingHttpHeader, OutgoingHttpHeaders, ServerResponse } from 'node:http'
 import type { Stream as NodeStream } from 'node:stream'
-import type { Range, Ranges, Result as RangeResult } from 'range-parser'
+import type { Range, Ranges, Result as RangeResult } from '../range-parser'
 import type { StringValue } from 'ms'
 import type { ErrorCode } from '../error-code'
 import type { ETag } from '../etag'

@@ -31,6 +31,7 @@ for (const dir of [
   'on-finished',
   'parseurl',
   'qs',
+  'range-parser',
   'raw-body',
   'router',
   'send',

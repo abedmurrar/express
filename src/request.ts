@@ -15,7 +15,7 @@ import type {
   Options as RangeParserOptions,
   Ranges as RangeParserRanges,
   Result as RangeParserResult
-} from 'range-parser'
+} from './range-parser'
 import type { Application } from './application'
 import type { Fresh } from './fresh'
 import type { ExpressResponse } from './response'
@@ -35,7 +35,7 @@ const isIP = (require('node:net') as typeof import('node:net')).isIP
 const typeis = require('./type-is') as typeof import('./type-is')
 const http = require('node:http') as typeof import('node:http')
 const fresh = require('./fresh') as Fresh
-const parseRange = require('range-parser') as typeof import('range-parser')
+const parseRange = require('./range-parser') as typeof import('./range-parser')
 const parse = require('./parseurl') as typeof import('./parseurl')
 const proxyaddr = require('proxy-addr') as typeof import('proxy-addr')
 const { withCode } = require('./error-code') as typeof import('./error-code')

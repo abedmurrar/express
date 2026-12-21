@@ -234,7 +234,9 @@ describe('mimeTypes', function () {
   })
 
   // Note the changes in extension->type mapping that result from using mime-score
-  describe('extension conflicts', function () {
+  // An `it` here, where 3.0.2 has a `describe`: Vitest fails a describe
+  // with no test in it
+  it('extension conflicts', function () {
     console.warn('Mime-score logic changes extension->type mappings for the following:')
     for (const [extension, legacy, current] of mimeTypes._extensionConflicts) {
       console.warn(`* ${extension} -> ${legacy} is now ${current}`)

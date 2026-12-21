@@ -617,7 +617,7 @@ Where Express uses it:
 
 ### mime-types tests
 
-- `test/mime-types/test.js` is the fork's: 3.0.2's mocha tests, loading `lib/mime-types`, with the `node:test` import gone.
+- `test/mime-types/test.js` is the fork's: 3.0.2's mocha tests, loading `lib/mime-types`, with the `node:test` import gone. Its `extension conflicts` block, which only prints the changed mappings, is an `it` here, where 3.0.2 has a `describe`: Vitest fails a describe with no test in it.
 - `test/mime-types/property.js` is the fork's `test/property.js`: a differential test against npm `mime-types@3.0.2` (`mime-types-3.0.2`), on the same mime-db. It compares the three maps (from mime-db, and from generated databases put in the module cache as mime-db for one load, with empty extension lists, an empty type, conflicts and ties), every function on every mime-db type and extension and on generated types and paths, `contentType()` after `lookup` or `charset` is replaced, `mimeScore` on every type and source, and the module's shape and `import` names. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/mime-types`.
 
 ### accepts tests

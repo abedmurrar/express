@@ -10,7 +10,9 @@
  * TextDecoder follows the WHATWG Encoding Standard, as browsers do. Where it
  * differs from iconv-lite 0.7 (labels like `iso-8859-1` read as
  * windows-1252, charsets it doesn't have such as `utf-32` and `utf-7`,
- * replacement of malformed bytes), see docs/fork/differences.md.
+ * replacement of malformed bytes), see docs/fork/differences.md. Its
+ * charsets come from Node.js's ICU data: Node.js 22 has no `iso-8859-16`, and
+ * a Node.js built without full ICU has only Unicode ones.
  *
  * One label is decoded differently from TextDecoder's own reading: for
  * `utf-16`, TextDecoder always reads little-endian, so a big-endian

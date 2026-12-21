@@ -7,7 +7,7 @@
  * output calls them directly, with no interop helpers in between.
  */
 
-const bytes = require('bytes') as typeof import('bytes')
+const bytes = require('../../bytes') as typeof import('../../bytes')
 const typeis = require('../../type-is') as typeof import('../../type-is')
 
 import type { Buffer } from 'node:buffer'

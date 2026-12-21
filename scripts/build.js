@@ -21,6 +21,7 @@ execFileSync(
 for (const dir of [
   'accepts',
   'body-parser',
+  'bytes',
   'content-disposition',
   'content-type',
   'cookie',

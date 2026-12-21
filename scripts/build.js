@@ -23,6 +23,7 @@ for (const dir of [
   'body-parser',
   'content-disposition',
   'content-type',
+  'cookie',
   'encodeurl',
   'escape-html',
   'etag',

@@ -488,7 +488,9 @@ describe('Raw Body', function () {
       })
     })
 
-    it('should decode UTF-32 string (LE BOM)', function (done) {
+    // Not upstream's: raw-body 3.0.2 decodes this with iconv-lite. Express
+    // decodes with Node.js's TextDecoder (src/charset.ts), which has no utf-32
+    it('should not decode UTF-32 string (LE BOM)', function (done) {
       // BOM makes this LE
       const stream = createStream(
         Buffer.from(
@@ -496,15 +498,17 @@ describe('Raw Body', function () {
           'hex'
         )
       )
-      const string = '¿Cómo estás?'
-      getRawBody(stream, 'utf-32', function (err, str) {
-        assert.ifError(err)
-        assert.strictEqual(str, string)
+      getRawBody(stream, 'utf-32', function (err) {
+        assert.ok(err)
+        assert.strictEqual(err.status, 415)
+        assert.strictEqual(err.type, 'encoding.unsupported')
         done()
       })
     })
 
-    it('should decode UTF-32 string (BE BOM)', function (done) {
+    // Not upstream's: raw-body 3.0.2 decodes this with iconv-lite. Express
+    // decodes with Node.js's TextDecoder (src/charset.ts), which has no utf-32
+    it('should not decode UTF-32 string (BE BOM)', function (done) {
       // BOM makes this BE
       const stream = createStream(
         Buffer.from(
@@ -512,10 +516,10 @@ describe('Raw Body', function () {
           'hex'
         )
       )
-      const string = '¿Cómo estás?'
-      getRawBody(stream, 'utf-32', function (err, str) {
-        assert.ifError(err)
-        assert.strictEqual(str, string)
+      getRawBody(stream, 'utf-32', function (err) {
+        assert.ok(err)
+        assert.strictEqual(err.status, 415)
+        assert.strictEqual(err.type, 'encoding.unsupported')
         done()
       })
     })

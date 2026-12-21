@@ -13,7 +13,7 @@
 //     value, an encoding, a callback, or an object, read through a Proxy
 //     that logs each property read), any callback (named, anonymous, none,
 //     not a function), and the global Promise there, removed, or replaced
-//     by a subclass. Options are random encodings (iconv-lite's, unknown
+//     by a subclass. Options are random encodings (common ones, unknown
 //     ones, non-strings, objects whose toString() returns one or throws),
 //     limits (numbers, `bytes` strings, junk) and lengths (numbers, numeric
 //     and non-numeric strings, '', booleans, arrays, objects whose
@@ -55,8 +55,52 @@ const http = require('node:http')
 const net = require('node:net')
 const { Readable, Stream, Writable } = require('node:stream')
 const fc = require('fast-check')
+const Module = require('node:module')
+const path = require('node:path')
+const charset = require('../../lib/charset')
 const fork = require('../../lib/raw-body')
-const reference = require('raw-body-3.0.2')
+
+// Express's raw-body decodes with lib/charset (TextDecoder) where 3.0.2 uses
+// iconv-lite, so the reference is raw-body 3.0.2 loaded with iconv-lite
+// replaced, for that load only, by the same decoding: the comparison covers
+// everything raw-body does around the decoder. test/charset.js checks the
+// decoding itself. The stand-in turns the encoding into a string once, with
+// `'' + encoding` as iconv-lite does, and throws iconv-lite's message for a
+// charset it doesn't have (iconv-lite turns an unknown one into a string a
+// second time, for its message).
+function loadReference() {
+  const main = require.resolve('raw-body-3.0.2')
+  const iconvPath = require.resolve('iconv-lite', { paths: [path.dirname(main)] })
+  const saved = [require.cache[iconvPath], require.cache[main]]
+  const iconv = new Module(iconvPath)
+  iconv.filename = iconvPath
+  iconv.loaded = true
+  iconv.exports = {
+    getDecoder(encoding) {
+      const label = '' + encoding
+      try {
+        return charset.getDecoder(label)
+      } catch {
+        throw new Error('Encoding not recognized: ' + JSON.stringify(label))
+      }
+    }
+  }
+  require.cache[iconvPath] = iconv
+  delete require.cache[main]
+  try {
+    return require('raw-body-3.0.2')
+  } finally {
+    for (const [id, module] of [
+      [iconvPath, saved[0]],
+      [main, saved[1]]
+    ]) {
+      if (module) require.cache[id] = module
+      else delete require.cache[id]
+    }
+  }
+}
+
+const reference = loadReference()
 
 // Express's shared property settings (PROPERTY_RUNS, PROPERTY_SEED)
 const { PROPERTY } = require('../property/support')

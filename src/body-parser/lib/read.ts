@@ -16,7 +16,9 @@
 
 const createError = require('http-errors') as typeof import('http-errors')
 const getBody = require('../../raw-body') as typeof import('../../raw-body')
-const iconv = require('iconv-lite') as typeof import('iconv-lite')
+// Express's TextDecoder-based decoding, in place of iconv-lite (see
+// src/charset.ts and VENDORED.md)
+const charset = require('../../charset') as typeof import('../../charset')
 const onFinished = require('../../on-finished') as OnFinished
 const zlib = require('node:zlib') as typeof import('node:zlib')
 const hasBody = (require('../../type-is') as typeof import('../../type-is')).hasBody
@@ -140,7 +142,7 @@ function read(
 
   // assert charset is supported before creating the decompression stream, so an
   // unsupported charset cannot leave a decoder piped with no error listener
-  if (verify && encoding !== null && !iconv.encodingExists(encoding)) {
+  if (verify && encoding !== null && !charset.encodingExists(encoding)) {
     return next(
       createError(415, 'unsupported charset "' + (encoding as string).toUpperCase() + '"', {
         charset: (encoding as string).toLowerCase(),
@@ -241,7 +243,7 @@ function read(
     let str = body
     try {
       debug('parse body')
-      str = typeof body !== 'string' && encoding !== null ? iconv.decode(body, encoding) : body
+      str = typeof body !== 'string' && encoding !== null ? charset.decode(body, encoding) : body
       req.body = parse(str as never, encoding as never)
     } catch (err) {
       next(

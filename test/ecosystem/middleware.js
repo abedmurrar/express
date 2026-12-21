@@ -21,7 +21,7 @@ const passport = require('passport')
 const LocalStrategy = require('passport-local').Strategy
 const rateLimit = require('express-rate-limit').rateLimit
 const session = require('express-session')
-const signature = require('cookie-signature')
+const signature = require('cookie-signature-1.2.2')
 
 const get = function (path, headers) {
   return { method: 'GET', path: path, headers: headers || {} }

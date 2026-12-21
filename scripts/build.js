@@ -24,6 +24,7 @@ for (const dir of [
   'content-disposition',
   'content-type',
   'cookie',
+  'cookie-signature',
   'encodeurl',
   'escape-html',
   'etag',

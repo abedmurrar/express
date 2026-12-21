@@ -396,7 +396,7 @@ The source is our fork's `3.x` at `c7e0458` (see above), copied unchanged except
 
 Changes from the fork's `src/index.ts` (#135):
 
-- `getDecoder()` gets its decoder from `src/charset.ts` (Node.js's `TextDecoder`, see `body-parser` above) in place of `iconv.getDecoder()`. As with iconv-lite, the encoding is made a string with `'' + encoding` (an error from that conversion is passed on), and a charset TextDecoder hasn't got throws the 415 `encoding.unsupported` error. iconv-lite made an unknown encoding a string a second time, for its message; this makes it once. The `Decoder` type is `src/charset.ts`'s, and the `encoding` option's documentation names TextDecoder.
+- `getDecoder()` gets its decoder from `src/charset.ts` (Node.js's `TextDecoder`, see `body-parser` above) in place of `iconv.getDecoder()`. As with iconv-lite, the encoding is made a string with `'' + encoding` (an error from that conversion is passed on), and a charset TextDecoder hasn't got throws the 415 `encoding.unsupported` error. iconv-lite made an unknown encoding a string a second time, for its message; this makes it once. A chunk that is already a string (a legacy stream, or a request after `setEncoding()`) is kept as it is, which is what iconv-lite's utf-8 decoder did (raw-body's "should work on streams1 stream" test); see `src/charset.ts` for the edge cases where they differ. The `Decoder` type is `src/charset.ts`'s, and the `encoding` option's documentation names TextDecoder.
 
 Where Express uses it:
 

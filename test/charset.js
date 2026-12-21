@@ -6,11 +6,13 @@
 // or in any number of chunks, except for the `utf-16` label, where a
 // big-endian byte-order mark picks big-endian (TextDecoder always reads it
 // little-endian). docs/fork/differences.md lists how this differs from
-// iconv-lite.
+// iconv-lite. Where the two agree, it is also compared with iconv-lite
+// itself (a dev dependency, for qs's tests).
 
 const assert = require('node:assert')
 const { Buffer } = require('node:buffer')
 const fc = require('fast-check')
+const iconv = require('iconv-lite')
 const charset = require('../lib/charset')
 const { check } = require('./property/support')
 
@@ -71,12 +73,67 @@ function chunks(buf, cuts) {
   return out
 }
 
-function streamed(label, parts) {
-  const decoder = charset.getDecoder(label)
+function streamed(label, parts, decoder = charset.getDecoder(label)) {
   let str = ''
   for (const part of parts) str += decoder.write(part)
-  return str + decoder.end()
+  // iconv-lite's end() can return undefined, as raw-body allows for
+  return str + (decoder.end() || '')
 }
+
+// the charsets where TextDecoder and iconv-lite 0.7 gave the same result on
+// every input measured (docs/fork/differences.md)
+const SAME_AS_ICONV = [
+  'utf-8',
+  'iso-8859-2',
+  'iso-8859-3',
+  'iso-8859-4',
+  'iso-8859-5',
+  'iso-8859-6',
+  'iso-8859-7',
+  'iso-8859-8',
+  'iso-8859-10',
+  'iso-8859-13',
+  'iso-8859-14',
+  'iso-8859-15',
+  'iso-8859-16',
+  'windows-1256',
+  'koi8-r',
+  'ibm866'
+]
+
+// any bytes, and bytes from UTF-8's byte-order mark and its multibyte and
+// malformed sequences
+const body = fc.oneof(
+  fc.uint8Array({ maxLength: 24 }),
+  fc
+    .array(
+      fc.oneof(
+        fc.constantFrom(
+          0xef,
+          0xbb,
+          0xbf,
+          0xc3,
+          0xa9,
+          0xe2,
+          0x82,
+          0xac,
+          0xf0,
+          0x9f,
+          0x98,
+          0x80,
+          0xff,
+          0xed,
+          0xa0,
+          0xc0,
+          0xf4,
+          0x90
+        ),
+        fc.integer({ min: 0, max: 255 })
+      ),
+      { maxLength: 24 }
+    )
+    .map((a) => Buffer.from(a))
+)
 
 describe('charset', function () {
   describe('decode(buf, label)', function () {
@@ -105,6 +162,60 @@ describe('charset', function () {
       for (const label of UNSUPPORTED) {
         assert.throws(() => charset.decode(Buffer.from('x'), label), RangeError)
       }
+    })
+  })
+
+  describe('compared with iconv-lite', function () {
+    it('gives the same result where the two agree, in any chunks', function () {
+      check(
+        fc.property(
+          fc.constantFrom(...SAME_AS_ICONV),
+          body,
+          fc.array(fc.nat(), { maxLength: 6 }),
+          function (label, buf, cuts) {
+            const parts = chunks(buf, cuts)
+            assert.strictEqual(streamed(label, parts), streamed(label, parts, iconv.getDecoder(label)))
+            assert.strictEqual(charset.decode(buf, label), iconv.decode(Buffer.from(buf), label))
+          }
+        )
+      )
+    })
+
+    it('returns string chunks as they are, as iconv-lite does for utf-8', function () {
+      check(
+        fc.property(
+          fc.array(
+            fc.oneof(
+              fc.string({ unit: 'binary', maxLength: 8 }),
+              // whole characters, in UTF-8
+              body.map((b) => Buffer.from(new TextDecoder().decode(b)))
+            ),
+            { maxLength: 6 }
+          ),
+          function (parts) {
+            // no U+FEFF: see below
+            fc.pre(parts.every((p) => !String(p).includes('\ufeff')))
+            assert.strictEqual(streamed('utf-8', parts), streamed('utf-8', parts, iconv.getDecoder('utf-8')))
+          }
+        )
+      )
+    })
+
+    it('returns string chunks as they are for every charset', function () {
+      for (const label of [...LABELS, 'utf-16']) {
+        assert.strictEqual(streamed(label, ['foobar,', 'é€']), 'foobar,é€', label)
+      }
+    })
+
+    // Not as iconv-lite, which dropped a U+FEFF that started the body's text
+    // (from a string or from bytes) and kept a byte-order mark in bytes after
+    // a string, where TextDecoder drops a mark only at the start of the bytes;
+    // and flushed a character cut in two by a string as two replacement
+    // characters
+    it('handles a U+FEFF and a cut character around string chunks as documented', function () {
+      assert.strictEqual(streamed('utf-8', ['\ufeffhi']), '\ufeffhi')
+      assert.strictEqual(streamed('utf-8', ['a', Buffer.from([0xef, 0xbb, 0xbf, 0x41])]), 'aA')
+      assert.strictEqual(streamed('utf-8', [Buffer.from([0xc3]), 'x', Buffer.from([0xa9])]), 'xé')
     })
   })
 

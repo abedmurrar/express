@@ -16,6 +16,11 @@
  * `utf-16`, TextDecoder always reads little-endian, so a big-endian
  * byte-order mark (FE FF) picks big-endian here, as iconv-lite does.
  * Without a mark, it is little-endian.
+ *
+ * A chunk that is already a string (a legacy stream can emit strings) is
+ * returned as it is, for every charset. iconv-lite's utf-8 decoder did the
+ * same (Node.js's StringDecoder returns a string unchanged); its decoders for
+ * other charsets read a string as bytes and gave garbage.
  * @private
  */
 
@@ -29,7 +34,7 @@ import { TextDecoder } from 'node:util'
  */
 
 export interface Decoder {
-  write(buf: Uint8Array): string
+  write(chunk: Uint8Array | string): string
   end(): string
 }
 
@@ -52,7 +57,7 @@ export function getDecoder(label: string): Decoder {
   const decoder = new TextDecoder(label)
 
   return {
-    write: (buf) => decoder.decode(buf, STREAM),
+    write: (chunk) => (typeof chunk === 'string' ? chunk : decoder.decode(chunk, STREAM)),
     end: () => decoder.decode()
   }
 }
@@ -98,12 +103,16 @@ class Utf16Decoder implements Decoder {
   private decoder: TextDecoder | null = null
   private head: Uint8Array | null = null
 
-  write(buf: Uint8Array): string {
-    if (this.decoder) {
-      return this.decoder.decode(buf, STREAM)
+  write(chunk: Uint8Array | string): string {
+    if (typeof chunk === 'string') {
+      return chunk
     }
 
-    const bytes = this.head ? Buffer.concat([this.head, buf]) : buf
+    if (this.decoder) {
+      return this.decoder.decode(chunk, STREAM)
+    }
+
+    const bytes = this.head ? Buffer.concat([this.head, chunk]) : chunk
 
     if (bytes.length < 2) {
       this.head = bytes

@@ -45,7 +45,6 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "bytes": "^3.1.2",
     "debug": "^4.4.0",
     "depd": "^2.0.0",
     "http-errors": "^2.0.1",
@@ -61,7 +60,6 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
     "@biomejs/biome": "2.6.7",
-    "@types/bytes": "^3.1.5",
     "@types/debug": "^4.1.13",
     "@types/depd": "^1.1.38",
     "@types/express": "5.0.6",
@@ -76,6 +74,7 @@
     "@vitest/coverage-v8": "^5.1.0",
     "after": "0.8.2",
     "body-parser": "2.4.0",
+    "bytes-3.1.2": "npm:bytes@3.1.2",
     "compression": "^1.8.2",
     "connect-redis": "^10.0.0",
     "content-disposition-2.0.1": "npm:content-disposition@2.0.1",

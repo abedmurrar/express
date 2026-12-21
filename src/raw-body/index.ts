@@ -76,7 +76,7 @@ interface Decoder {
 
 const asyncHooks = require('node:async_hooks') as typeof import('node:async_hooks')
 const { Buffer: NodeBuffer } = require('node:buffer') as typeof import('node:buffer')
-const bytes = require('bytes') as typeof import('bytes')
+const bytes = require('../bytes') as typeof import('../bytes')
 const createError = require('http-errors') as typeof import('http-errors')
 const iconv = require('iconv-lite') as typeof import('iconv-lite')
 

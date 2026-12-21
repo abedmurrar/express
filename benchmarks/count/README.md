@@ -1,6 +1,6 @@
 # Instruction count
 
-A speed gate that runs on every pull request that changes `src/`, `lib/`, `index.js`, `package.json` or this folder (`.github/workflows/instruction-count.yml`). It counts the CPU instructions Express runs per request, for the branch and for its merge-base, and flags any scenario that needs more than 1% more. For now it only reports (`--report-only`, in the job summary) and doesn't fail the pull request; deleting the `--report-only` line in the workflow turns it into a gate.
+A speed gate that runs on every pull request that changes `src/`, `lib/`, `index.js`, `package.json` or this folder (`.github/workflows/instruction-count.yml`). It counts the CPU instructions Express runs per request, for the branch and for its merge-base, and fails the pull request when any scenario needs more than 1% more (the median of three counts). The table goes to the job summary.
 
 Times from [`benchmarks/compare`](../compare/README.md) depend on what else the machine is doing, so they can't gate a pull request on a shared CI runner. Instruction counts barely do: the same code counts within about 0.1% from run to run.
 

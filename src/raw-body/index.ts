@@ -49,13 +49,10 @@ type Body = string | Buffer[] | null
 type ReadCallback = (...args: unknown[]) => void
 
 /**
- * An iconv-lite decoder.
+ * A decoder from Express's src/charset.ts, in place of iconv-lite's.
  * @private
  */
-interface Decoder {
-  write(buf: Buffer): string
-  end(): string | undefined
-}
+type Decoder = import('../charset').Decoder
 
 /**
  * Module dependencies.
@@ -78,7 +75,9 @@ const asyncHooks = require('node:async_hooks') as typeof import('node:async_hook
 const { Buffer: NodeBuffer } = require('node:buffer') as typeof import('node:buffer')
 const bytes = require('../bytes') as typeof import('../bytes')
 const createError = require('http-errors') as typeof import('http-errors')
-const iconv = require('iconv-lite') as typeof import('iconv-lite')
+// Express's TextDecoder-based decoding, in place of iconv-lite (see
+// src/charset.ts and VENDORED.md)
+const charset = require('../charset') as typeof import('../charset')
 
 /**
  * Module exports.
@@ -92,13 +91,6 @@ const iconv = require('iconv-lite') as typeof import('iconv-lite')
 export = getRawBody
 
 /**
- * Module variables.
- * @private
- */
-
-const ICONV_ENCODING_MESSAGE_REGEXP = /^Encoding not recognized: /
-
-/**
  * Get the decoder for a given encoding.
  *
  * @param {string} encoding
@@ -108,13 +100,13 @@ const ICONV_ENCODING_MESSAGE_REGEXP = /^Encoding not recognized: /
 function getDecoder(encoding: unknown): Decoder | null {
   if (!encoding) return null
 
-  try {
-    // any value: iconv-lite makes a string of it
-    return iconv.getDecoder(encoding as string)
-  } catch (e) {
-    // error getting decoder; read as 3.0.2 reads it, whatever was thrown
-    if (!ICONV_ENCODING_MESSAGE_REGEXP.test((e as Error).message)) throw e
+  // any value: made a string the way iconv-lite made one (`'' + encoding`),
+  // so an error from its conversion is passed on, as in 3.0.2
+  const label = '' + (encoding as string)
 
+  try {
+    return charset.getDecoder(label)
+  } catch {
     // the encoding was not found
     throw createError(415, 'specified encoding unsupported', {
       encoding: encoding,
@@ -476,7 +468,7 @@ function wrap(fn: ReadCallback): ReadCallback {
  */
 
 declare namespace getRawBody {
-  /** The encoding option: an iconv-lite encoding name, or `true` for utf-8. */
+  /** The encoding option: a charset TextDecoder has, or `true` for utf-8. */
   export type Encoding = string | true
 
   /** The options getRawBody() takes. */
@@ -494,7 +486,7 @@ declare namespace getRawBody {
      * The encoding to use to decode the body into a string. By default, a
      * `Buffer` instance will be returned when no encoding is specified. Most
      * likely, you want `utf-8`, so setting encoding to `true` will decode as
-     * `utf-8`. You can use any type of encoding supported by `iconv-lite`.
+     * `utf-8`. You can use any charset Node.js's TextDecoder has.
      */
     encoding?: Encoding | null
   }

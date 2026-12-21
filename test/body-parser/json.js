@@ -848,7 +848,10 @@ describe('bodyParser.json()', function () {
       test.expect(200, '{"name":"论"}', done)
     })
 
-    it('should parse utf-32', function (done) {
+    // Not upstream's: body-parser 2.4.0 parses this. Express decodes with
+    // Node.js's TextDecoder (src/charset.ts), which has no utf-32, so the
+    // charset is unsupported
+    it('should 415 on utf-32', function (done) {
       const test = request(this.server).post('/')
       test.set('Content-Type', 'application/json; charset=utf-32')
       test.write(
@@ -857,7 +860,7 @@ describe('bodyParser.json()', function () {
           'hex'
         )
       )
-      test.expect(200, '{"name":"论"}', done)
+      test.expect(415, '[charset.unsupported] unsupported charset "UTF-32"', done)
     })
 
     it('should parse when content-length != char length', function (done) {

@@ -23,7 +23,7 @@ import type { Format, Parse } from './content-type'
 
 const contentType = require('./content-type') as { format: Format; parse: Parse }
 const mime = require('mime-types') as typeof import('mime-types')
-const proxyaddr = require('proxy-addr') as typeof import('proxy-addr')
+const proxyaddr = require('./proxy-addr') as typeof import('./proxy-addr')
 const qs = require('./qs') as import('./qs').Qs
 const { withCode } = require('./error-code') as typeof import('./error-code')
 
@@ -299,8 +299,9 @@ function compileTrustList(val: unknown): TrustFunction {
   ) as string | string[]
   const compiled = proxyaddr.compile(subnets)
 
-  // @types/proxy-addr declares (addr, i), but the compiled function only
-  // reads the address (trustSingle and trustMulti take one parameter)
+  // proxy-addr's types (those of @types/proxy-addr) declare (addr, i), but
+  // the compiled function only reads the address (trustSingle and trustMulti
+  // take one parameter)
   return subnets.length > 0 ? rememberTrust(compiled as (addr: string) => boolean) : compiled
 }
 

@@ -249,7 +249,8 @@ describe('property: remembered content types match the uncached functions', func
 // it must decide exactly what proxy-addr's compiled function decides, and two
 // apps with different lists must never share decisions.
 describe('property: remembered trust decisions match proxy-addr', function () {
-  const proxyaddr = require('proxy-addr')
+  // npm's proxy-addr 2.0.8; Express uses its copy, lib/proxy-addr
+  const proxyaddr = require('proxy-addr-2.0.8')
   const utils = require('../../lib/utils')
 
   const octet = fc.integer({ min: 0, max: 255 })

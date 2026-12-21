@@ -25,6 +25,7 @@ for (const dir of [
   'encodeurl',
   'escape-html',
   'etag',
+  'finalhandler',
   'fresh',
   'negotiator',
   'on-finished',

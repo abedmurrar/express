@@ -17,7 +17,7 @@
 
 import { Buffer } from 'node:buffer'
 import type { ServerResponse } from 'node:http'
-import type { CookieSerializeOptions } from 'cookie'
+import type { CookieSerializeOptions } from './cookie'
 import type { Application } from './application'
 import type { OnFinished } from './on-finished'
 import type { Request } from './request'
@@ -40,7 +40,7 @@ const normalizeType = (require('./utils') as typeof import('./utils')).normalize
 const normalizeTypes = (require('./utils') as typeof import('./utils')).normalizeTypes
 const setCharset = (require('./utils') as typeof import('./utils')).setCharset
 const mimeContentType = (require('./utils') as typeof import('./utils')).mimeContentType
-const cookie = require('cookie') as typeof import('cookie')
+const cookie = require('./cookie') as typeof import('./cookie')
 const send = require('./send') as SendFunction
 const { withCode } = require('./error-code') as typeof import('./error-code')
 const extname = path.extname

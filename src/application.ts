@@ -37,7 +37,7 @@ import type { Engine, View as ViewInstance, ViewConstructor, ViewOptions } from 
  * @private
  */
 
-const finalhandler = require('finalhandler') as typeof import('finalhandler')
+const finalhandler = require('./finalhandler') as typeof import('./finalhandler')
 const debug = (require('debug') as typeof import('debug'))('express:application')
 const deprecate = (require('depd') as typeof import('depd'))('express')
 

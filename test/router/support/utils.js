@@ -1,5 +1,5 @@
 const assert = require('assert')
-const finalhandler = require('finalhandler')
+const finalhandler = require('../../../lib/finalhandler')
 const http = require('http')
 const { METHODS } = require('node:http')
 const request = require('supertest')

@@ -33,6 +33,7 @@ for (const dir of [
   'forwarded',
   'fresh',
   'ipaddr',
+  'mime-types',
   'negotiator',
   'on-finished',
   'parseurl',

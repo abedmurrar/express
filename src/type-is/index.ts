@@ -29,7 +29,7 @@ interface RequestLike {
 
 // Express's copy: our vendored content-type (the fork requires the npm one)
 const contentType = require('../content-type') as { parse: import('../content-type').Parse }
-const mime = require('mime-types') as typeof import('mime-types')
+const mime = require('../mime-types') as typeof import('../mime-types')
 const typer = require('media-typer') as typeof import('media-typer')
 
 /**

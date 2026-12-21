@@ -37,7 +37,7 @@ const http = require('node:http') as typeof import('node:http')
 const fresh = require('./fresh') as Fresh
 const parseRange = require('./range-parser') as typeof import('./range-parser')
 const parse = require('./parseurl') as typeof import('./parseurl')
-const proxyaddr = require('proxy-addr') as typeof import('proxy-addr')
+const proxyaddr = require('./proxy-addr') as typeof import('./proxy-addr')
 const { withCode } = require('./error-code') as typeof import('./error-code')
 const deprecate = (require('depd') as typeof import('depd'))('express')
 

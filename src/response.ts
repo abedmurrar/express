@@ -24,7 +24,7 @@ import type { Request } from './request'
 import type { SendFunction, SendStream } from './send'
 import type { ETagFunction } from './utils'
 
-const contentDisposition = require('content-disposition') as typeof import('content-disposition')
+const contentDisposition = require('./content-disposition') as typeof import('./content-disposition')
 const createError = require('http-errors') as typeof import('http-errors')
 const deprecate = (require('depd') as typeof import('depd'))('express')
 const encodeUrl = require('./encodeurl') as typeof import('./encodeurl')

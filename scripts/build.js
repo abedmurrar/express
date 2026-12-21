@@ -21,6 +21,7 @@ execFileSync(
 for (const dir of [
   'accepts',
   'body-parser',
+  'content-disposition',
   'content-type',
   'encodeurl',
   'escape-html',

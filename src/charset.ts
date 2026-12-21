@@ -20,6 +20,8 @@
  */
 
 import { Buffer } from 'node:buffer'
+// the same class as the global TextDecoder, imported for its type as well
+import { TextDecoder } from 'node:util'
 
 /**
  * A decoder for one body: write() each chunk, then end().

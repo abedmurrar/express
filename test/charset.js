@@ -113,6 +113,25 @@ describe('charset', function () {
     const BE = Buffer.from('feff00bf004300f3006d006f', 'hex')
     const NO_BOM = Buffer.from('bf004300f3006d006f00', 'hex')
 
+    it("gives TextDecoder's result for the byte order its first two bytes pick", function () {
+      check(
+        fc.property(
+          fc.constantFrom('utf-16', 'UTF-16', ' utf-16 ', 'Utf-16\t'),
+          // most bodies start with a byte-order mark, or only its first byte
+          fc.oneof(
+            bytes,
+            ...[[0xfe, 0xff], [0xff, 0xfe], [0xfe]].map((mark) =>
+              bytes.map((b) => Buffer.concat([Buffer.from(mark), b]))
+            )
+          ),
+          function (label, buf) {
+            const big = buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff
+            assert.strictEqual(charset.decode(buf, label), new TextDecoder(big ? 'utf-16be' : 'utf-16le').decode(buf))
+          }
+        )
+      )
+    })
+
     it('reads big-endian after a big-endian byte-order mark', function () {
       assert.strictEqual(charset.decode(BE, 'utf-16'), '¿Cómo')
       assert.strictEqual(charset.decode(BE, 'UTF-16'), '¿Cómo')
@@ -130,6 +149,15 @@ describe('charset', function () {
         assert.strictEqual(streamed('utf-16', parts), charset.decode(body, 'utf-16'))
         assert.strictEqual(streamed('utf-16', [Buffer.alloc(0), ...parts]), charset.decode(body, 'utf-16'))
       }
+    })
+
+    it('reads FE followed by anything but FF as little-endian', function () {
+      assert.strictEqual(charset.decode(Buffer.from([0xfe, 0x00, 0x41, 0x00]), 'utf-16'), '\u00feA')
+    })
+
+    it('ends an odd number of bytes with a replacement character', function () {
+      assert.strictEqual(charset.decode(Buffer.from([0x41, 0x00, 0x42]), 'utf-16'), 'A\ufffd')
+      assert.strictEqual(charset.decode(Buffer.from([0xfe, 0xff, 0x00, 0x41, 0x42]), 'utf-16'), 'A\ufffd')
     })
 
     it('decodes fewer than two bytes as little-endian', function () {

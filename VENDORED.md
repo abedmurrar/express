@@ -644,7 +644,7 @@ Where Express uses it:
 ### media-typer tests
 
 - `test/media-typer/test.js` is the fork's: 1.1.1's mocha tests, loading `lib/media-typer`, with the `node:test` import gone.
-- `test/media-typer/property.js` is the fork's `test/property.js`: a differential test against npm `media-typer@1.1.1` (`media-typer-1.1.1`) on generated and hand-picked strings (including the Kelvin sign U+212A, which lowercases to an ASCII `k`) and objects, comparing results, errors and the module's shape and `import` names, with the property from abedmurrar/media-typer#2 that calls `format()` with valid-looking names. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/media-typer`.
+- `test/media-typer/property.js` is the fork's `test/property.js`: a differential test against npm `media-typer@1.1.1` (`media-typer-1.1.1`) on generated and hand-picked strings (including the Kelvin sign U+212A, which lowercases to an ASCII `k`) and objects, comparing results, errors and the module's shape and `import` names, with the property from abedmurrar/media-typer#2 (merge commit `f70994d2`) that calls `format()` with valid-looking names. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/media-typer`.
 
 ### accepts tests
 

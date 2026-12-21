@@ -15,7 +15,8 @@ const { execFileSync } = require('node:child_process')
 const path = require('node:path')
 const util = require('node:util')
 const fc = require('fast-check')
-const mimeTypes = require('mime-types')
+// npm's mime-types 3.0.2; Express uses its copy, lib/mime-types
+const mimeTypes = require('mime-types-3.0.2')
 const typeis = require('../../lib/type-is')
 const reference = require('type-is-2.1.0')
 

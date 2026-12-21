@@ -16,7 +16,7 @@
  */
 
 const Negotiator = require('../negotiator') as NegotiatorConstructor
-const mime = require('mime-types') as typeof import('mime-types')
+const mime = require('../mime-types') as typeof import('../mime-types')
 
 import type { IncomingHttpHeaders } from 'node:http'
 import type { Negotiator as NegotiatorInstance, NegotiatorConstructor, NegotiatorRequest } from '../negotiator'

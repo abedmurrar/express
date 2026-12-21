@@ -167,7 +167,8 @@ describe('property: content negotiation', function () {
 // and throw on every call for an invalid type.
 describe('property: remembered content types match the uncached functions', function () {
   const contentType = require('content-type-2.1.0')
-  const mime = require('mime-types')
+  // npm's mime-types 3.0.2; Express uses its copy, lib/mime-types
+  const mime = require('mime-types-3.0.2')
   const utils = require('../../lib/utils')
 
   function uncachedSetCharset(type, charset) {

@@ -587,28 +587,28 @@ IPv6.parser = function (string: string) {
     return expandIPv6(string, 8)
   } else if ((match = string.match(ipv6Regexes.transitional))) {
     const zoneId = match[6] || ''
-    // expandIPv6() may return null, and then reading `parts` throws, as in
-    // 1.9.1
+    // expandIPv6() returns null or an object whose `parts` is an array.
+    // 1.9.1's `if (addr.parts)` is there only for its read, which throws
+    // its TypeError on null. The read is kept, the test that can't fail isn't.
     const addr = expandIPv6((match[1] as string).slice(0, -1) + zoneId, 6) as IPv6Parts
-    if (addr.parts) {
-      const octets = [
-        parseInt(match[2] as string),
-        parseInt(match[3] as string),
-        parseInt(match[4] as string),
-        parseInt(match[5] as string)
-      ]
-      for (let k = 0, len = octets.length; k < len; k++) {
-        const octet = octets[k] as number
-        if (!(0 <= octet && octet <= 255)) {
-          return null
-        }
+    const parts = addr.parts
+    const octets = [
+      parseInt(match[2] as string),
+      parseInt(match[3] as string),
+      parseInt(match[4] as string),
+      parseInt(match[5] as string)
+    ]
+    for (let k = 0, len = octets.length; k < len; k++) {
+      const octet = octets[k] as number
+      if (!(0 <= octet && octet <= 255)) {
+        return null
       }
-      addr.parts.push(((octets[0] as number) << 8) | (octets[1] as number))
-      addr.parts.push(((octets[2] as number) << 8) | (octets[3] as number))
-      return {
-        parts: addr.parts,
-        zoneId: addr.zoneId
-      }
+    }
+    parts.push(((octets[0] as number) << 8) | (octets[1] as number))
+    parts.push(((octets[2] as number) << 8) | (octets[3] as number))
+    return {
+      parts: parts,
+      zoneId: addr.zoneId
     }
   }
   return null

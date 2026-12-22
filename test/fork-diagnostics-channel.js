@@ -546,7 +546,7 @@ describe('fork: diagnostics_channel', function () {
       function onInit(message) {
         messages.push(message)
         // set up before it is published: settings and router are there
-        assert.strictEqual(message.app.get('env'), process.env.NODE_ENV || 'development')
+        assert.strictEqual(message.app.get('env'), process.env.NODE_ENV || 'production')
         assert.strictEqual(typeof message.app.handle, 'function')
       }
 

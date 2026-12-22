@@ -111,8 +111,55 @@ describe('without NODE_ENV', function () {
     process.env.NODE_ENV = this.env
   })
 
-  it('should default to development', function () {
+  // 6.x (MIGRATING-6.md, "env is production when NODE_ENV is unset")
+  it('should default to production', function () {
     const app = express()
-    assert.strictEqual(app.get('env'), 'development')
+    assert.strictEqual(app.get('env'), 'production')
+  })
+
+  it('should enable "view cache"', function () {
+    const app = express()
+    assert.ok(app.enabled('view cache'))
+  })
+
+  it('should leave error details out of the default error page', function (done) {
+    const app = express()
+
+    app.get('/', function () {
+      throw new Error('secret detail')
+    })
+
+    request(app)
+      .get('/')
+      .expect(500)
+      .expect(function (res) {
+        assert.ok(!res.text.includes('secret detail'), res.text)
+        assert.ok(res.text.includes('Internal Server Error'), res.text)
+      })
+      .end(done)
+  })
+
+  it('should still read NODE_ENV when it is set', function () {
+    process.env.NODE_ENV = 'development'
+    try {
+      assert.strictEqual(express().get('env'), 'development')
+    } finally {
+      process.env.NODE_ENV = ''
+    }
+  })
+})
+
+describe('with NODE_ENV deleted', function () {
+  before(function () {
+    this.env = process.env.NODE_ENV
+    delete process.env.NODE_ENV
+  })
+
+  after(function () {
+    process.env.NODE_ENV = this.env
+  })
+
+  it('should default to production', function () {
+    assert.strictEqual(express().get('env'), 'production')
   })
 })

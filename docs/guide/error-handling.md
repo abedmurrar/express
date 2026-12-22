@@ -305,7 +305,7 @@ in the production environment.
 
 ::: info
 
-Set the environment variable `NODE_ENV` to `production`, to run the app in production mode.
+Express 6 runs in production mode unless `NODE_ENV` says otherwise. Set `NODE_ENV=development` while developing to see the stack trace.
 
 :::
 

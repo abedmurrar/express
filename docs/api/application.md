@@ -1583,9 +1583,9 @@ Sub-apps will not inherit the value of `view cache` in production (when `NODE_EN
 
   :::
 
-- **`env`** · `String` · default: process.env.NODE_ENV (NODE_ENV environment variable) or "development" if NODE_ENV is not set.
+- **`env`** · `String` · default: process.env.NODE_ENV (NODE_ENV environment variable) or "production" if NODE_ENV is not set.
 
-  Environment mode. Be sure to set to "production" in a production environment; see [Production best practices: performance and reliability](/advanced/best-practice-performance#things-to-do-in-your-environment--setup).
+  Environment mode. Without `NODE_ENV`, Express 6 runs in production mode (Express 5 ran in development mode); set `NODE_ENV=development` while developing to get stack traces in error pages and templates read on every render. See [Production best practices: performance and reliability](/advanced/best-practice-performance#things-to-do-in-your-environment--setup).
 
 - **`etag`** · `Boolean | String | Function` · default: `weak`
 

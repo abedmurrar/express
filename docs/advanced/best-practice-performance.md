@@ -181,7 +181,7 @@ Here are some things you can do in your system environment to improve your app's
 
 ### Set NODE_ENV to "production"
 
-The NODE_ENV environment variable specifies the environment in which an application is running (usually, development or production). One of the simplest things you can do to improve performance is to set NODE_ENV to `production`.
+The NODE_ENV environment variable specifies the environment in which an application is running (usually, development or production). One of the simplest things you can do to improve performance is to set NODE_ENV to `production`. Express 6 also runs in production mode when NODE_ENV isn't set at all, so this matters most for other libraries that read it, and for keeping development settings off a production server.
 
 Setting NODE_ENV to "production" makes Express:
 

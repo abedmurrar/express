@@ -218,7 +218,8 @@ app.init = function init(this: Application) {
  */
 
 app.defaultConfiguration = function defaultConfiguration(this: Application) {
-  const env = process.env.NODE_ENV || 'development'
+  // 6.x: production when NODE_ENV is unset or empty (MIGRATING-6.md)
+  const env = process.env.NODE_ENV || 'production'
 
   // default settings
   this.set('etag', 'weak')

@@ -27,8 +27,7 @@ import type { ErrorRequestHandler, Layer, NextFunction, RequestHandler, RouterRe
  */
 
 const dc = require('node:diagnostics_channel') as typeof import('node:diagnostics_channel')
-const isPromise = require('is-promise') as typeof import('is-promise').default
-const deprecate = (require('depd') as typeof import('depd'))('router')
+import { isPromise } from './promise'
 const { withCode } = require('../../error-code') as typeof import('../../error-code')
 
 /** A `router.param()` callback, as `index` declares it (`ParamCallback`). */
@@ -246,10 +245,6 @@ function callParam(
   try {
     const ret = fn(req, res, next, value, name)
     if (isPromise(ret)) {
-      if (!(ret instanceof Promise)) {
-        deprecate('parameters that are Promise-like are deprecated, use a native Promise instead')
-      }
-
       try {
         ret.then(onSettle, function (err: unknown) {
           rejected(err || withCode(new Error('Rejected promise'), 'EXPRESS_ERR_REJECTED_PROMISE'))

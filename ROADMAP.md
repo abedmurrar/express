@@ -222,7 +222,7 @@ Each dependency is moved to its latest release once it is outside the 7-day npm 
 | [~] | `statuses` | ^2.0.2 | 2.0.2 | Updated on master ([#91](https://github.com/abedmurrar/express/pull/91)): the range starts at 2.0.2, which installed already; same code and codes as 2.0.1. Still to do: check whether `http.STATUS_CODES` can replace it on 6.x | both |
 | [x] | `type-is` | vendored from our fork (2.1.0's results) | 3.0.0 (2026-09-21) | Vendored from abedmurrar/type-is ([#121](https://github.com/abedmurrar/express/pull/121)), and no longer installed; `media-typer` became a direct dependency, until it was vendored too ([#136](https://github.com/abedmurrar/express/pull/136)). Stays on 2.x: 3.x is ESM-only (breaks Jest users, #21) and changes what `req.is()` returns; 3.x's changes are a 6.x row | master |
 | [x] | `vary` | vendored from our fork (1.1.2's results) | 2.0.0 (2026-11-24) | Vendored from abedmurrar/vary ([#124](https://github.com/abedmurrar/express/pull/124)), and no longer installed in production. Stays on 1.x: 2.0.0 is ESM-only (`"type": "module"`, one ESM entry), which breaks Jest users (#21). Our fork ships a CommonJS build (never ESM-only, on either line) | master |
-| [ ] | `is-promise` (router) | ^4.0.0 | | Drop: `instanceof Promise` (Our 6.0 row, router#137) | 6.x |
+| [x] | `is-promise` (router) | ^4.0.0 | | Dropped on 6.x for Node's `util.types.isPromise` ([#140](https://github.com/abedmurrar/express/pull/140); router#137 uses `instanceof Promise`, which misses promises from another realm) | 6.x |
 | [~] | Dev dependencies: supertest 7.3 (done, #7), ESLint 10 flat config (done, #9; replaced by Biome, #13), `c8` instead of `nyc` (done, #10), TypeScript 7, and mocha 12 on master (done, #12) | | | Update | both |
 
 ## Bug fixes on the compatible line
@@ -331,7 +331,7 @@ These are opt-in, and nothing existing changes.
 | [ ] | Decide and build sub-app settings inheritance | #2564, PR #7561 | 6.x | Medium | PR #7561's tests | |
 | [x] | Ship TypeScript types in the repo, from `@types/express` | #2818, #6370, PR #6382 | master | Large | done by the TypeScript section (public types row) | [#48](https://github.com/abedmurrar/express/pull/48) |
 | [ ] | Router: static method helpers plus `router.method()` | router#129, router#43 | 6.x | Medium | tests | |
-| [ ] | Router: drop `is-promise` | router#137, router#136 | 6.x | Small | tests | |
+| [x] | Router: drop `is-promise` | router#137, router#136 | 6.x | Small | `src/router/lib/promise.ts`: `util.types.isPromise`, behind a `typeof` check so the usual `undefined` return skips the native call. Thenables are ordinary return values and the Promise-like deprecation is gone. New tests: a thenable from a handler, error handler or param callback is not awaited and its `then` never called; a promise from another `vm` realm is awaited; an object that only inherits `Promise.prototype` is not; tracing reports a thenable as a synchronous result. The router tests' own-`then` thenables are native promises with that `then`. Production install 10 → 9 packages | [#140](https://github.com/abedmurrar/express/pull/140) |
 | [ ] | Router: path-to-regexp 9, plus a migration note for the greedy-parameter change | | 6.x | Medium | tests | |
 | [ ] | Router: order-preserving static-path index, from EriksRemess/express 51eb5cbb | | 6.x | Large | bench, harness, auth-bypass tests | |
 | [ ] | `MIGRATING-6.md` and the History.md breaking-changes section | | 6.x | Medium | | |

@@ -2061,7 +2061,7 @@ describeTracing('TracingChannel', function () {
 
     for (const kind of ['handler', 'error handler', 'parameter callback']) {
       for (const native of [true, false]) {
-        const label = native ? 'promise' : 'non-native thenable'
+        const label = native ? 'promise' : 'promise with its own then'
 
         it(
           'should set the resolved value of ' +
@@ -2081,14 +2081,14 @@ describeTracing('TracingChannel', function () {
                   work()
                   return 'done'
                 })
-              return {
+              return withThen({
                 then(resolve) {
                   setImmediate(function () {
                     work()
                     resolve('done')
                   })
                 }
-              }
+              })
             }
             const subjects = {
               handler: function subject(req, res) {
@@ -2143,12 +2143,12 @@ describeTracing('TracingChannel', function () {
             function subject(req, res, next) {
               if (kind === 'parameter callback' && outcome === 'resolves') next()
               if (kind === 'handler' && outcome === 'resolves') res.end('ok')
-              return {
+              return withThen({
                 then(resolve, reject) {
                   if (outcome === 'resolves') resolve('val')
                   else reject(new Error('boom'))
                 }
-              }
+              })
             }
 
             if (kind === 'parameter callback') router.param('id', subject)
@@ -2184,11 +2184,11 @@ describeTracing('TracingChannel', function () {
         const { router, server } = traced()
 
         function subject() {
-          return {
+          return withThen({
             then() {
               throw new Error('bad then')
             }
-          }
+          })
         }
 
         if (kind === 'middleware') router.use(subject)
@@ -2224,13 +2224,13 @@ describeTracing('TracingChannel', function () {
           const { router, server } = traced()
 
           function subject(req, res, next) {
-            return {
+            return withThen({
               then(resolve, reject) {
                 resolve('val')
                 if (misuse === 'throws') throw new Error('late')
                 reject(new Error('late'))
               }
-            }
+            })
           }
 
           if (kind === 'middleware') router.use(subject)
@@ -2252,17 +2252,39 @@ describeTracing('TracingChannel', function () {
       }
     }
 
+    // 6.x: only native promises are awaited (MIGRATING-6.md)
+    it('should trace a thenable that is not a native promise as a synchronous result', async function () {
+      const at = snapshots()
+      const { router, server } = traced()
+      let called = 0
+
+      router.use(function subject(req, res) {
+        res.end('ok')
+        return {
+          then() {
+            called++
+          }
+        }
+      })
+
+      await request(server).get('/').expect(200, 'ok')
+
+      assert.deepStrictEqual(at.phases('subject'), ['end'])
+      assert.strictEqual(at('subject', 'end').done, true)
+      assert.strictEqual(called, 0)
+    })
+
     it('should accept a thenable that calls its callbacks without checking them with subscribers', async function () {
       const { router, server } = traced()
       const failures = []
 
       router.use(function loose(req, res) {
         res.end('ok')
-        return {
+        return withThen({
           then(resolve) {
             resolve('val')
           }
-        }
+        })
       })
       router.use(function failed(err, req, res, next) {
         failures.push(err)
@@ -2284,11 +2306,11 @@ describeTracing('TracingChannel', function () {
 
       router.use(function loose(req, res) {
         res.end('ok')
-        return {
+        return withThen({
           then(resolve) {
             resolve('val')
           }
-        }
+        })
       })
       router.use(function failed(err, req, res, next) {
         failures.push(err)
@@ -2675,4 +2697,12 @@ function byPhase(name) {
 function recover(err, req, res, next) {
   res.statusCode = 500
   res.end(err.message)
+}
+
+// 6.x awaits only native promises (MIGRATING-6.md, "Only native promises are
+// awaited"), so a test that needs a `then` of its own (one that settles
+// synchronously, throws, or calls its callbacks oddly) gives it to a native
+// promise.
+function withThen(own) {
+  return Object.assign(Promise.resolve(), own)
 }

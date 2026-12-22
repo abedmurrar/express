@@ -15,7 +15,7 @@
  * @private
  */
 
-const isPromise = require('is-promise') as typeof import('is-promise').default
+import { isPromise } from './lib/promise'
 const Layer = require('./lib/layer') as LayerConstructor
 const { METHODS } = require('node:http') as typeof import('node:http')
 const { Buffer } = require('node:buffer') as typeof import('node:buffer')
@@ -31,7 +31,6 @@ const mountMatch: typeof symbols.mountMatch = symbols.mountMatch
 const routeMatch: typeof symbols.routeMatch = symbols.routeMatch
 const matchedRoute: typeof symbols.matchedRoute = symbols.matchedRoute
 const debug = (require('debug') as typeof import('debug'))('router')
-const deprecate = (require('depd') as typeof import('depd'))('router')
 
 import type {
   Layer as LayerInstance,
@@ -1035,10 +1034,6 @@ function runParams(
     try {
       const ret = fn(req, res, paramCallback, paramVal, key)
       if (isPromise(ret)) {
-        if (!(ret instanceof Promise)) {
-          deprecate('parameters that are Promise-like are deprecated, use a native Promise instead')
-        }
-
         ret.then(null, function (error: unknown) {
           paramCallback(error || withCode(new Error('Rejected promise'), 'EXPRESS_ERR_REJECTED_PROMISE'))
         })

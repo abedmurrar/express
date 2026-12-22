@@ -10,6 +10,7 @@ import util from 'node:util'
 import zlib from 'node:zlib'
 import { Buffer } from 'node:buffer'
 import tmpl from '../support/tmpl'
+import { onSixX } from './support'
 
 const FIXTURES = path.join(__dirname, '..', 'fixtures')
 
@@ -2177,10 +2178,10 @@ if (HAS_PROC) {
 // differ from 5.3.0 on purpose. The last one has no effect on a response
 // (res.format only uses the type before the parameters), so it shows what
 // each side's lib/utils parses.
-// (Setups get the baseline as support.js's onSixX() gives it.)
+// (Setups get the baseline as support.ts's onSixX() gives it.)
 const UTILS = new Map([
   [require('express-baseline'), require('express-baseline/lib/utils')],
-  [require('./support').onSixX(require('express-baseline')), require('express-baseline/lib/utils')],
+  [onSixX(require('express-baseline')), require('express-baseline/lib/utils')],
   [require('../..'), require('../../lib/utils')]
 ])
 

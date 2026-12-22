@@ -13,7 +13,7 @@
 import assert from 'node:assert'
 import path from 'node:path'
 import { parse, compile, match, stringify, pathToRegexp, TokenData, PathError } from '../../lib/path-to-regexp'
-import { PARSER_TESTS, COMPILE_TESTS, MATCH_TESTS, STRINGIFY_TESTS } from './support/cases.js'
+import { PARSER_TESTS, COMPILE_TESTS, MATCH_TESTS, STRINGIFY_TESTS } from './support/cases'
 
 // a match expectation without its `undefined` params
 function withoutUndefined(expected) {

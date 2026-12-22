@@ -5,7 +5,7 @@
 import assert from 'node:assert'
 import { check } from 'recheck'
 import { pathToRegexp } from '../../lib/path-to-regexp'
-import { MATCH_TESTS } from './support/cases.js'
+import { MATCH_TESTS } from './support/cases'
 
 describe('redos', { concurrency: true }, () => {
   // Array regex currently has false positives.

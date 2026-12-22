@@ -92,7 +92,7 @@ describe('regressions: response', function () {
   it('#4750 res.sendFile honours a per-call etag: false', async function () {
     const app = express()
     app.get('/', function (req, res) {
-      res.sendFile(path.join(__dirname, 'support.js'), { etag: false })
+      res.sendFile(path.join(__dirname, 'support.ts'), { etag: false })
     })
     const r = await request(app)
     assert.strictEqual(r.status, 200)

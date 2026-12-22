@@ -139,7 +139,7 @@ const knownType = fc.constantFrom(...new Set(Object.values(mimeTypes.types)))
 const oddCase = (arb) =>
   fc
     .tuple(arb, fc.array(fc.boolean(), { minLength: 8, maxLength: 8 }))
-    .map(([s, flips]) => [...s].map((c, i) => (flips[i % 8] ? c.toUpperCase() : c)).join(''))
+    .map(([s, flips]: [string, boolean[]]) => [...s].map((c, i) => (flips[i % 8] ? c.toUpperCase() : c)).join(''))
 const realHeader = fc
   .tuple(ows, fc.oneof({ weight: 3, arbitrary: knownType }, { weight: 1, arbitrary: oddCase(knownType) }), ows, params)
   .map((parts) => parts.join(''))
@@ -375,7 +375,7 @@ describe('property: the same result as type-is 2.1.0', function () {
   })
 
   it('fixed cases', function () {
-    const req = (h, t) => obj([['headers', obj(Object.entries(h), t)]])
+    const req = (h, t?) => obj([['headers', obj(Object.entries(h), t)]])
     const cases = [
       ['typeis', [req({ 'content-type': 'text/html', 'transfer-encoding': 'chunked' }), arr(['html'])]],
       ['typeis', [req({ 'content-type': 'text/html', 'content-length': '' }), 'html']],

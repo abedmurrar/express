@@ -66,7 +66,7 @@ describe('accepts.languages()', function () {
   })
 })
 
-function createRequest(language) {
+function createRequest(language?) {
   return {
     headers: {
       'accept-language': language

@@ -10,7 +10,7 @@ import request from 'supertest'
 // default error handler passed to console.error. The log is written from a
 // setImmediate scheduled just before the error page, so the capture stays on
 // for one more turn of the event loop after the response.
-function logged(handler, options) {
+function logged(handler, options?) {
   const opts = options || {}
   const app = express()
   app.set('env', opts.env || 'production')
@@ -27,7 +27,7 @@ function logged(handler, options) {
     .set('Content-Type', 'application/json')
     .send(opts.body || '{}')
     .then(function (res) {
-      return new Promise(setImmediate).then(function () {
+      return new Promise<any>(setImmediate).then(function () {
         return { res: res, seen: seen }
       })
     })

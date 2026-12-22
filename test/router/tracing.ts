@@ -3,7 +3,7 @@ import path from 'node:path'
 import Router from '../../lib/router'
 import * as utils from './support/utils'
 
-const assert = utils.assert
+const assert: typeof utils.assert = utils.assert
 const createServer = utils.createServer
 const request = utils.request
 
@@ -738,7 +738,7 @@ describeTracing('TracingChannel', function () {
       const { router, server } = traced()
 
       router.get('/async', function asyncHandler(req, res) {
-        return new Promise(function (resolve) {
+        return new Promise<void>(function (resolve) {
           setTimeout(function () {
             res.statusCode = 200
             res.end('async hello')
@@ -830,7 +830,7 @@ describeTracing('TracingChannel', function () {
 
       async function load(req, res, next) {
         observed = store.getStore()
-        await new Promise(function (resolve) {
+        await new Promise<any>(function (resolve) {
           setImmediate(resolve)
         })
         assert.strictEqual(store.getStore(), observed)
@@ -996,14 +996,14 @@ describeTracing('TracingChannel', function () {
         next()
       })
 
-      const completed = new Promise(function (resolve, reject) {
+      const completed = new Promise<void>(function (resolve, reject) {
         router({ method: 'GET', url: '/users/123' }, {}, function (err) {
           if (err) return reject(err)
           resolve()
         })
       })
 
-      await new Promise(function (resolve) {
+      await new Promise<any>(function (resolve) {
         setImmediate(resolve)
       })
       assert.strictEqual(reached, false)
@@ -1153,7 +1153,7 @@ describeTracing('TracingChannel', function () {
           const { router, server } = traced()
           let resume
           let entered
-          const waiting = new Promise(function (resolve) {
+          const waiting = new Promise<any>(function (resolve) {
             entered = resolve
           })
 
@@ -1162,7 +1162,7 @@ describeTracing('TracingChannel', function () {
               next()
               return Promise.resolve()
             }
-            return new Promise(function (resolve, reject) {
+            return new Promise<void>(function (resolve, reject) {
               resume = function () {
                 if (fail) {
                   reject(new Error('first failed'))
@@ -1299,7 +1299,7 @@ describeTracing('TracingChannel', function () {
 
           function pending(req, res, next) {
             if (source === 'parameter promise') {
-              return new Promise(function (resolve, reject) {
+              return new Promise<any>(function (resolve, reject) {
                 resume = reject
               })
             }
@@ -1322,7 +1322,7 @@ describeTracing('TracingChannel', function () {
             next(err)
           })
 
-          const completed = new Promise(function (resolve) {
+          const completed = new Promise<any>(function (resolve) {
             router({ method: 'GET', url: '/users/123' }, {}, resolve)
           })
           dc.tracingChannel(CHANNEL).subscribe(handlers)
@@ -1359,7 +1359,7 @@ describeTracing('TracingChannel', function () {
       })
       router.use(nested)
 
-      const completed = new Promise(function (resolve) {
+      const completed = new Promise<any>(function (resolve) {
         router({ method: 'GET', url: '/users/123' }, {}, resolve)
       })
       channel.subscribe(handlers)
@@ -1431,7 +1431,7 @@ describeTracing('TracingChannel', function () {
         }
 
         router.use(forward)
-        const received = await new Promise(function (resolve) {
+        const received = await new Promise<any>(function (resolve) {
           // Exercise an error handler directly, without a router boundary that
           // could already have recorded the incoming error. (traceError: in
           // this copy the router calls it instead of handleError when traced.)
@@ -1535,7 +1535,7 @@ describeTracing('TracingChannel', function () {
           const { router, server } = traced()
           let resume
           let entered
-          const waiting = new Promise(function (resolve) {
+          const waiting = new Promise<any>(function (resolve) {
             entered = resolve
           })
 

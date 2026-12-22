@@ -1,7 +1,7 @@
 import Router from '../../lib/router'
 import * as utils from './support/utils'
 
-const assert = utils.assert
+const assert: typeof utils.assert = utils.assert
 
 describe('listRoutes', function () {
   it('should return an empty array when no routes are registered', function () {

@@ -3,7 +3,7 @@ import Router from '../../lib/router'
 import * as utils from './support/utils'
 import { Buffer } from 'node:buffer'
 
-const assert = utils.assert
+const assert: typeof utils.assert = utils.assert
 const createHitHandle = utils.createHitHandle
 const createServer = utils.createServer
 const request = utils.request

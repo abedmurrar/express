@@ -51,6 +51,7 @@ describe('res', function () {
       const app = express()
 
       app.use(function (req, res) {
+        // @ts-expect-error a string, to test the runtime check
         res.sendStatus('200').end()
       })
 

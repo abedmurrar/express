@@ -109,7 +109,7 @@ describe('robustness: keep-alive reuse', function () {
 
       const socket = connect(server)
       const responses = support.reader(socket)
-      async function send(path, mark) {
+      async function send(path, mark?) {
         socket.write(rawRequest('GET', path, mark ? { 'X-Mark': mark } : {}))
         const response = await responses.next()
         assert.ok(response, 'the connection closed before ' + path)

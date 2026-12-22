@@ -66,7 +66,7 @@ describe('accepts.charsets()', function () {
   })
 })
 
-function createRequest(charset) {
+function createRequest(charset?) {
   return {
     headers: {
       'accept-charset': charset

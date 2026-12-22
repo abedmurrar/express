@@ -13,7 +13,7 @@ import * as support from './support'
 
 const COUNT = 500
 
-function build(barrier) {
+function build(barrier?) {
   const app = express()
   if (barrier) app.use(barrier)
   app.use(function (req, res, next) {
@@ -33,8 +33,8 @@ function build(barrier) {
   app.get('/async/:id', async function (req, res) {
     const before = req.params.id
     // let the other requests run in between
-    await new Promise(setImmediate)
-    await new Promise(setImmediate)
+    await new Promise<any>(setImmediate)
+    await new Promise<any>(setImmediate)
     res.json({
       id: before === req.params.id ? req.params.id : 'changed',
       local: res.locals.id,
@@ -47,7 +47,7 @@ function build(barrier) {
 function send(agent, port, i) {
   const id = 'r' + i
   const kind = i % 5
-  const options = { agent: agent, host: '127.0.0.1', port: port, headers: { 'X-Id': id } }
+  const options: Record<string, any> = { agent: agent, host: '127.0.0.1', port: port, headers: { 'X-Id': id } }
   let body
   if (kind === 0) options.path = '/user/' + id
   if (kind === 1) options.path = '/search?id=' + id
@@ -61,7 +61,7 @@ function send(agent, port, i) {
   if (kind === 3) options.path = '/async/' + id
   if (kind === 4) options.path = '/missing/' + id
 
-  return new Promise(function (resolve, reject) {
+  return new Promise<any>(function (resolve, reject) {
     const req = http.request(options, function (res) {
       let text = ''
       res.setEncoding('utf8')

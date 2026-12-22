@@ -33,11 +33,11 @@ function statAsZero(file) {
       if (stat) stat.size = 0
       cb(err, stat)
     })
-  }
+  } as typeof fs.stat
   return stub
 }
 
-function sendServer(file, options) {
+function sendServer(file, options?) {
   return http.createServer(function (req, res) {
     send(req, path.basename(file), Object.assign({ root: path.dirname(file) }, options)).pipe(res)
   })
@@ -221,7 +221,7 @@ describe('send: files that stat as 0 bytes', function () {
       fs.stat = function (p, cb) {
         if (p === gone) return process.nextTick(cb, null, emptyStat)
         return realStat.apply(fs, arguments)
-      }
+      } as typeof fs.stat
       stub = {
         restore: function () {
           fs.stat = realStat
@@ -240,12 +240,12 @@ describe('send: files that stat as 0 bytes', function () {
         const err = new Error('EIO: i/o error, read')
         err.code = 'EIO'
         process.nextTick(cb, err, 0, buffer)
-      }
+      } as typeof fs.read
       fs.close = function (fd, cb) {
         fs.close = realClose
         closed++
         return realClose.call(fs, fd, cb)
-      }
+      } as typeof fs.close
       return Promise.resolve(request(sendServer(NAME)).get('/').expect(500))
         .finally(function () {
           fs.read = realRead

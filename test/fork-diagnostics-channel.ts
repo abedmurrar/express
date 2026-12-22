@@ -579,7 +579,7 @@ describe('fork: diagnostics_channel', function () {
       channels.forEach(function (channel) {
         ;['publish', 'runStores'].forEach(function (method) {
           channel[method] = function () {
-            calls.push(channel.name + ' ' + method)
+            calls.push((channel.name as string) + ' ' + method)
             return Object.getPrototypeOf(channel)[method].apply(channel, arguments)
           }
         })
@@ -600,7 +600,7 @@ describe('fork: diagnostics_channel', function () {
       const api = express.Router()
 
       channels.forEach(function (channel) {
-        assert.strictEqual(channel.hasSubscribers, false, channel.name)
+        assert.strictEqual(channel.hasSubscribers, false, channel.name as string)
       })
 
       app.use(function collect(req, res, next) {

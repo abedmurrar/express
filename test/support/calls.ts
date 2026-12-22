@@ -8,7 +8,7 @@ import timers from 'node:timers/promises'
 export default function recordCalls() {
   const calls = []
   let first
-  const called = new Promise(function (resolve) {
+  const called = new Promise<any>(function (resolve) {
     first = resolve
   })
   return {

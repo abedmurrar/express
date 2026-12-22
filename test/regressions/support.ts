@@ -6,6 +6,7 @@
 
 import http from 'node:http'
 import { Buffer } from 'node:buffer'
+import type { AddressInfo } from 'node:net'
 
 function bug(title, item, fn) {
   const name = title + ' (roadmap: ' + item + ')'
@@ -15,14 +16,14 @@ function bug(title, item, fn) {
 // Start the app on a free port, send one raw request, close the server, and
 // resolve with { status, headers, body } or { error } if the client rejects
 // the response.
-function request(app, opts) {
+function request(app, opts?) {
   opts = opts || {}
-  return new Promise(function (resolve) {
+  return new Promise<any>(function (resolve) {
     const server = http.createServer(app).listen(0, '127.0.0.1', function () {
       const req = http.request(
         {
           host: '127.0.0.1',
-          port: server.address().port,
+          port: (server.address() as AddressInfo).port,
           method: opts.method || 'GET',
           path: opts.path || '/',
           headers: Object.assign({ connection: 'close' }, opts.headers),

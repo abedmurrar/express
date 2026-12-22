@@ -5,6 +5,7 @@ import assert from 'node:assert'
 import path from 'node:path'
 import express from '../'
 import request from 'supertest'
+import type { AddressInfo } from 'node:net'
 
 const FIXTURES = path.join(__dirname, 'fixtures')
 
@@ -243,7 +244,7 @@ describe('coverage gaps: routing edge cases', function () {
       http.get(
         {
           host: '127.0.0.1',
-          port: server.address().port,
+          port: (server.address() as AddressInfo).port,
           path: 'http://example.com/path?x=1',
           headers: { host: 'example.com' }
         },
@@ -265,6 +266,7 @@ describe('coverage gaps: routing edge cases', function () {
 
   it('matches nested path arrays, loosening the trailing slash', function (done) {
     const app = express()
+    // @ts-expect-error a nested path array, which Express flattens
     app.get([['/a', '/b'], '/c'], function (req, res) {
       res.send(req.path)
     })

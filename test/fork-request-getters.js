@@ -238,7 +238,12 @@ describe('fork: request getters', function () {
     it('drops it from the first value of a list', function () {
       return expectHost(
         hostApp({ 'trust proxy': true }),
-        { Host: 'localhost', 'X-Forwarded-Host': 'evil.example:x@tobi.ferrets.example.com:8443, other.example' },
+        {
+          Host: 'localhost',
+          'X-Forwarded-Host': 'evil.example:x@tobi.ferrets.example.com:8443, other.example',
+          // 6.x: two trusted proxies, so the first of two values
+          'X-Forwarded-For': '1.2.3.4, 10.0.0.1'
+        },
         { host: 'tobi.ferrets.example.com:8443', hostname: 'tobi.ferrets.example.com', subdomains: ['ferrets', 'tobi'] }
       )
     })
@@ -292,7 +297,12 @@ describe('fork: request getters', function () {
 
     cases.forEach(function (c) {
       it('a trusted "' + c[0] + '" gives ' + c[1] + (c[2] ? ' (secure)' : ''), function () {
-        return request(protoApp(true)).get('/').set('X-Forwarded-Proto', c[0]).expect(200, [c[1], c[2]])
+        // two trusted proxies, so a list gives its first value (6.x)
+        return request(protoApp(true))
+          .get('/')
+          .set('X-Forwarded-Proto', c[0])
+          .set('X-Forwarded-For', '1.2.3.4, 10.0.0.1')
+          .expect(200, [c[1], c[2]])
       })
     })
 
@@ -302,6 +312,80 @@ describe('fork: request getters', function () {
 
     it('an untrusted "HTTPS" is still ignored', function () {
       return request(protoApp(false)).get('/').set('X-Forwarded-Proto', 'HTTPS').expect(200, ['http', false])
+    })
+  })
+
+  // 6.x (#6541; MIGRATING-6.md): with several values, the one the outermost
+  // trusted proxy appended; Express 5 took the first, which the client can
+  // write when the proxies append
+  describe('X-Forwarded-Proto and X-Forwarded-Host from the trusted hop', function () {
+    function forwardedApp(trust) {
+      const app = express()
+      app.set('trust proxy', trust)
+      app.use(function (req, res) {
+        res.json([req.protocol, req.secure, req.hostname, req.ip])
+      })
+      return app
+    }
+
+    function forwarded(trust, headers) {
+      const r = request(forwardedApp(trust)).get('/').set('Host', 'app.example')
+      for (const name of Object.keys(headers)) r.set(name, headers[name])
+      return r
+    }
+
+    it('takes the value one trusted proxy appended, not the one the client sent', function () {
+      return forwarded('loopback', {
+        'X-Forwarded-Proto': 'https, http',
+        'X-Forwarded-Host': 'evil.example, good.example',
+        'X-Forwarded-For': '1.2.3.4'
+      }).expect(200, ['http', false, 'good.example', '1.2.3.4'])
+    })
+
+    it('counts the trusted proxies as req.ip does', function () {
+      return forwarded('loopback, 10.0.0.2', {
+        'X-Forwarded-Proto': 'spoof, https, http',
+        'X-Forwarded-Host': 'evil.example, good.example, inner.example',
+        'X-Forwarded-For': '6.6.6.6, 1.2.3.4, 10.0.0.2'
+      }).expect(200, ['https', true, 'good.example', '1.2.3.4'])
+    })
+
+    it('stops counting at the first untrusted address', function () {
+      return forwarded('loopback', {
+        'X-Forwarded-Proto': 'https, https, http',
+        'X-Forwarded-For': '1.2.3.4, 10.0.0.2'
+      }).expect(200, ['http', false, 'app.example', '10.0.0.2'])
+    })
+
+    it('takes the first value when there are fewer values than trusted proxies', function () {
+      return forwarded(true, {
+        'X-Forwarded-Proto': 'https, http',
+        'X-Forwarded-Host': 'a.example, b.example',
+        'X-Forwarded-For': '1.2.3.4, 10.0.0.1, 10.0.0.2'
+      }).expect(200, ['https', true, 'a.example', '1.2.3.4'])
+    })
+
+    it('counts the socket as one proxy when there is no X-Forwarded-For', function () {
+      return forwarded(true, {
+        'X-Forwarded-Proto': 'https, http',
+        'X-Forwarded-Host': 'a.example, b.example'
+      }).expect(200, ['http', false, 'b.example', '127.0.0.1'])
+    })
+
+    it('uses a single value as it is, whatever X-Forwarded-For says', function () {
+      return forwarded('loopback', {
+        'X-Forwarded-Proto': 'https',
+        'X-Forwarded-Host': 'one.example',
+        'X-Forwarded-For': '6.6.6.6, 1.2.3.4, 10.0.0.2'
+      }).expect(200, ['https', true, 'one.example', '10.0.0.2'])
+    })
+
+    it('ignores both headers when the socket is not trusted', function () {
+      return forwarded('10.0.0.0/8', {
+        'X-Forwarded-Proto': 'https, https',
+        'X-Forwarded-Host': 'a.example, b.example',
+        'X-Forwarded-For': '1.2.3.4'
+      }).expect(200, ['http', false, 'app.example', '127.0.0.1'])
     })
   })
 })

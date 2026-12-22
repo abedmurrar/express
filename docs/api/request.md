@@ -267,9 +267,7 @@ does not evaluate to `false`, this property will instead get the value
 from the `X-Forwarded-Host` header field. This header can be set by
 the client or by the proxy.
 
-If there is more than one `X-Forwarded-Host` header in the request, the
-value of the first header is used. This includes a single header with
-comma-separated values, in which the first value is used.
+If there is more than one `X-Forwarded-Host` value, the one the outermost trusted proxy wrote is used, as for [`req.host`](#reqhost).
 
 Userinfo before an `@` is not part of the host, so it's dropped. A value
 whose port is not all digits is not a host, and gives `undefined`. Express
@@ -297,9 +295,8 @@ does not evaluate to `false`, this property will instead get the value
 from the `X-Forwarded-Host` header field. This header can be set by
 the client or by the proxy.
 
-If there is more than one `X-Forwarded-Host` header in the request, the
-value of the first header is used. This includes a single header with
-comma-separated values, in which the first value is used.
+If there is more than one `X-Forwarded-Host` header in the request, Node
+joins them with commas. With several comma-separated values, Express takes the one the outermost trusted proxy wrote: proxies append their value on the right, so it counts as many values from the right as there are trusted proxies, the same count [`req.ip`](#reqip) uses (the socket, then each `X-Forwarded-For` address up to the first untrusted one). With fewer values than that, it takes the first. A single value is used as it is. For example, with `trust proxy` set to `'loopback'`, a request with `X-Forwarded-For: 1.2.3.4` and `X-Forwarded-Host: evil.example, good.example` gives `good.example`: one trusted proxy appended it, and the client wrote `evil.example`. Express 5 took the first value.
 
 ```js
 // Host: "example.com:3000"
@@ -612,6 +609,8 @@ this property will use the value of the `X-Forwarded-Proto` header field if pres
 This header can be set by the client or by the proxy. The value is lowercased, since a
 scheme is case-insensitive, so `X-Forwarded-Proto: HTTPS` gives `https` (and
 [`req.secure`](#reqsecure) is `true`). Express 5.3.0 kept the case.
+
+With several comma-separated values, Express takes the one the outermost trusted proxy wrote: proxies append their value on the right, so it counts as many values from the right as there are trusted proxies, the same count [`req.ip`](#reqip) uses (the socket, then each `X-Forwarded-For` address up to the first untrusted one). With fewer values than that, it takes the first. A single value is used as it is. So when a client sends `X-Forwarded-Proto: https` and your one trusted proxy appends `http`, `req.protocol` is `http`. Express 5 took the first value, `https`, and `req.secure` was `true` for a plain-HTTP request.
 
 ```js
 console.dir(req.protocol);

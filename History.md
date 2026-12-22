@@ -5,6 +5,7 @@ Unreleased (fork)
 
 See MIGRATING-6.md for what to change in an app.
 
+* With several comma-separated values in `X-Forwarded-Proto` or `X-Forwarded-Host`, `req.protocol`, `req.secure` and `req.host` use the value the outermost trusted proxy wrote, counting trusted proxies as `req.ip` does, where Express 5 used the first value, which a client can write when the proxies append (#6541). A single value is used as before.
 * `req.query` is parsed once per request and every read returns the same object, so a change to it sticks; it is parsed again when the query string or the `query parser` function changes (upstream PR #7517 by Abdel-Monaam-Aouini). Express 5 parsed it on every read.
 * `app.set('trust proxy', n)` with a number throws a `TypeError` (`EXPRESS_ERR_TRUST_PROXY_HOP_COUNT`) instead of trusting the nearest *n* hops (the connection, then `X-Forwarded-For` from the right), which let a client on a shorter path than expected choose `req.ip` (#6541). List the proxies' addresses or subnets, or pass a function. The master line's warning about it is gone.
 * The `extended` query parser keeps a repeated key an array up to the 1,000-parameter limit (qs `arrayLimit: 1000`), where Express 5 used qs's default of 20 and gave an object with numeric keys for the 21st value (#7147, upstream PR #7151 by wwenrr). An index below 1,000 (`a[25]=x`) now gives an array too. The fast path for flat query strings no longer falls back to qs for a key with more than 20 values.

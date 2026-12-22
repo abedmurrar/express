@@ -170,3 +170,16 @@ app.get('/items', (req, res) => {
 
 Code that changed `req.query` and expected the next read to be fresh (rare) now sees its change. A rewrite of the query string in `req.url` gives a freshly parsed object, and so does a sub-app with a different `query parser`. `req.query` still has no setter: assign properties, not the object. From upstream PR #7517 by Abdel-Monaam-Aouini.
 
+## X-Forwarded-Proto and X-Forwarded-Host come from the trusted hop
+
+When `X-Forwarded-Proto` or `X-Forwarded-Host` has several comma-separated values, `req.protocol`, `req.secure`, `req.host`, `req.hostname` and `req.subdomains` use the value the outermost trusted proxy wrote. Proxies that append put their value on the right, so Express counts as many values from the right as there are trusted proxies, the same count `req.ip` uses with `X-Forwarded-For`. Express 5 always took the first value, which is the client's own when the proxies append:
+
+| `trust proxy` | Request headers | Express 5 | Express 6 |
+|---|---|---|---|
+| `'loopback'` | `X-Forwarded-Proto: https, http`, `X-Forwarded-For: 1.2.3.4` | `https`, secure | `http`, not secure |
+| `'loopback, 10.0.0.2'` | `X-Forwarded-Proto: spoof, https, http`, `X-Forwarded-For: 6.6.6.6, 1.2.3.4, 10.0.0.2` | `spoof` | `https` |
+| `'loopback'` | `X-Forwarded-Host: evil.example, good.example`, `X-Forwarded-For: 1.2.3.4` | `evil.example` | `good.example` |
+| any | `X-Forwarded-Proto: https` (one value) | `https` | `https` |
+
+A single value, which is what nginx's `proxy_set_header X-Forwarded-Proto $scheme` and most load balancers send, is used as before. If your proxies append and you trust all of them, nothing changes either: the outermost trusted proxy's value is the first one. If you see a change, your `trust proxy` setting trusts fewer proxies than append to these headers; list them all.
+

@@ -12,10 +12,12 @@ The `master` branch is a drop-in replacement for **Express 5.3.0** on **Node.js 
 The rest of this site is the Express 5.x documentation from [expressjs.com](https://expressjs.com), and it applies to the fork as written. This section covers only what the fork adds:
 
 - [Differences from Express 5.3.0](./differences): everything the fork has changed so far.
+- [New APIs](./new-apis): what the fork adds that Express 5.3.0 doesn't have, with an example of each.
 - [Compatibility promise](./compatibility): what "drop-in" means and how each change is checked.
 - [Benchmarks](./benchmarks): how fast the fork is compared with Express 5.3.0 and other frameworks.
 - [Roadmap](./roadmap): what comes next.
 - [Install the fork](./install): how to try it in your app.
+- [Use the fork with TypeScript](./typescript): typing handlers, route parameters, error handlers, routers and the fork's own APIs, and running `.ts` files with Node.js.
 
 ## Credit
 

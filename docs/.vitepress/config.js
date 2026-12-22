@@ -119,10 +119,12 @@ export default defineConfig({
       '/fork/': section('Fork', '/fork/', {
         '': 'Overview',
         differences: 'Differences from Express 5.3.0',
+        'new-apis': 'New APIs',
         compatibility: 'Compatibility promise',
         benchmarks: 'Benchmarks',
         roadmap: 'Roadmap',
-        install: 'Install the fork'
+        install: 'Install the fork',
+        typescript: 'Use the fork with TypeScript'
       })
     },
 

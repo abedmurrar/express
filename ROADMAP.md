@@ -192,7 +192,7 @@ Each dependency is moved to its latest release once it is outside the 7-day npm 
 
 | Status | Package | Now | Latest (published) | Plan | Line |
 |---|---|---|---|---|---|
-| [~] | `accepts` | vendored 2.0.0 | 2.0.0 | Vendored, with `negotiator` 1.1.0 (Forks section); `content-type` goes to `^2.1.0`, which negotiator 1.1.0 needs | master |
+| [x] | `accepts` | vendored 2.0.0 | 2.0.0 | Vendored from our fork, with `negotiator` 1.1.0 from its fork ([#193](https://github.com/abedmurrar/express/pull/193)), with 2.0.0's and 1.1.0's results; negotiator loads our vendored `content-type`, and neither is installed in production | master |
 | [~] | `body-parser` | vendored 2.4.0 | 2.4.0 (2026-10-22) | Vendored ([#58](https://github.com/abedmurrar/express/pull/58)) on our `qs`; its `bytes`, `iconv-lite` and `raw-body` became Express dependencies. The JSON `__proto__` check stays on 6.x | master |
 | [x] | `bytes` | vendored from our fork (3.1.2's results) | 3.1.2 | Vendored from abedmurrar/bytes ([#132](https://github.com/abedmurrar/express/pull/132)), and no longer installed in production. It parses body-parser's and raw-body's `limit` | master |
 | [x] | `content-disposition` | vendored from our fork (2.0.1's results) | 3.1.0 (2026-11-18) | Vendored from abedmurrar/content-disposition ([#129](https://github.com/abedmurrar/express/pull/129)), and no longer installed in production. Stays on 2.x: 3.x is ESM-only and breaks Jest users (#21); the fork stays CommonJS | master |

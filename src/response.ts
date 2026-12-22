@@ -1118,6 +1118,10 @@ res.cookie = function (this: ExpressResponse, name: string, value: unknown, opti
         }
         opts.maxAge = Math.floor(maxAge / 1000)
       }
+    } else {
+      // 6.x: cookie 2.0.2 checks any maxAge but undefined, and a null one
+      // meant no Max-Age, as it did in Express 5
+      delete opts.maxAge
     }
 
     if (opts.path == null) {

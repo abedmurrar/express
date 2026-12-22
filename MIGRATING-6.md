@@ -202,3 +202,23 @@ Each prints once per process. To turn them off, use Node's switches in place of 
 
 `node --throw-deprecation` throws the warning on the next tick, which ends the process. The codes are listed under Deprecations in docs/fork/differences.md.
 
+## Cookies are written as cookie 2.0.2 writes them
+
+`res.cookie()` and `res.clearCookie()` serialize with cookie 2.0.2's rules. A value is URL-encoded only when it needs to be, so fewer characters are escaped:
+
+```
+res.cookie('email', 'x@y.com')              Express 5: email=x%40y.com           Express 6: email=x@y.com
+res.cookie('sid', 'tobi', { signed: true }) Express 5: sid=s%3Atobi.<signature>  Express 6: sid=s:tobi.<signature>
+res.cookie('user', { a: 1 })                Express 5 and 6: user=j%3A%7B%22a%22%3A1%7D
+```
+
+cookie-parser, and anything else that URL-decodes cookie values, reads both forms the same, so `req.cookies` and `req.signedCookies` don't change. Code that compares a raw `Cookie` or `Set-Cookie` header string with an encoded value needs the new form.
+
+Also:
+
+- A name may hold any visible ASCII character but `;` and `=` (Express 5 took only RFC 7230 token characters, so `res.cookie('a/b', ...)` threw).
+- With a custom `encode`, its result may hold any visible ASCII character but `;`.
+- An `expires` before the year 1601 or after 9999 throws.
+- Error messages read `cookie <option> is invalid: <value>`, such as `cookie maxAge is invalid: foobar`, where Express 5's read `option maxAge is invalid`.
+- `maxAge` still takes milliseconds and is sent in whole seconds; `maxAge: null` still sends no `Max-Age`.
+

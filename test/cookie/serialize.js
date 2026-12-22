@@ -3,6 +3,11 @@
 // cookie 0.7.2's own tests (test/serialize.js), from abedmurrar/cookie's
 // test/serialize.js, run with Vitest on lib/cookie. Buffer comes from node:buffer
 // in place of safe-buffer.
+//
+// 6.x: serialize() is cookie 2.0.2's stringifySetCookie (MIGRATING-6.md), so
+// these expect 2.0.2's results and messages: wider names, values encoded
+// only when they need it, maxAge a safe integer, and an expires year from
+// 1601 to 9999. test/cookie/property.js compares with 2.0.2 itself.
 
 const assert = require('node:assert')
 const { Buffer } = require('node:buffer')
@@ -16,6 +21,17 @@ describe('cookie.serialize(name, value)', function () {
 
   it('should URL-encode value', function () {
     assert.equal(cookie.serialize('foo', 'bar +baz'), 'foo=bar%20%2Bbaz')
+  })
+
+  it('should leave a value of cookie-octets as it is', function () {
+    assert.equal(cookie.serialize('foo', 'x@y.com'), 'foo=x@y.com')
+    assert.equal(cookie.serialize('foo', 's:abc+/=.def'), 'foo=s:abc+/=.def')
+    assert.equal(cookie.serialize('foo', 'j:[1]'), 'foo=j:[1]')
+  })
+
+  it('should URL-encode a value with %, so it reads back the same', function () {
+    assert.equal(cookie.serialize('foo', '100%'), 'foo=100%25')
+    assert.equal(cookie.parse(cookie.serialize('foo', '%41')).foo, '%41')
   })
 
   it('should serialize empty value', function () {
@@ -38,7 +54,16 @@ describe('cookie.serialize(name, value)', function () {
       'foo`bar',
       'foo|bar',
       'foo~bar',
-      'foo7bar'
+      'foo7bar',
+      'foo/foo',
+      'foo,foo',
+      'foo@foo',
+      'foo[foo]',
+      'foo?foo',
+      'foo:foo',
+      'foo{foo}',
+      'foo"foo',
+      'foo<script>foo'
     ]
 
     validNames.forEach(function (name) {
@@ -47,27 +72,12 @@ describe('cookie.serialize(name, value)', function () {
   })
 
   it('should throw for invalid name', function () {
-    const invalidNames = [
-      'foo\n',
-      'foo\u280a',
-      'foo/foo',
-      'foo,foo',
-      'foo;foo',
-      'foo@foo',
-      'foo[foo]',
-      'foo?foo',
-      'foo:foo',
-      'foo{foo}',
-      'foo foo',
-      'foo\tfoo',
-      'foo"foo',
-      'foo<script>foo'
-    ]
+    const invalidNames = ['', 'foo\n', 'foo\u280a', 'foo;foo', 'foo=foo', 'foo foo', 'foo\tfoo', 'foo\u007f']
 
     invalidNames.forEach(function (name) {
       assert.throws(
         cookie.serialize.bind(cookie, name, 'bar'),
-        /argument name is invalid/,
+        /cookie name is invalid/,
         'Expected an error for invalid name: ' + name
       )
     })
@@ -105,7 +115,7 @@ describe('cookie.serialize(name, value, options)', function () {
       invalidDomains.forEach(function (domain) {
         assert.throws(
           cookie.serialize.bind(cookie, 'foo', 'bar', { domain: domain }),
-          /option domain is invalid/,
+          /cookie domain is invalid/,
           'Expected an error for invalid domain: ' + domain
         )
       })
@@ -114,7 +124,7 @@ describe('cookie.serialize(name, value, options)', function () {
 
   describe('with "encode" option', function () {
     it('should throw on non-function value', function () {
-      assert.throws(cookie.serialize.bind(cookie, 'foo', 'bar', { encode: 42 }), /option encode is invalid/)
+      assert.throws(cookie.serialize.bind(cookie, 'foo', 'bar', { encode: 42 }), TypeError)
     })
 
     it('should specify alternative value encoder', function () {
@@ -135,7 +145,7 @@ describe('cookie.serialize(name, value, options)', function () {
             return v
           }
         }),
-        /argument val is invalid/
+        /cookie value is invalid/
       )
       assert.throws(
         cookie.serialize.bind(cookie, 'foo', 'foo bar', {
@@ -143,20 +153,30 @@ describe('cookie.serialize(name, value, options)', function () {
             return v
           }
         }),
-        /argument val is invalid/
+        /cookie value is invalid/
       )
     })
   })
 
   describe('with "expires" option', function () {
     it('should throw on non-Date value', function () {
-      assert.throws(cookie.serialize.bind(cookie, 'foo', 'bar', { expires: 42 }), /option expires is invalid/)
+      assert.throws(cookie.serialize.bind(cookie, 'foo', 'bar', { expires: 42 }), TypeError)
     })
 
     it('should throw on invalid date', function () {
       assert.throws(
         cookie.serialize.bind(cookie, 'foo', 'bar', { expires: new Date(NaN) }),
-        /option expires is invalid/
+        /cookie expires is invalid/
+      )
+    })
+
+    it('should throw on a year before 1601 or after 9999', function () {
+      for (const expires of [new Date(Date.UTC(1600, 11, 31, 23, 59, 59)), new Date(Date.UTC(10000, 0, 1))]) {
+        assert.throws(cookie.serialize.bind(cookie, 'foo', 'bar', { expires: expires }), /cookie expires is invalid/)
+      }
+      assert.equal(
+        cookie.serialize('foo', 'bar', { expires: new Date(Date.UTC(1601, 0, 1)) }),
+        'foo=bar; Expires=Mon, 01 Jan 1601 00:00:00 GMT'
       )
     })
 
@@ -184,29 +204,36 @@ describe('cookie.serialize(name, value, options)', function () {
     it('should throw when not a number', function () {
       assert.throws(function () {
         cookie.serialize('foo', 'bar', { maxAge: 'buzz' })
-      }, /option maxAge is invalid/)
+      }, /cookie maxAge is invalid/)
     })
 
     it('should throw when Infinity', function () {
       assert.throws(function () {
         cookie.serialize('foo', 'bar', { maxAge: Infinity })
-      }, /option maxAge is invalid/)
+      }, /cookie maxAge is invalid/)
     })
 
     it('should set max-age to value', function () {
       assert.equal(cookie.serialize('foo', 'bar', { maxAge: 1000 }), 'foo=bar; Max-Age=1000')
-      assert.equal(cookie.serialize('foo', 'bar', { maxAge: '1000' }), 'foo=bar; Max-Age=1000')
       assert.equal(cookie.serialize('foo', 'bar', { maxAge: 0 }), 'foo=bar; Max-Age=0')
-      assert.equal(cookie.serialize('foo', 'bar', { maxAge: '0' }), 'foo=bar; Max-Age=0')
+      assert.equal(cookie.serialize('foo', 'bar', { maxAge: -1 }), 'foo=bar; Max-Age=-1')
     })
 
-    it('should set max-age to integer value', function () {
-      assert.equal(cookie.serialize('foo', 'bar', { maxAge: 3.14 }), 'foo=bar; Max-Age=3')
-      assert.equal(cookie.serialize('foo', 'bar', { maxAge: 3.99 }), 'foo=bar; Max-Age=3')
+    // 6.x: 0.7.2 rounded down, took numeric strings, and left null out
+    it('should throw for anything but a safe integer, null included', function () {
+      for (const maxAge of ['1000', '0', 3.14, 3.99, 2 ** 53, null, NaN]) {
+        assert.throws(
+          function () {
+            cookie.serialize('foo', 'bar', { maxAge: maxAge })
+          },
+          /cookie maxAge is invalid/,
+          String(maxAge)
+        )
+      }
     })
 
-    it('should not set when null', function () {
-      assert.equal(cookie.serialize('foo', 'bar', { maxAge: null }), 'foo=bar')
+    it('should not set when undefined', function () {
+      assert.equal(cookie.serialize('foo', 'bar', { maxAge: undefined }), 'foo=bar')
     })
   })
 
@@ -259,7 +286,7 @@ describe('cookie.serialize(name, value, options)', function () {
       invalidPaths.forEach(function (path) {
         assert.throws(
           cookie.serialize.bind(cookie, 'foo', 'bar', { path: path }),
-          /option path is invalid/,
+          /cookie path is invalid/,
           'Expected an error for invalid path: ' + path
         )
       })
@@ -270,13 +297,13 @@ describe('cookie.serialize(name, value, options)', function () {
     it('should throw on invalid priority', function () {
       assert.throws(function () {
         cookie.serialize('foo', 'bar', { priority: 'foo' })
-      }, /option priority is invalid/)
+      }, /cookie priority is invalid/)
     })
 
     it('should throw on non-string', function () {
       assert.throws(function () {
         cookie.serialize('foo', 'bar', { priority: 42 })
-      }, /option priority is invalid/)
+      }, /cookie priority is invalid/)
     })
 
     it('should set priority low', function () {
@@ -299,7 +326,7 @@ describe('cookie.serialize(name, value, options)', function () {
     it('should throw on invalid sameSite', function () {
       assert.throws(function () {
         cookie.serialize('foo', 'bar', { sameSite: 'foo' })
-      }, /option sameSite is invalid/)
+      }, /cookie sameSite is invalid/)
     })
 
     it('should set sameSite strict', function () {

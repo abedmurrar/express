@@ -38,7 +38,8 @@ describe('res', function () {
         res.end()
       })
 
-      request(app).get('/').expect('Set-Cookie', 'name=tobi; Path=/,age=1; Path=/,gender=%3F; Path=/').expect(200, done)
+      // 6.x: cookie 2.0.2 leaves a value of cookie-octets as it is
+      request(app).get('/').expect('Set-Cookie', 'name=tobi; Path=/,age=1; Path=/,gender=?; Path=/').expect(200, done)
     })
   })
 
@@ -65,7 +66,7 @@ describe('res', function () {
 
         request(app)
           .get('/')
-          .expect(500, /option expires is invalid/, done)
+          .expect(500, /cookie expires is invalid/, done)
       })
     })
 
@@ -83,6 +84,29 @@ describe('res', function () {
     })
 
     describe('maxAge', function () {
+      // 6.x: cookie 2.0.2 throws for a null maxAge, so res.cookie leaves it out
+      it('should not set Max-Age or Expires when maxAge is null', function (done) {
+        const app = express()
+
+        app.use(function (req, res) {
+          res.cookie('name', 'tobi', { maxAge: null })
+          res.end()
+        })
+
+        request(app).get('/').expect('Set-Cookie', 'name=tobi; Path=/').expect(200, done)
+      })
+
+      it('should round a fractional maxAge down to whole seconds', function (done) {
+        const app = express()
+
+        app.use(function (req, res) {
+          res.cookie('name', 'tobi', { maxAge: 1999.9, expires: 0 })
+          res.end()
+        })
+
+        request(app).get('/').expect('Set-Cookie', 'name=tobi; Max-Age=1; Path=/').expect(200, done)
+      })
+
       it('should expire immediately when maxAge is zero', function (done) {
         const app = express()
 
@@ -170,7 +194,7 @@ describe('res', function () {
 
         request(app)
           .get('/')
-          .expect(500, /option maxAge is invalid/, done)
+          .expect(500, /cookie maxAge is invalid/, done)
       })
     })
 
@@ -227,7 +251,7 @@ describe('res', function () {
 
         request(app)
           .get('/')
-          .expect(500, /option priority is invalid/, done)
+          .expect(500, /cookie priority is invalid/, done)
       })
     })
 
@@ -279,7 +303,7 @@ describe('res', function () {
 
         request(app)
           .get('/')
-          .expect('Set-Cookie', 'name=s%3Atobi.xJjV2iZ6EI7C8E5kzwbfA9PVLl1ZR07UTnuTgQQ4EnQ; Path=/')
+          .expect('Set-Cookie', 'name=s:tobi.xJjV2iZ6EI7C8E5kzwbfA9PVLl1ZR07UTnuTgQQ4EnQ; Path=/')
           .expect(200, done)
       })
     })

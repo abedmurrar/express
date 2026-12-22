@@ -12,7 +12,7 @@
 // --express     the Express to load (default: this repository's build), for
 //               example node_modules/express-baseline for Express 5.3.0
 // --plant-leak  keep every request in a module-level array, the leak the
-//               check has to catch (test/robustness/memory.js runs it)
+//               check has to catch (test/robustness/memory.ts runs it)
 //
 // Prints one JSON line per scenario and exits 1 if any scenario leaks.
 //

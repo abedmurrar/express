@@ -5,7 +5,7 @@ description: What abedmurrar/express is, how it relates to Express, and where to
 
 # The fork
 
-[abedmurrar/express](https://github.com/abedmurrar/express) is an unofficial fork of [Express](https://expressjs.com), the web framework for Node.js. It is not the official Express project, and it isn't published to npm yet.
+[abedmurrar/express](https://github.com/abedmurrar/express) is an unofficial fork of [Express](https://expressjs.com), the web framework for Node.js. It is not the official Express project. It is published on npm as [`@abedmurrar/express`](https://www.npmjs.com/package/@abedmurrar/express): see [Install the fork](./install).
 
 The `master` branch is a drop-in replacement for **Express 5.3.0** on **Node.js 22, 24 and 26**. It gives the same responses byte for byte, except for bug fixes, and community middleware written for Express keeps working unchanged. Breaking changes go to a separate `6.x` line.
 

@@ -32,16 +32,16 @@ entry point: (index.js)
 
 Enter `app.js`, or whatever you want the name of the main file to be. If you want it to be `index.js`, hit RETURN to accept the suggested default file name.
 
-Now, install Express in the `myapp` directory and save it in the dependencies list. For example:
+Now, install the fork in the `myapp` directory and save it in the dependencies list. It is published as `@abedmurrar/express`; install it under the name `express`, so `require('express')` and `import express from 'express'` load it (see [Install the fork](/fork/install)):
 
 ```bash
-npm install express
+npm install express@npm:@abedmurrar/express
 ```
 
-To install Express temporarily and not add it to the dependencies list:
+To install it temporarily and not add it to the dependencies list:
 
 ```bash
-npm install express --no-save
+npm install express@npm:@abedmurrar/express --no-save
 ```
 
 ## TypeScript

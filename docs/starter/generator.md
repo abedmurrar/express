@@ -7,18 +7,28 @@ description: Learn how to use the Express application generator tool to quickly 
 
 Use the application generator tool, `express-generator`, to quickly create an application skeleton.
 
-You can run the application generator with the `npx` command (available in Node.js 8.2.0).
+You can run the application generator with the `npx` command:
 
 ```bash
 $ npx express-generator
 ```
 
-For earlier Node versions, install the application generator as a global npm package and then launch it:
+Or install the application generator as a global npm package and then launch it:
 
 ```bash
 $ npm install -g express-generator
 $ express
 ```
+
+::: info
+
+`express-generator` is the official generator: the app it creates depends on the official `express`. To use the fork, run this in the new app's directory after it is created:
+
+```bash
+npm install express@npm:@abedmurrar/express
+```
+
+:::
 
 Display the command options with the `-h` option:
 

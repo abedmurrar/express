@@ -2,8 +2,15 @@
 
 [![CI][ci-image]][ci-url]
 [![Benchmark][bench-image]][bench-url]
+[![npm][npm-image]][npm-url]
 
-This is a fork of [Express](https://github.com/expressjs/express), the web framework for Node.js, maintained at https://github.com/abedmurrar/express. It is not the official Express project, and it isn't published to npm yet.
+This is a fork of [Express](https://github.com/expressjs/express), the web framework for Node.js, maintained at https://github.com/abedmurrar/express. It is not the official Express project. It is published on npm as [`@abedmurrar/express`](https://www.npmjs.com/package/@abedmurrar/express); install it under the name `express`, so your code and your middleware keep loading `express`:
+
+```bash
+npm install express@npm:@abedmurrar/express
+```
+
+The docs are at https://abedmurrar.github.io/express/.
 
 The `master` branch is a drop-in replacement for **Express 5.3.0** on **Node.js 22, 24 and 26**. It gives the same responses byte for byte, except for bug fixes. Community middleware written for Express keeps working unchanged. Breaking changes go to a separate `6.x` line.
 
@@ -33,7 +40,7 @@ The full plan, with a decision for every open upstream issue and pull request, i
 * **Opt-in additions**, such as `req.signal`, `req.originalRoute`, `app.error()`, error codes and diagnostics channels. An app that doesn't use them behaves as on Express 5.3.0.
 * **A security test suite** that checks auth guards against path tricks (case, slashes, encoding, RegExp paths), header injection, redirect targets, prototype pollution and path traversal. Each check was shown to fail when its guard is broken on purpose.
 * **A benchmark on every PR** against Express 5.3.0, Fastify, Koa, Hono, polka and plain `node:http`. It runs in CI, and the results are in [benchmarks/results](benchmarks/results).
-* **Our own copies of `router`, `send`, `serve-static`, `qs`, `body-parser`, `negotiator` and `accepts`** (see [VENDORED.md](VENDORED.md)), so their bugs can be fixed here.
+* **Our own copies of the 29 packages Express 5.3.0 installs that we change or replace**, 26 of them from our forks (`abedmurrar/<package>`), listed in [VENDORED.md](VENDORED.md), so their bugs can be fixed here.
 * **Strict TypeScript sources**, compiled to the CommonJS in `lib/` that is published.
 * **Leaner tooling:** Biome for linting and formatting, V8 coverage, and fewer installed packages.
 * **Built-in TypeScript types and an ES module entry** (see [TypeScript and ES modules](#typescript-and-es-modules)), checked by type tests and [`attw`](https://github.com/arethetypeswrong/arethetypeswrong.github.io).
@@ -126,7 +133,7 @@ To report a security problem in this fork, see [SECURITY.md](SECURITY.md).
 
 Express was created by [TJ Holowaychuk](https://github.com/tj) and is maintained by the [Express team and its contributors](https://github.com/expressjs/express/graphs/contributors). Everything here builds on their work. Upstream pull requests taken into this fork keep their authors.
 
-The vendored copies of [`router`](https://github.com/pillarjs/router), [`send`](https://github.com/pillarjs/send), [`serve-static`](https://github.com/expressjs/serve-static), [`qs`](https://github.com/ljharb/qs), [`body-parser`](https://github.com/expressjs/body-parser), [`negotiator`](https://github.com/jshttp/negotiator) and [`accepts`](https://github.com/jshttp/accepts) keep their original licences, in `src/<package>/LICENSE` (copied into `lib/` when built).
+The 29 vendored packages keep their original licences and credits, in `src/<package>/LICENSE` (copied into `lib/` when built). [VENDORED.md](VENDORED.md) names each one's upstream project and, for the 26 we forked, our fork.
 
 The TypeScript types in `typings/` are ported from [`@types/express`](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/express) (by Boris Yankov, Puneet Arora, Dylan Frankland and Sebastian Beltran) and [`@types/express-serve-static-core`](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/express-serve-static-core) (by Boris Yankov, Satana Charuwichitratana, Jose Luis Leon, David Stephens and Shin Ando), with the other DefinitelyTyped contributors. They are MIT licensed; each file keeps the licence header and lists what changed.
 
@@ -138,3 +145,5 @@ The TypeScript types in `typings/` are ported from [`@types/express`](https://gi
 [ci-url]: https://github.com/abedmurrar/express/actions/workflows/ci.yml
 [bench-image]: https://img.shields.io/github/actions/workflow/status/abedmurrar/express/benchmark.yml?label=benchmark
 [bench-url]: https://github.com/abedmurrar/express/actions/workflows/benchmark.yml
+[npm-image]: https://img.shields.io/npm/v/@abedmurrar/express
+[npm-url]: https://www.npmjs.com/package/@abedmurrar/express

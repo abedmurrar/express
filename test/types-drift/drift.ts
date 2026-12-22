@@ -26,9 +26,8 @@ import type { ServeStaticFunction, ServeStaticOptions } from '../../src/serve-st
 import type { Differences, Listing, OptionDifferences, Signatures } from './compare'
 import type * as Surface from './surface.json'
 
-const rareMethod = 'not in typings: an HTTP method that @types/express leaves out too'
-const bindMethod = 'not in typings: the BIND method; declaring it would replace the Function#bind a router type has'
-const routeMethod = 'not in typings: a method IRoute leaves out, as in @types/express'
+const removedHelper =
+  'only in typings: 6.x has no helper for it (calling it throws a TypeError); declared, deprecated, so types from @types/express still fit ours'
 const privateMember = 'not in typings: private, though its name has no underscore'
 const routerOption = "not in typings: the router's own copy of its option"
 const express4 = 'only in typings: an Express 4 member, deprecated there, so code that mentions it compiles'
@@ -86,57 +85,88 @@ export const response: Differences<core.Response, ExpressResponse, typeof Surfac
 
 export const application: Differences<core.Express, Application, typeof Surface.application, EventEmitter> = {
   _router: express4,
-  acl: rareMethod,
-  bind: bindMethod,
   cache: privateMember,
+  checkout: removedHelper,
+  connect: removedHelper,
+  copy: removedHelper,
   engines: privateMember,
   handle: privateMember,
+  link: removedHelper,
+  lock: removedHelper,
+  'm-search': removedHelper,
   map: express4,
-  mkcalendar: rareMethod,
+  merge: removedHelper,
+  mkactivity: removedHelper,
+  mkcol: removedHelper,
   mountpath: 'other type: a RegExp when mounted on one, but strings as in @types/express',
+  move: removedHelper,
+  notify: removedHelper,
   parent: privateMember,
-  rebind: rareMethod,
+  propfind: removedHelper,
+  proppatch: removedHelper,
+  purge: removedHelper,
   render: 'other parameters: the callback gets a null error or no html; it is given both as in @types/express',
+  report: removedHelper,
   resource: express4,
   route: "other result: the typings' route() takes the parameters from the path; src's Route has no type parameter",
   routes: express4,
-  source: rareMethod,
+  search: removedHelper,
   stack: 'only in typings: comes with IRouter; deprecated there, the stack is on app.router',
-  unbind: rareMethod
+  subscribe: removedHelper,
+  unlink: removedHelper,
+  unlock: removedHelper,
+  unsubscribe: removedHelper
 }
 
 export const router: Differences<core.RouterWithErrorHandlers, Router, typeof Surface.router> = {
-  acl: rareMethod,
-  bind: bindMethod,
   caseSensitive: routerOption,
+  checkout: removedHelper,
+  connect: removedHelper,
+  copy: removedHelper,
   handle: privateMember,
+  link: removedHelper,
+  lock: removedHelper,
+  'm-search': removedHelper,
+  merge: removedHelper,
   mergeParams: routerOption,
-  mkcalendar: rareMethod,
+  mkactivity: removedHelper,
+  mkcol: removedHelper,
+  move: removedHelper,
+  notify: removedHelper,
   params: privateMember,
-  rebind: rareMethod,
+  propfind: removedHelper,
+  proppatch: removedHelper,
+  purge: removedHelper,
+  report: removedHelper,
   route: "other result: the typings' route() takes the parameters from the path; src's Route has no type parameter",
-  source: rareMethod,
+  search: removedHelper,
   strict: routerOption,
   strictMount: routerOption,
-  unbind: rareMethod
+  subscribe: removedHelper,
+  unlink: removedHelper,
+  unlock: removedHelper,
+  unsubscribe: removedHelper
 }
 
 export const route: Differences<core.IRoute, Route, typeof Surface.route> = {
-  acl: rareMethod,
-  bind: rareMethod,
-  connect: routeMethod,
+  checkout: removedHelper,
+  copy: removedHelper,
   dispatch: privateMember,
-  link: routeMethod,
+  lock: removedHelper,
+  'm-search': removedHelper,
+  merge: removedHelper,
   methods: privateMember,
-  mkcalendar: rareMethod,
+  mkactivity: removedHelper,
+  mkcol: removedHelper,
+  move: removedHelper,
+  notify: removedHelper,
   path: 'other type: a RegExp or an array when registered with one, but a string as in @types/express',
-  propfind: routeMethod,
-  proppatch: routeMethod,
-  query: routeMethod,
-  rebind: rareMethod,
-  source: rareMethod,
-  unbind: rareMethod,
-  unlink: routeMethod
+  purge: removedHelper,
+  report: removedHelper,
+  search: removedHelper,
+  subscribe: removedHelper,
+  unlock: removedHelper,
+  unsubscribe: removedHelper
 }
 
 export const layer: Differences<core.ILayer, Layer, typeof Surface.layer> = {

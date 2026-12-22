@@ -47,4 +47,11 @@ function shape(value) {
   }
 }
 
-module.exports = { parserCalls: parserCalls, shape: shape }
+// The options Express passes qs.parse. 6.x adds arrayLimit: 1000 (qs's
+// default is 20), so a repeated key stays an array (#7147).
+const QS_OPTIONS = Object.freeze({ allowPrototypes: true, arrayLimit: 1000 })
+
+// The options Express 5.3.0 passes it
+const QS_OPTIONS_5 = Object.freeze({ allowPrototypes: true })
+
+module.exports = { parserCalls: parserCalls, shape: shape, QS_OPTIONS: QS_OPTIONS, QS_OPTIONS_5: QS_OPTIONS_5 }

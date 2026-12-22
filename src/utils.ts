@@ -482,12 +482,12 @@ function parseExtendedQueryString(str: string | null | undefined): object {
   }
 
   if (typeof str === 'string' && !QS_NESTING.test(str)) {
-    const flat = parseFlatQueryString(str)
-    if (flat !== undefined) return flat
+    return parseFlatQueryString(str)
   }
 
   return qs.parse(str, {
-    allowPrototypes: true
+    allowPrototypes: true,
+    arrayLimit: QS_ARRAY_LIMIT
   })
 }
 
@@ -501,14 +501,20 @@ function parseExtendedQueryString(str: string | null | undefined): object {
 
 const QS_NESTING = /[[\]]|%5[bd]/i
 
-/** qs's default `parameterLimit` and `arrayLimit`. */
+/**
+ * qs's default `parameterLimit`, and the `arrayLimit` Express passes it. qs's
+ * default `arrayLimit` is 20: Express 5 gave `{ "0": ..., "20": ... }` for a
+ * key repeated 21 times, and an array for 20 (#7147). 6.x keeps every
+ * repeated key an array, up to the parameter limit (upstream PR #7151 by
+ * wwenrr); indexes below it (`a[25]=x`) also give an array, as qs compacts.
+ */
 const QS_PARAMETER_LIMIT = 1000
-const QS_ARRAY_LIMIT = 20
+const QS_ARRAY_LIMIT = 1000
 
 /**
- * Parse a flat query string the way `qs.parse(str, { allowPrototypes: true })`
- * does, or return undefined when a key has more values than qs puts in an
- * array (qs then gives an object with numeric keys, so qs parses it instead).
+ * Parse a flat query string the way `qs.parse(str, { allowPrototypes: true,
+ * arrayLimit: 1000 })` does. A key can't have more values than there are
+ * parts, so every repeated key stays an array, as in qs.
  *
  * As in qs 6.17.1 (lib/parse.js): only the first 1,000 "&"-separated parts
  * count, including empty ones; a pair splits at its first "="; a part with
@@ -517,11 +523,11 @@ const QS_ARRAY_LIMIT = 20
  * in an array; and the result is a plain object with keys in qs's order.
  *
  * @param {String} str
- * @return {Object|undefined}
+ * @return {Object}
  * @private
  */
 
-function parseFlatQueryString(str: string): Record<string, string | string[]> | undefined {
+function parseFlatQueryString(str: string): Record<string, string | string[]> {
   const result: Record<string, string | string[]> = {}
   const length = str.length
   let start = 0
@@ -546,10 +552,8 @@ function parseFlatQueryString(str: string): Record<string, string | string[]> | 
         result[key] = value
       } else if (typeof existing === 'string') {
         result[key] = [existing, value]
-      } else if (existing.length < QS_ARRAY_LIMIT) {
-        existing.push(value)
       } else {
-        return undefined
+        existing.push(value)
       }
     }
 

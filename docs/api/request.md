@@ -636,6 +636,8 @@ may not be a function and instead a string or other user-input.
 
 The built-in parsers (`simple` and `extended`) read at most 1,000 `&`-separated parts of the query string, counting empty ones. When there are more, reading `req.query` throws a `400 Bad Request` error with the code `EXPRESS_ERR_QUERY_TOO_MANY_PARAMETERS`, which reaches your error handler; Express 5 dropped the rest of the parameters ([#5878](https://github.com/expressjs/express/issues/5878)). A custom `query parser` function gets the whole string.
 
+With the `extended` parser, a repeated key gives an array however many times it repeats, up to that limit: `?id=1&id=2&...&id=21` gives `{ id: ['1', ..., '21'] }`. Express 5 used qs's default `arrayLimit` of 20, so the 21st value turned the array into `{ '0': '1', ..., '20': '21' }` ([#7147](https://github.com/expressjs/express/issues/7147)). An index below 1,000 gives an array too, without gaps: `?a[25]=x&a[3]=y` gives `{ a: ['y', 'x'] }`. An index of 1,000 or more gives an object.
+
 The value of this property can be configured with the [query parser application setting](/api/application#application-settings) to work how your application needs it. A very popular query string parser is the [`qs` module](https://www.npmjs.com/package/qs), and this is used by default. The `qs` module is very configurable with many settings, and it may be desirable to use different settings than the default to populate `req.query`:
 
 ::: code-group

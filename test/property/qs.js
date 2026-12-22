@@ -3,7 +3,8 @@
 // Differential properties for the vendored qs (lib/qs): parse and stringify
 // must give what npm qs 6.17.1 gives, value for value (prototypes and array
 // holes included), and throw the same error class with the same message.
-// Parse runs with the options Express (allowPrototypes) and body-parser's
+// Parse runs with the options Express (allowPrototypes, arrayLimit 1000 on
+// 6.x) and body-parser's
 // extended urlencoded parser (allowPrototypes, arrayLimit, depth,
 // parameterLimit, charset, charsetSentinel, interpretNumericEntities,
 // strictDepth) set; stringify runs on random values, with shared references
@@ -204,11 +205,11 @@ const expandingFilter = fc.tuple(fc.constantFrom('', 'a', 'x', '0'), fc.integer(
 describe('property: vendored qs matches npm qs 6.17.1', function () {
   this.timeout(timeout(PROPERTY.numRuns, 4))
 
-  it('parse(str, { allowPrototypes: true }) is the same (Express)', function () {
+  it('parse(str, { allowPrototypes: true, arrayLimit: 1000 }) is the same (Express)', function () {
     check(
       fc.property(queryString, function (str) {
         same(function (qs) {
-          return qs.parse(str, { allowPrototypes: true })
+          return qs.parse(str, { allowPrototypes: true, arrayLimit: 1000 })
         })
       })
     )

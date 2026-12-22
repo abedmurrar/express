@@ -1,7 +1,7 @@
 'use strict'
 
 // The extended query parser's fast path for flat query strings. Each case
-// must give exactly what qs.parse(str, { allowPrototypes: true }) gives (the
+// must give exactly what qs.parse(str, QS_OPTIONS) gives (the
 // same values, prototypes and key order), and the fast path must leave qs
 // out exactly when the string is flat. test/property/query.js fuzzes the same.
 
@@ -9,7 +9,7 @@ const assert = require('node:assert')
 const qs = require('qs')
 const request = require('supertest')
 const express = require('../')
-const { parserCalls, shape } = require('./support/query-fast-path')
+const { parserCalls, shape, QS_OPTIONS } = require('./support/query-fast-path')
 
 const parse = express().set('query parser', 'extended').get('query parser fn')
 
@@ -18,7 +18,7 @@ function parsed(str) {
   const calls = parserCalls()
   const actual = parse(str)
   const used = calls.stop()
-  const expected = qs.parse(str, { allowPrototypes: true })
+  const expected = qs.parse(str, QS_OPTIONS)
   assert.deepStrictEqual(actual, expected)
   assert.deepStrictEqual(shape(actual), shape(expected))
   return { value: actual, qs: used > 0 }
@@ -60,7 +60,7 @@ describe('extended query parser fast path', function () {
         const calls = parserCalls()
         const query = parse(value)
         assert.strictEqual(calls.stop(), 0)
-        assert.deepStrictEqual(query, qs.parse(value, { allowPrototypes: true }))
+        assert.deepStrictEqual(query, qs.parse(value, QS_OPTIONS))
         assert.strictEqual(Object.getPrototypeOf(query), Object.prototype)
         assert.notStrictEqual(parse(value), query)
       })
@@ -95,18 +95,18 @@ describe('extended query parser fast path', function () {
       assert.ok(Array.isArray(query.a))
     })
 
-    it('go to qs past qs`s arrayLimit of 20, which gives an object with numeric keys', function () {
-      const query = slow(
-        repeat(21, String)
-          .map((i) => 'a=' + i)
-          .join('&'),
-        { a: Object.assign({}, repeat(21, String)) }
-      )
-      assert.ok(!Array.isArray(query.a))
-      slow(repeat(25, (i) => 'a=' + i).join('&') + '&b=1', {
-        a: Object.assign({}, repeat(25, String)),
-        b: '1'
-      })
+    // 6.x: Express 5 sent these to qs, whose arrayLimit of 20 gave an
+    // object with numeric keys (#7147)
+    it('keep a key repeated more than 20 times an array, without qs', function () {
+      for (const n of [21, 25, 999, 1000]) {
+        const query = fast(repeat(n, (i) => 'a=' + i).join('&'), { a: repeat(n, String) })
+        assert.ok(Array.isArray(query.a), n + ' values')
+      }
+      fast(repeat(25, (i) => 'a=' + i).join('&') + '&b=1', { a: repeat(25, String), b: '1' })
+    })
+
+    it('stop at the parameter limit for a key repeated past it, as qs does', function () {
+      fast(repeat(1001, (i) => 'a=' + i).join('&'), { a: repeat(1000, String) })
     })
 
     it('count every spelling of a key that decodes the same', function () {

@@ -3,13 +3,14 @@
 // Properties of req.query for each "query parser" setting.
 
 const assert = require('node:assert')
+const util = require('node:util')
 const querystring = require('node:querystring')
 const fc = require('fast-check')
 const qs = require('qs')
 const express = require('../../')
 const baseline = require('express-baseline')
 const { check, timeout, listen, PROPERTY, QUERY_CHARS, URL_CHARS, queryString } = require('./support')
-const { parserCalls, shape } = require('../support/query-fast-path')
+const { parserCalls, shape, QS_OPTIONS, QS_OPTIONS_5 } = require('../support/query-fast-path')
 
 // Start an app whose only route records req.query.
 async function queryApp(parser) {
@@ -49,7 +50,7 @@ const nested = nestedObject(0)
 const extended = express().set('query parser', 'extended').get('query parser fn')
 const extendedBaseline = baseline().set('query parser', 'extended').get('query parser fn')
 function qsParse(str) {
-  return qs.parse(str, { allowPrototypes: true })
+  return qs.parse(str, QS_OPTIONS)
 }
 
 // Pieces for the extended parser's differential fuzz: every character qs
@@ -113,7 +114,7 @@ function piecesString(piece, maxLength) {
 // strings with none of the characters that make qs nest (the fast path)
 const flatQuery = piecesString(flatPiece, 40)
 const richQuery = fc.oneof(flatQuery, piecesString(anyPiece, 40), queryString)
-// one key repeated around qs's arrayLimit of 20, spelled in different ways
+// one key repeated around qs's default arrayLimit of 20 (Express 5's limit), spelled in different ways
 // that decode the same, among pairs with other keys
 const repeatedQuery = fc
   .tuple(
@@ -155,7 +156,8 @@ const manyPartsQuery = fc
 
 // The same result as qs, compared deeply and strictly, with the same
 // prototypes and keys in the same order at every level, and the same as
-// Express 5.3.0. Returns how many times qs.parse was called.
+// Express 5.3.0 wherever qs's own arrayLimit of 20 gives the same as 6.x's
+// 1,000 (#7147; MIGRATING-6.md). Returns how many times qs.parse was called.
 function assertLikeQs(str) {
   const calls = parserCalls()
   const actual = extended(str)
@@ -163,27 +165,25 @@ function assertLikeQs(str) {
   const expected = qsParse(str)
   assert.deepStrictEqual(actual, expected)
   assert.deepStrictEqual(shape(actual), shape(expected))
-  assert.deepStrictEqual(shape(actual), shape(extendedBaseline(str)))
+  if (util.isDeepStrictEqual(shape(expected), shape(qs.parse(str, QS_OPTIONS_5)))) {
+    assert.deepStrictEqual(shape(actual), shape(extendedBaseline(str)))
+  } else {
+    assert.notDeepStrictEqual(shape(actual), shape(extendedBaseline(str)))
+  }
   return used
 }
 
 // How often the extended parser should call qs for `str`: once when it has
-// a bracket or a bracket escape, or when a key has more than 20 values (qs
-// then gives an object with numeric keys); never otherwise.
-function hasOverflow(str) {
-  const parsed = qsParse(str)
-  return Object.keys(parsed).some(function (k) {
-    return typeof parsed[k] === 'object' && !Array.isArray(parsed[k])
-  })
-}
+// a bracket or a bracket escape, never otherwise. (Express 5 also called it
+// for a key with more than 20 values.)
 function expectedCalls(str) {
-  return /[[\]]|%5[bd]/i.test(str) || hasOverflow(str) ? 1 : 0
+  return /[[\]]|%5[bd]/i.test(str) ? 1 : 0
 }
 
 describe('property: extended query parser fast path', function () {
   this.timeout(timeout(PROPERTY.numRuns, 10))
 
-  it('equals qs.parse(str, { allowPrototypes: true }) for any string from a rich alphabet, calling qs only when needed', function () {
+  it('equals qs.parse(str, QS_OPTIONS) for any string from a rich alphabet, calling qs only when needed', function () {
     check(
       fc.property(richQuery, function (str) {
         assert.strictEqual(assertLikeQs(str), expectedCalls(str))
@@ -191,7 +191,7 @@ describe('property: extended query parser fast path', function () {
     )
   })
 
-  it('equals qs around the 20-value array limit', function () {
+  it('equals qs for a key repeated around 20 times, Express 5`s array limit', function () {
     check(
       fc.property(repeatedQuery, function (str) {
         assert.strictEqual(assertLikeQs(str), expectedCalls(str))
@@ -212,7 +212,7 @@ describe('property: extended query parser fast path', function () {
     timeout(PROPERTY.numRuns, 100)
   )
 
-  it('skips qs for a flat string unless a key repeats more than 20 times', function () {
+  it('skips qs for any flat string', function () {
     check(
       fc.property(flatQuery, function (str) {
         assert.strictEqual(assertLikeQs(str), expectedCalls(str))
@@ -238,7 +238,7 @@ describe('property: extended query parser fast path', function () {
         while (/[[\]]|%5[bd]/i.test(flat)) flat = flat.replace(/[[\]]|%5[bd]/gi, '')
         assert.strictEqual(assertLikeQs(str), expectedCalls(str))
         assert.strictEqual(assertLikeQs(flat), expectedCalls(flat))
-        assert.strictEqual(expectedCalls(flat), hasOverflow(flat) ? 1 : 0)
+        assert.strictEqual(assertLikeQs(flat), 0)
       })
     )
   })
@@ -247,12 +247,12 @@ describe('property: extended query parser fast path', function () {
 describe('property: req.query', function () {
   this.timeout(timeout(PROPERTY.numRuns, 4))
 
-  it('extended: equals qs.parse(str, { allowPrototypes: true }) for any query string', async function () {
+  it('extended: equals qs.parse(str, QS_OPTIONS) for any query string', async function () {
     const state = await queryApp('extended')
     try {
       await check(
         fc.asyncProperty(queryString, async function (str) {
-          assert.deepStrictEqual(await queryOf(state, str), qs.parse(str, { allowPrototypes: true }))
+          assert.deepStrictEqual(await queryOf(state, str), qs.parse(str, QS_OPTIONS))
         })
       )
     } finally {

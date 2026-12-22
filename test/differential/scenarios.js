@@ -2797,6 +2797,11 @@ const allowed = {
     'fixed in the fork: app.listen() removes its startup error listener once the server listens, so a later error is not swallowed (upstream PR #7501)'
 }
 
+allowed['req.query extended: an index past arrayLimit'] =
+  '6.x: a repeated key or an index below 1000 gives an array (qs arrayLimit 1000; Express 5 used 20), #7147 (MIGRATING-6.md)'
+allowed['req.query extended: more than 20 repeated keys'] =
+  '6.x: a repeated key or an index below 1000 gives an array (qs arrayLimit 1000; Express 5 used 20), #7147 (MIGRATING-6.md)'
+
 allowed['res.set Content-Type shorthand'] =
   '6.x: res.set sets Content-Type as given, with no extension lookup or added charset (MIGRATING-6.md)'
 

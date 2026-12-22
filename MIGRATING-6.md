@@ -121,3 +121,17 @@ The section names are the same (`express:application`, `express:router`, `expres
 | `res.set('Content-Type', 'text/plain')`, then `res.send('a string')` | `text/plain; charset=utf-8` | `text/plain; charset=utf-8` (res.send adds it) |
 
 To get the old result, use `res.type()`, which still looks the value up and adds the charset: `res.type('json')`, `res.type('text/html')`. `res.format()`, `res.json()` and `res.jsonp()` send the same `Content-Type` as before. From upstream PRs #7146 by Pandey-Krishnaa and #7283 by luvsharma6342.
+
+## Repeated query keys stay arrays
+
+With the `extended` query parser, a key repeated more than 20 times still gives an array. Express 5 passed qs its default `arrayLimit` of 20, so the 21st value turned the array into an object with numeric keys (#7147):
+
+| Query | Express 5 | Express 6 |
+|---|---|---|
+| `?id=1&id=2&...&id=20` | `['1', ..., '20']` | `['1', ..., '20']` |
+| `?id=1&id=2&...&id=21` | `{ '0': '1', ..., '20': '21' }` | `['1', ..., '21']` |
+| `?a[25]=x` | `{ a: { '25': 'x' } }` | `{ a: ['x'] }` |
+| `?a[1000]=x` | `{ a: { '1000': 'x' } }` | `{ a: { '1000': 'x' } }` |
+
+The limit is now 1,000, the same as the parameter limit, so a repeated key is always an array. An index below 1,000 gives an array too, with the gaps removed (`?a[25]=x&a[3]=y` gives `['y', 'x']`), so code that read `req.query.a['25']` needs the value's position or a different key. The `simple` parser always gave arrays. From upstream PR #7151 by wwenrr.
+

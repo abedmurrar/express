@@ -305,7 +305,7 @@ describe('regressions: request, app and routing', function () {
       }
     })
 
-    it('PR #7151 the extended parser turns more than 20 repeated keys into an object (6.x changes this)', async function () {
+    it('PR #7151 the extended parser keeps more than 20 repeated keys an array (6.x)', async function () {
       const app = express()
       app.set('query parser', 'extended')
       app.get('/', function (req, res) {
@@ -318,7 +318,7 @@ describe('regressions: request, app and routing', function () {
             return 'ids=' + i
           }).join('&')
       })
-      assert.deepStrictEqual(JSON.parse(r.body), [false, 21])
+      assert.deepStrictEqual(JSON.parse(r.body), [true, 21])
     })
   })
 })

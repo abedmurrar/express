@@ -76,28 +76,19 @@ function sendJson(res: ExpressResponse, body: unknown): ExpressResponse {
 }
 
 /**
- * mimeContentType, remembered per value: the type res.type() and res.format()
- * set, as Express 5's res.set('Content-Type') made it (a file extension
- * looked up, and a charset added where the type has one). On 6.x, res.set
- * itself sets the value as given (#7145; MIGRATING-6.md). At most 100 values,
- * emptied when full, as utils' caches.
+ * The Content-Type that res.type(), res.format(), res.json() and res.jsonp()
+ * set: `type` with the charset its MIME type has, as Express 5's
+ * res.set('Content-Type') added it. On 6.x, res.set itself sets the value as
+ * given (#7145; MIGRATING-6.md). Every caller passes a type with a "/", for
+ * which mime-types' contentType never gives false (it does only for an empty
+ * value or an extension it can't look up): res.type looks an extension up
+ * first, and res.format only sends a key that req.accepts picked, which
+ * normalizeType has made a type. utils.mimeContentType remembers each value.
  * @private
  */
 
-const contentTypeCache = new Map<string, string | false>()
-
-function contentTypeOf(value: string): string {
-  let type = contentTypeCache.get(value)
-
-  if (type === undefined) {
-    type = mimeContentType(value)
-    if (contentTypeCache.size >= 100) contentTypeCache.clear()
-    contentTypeCache.set(value, type)
-  }
-
-  // mime.contentType gives false for a type it doesn't know, which Node
-  // would write as "false"; keep the value as given instead
-  return type || value
+function contentTypeOf(type: string): string {
+  return mimeContentType(type) as string
 }
 
 /** Not in Express 5.3.0: see app.render (src/application.ts). @private */

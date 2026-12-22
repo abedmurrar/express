@@ -216,8 +216,7 @@ describe('res', function () {
         })
     })
 
-    // res.type remembers up to 100 looked-up values, then starts again; other
-    // tests have put some in already, so every value is checked
+    // many different types, past any cache of looked-up values
     it('should keep res.type() right past 100 different types', function (done) {
       sending(function (req, res) {
         const wrong = []

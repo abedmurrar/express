@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🚀 Improvements
+
+* Update the vendored `negotiator` and `accepts` to our forks, https://github.com/abedmurrar/negotiator (its `1.x` line: negotiator 1.1.0 ported to TypeScript from Express's copy, with its header cache, abedmurrar/negotiator#1) and https://github.com/abedmurrar/accepts (its `2.x` line: accepts 2.0.0 ported the same way, abedmurrar/accepts#1) ([#193](https://github.com/abedmurrar/express/pull/193)): `export =` in place of `module.exports =`, with their types in a namespace merged with the function, so `lib/negotiator` (and each of its `lib/` files) and `lib/accepts` have no `__esModule` marker and `import` lists the names negotiator 1.1.0 and accepts 2.0.0 have. The answers are unchanged. The forks' tests come with them, including their property tests, which compare every answer, error and property read with the npm negotiator 1.1.0 and accepts 2.0.0 (`accepts-2.0.0` is a new dev dependency).
+
 5.4.1 / 2026-12-22
 ==================
 

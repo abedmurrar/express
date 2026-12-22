@@ -48,7 +48,7 @@ app.listen(3000);
 
 ::: info
 
-Express 5.x requires **Node.js 18 or higher**. This fork supports **Node.js 22, 24 and 26** only.
+Express 5.x requires **Node.js 18 or higher**. This fork supports **Node.js 24 and 26** only on its 6.x line, and Node.js 22, 24 and 26 on the master line.
 
 :::
 

@@ -9,7 +9,7 @@ description: Learn how to install Express.js in your Node.js environment, includ
 These steps install the official `express` package from npm. To use this fork instead, install it from GitHub with `npm install github:abedmurrar/express`. It installs under the name `express`, so the rest of this page applies unchanged. See [Install the fork](/fork/install).
 :::
 
-Before you begin, make sure you have [Node.js](https://nodejs.org/) 18 or higher installed (this fork needs Node.js 22, 24 or 26). Then, create a directory for your application and navigate into it.
+Before you begin, make sure you have [Node.js](https://nodejs.org/) 18 or higher installed (this fork needs Node.js 24 or 26 on its 6.x line, and Node.js 22, 24 or 26 on master). Then, create a directory for your application and navigate into it.
 
 ```bash
 mkdir myapp

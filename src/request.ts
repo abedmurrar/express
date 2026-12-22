@@ -795,9 +795,10 @@ const kAbortController = Symbol('express.abortController')
  * as for Node's own `IncomingMessage#signal`.
  *
  * Node 24.16 to 24.19 and 26.1 to 26.6 abort their own signal after every
- * response, finished or not (nodejs/node#64390), and Node 22 has none, so
- * Express defines it here, the same on every Node version. Assigning
- * `req.signal` sets an own property, as on Node 22 with Express 5.3.0.
+ * response, finished or not (nodejs/node#64390), and Node 24.0 to 24.15 and
+ * 26.0 have none, so Express defines it here, the same on every Node version.
+ * Assigning `req.signal` sets an own property, as with Express 5.3.0 on a
+ * Node without its own signal.
  *
  * Not in Express 5.3.0.
  *
@@ -817,7 +818,7 @@ Object.defineProperty(req, 'signal', {
     // No Express app has handled this request yet (for example in an
     // 'upgrade' or 'checkContinue' listener on an app.listen() server), so
     // there is no response to watch: read what Express 5.3.0 would, Node's
-    // own signal (Node 24.16 and 26.1 added it), or undefined on Node 22
+    // own signal (Node 24.16 and 26.1 added it), or undefined before them
     if (!res) return Reflect.get(http.IncomingMessage.prototype, 'signal', this)
 
     const request = this
@@ -845,9 +846,10 @@ Object.defineProperty(req, 'signal', {
     // The response's 'close' comes after 'finish' when it finished, and on
     // its own when the connection closed first. The request's 'close' also
     // covers a pipelined request whose response is still queued, which gets
-    // no 'close' on Node 22 when the connection closes. A request's 'close'
-    // can come early, once its body is read, so the socket decides. Each
-    // event fires once per request, so the listeners go away with it.
+    // no 'close' when the connection closes on Node 24.15 (24.17 sends one).
+    // A request's 'close' can come early, once its body is read, so the
+    // socket decides. Each event fires once per request, so the listeners go
+    // away with it.
     const onclose = function onclose() {
       if (!finishedOpen && request.socket.destroyed) ac.abort()
     }
@@ -858,8 +860,8 @@ Object.defineProperty(req, 'signal', {
 
     return ac.signal
   },
-  // Assigning sets an own property, as it did on Node 22 with Express 5.3.0
-  // (a polyfill middleware, for example), where IncomingMessage has no signal
+  // Assigning sets an own property, as it did with Express 5.3.0 on a Node
+  // whose IncomingMessage has no signal (a polyfill middleware, for example)
   set: function setSignal(this: Request, value: unknown) {
     Object.defineProperty(this, 'signal', { configurable: true, enumerable: true, writable: true, value: value })
   }

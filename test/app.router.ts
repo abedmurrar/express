@@ -5,7 +5,6 @@ import request from 'supertest'
 import assert from 'node:assert'
 const methods = METHODS.map((m) => m.toLowerCase())
 
-import { shouldSkipQuery } from './support/utils'
 const HELPERS = ['get', 'head', 'post', 'put', 'delete', 'options', 'trace', 'patch', 'query']
 
 describe('app.router', function () {
@@ -37,9 +36,6 @@ describe('app.router', function () {
       if (method === 'connect') return
 
       it('should include ' + method.toUpperCase(), function (done) {
-        if (method === 'query' && shouldSkipQuery(process.versions.node)) {
-          this.skip()
-        }
         const app = express()
 
         addRoute(app, method, '/foo', function (req, res) {

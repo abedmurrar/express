@@ -424,7 +424,7 @@ describe('req.signal', function () {
     })
   })
 
-  it('can be assigned, which sets an own property as on Node 22 with Express 5.3.0', async function () {
+  it('can be assigned, which sets an own property as with Express 5.3.0 on a Node without its own signal', async function () {
     const app = express()
     const mine = new AbortController().signal
     let seen
@@ -444,7 +444,7 @@ describe('req.signal', function () {
     assert.deepStrictEqual(seen.own, { value: mine, writable: true, enumerable: true, configurable: true })
   })
 
-  it("before an app handles the request, reads Node's own signal (none on Node 22)", async function () {
+  it("before an app handles the request, reads Node's own signal (none before Node 24.16 and 26.1)", async function () {
     const app = express()
     const seen = deferred()
     app.get('/', function (req, res) {

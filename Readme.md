@@ -5,7 +5,7 @@
 
 This is a fork of [Express](https://github.com/expressjs/express), the web framework for Node.js, maintained at https://github.com/abedmurrar/express. It is not the official Express project, and it isn't published to npm yet.
 
-The `master` branch is a drop-in replacement for **Express 5.3.0** on **Node.js 22, 24 and 26**. It gives the same responses byte for byte, except for bug fixes. Community middleware written for Express keeps working unchanged. Breaking changes go to a separate `6.x` line.
+The `master` branch is a drop-in replacement for **Express 5.3.0** on **Node.js 22, 24 and 26**. It gives the same responses byte for byte, except for bug fixes. Community middleware written for Express keeps working unchanged. Breaking changes go to a separate `6.x` line, which needs Node.js 24 or 26.
 
 ```js
 const express = require('express')
@@ -42,7 +42,7 @@ Coming next: the rest of the drop-in line, then the breaking changes on `6.x`. S
 
 ## Installation
 
-Node.js 22, 24 or 26 is required. Older versions are not supported.
+The `6.x` line needs Node.js 24 or 26, and `master` Node.js 22, 24 or 26. Older versions are not supported.
 
 The fork isn't on npm yet. To try it, install it from GitHub:
 

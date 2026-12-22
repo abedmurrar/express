@@ -1,6 +1,5 @@
 import express from '../'
 import request from 'supertest'
-import { shouldSkipQuery } from './support/utils'
 
 describe('req', function () {
   describe('.fresh', function () {
@@ -61,9 +60,6 @@ describe('req', function () {
     })
 
     it('should return true for a QUERY request with a body when the resource is not modified', function (done) {
-      if (shouldSkipQuery(process.versions.node)) {
-        this.skip()
-      }
       const app = express()
       const etag = '"12345"'
 
@@ -80,9 +76,6 @@ describe('req', function () {
     })
 
     it('should return false for a QUERY request with a body when the resource is modified', function (done) {
-      if (shouldSkipQuery(process.versions.node)) {
-        this.skip()
-      }
       const app = express()
 
       app.use(function (req, res) {

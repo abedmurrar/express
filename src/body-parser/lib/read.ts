@@ -68,12 +68,6 @@ export type ReadFunction = typeof read
 module.exports = read
 
 /**
- * @const
- * whether current node version has zstandard support
- */
-const hasZstandardSupport = 'createZstdDecompress' in zlib
-
-/**
  * Read a request into a buffer and parse.
  *
  * @param {Object} req
@@ -278,10 +272,8 @@ function createDecompressionStream(encoding: string, debug: DebugLogger): Transf
       debug('brotli decompress body')
       return zlib.createBrotliDecompress()
     case 'zstd':
-      if (hasZstandardSupport) {
-        debug('zstd decompress body')
-        return zlib.createZstdDecompress()
-      }
+      debug('zstd decompress body')
+      return zlib.createZstdDecompress()
   }
   throw createError(415, 'unsupported content encoding "' + encoding + '"', {
     encoding,

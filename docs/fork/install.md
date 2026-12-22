@@ -5,7 +5,7 @@ description: How to install abedmurrar/express from GitHub in place of Express 5
 
 # Install the fork
 
-The fork needs **Node.js 22, 24 or 26**. Older versions are not supported.
+The fork's `6.x` line needs **Node.js 24 or 26**, and `master` **Node.js 22, 24 or 26**. Older versions are not supported.
 
 It isn't on npm yet. Install it from GitHub:
 

@@ -6,8 +6,6 @@ const methods = METHODS.map((m) => m.toLowerCase())
 import request from 'supertest'
 import * as utils from './support/utils'
 
-import { shouldSkipQuery } from './support/utils'
-
 describe('res', function () {
   describe('.send()', function () {
     it('should set body to ""', function (done) {
@@ -342,9 +340,6 @@ describe('res', function () {
         if (method === 'connect') return
 
         it('should send ETag in response to ' + method.toUpperCase() + ' request', function (done) {
-          if (method === 'query' && shouldSkipQuery(process.versions.node)) {
-            this.skip()
-          }
           const app = express()
 
           // 6.x: app.method() for the methods without a helper (MIGRATING-6.md)

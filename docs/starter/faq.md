@@ -123,4 +123,4 @@ middleware function.
 
 - [Express 4.x](https://expressjs.com/en/4x/api/) requires Node.js 0.10 or higher.
 - [Express 5.x](/api/) requires Node.js 18 or higher.
-- This fork supports Node.js 22, 24 and 26 only.
+- This fork supports Node.js 24 and 26 only on its 6.x line, and Node.js 22, 24 and 26 on the master line.

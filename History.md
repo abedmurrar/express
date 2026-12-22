@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* The release workflow starts on a version tag: its CI job now grants the `checks: write` permission that ci.yml's coverage job asks for. Without it GitHub refused to start the run, so v5.4.0's run failed before CI and is published by hand, as RELEASING.md describes for the first version.
+
 5.4.0 / 2026-12-22
 ==================
 

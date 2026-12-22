@@ -13,6 +13,12 @@ permissions:
 jobs:
   test:
     uses: ./.github/workflows/ci.yml
+    # A called workflow gets no more than its caller grants, and ci.yml's
+    # coverage job asks for checks: write. Without it GitHub refuses to start
+    # the run (startup_failure), as it did for v5.4.0.
+    permissions:
+      contents: read
+      checks: write
 
   publish:
     needs: test

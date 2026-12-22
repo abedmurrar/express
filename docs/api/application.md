@@ -1408,7 +1408,7 @@ app.query('/search', (req: Request, res: Response) => {
 
   The callback invoked as `callback(err, html)` with the rendered HTML.
 
-  On a missing view, the callback runs before `app.render()` returns, so a throw from it reaches the caller. That prints a deprecation warning in the fork: its 6.x looks views up asynchronously, where the throw would end the process. See [Deprecations](/fork/differences#deprecations).
+  The view's file is looked up with `fs.stat` on its first render, so a missing view reaches the callback after `app.render()` returns: pass the error on (`next(err)` in a route), since a throw from the callback ends the process. Express 5 looked it up before `app.render()` returned.
 
 Returns the rendered HTML of a view via the `callback` function. It accepts an optional parameter
 that is an object containing local variables for the view. It is like [res.render()](/api/response#resrender),

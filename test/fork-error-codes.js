@@ -168,7 +168,11 @@ const CASES = [
         app.engine('tmpl', tmpl)
         app.set('view engine', 'tmpl')
         app.get('/', (req, res) => res.render('missing'))
-      })
+      }),
+    // 6.x: the view is looked up after app.render returns, so the error is
+    // made in the lookup's fs callbacks, where 5.3.0's frames were app.render
+    // and res.render (MIGRATING-6.md, "Views are looked up asynchronously")
+    { frames: ['onFound', 'next'] }
   ],
   // request
   ['EXPRESS_ERR_HEADER_NAME_REQUIRED', 'req.get() without a name', (lib) => handled(lib, (req) => req.get())],
@@ -491,6 +495,7 @@ describe('error codes (fork)', function () {
     const forkOnly = c[3] && c[3].forkOnly
     const addedFrame = c[3] && c[3].addedFrame
     const addedFrameAt = (c[3] && c[3].addedFrameAt) || 0
+    const ownFrames = c[3] && c[3].frames
     const added = (c[3] && c[3].added) || {}
 
     describe(code + ': ' + when, function () {
@@ -535,7 +540,7 @@ describe('error codes (fork)', function () {
           }
           const ourFrames = frames(ours)
           if (addedFrame) assert.strictEqual(ourFrames.splice(addedFrameAt, 1)[0], addedFrame)
-          assert.deepStrictEqual(ourFrames.slice(0, 2), frames(theirs).slice(0, 2))
+          assert.deepStrictEqual(ourFrames.slice(0, 2), ownFrames || frames(theirs).slice(0, 2))
         })
       })
     })

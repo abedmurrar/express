@@ -747,6 +747,23 @@ describe('app', function () {
       }
     })
 
+    it('should skip a directory named like the view file', function (done) {
+      const app = createApp()
+      const views = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'express-view-dir-'))
+      fs.mkdirSync(path.join(views, 'page.tmpl'))
+      fs.mkdirSync(path.join(views, 'page'))
+      fs.writeFileSync(path.join(views, 'page', 'index.tmpl'), '<p>index</p>')
+
+      app.set('views', views)
+
+      app.render('page.tmpl', function (err, str) {
+        fs.rmSync(views, { recursive: true, force: true })
+        if (err) return done(err)
+        assert.strictEqual(str, '<p>index</p>')
+        done()
+      })
+    })
+
     it('should create a View without looking its file up', function () {
       const View = express().get('view')
       const stats = countStats()

@@ -92,6 +92,8 @@ export function viewNotFound(
     'EXPRESS_ERR_VIEW_NOT_FOUND'
   )
   err.view = view
+  // the stack starts where the view wasn't found, as when this was inline
+  Error.captureStackTrace(err, viewNotFound)
   return err
 }
 

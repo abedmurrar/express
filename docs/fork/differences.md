@@ -82,7 +82,8 @@ The fork's 6.x line removes or changes a few things an app on Express 5.3.0 can 
 | Code | Warning | When | Before moving to 6.x |
 |---|---|---|---|
 | `EXPRESS_DEP_SEND_JSON` | `res.send(object): Use res.json(object) instead` | `res.send()` with an object, array, number or boolean, which it sends as JSON (#2249). 6.x keeps sending it | Use `res.json()` |
-| `EXPRESS_DEP_RENDER_CALLBACK_THREW` | `render callback threw on a missing view: ...` | A `res.render()` or `app.render()` callback throws on a missing view, which reaches the error handler because the callback runs before `render` returns. A later 6.x change looks views up asynchronously, where the throw ends the process | Pass the error to `next(err)` |
+
+The compatible line also warns with `EXPRESS_DEP_RENDER_CALLBACK_THREW` when a `res.render()` or `app.render()` callback throws on a missing view. 6.x looks views up asynchronously, where that throw ends the process, so it has no such warning (MIGRATING-6.md, "Views are looked up asynchronously").
 
 ## Tests that guard the drop-in promise
 

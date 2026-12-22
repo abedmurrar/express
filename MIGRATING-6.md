@@ -308,3 +308,30 @@ app.get('/*splat/:id', (req) => {
 
 The same goes for nested optional groups, quoted names (`/:"my name"`) and an escaped character after a name (`/:id\\:cancel`). No name a path gave before is gone or has another type. A handler written for these names is no longer assignable to the `@types/express` handler type for the same path: type it with Express 6's own types.
 
+## Views are looked up asynchronously
+
+A view's file is looked up with `fs.stat` on its first render, where Express 5 used `fs.statSync` when `app.render()` created the view: with `view cache` off, as outside production, that blocked the event loop on every render. A missing view now reaches the render callback after `app.render()` returns, so a callback that throws on it ends the process:
+
+```js
+// Express 5   the throw reached the router, which sent a 500
+// Express 6   the throw is uncaught and ends the process
+res.render('missing', (err, html) => {
+  if (err) throw err
+  res.send(html)
+})
+
+// both
+res.render('missing', (err, html) => {
+  if (err) return next(err)
+  res.send(html)
+})
+```
+
+`res.render()` without a callback, and a callback that passes the error on, work as before. The compatible line warns with `EXPRESS_DEP_RENDER_CALLBACK_THREW` where this matters.
+
+For code that uses the `view` setting:
+
+- `new View(name, options)` no longer sets `path`: it is `undefined` until the first render looks the file up. A subclass that calls `View` and leaves `path` alone gets that lookup; one that sets `path` to `null` (or any other falsy value) still means the view wasn't found, as does a custom class that sets no `path`.
+- `view.lookup(name, callback)` and `view.resolve(dir, file, callback)` call back with `(err, path)` instead of returning the path. An override that returns a path must call the callback instead.
+- With the `view engines` setting, a missing engine module for the file found reaches the render callback instead of being thrown from `app.render()`.
+

@@ -1,27 +1,40 @@
 'use strict'
 
 // Vitest runs every test file under test/, with the same exclusions as the old
-// .mocharc.yml. test/support/vitest-setup.js gives the suite mocha's API
+// .mocharc.yml. test/support/vitest-setup.ts gives the suite mocha's API
 // (done callbacks, before/after, `this.timeout` and `this.skip`, the global
 // leak check), so the test bodies are unchanged from the mocha days.
 
 const path = require('node:path')
 const { defineConfig } = require('vitest/config')
 
+// this directory with forward slashes, as Vite writes module paths (on Windows too)
+const ROOT = __dirname.split(path.sep).join('/')
+
+// RegExp.escape() is Node.js 24's
+function escapeRegExp(str) {
+  return str.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')
+}
+
 module.exports = defineConfig({
   test: {
     globals: true,
     pool: 'threads',
-    include: ['test/**/*.js'],
+    include: ['test/**/*.ts'],
     exclude: [
       'test/**/support/**',
       'test/**/fixtures/**',
-      'test/**/support.js',
-      'test/differential/scenarios.js',
-      'test/differential/generated.js',
+      'test/**/support.ts',
+      'test/differential/scenarios.ts',
+      'test/differential/generated.ts',
+      'test/types/**',
+      'test/types-drift/**',
       '**/node_modules/**'
     ],
-    setupFiles: ['test/support/env.js', 'test/support/vitest-setup.js'],
+    setupFiles: ['test/support/env.ts', 'test/support/vitest-setup.ts'],
+    // Node loads Express itself (index.js and lib/), as `require` does, so a
+    // test's `import` and its `require` get the same module instances.
+    server: { deps: { external: [new RegExp(escapeRegExp(ROOT) + '/(index\\.js|lib/)')] } },
     testTimeout: 10000,
     hookTimeout: 10000,
     // Measured with `--coverage` (npm run test-ci): the built lib/, reported on

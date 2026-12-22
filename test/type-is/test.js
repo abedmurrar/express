@@ -155,6 +155,34 @@ describe('typeis(req, types)', function () {
 })
 
 describe('typeis.hasBody(req)', function () {
+  // Not in type-is 2.1.0: from jshttp/type-is#36 (sogaani)
+  describe('HTTP/2 (fork)', function () {
+    it('should indicate body when the stream did not end with the headers', function () {
+      const req = { headers: {}, httpVersionMajor: 2, stream: { endAfterHeaders: false } }
+      assert.strictEqual(typeis.hasBody(req), true)
+    })
+
+    it('should be false when the stream ended with the headers', function () {
+      const req = { headers: {}, httpVersionMajor: 2, stream: { endAfterHeaders: true } }
+      assert.strictEqual(typeis.hasBody(req), false)
+    })
+
+    it('should still use content-length when the stream ended with the headers', function () {
+      const req = { headers: { 'content-length': '0' }, httpVersionMajor: 2, stream: { endAfterHeaders: true } }
+      assert.strictEqual(typeis.hasBody(req), true)
+    })
+
+    it('should be false for HTTP/1 without the headers, whatever the stream says', function () {
+      const req = { headers: {}, httpVersionMajor: 1, stream: { endAfterHeaders: false } }
+      assert.strictEqual(typeis.hasBody(req), false)
+    })
+
+    it('should be false for HTTP/2 without a stream', function () {
+      const req = { headers: {}, httpVersionMajor: 2 }
+      assert.strictEqual(typeis.hasBody(req), false)
+    })
+  })
+
   describe('content-length', function () {
     it('should indicate body', function () {
       const req = { headers: { 'content-length': '1' } }

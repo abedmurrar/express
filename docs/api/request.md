@@ -288,7 +288,10 @@ console.dir(req.hostname);
 
 **Type:** `String | undefined`
 
-Contains the host derived from the `Host` HTTP header.
+Contains the host derived from the `Host` HTTP header. On HTTP/2, where the
+client sends the host as the `:authority` pseudo-header and usually no `Host`
+(RFC 9113 section 8.3.1), it comes from `:authority` (6.x; Express 5.3.0 can't
+route an HTTP/2 request). `req.get('Host')` still reads only the `Host` header.
 
 When the [`trust proxy` setting](/api/application#options-for-trust-proxy-setting)
 does not evaluate to `false`, this property will instead get the value

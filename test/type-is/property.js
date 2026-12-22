@@ -60,8 +60,14 @@ function outcome(m, fn, specs) {
   }
 }
 
+// One difference on purpose: when neither header says there is a body, the
+// fork's hasBody reads `httpVersionMajor` last, for HTTP/2 (jshttp/type-is#36;
+// test/type-is/test.js). These inputs are never HTTP/2, so the result is the
+// same and that read is the only extra one.
 function same(fn, specs) {
-  assert.deepStrictEqual(outcome(typeis, fn, specs), outcome(reference, fn, specs))
+  const ours = outcome(typeis, fn, specs)
+  ours.log = ours.log.filter((read) => read !== 'arg0.httpVersionMajor')
+  assert.deepStrictEqual(ours, outcome(reference, fn, specs))
 }
 
 // media types: names media-typer accepts and ones it rejects (token

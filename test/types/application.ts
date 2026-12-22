@@ -3,6 +3,7 @@
 
 import { EventEmitter } from 'node:events'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import * as http2 from 'node:http2'
 import express, {
   type Application,
   type ErrorRequestHandler,
@@ -78,6 +79,10 @@ exactly<Any>()(app({} as IncomingMessage, {} as ServerResponse))
 exactly<unknown>()(app({} as Request, {} as Response, () => {}))
 exactly<unknown>()(router({} as Request, {} as Response, () => {}))
 createServer(app)
+// 6.x: Node's HTTP/2 compatibility API, with and without allowHTTP1
+http2.createServer(app)
+http2.createSecureServer({ allowHTTP1: true }, app)
+exactly<Any>()(app({} as http2.Http2ServerRequest, {} as http2.Http2ServerResponse))
 // Express 4's, which Express 5 doesn't have
 exactly<Any>()(app.resource)
 exactly<Any>()(app.map)

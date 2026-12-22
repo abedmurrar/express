@@ -335,3 +335,15 @@ For code that uses the `view` setting:
 - `view.lookup(name, callback)` and `view.resolve(dir, file, callback)` call back with `(err, path)` instead of returning the path. An override that returns a path must call the callback instead.
 - With the `view engines` setting, a missing engine module for the file found reaches the render callback instead of being thrown from `app.render()`.
 
+
+## Apps run on HTTP/2
+
+Express 5 couldn't route a request from Node's HTTP/2 compatibility API: it replaced the request's prototype with `app.request`, and `Http2ServerRequest` keeps `url`, `method` and `headers` on its prototype. An app can now be given to `http2.createServer()` or `http2.createSecureServer({ allowHTTP1: true, ... })` directly ([HTTP/2 in the `app.listen()` docs](docs/api/application.md#http2)). Code that worked around that, for example by calling `app(req, res, next)` and answering on `res.stream`, can be dropped.
+
+For an HTTP/2 request:
+
+- Its prototype is made from `app.request`, with `Http2ServerRequest`'s own members over it, so `Object.getPrototypeOf(req) === app.request` is false; `Object.getPrototypeOf(Object.getPrototypeOf(req))` is `app.request`. The same goes for the response and `app.response`.
+- `req.host` and `req.hostname` come from the `:authority` pseudo-header when there is no trusted `X-Forwarded-Host`.
+- The body parsers read a body sent without `Content-Length`.
+
+HTTP/1.1 requests, including those on an HTTP/2 server with `allowHTTP1: true`, are handled as before.

@@ -94,6 +94,12 @@ declare global {
        * 5.3.0; declared here as `error` is.
        */
       method: IRouterMethodMatcher<this>
+      /**
+       * Handle a request from Node's HTTP/2 compatibility API, so the app
+       * can be given to `http2.createSecureServer(options, app)`. Not in
+       * Express 5.3.0, which can't route one; declared here as `error` is.
+       */
+      (req: import('http2').Http2ServerRequest, res: import('http2').Http2ServerResponse): any
     }
   }
 }

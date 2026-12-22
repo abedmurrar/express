@@ -579,37 +579,42 @@ describe('app.listen()', function () {
       })
     })
 
-    it('should swap for an http2 compatibility server', function (done) {
+    it('should give an http2 compatibility request prototypes made from the app ones (6.x)', function (done) {
       const app = express()
-      let seen
+      let made
 
-      // Express 5.3.0 can't route an http2 compatibility request (its url is
-      // lost with the swap), so the app is called with a next callback and
-      // the answer goes out on the raw stream.
-      const server = http2.createServer(function (req, res) {
-        const stream = res.stream
-        const made = Object.getPrototypeOf(req) === http2.Http2ServerRequest.prototype
-        app(req, res, function () {
-          seen = {
-            made: made,
-            req: Object.getPrototypeOf(req) === app.request,
-            res: Object.getPrototypeOf(res) === app.response,
-            reqInstance: req instanceof http.IncomingMessage,
-            resInstance: res instanceof http.ServerResponse
-          }
-          stream.respond({ ':status': 200 })
-          stream.end()
+      // Express 5.3.0 swapped in app.request and app.response, which lost the
+      // request's url and the response's methods (Http2ServerRequest and
+      // Http2ServerResponse keep them on their prototypes). 6.x puts a
+      // prototype with those members between them (src/http2.ts).
+      app.use(function (req, res) {
+        res.json({
+          req: Object.getPrototypeOf(Object.getPrototypeOf(req)) === app.request,
+          res: Object.getPrototypeOf(Object.getPrototypeOf(res)) === app.response,
+          reqInstance: req instanceof http.IncomingMessage,
+          resInstance: res instanceof http.ServerResponse
         })
+      })
+      const server = http2.createServer(app)
+      server.prependListener('request', function (req) {
+        made = Object.getPrototypeOf(req) === http2.Http2ServerRequest.prototype
       })
 
       server.listen(0, '127.0.0.1', function () {
         const client = http2.connect('http://127.0.0.1:' + server.address().port)
         const stream = client.request({ ':path': '/' })
-        stream.resume()
+        let body = ''
+        stream.setEncoding('utf8')
+        stream.on('data', function (chunk) {
+          body += chunk
+        })
         stream.on('end', function () {
           client.close()
           server.close(function () {
-            assert.deepStrictEqual(seen, Object.assign({ made: true }, expected))
+            assert.deepStrictEqual(
+              Object.assign({ made: made }, JSON.parse(body)),
+              Object.assign({ made: true }, expected)
+            )
             done()
           })
         })

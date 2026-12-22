@@ -53,6 +53,7 @@ const { withCode } = require('./error-code') as typeof import('./error-code')
 const { mountedApps, unusedRouterGetters } =
   require('./router/lib/list-routes') as typeof import('./router/lib/list-routes')
 const { configureRouter } = require('./router/lib/configure') as typeof import('./router/lib/configure')
+const { isHttp2, requestPrototype, responsePrototype } = require('./http2') as typeof import('./http2')
 
 /**
  * The settings read with a known type: the defaults `defaultConfiguration()`
@@ -304,9 +305,16 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
     }
   }
 
-  // alter the prototypes, unless app.listen() already made req and res with them
-  if (reqProto !== this.request) Object.setPrototypeOf(req, this.request)
-  if (resProto !== this.response) Object.setPrototypeOf(res, this.response)
+  // alter the prototypes, unless app.listen() already made req and res with
+  // them. Not in 5.3.0: a request from Node's HTTP/2 compatibility API gets
+  // prototypes made from the app's that keep its class's members (src/http2.ts)
+  if (reqProto !== this.request && isHttp2(req)) {
+    Object.setPrototypeOf(req, requestPrototype(this.request))
+    Object.setPrototypeOf(res, responsePrototype(this.response))
+  } else {
+    if (reqProto !== this.request) Object.setPrototypeOf(req, this.request)
+    if (resProto !== this.response) Object.setPrototypeOf(res, this.response)
+  }
 
   // setup locals
   if (!res.locals) {

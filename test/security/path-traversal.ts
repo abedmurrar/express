@@ -65,7 +65,6 @@ const SERVERS = [
     build: function (root) {
       const app = express()
       app.get('/{*file}', function (req, res) {
-        // @ts-expect-error options without a filename, which the types don't declare
         res.download(req.params.file.join('/'), { root: root }, onError(res))
       })
       return app

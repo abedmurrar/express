@@ -59,6 +59,36 @@ describe('app.render() with "view cache" (fork, #7625)', function () {
     assert.strictEqual(await render('user.tmpl'), '<span>tobi</span>')
   })
 
+  it('looks the view up again when a "views" array changes in place', async function () {
+    const app = createApp()
+    const render = renderOf(app)
+    const views = [path.join(fixtures, 'default_layout'), path.join(fixtures, 'local_layout')]
+    app.set('views', views)
+    assert.strictEqual(await render('user.tmpl'), '<p>tobi</p>')
+
+    views.reverse()
+    app.set('views', views)
+    assert.strictEqual(await render('user.tmpl'), '<span>tobi</span>')
+  })
+
+  it('keeps a view found with a "views" array that is set again unchanged', async function () {
+    const app = createApp()
+    const render = renderOf(app)
+    const counter = countingView(app)
+    app.set('view', counter.View)
+    app.set('views', [path.join(fixtures, 'default_layout'), path.join(fixtures, 'local_layout')])
+    assert.strictEqual(await render('user.tmpl'), '<p>tobi</p>')
+
+    app.set('views', [path.join(fixtures, 'default_layout'), path.join(fixtures, 'local_layout')])
+    assert.strictEqual(await render('user.tmpl'), '<p>tobi</p>')
+    // fewer folders, then one folder as a string: each is looked up again
+    app.set('views', [path.join(fixtures, 'default_layout')])
+    assert.strictEqual(await render('user.tmpl'), '<p>tobi</p>')
+    app.set('views', path.join(fixtures, 'default_layout'))
+    assert.strictEqual(await render('user.tmpl'), '<p>tobi</p>')
+    assert.strictEqual(counter.count, 3)
+  })
+
   it('uses a new "view engine"', async function () {
     const app = createApp()
     const render = renderOf(app)

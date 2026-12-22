@@ -95,8 +95,15 @@ declare namespace e {
    */
   let urlencoded: (options?: OptionsUrlencoded) => BodyParserHandler
 
-  /** Returns a router with the fork's `error()` and `listRoutes()` (`RouterWithErrorHandlers`, a `Router`). */
-  export function Router(options?: RouterOptions): core.RouterWithErrorHandlers
+  /**
+   * Returns a router with the fork's `error()` and `listRoutes()`
+   * (`RouterWithErrorHandlers`, a `Router`). Called with or without `new`, as
+   * in Express 5.3.0.
+   */
+  export const Router: {
+    (options?: RouterOptions): core.RouterWithErrorHandlers
+    new (options?: RouterOptions): core.RouterWithErrorHandlers
+  }
 
   /**
    * The route constructor that `router.route(path)` uses.

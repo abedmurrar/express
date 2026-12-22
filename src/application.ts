@@ -686,7 +686,7 @@ app.all = function all(this: Application, path: PathParams, ...args: HandlerList
 }
 
 /**
- * Render the given view `name` name with `options`
+ * Render the given view `name` with `options`
  * and a callback accepting an error and the
  * rendered template string.
  *
@@ -747,7 +747,7 @@ app.render = function render(
       found &&
       (found.View !== View ||
         found.defaultEngine !== defaultEngine ||
-        found.root !== root ||
+        !sameViews(found.root, root) ||
         found.extensions !== extensions ||
         found.engine !== engines[found.ext])
     ) {
@@ -805,7 +805,15 @@ app.render = function render(
     // prime the cache, with what the view was found with
     if (renderOptions.cache) {
       cache[name] = view
-      cachedWith.set(view, { View, defaultEngine, root, extensions, ext: view.ext, engine: engines[view.ext] })
+      cachedWith.set(view, {
+        View,
+        defaultEngine,
+        // a copy, so a "views" array changed in place and set again is noticed
+        root: Array.isArray(root) ? root.slice() : root,
+        extensions,
+        ext: view.ext,
+        engine: engines[view.ext]
+      })
     }
   }
 
@@ -889,6 +897,17 @@ function withPrototype(Base: Function, proto: object): Function {
   }
   WithPrototype.prototype = proto
   return WithPrototype
+}
+
+/**
+ * Whether the "views" setting a cached view was found with (a copy, when it
+ * was an array) has the same folders, in the same order, as `root` now.
+ * @private
+ */
+
+function sameViews(found: unknown, root: unknown): boolean {
+  if (!Array.isArray(found) || !Array.isArray(root)) return found === root
+  return found.length === root.length && found.every((dir, i) => dir === root[i])
 }
 
 /**

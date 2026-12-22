@@ -139,7 +139,6 @@ describe('res', function () {
       const app = express()
 
       app.use(function (req, res) {
-        // @ts-expect-error options without a filename, which the types don't declare
         res.download('test/fixtures/.name', {
           dotfiles: 'allow',
           maxAge: '4h'
@@ -160,7 +159,6 @@ describe('res', function () {
         const app = express()
 
         app.use(function (req, res) {
-          // @ts-expect-error options without a filename, which the types don't declare
           res.download('test/fixtures/user.html', {
             headers: {
               'X-Foo': 'Bar',
@@ -176,7 +174,6 @@ describe('res', function () {
         const app = express()
 
         app.use(function (req, res) {
-          // @ts-expect-error options without a filename, which the types don't declare
           res.download('test/fixtures/user.html', {
             headers: {
               'X-Foo': 'Bar',
@@ -192,7 +189,6 @@ describe('res', function () {
         const app = express()
 
         app.use(function (req, res) {
-          // @ts-expect-error options without a filename, which the types don't declare
           res.download('test/fixtures/user.html', {
             headers: {
               'Content-Type': 'text/x-custom'
@@ -207,7 +203,6 @@ describe('res', function () {
         const app = express()
 
         app.use(function (req, res) {
-          // @ts-expect-error options without a filename, which the types don't declare
           res.download('test/fixtures/does-not-exist', {
             headers: {
               'X-Foo': 'Bar'
@@ -223,7 +218,6 @@ describe('res', function () {
           const app = express()
 
           app.use(function (req, res) {
-            // @ts-expect-error options without a filename, which the types don't declare
             res.download('test/fixtures/user.html', {
               headers: {
                 'Content-Disposition': 'inline'
@@ -238,7 +232,6 @@ describe('res', function () {
           const app = express()
 
           app.use(function (req, res) {
-            // @ts-expect-error options without a filename, which the types don't declare
             res.download('test/fixtures/user.html', {
               headers: {
                 'content-disposition': 'inline'
@@ -256,7 +249,6 @@ describe('res', function () {
         const app = express()
 
         app.use(function (req, res) {
-          // @ts-expect-error options without a filename, which the types don't declare
           res.download('name.txt', {
             root: FIXTURES_PATH
           })
@@ -274,7 +266,6 @@ describe('res', function () {
         const app = express()
 
         app.use(function (req, res) {
-          // @ts-expect-error options without a filename, which the types don't declare
           res.download('fake/../name.txt', {
             root: FIXTURES_PATH
           })
@@ -294,7 +285,6 @@ describe('res', function () {
         app.use(function (req, res) {
           const p = '..' + path.sep + path.relative(path.dirname(FIXTURES_PATH), path.join(FIXTURES_PATH, 'name.txt'))
 
-          // @ts-expect-error options without a filename, which the types don't declare
           res.download(p, {
             root: FIXTURES_PATH
           })
@@ -307,7 +297,6 @@ describe('res', function () {
         const app = express()
 
         app.use(function (req, res) {
-          // @ts-expect-error options without a filename, which the types don't declare
           res.download('../name.txt', {
             root: FIXTURES_PATH
           })

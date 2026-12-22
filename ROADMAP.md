@@ -322,7 +322,7 @@ These are opt-in, and nothing existing changes.
 | [ ] | Extended query parser uses `allowPrototypes: false` | | 6.x | Small | tests | |
 | [ ] | Numeric `trust proxy` throws at startup; X-Forwarded-Host/Proto use the trusted hop | #6541, PR #7387 | 6.x | Medium | tests | |
 | [ ] | JSON bodies with `__proto__` or `constructor` keys get a 400 (vendor body-parser, use `secure-json-parse`) | | 6.x | Medium | tests | |
-| [ ] | No ETag when `Cache-Control: no-store` | PR #6994 | 6.x | Small | tests | |
+| [x] | No ETag when `Cache-Control: no-store` | PR #6994 | 6.x | Small | test/res.send.js: no ETag (and no etag-function call, and no 304) for `no-store` alone, with other directives, in upper case, with a tab, as an array and from `res.json()`; a preset ETag stays; `no-cache`, `private="x-no-store"`, `no-storefront` and `max-age` still get one. 36 differential scenarios that `res.send` answers with `no-store` are allowed differences; `res.end`, `res.sendFile`, `etag` false and `no-store` in the request still match | #144 |
 | [ ] | `req.query` is cached per request, so changes to it stick | PR #7517 | 6.x | Small | tests and bench | |
 | [ ] | Null-prototype objects for `res.locals`, query and params | | 6.x | Small | tests, bench, and the ecosystem suite; dropped if any middleware breaks | |
 | [ ] | `json serializer` setting, so plugins can use fast-json-stringify | #2422 | 6.x | Small | tests | |

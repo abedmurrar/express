@@ -405,6 +405,84 @@ describe('res', function () {
       })
     })
 
+    // 6.x (upstream PR #6994; MIGRATING-6.md)
+    describe('with Cache-Control: no-store', function () {
+      function sendWith(cacheControl, body) {
+        const app = express()
+        app.use(function (req, res) {
+          res.set('Cache-Control', cacheControl).send(body === undefined ? 'hello, world!' : body)
+        })
+        return app
+      }
+
+      ;['no-store', 'no-store, no-cache', 'private, NO-STORE', 'max-age=0 ,\tno-store'].forEach(function (value) {
+        it('should not send ETag for ' + JSON.stringify(value), function (done) {
+          request(sendWith(value))
+            .get('/')
+            .expect(utils.shouldNotHaveHeader('ETag'))
+            .expect('Cache-Control', value)
+            .expect(200, 'hello, world!', done)
+        })
+      })
+
+      it('should not send ETag for res.json()', function (done) {
+        const app = express()
+        app.use(function (req, res) {
+          res.set('Cache-Control', 'no-store').json({ a: 1 })
+        })
+        request(app).get('/').expect(utils.shouldNotHaveHeader('ETag')).expect(200, '{"a":1}', done)
+      })
+
+      it('should not send ETag for a header set as an array', function (done) {
+        request(sendWith(['private', 'no-store']))
+          .get('/')
+          .expect(utils.shouldNotHaveHeader('ETag'))
+          .expect(200, done)
+      })
+
+      it('should not call the etag function', function (done) {
+        const app = sendWith('no-store')
+        let calls = 0
+        app.set('etag', function () {
+          calls++
+          return '"x"'
+        })
+        request(app)
+          .get('/')
+          .expect(utils.shouldNotHaveHeader('ETag'))
+          .expect(200, function (err) {
+            if (err) return done(err)
+            assert.strictEqual(calls, 0)
+            done()
+          })
+      })
+
+      it('should answer 200, not 304, to an If-None-Match with the ETag it would have had', function (done) {
+        request(sendWith('no-store', 'kajdslfkasdf'))
+          .get('/')
+          .set('If-None-Match', 'W/"c-IgR/L5SF7CJQff4wxKGF/vfPuZ0"')
+          .expect(utils.shouldNotHaveHeader('ETag'))
+          .expect(200, 'kajdslfkasdf', done)
+      })
+
+      it('should keep an ETag the app set', function (done) {
+        const app = express()
+        app.use(function (req, res) {
+          res.set('Cache-Control', 'no-store').set('ETag', '"mine"').send('body')
+        })
+        request(app).get('/').expect('ETag', '"mine"').expect(200, done)
+      })
+
+      ;['no-cache', 'private="x-no-store"', 'no-storefront', 'max-age=60'].forEach(function (value) {
+        it('should still send ETag for ' + JSON.stringify(value), function (done) {
+          request(sendWith(value, 'kajdslfkasdf'))
+            .get('/')
+            .expect('ETag', 'W/"c-IgR/L5SF7CJQff4wxKGF/vfPuZ0"')
+            .expect(200, done)
+        })
+      })
+    })
+
     describe('when disabled', function () {
       it('should send no ETag', function (done) {
         const app = express()

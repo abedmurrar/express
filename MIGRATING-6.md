@@ -25,3 +25,15 @@ Wrap such a value in a native promise:
 app.get('/', (req, res) => Promise.resolve(legacyLibrary.fetch()).then((data) => res.json(data)))
 ```
 
+## env is production when NODE_ENV is unset
+
+Without `NODE_ENV` (or with it empty), `app.get('env')` is `'production'`, where Express 5 used `'development'`. In production mode, the default error handler leaves error details and stack traces out of its page, and `view cache` is on. `NODE_ENV` is still read when it is set, so a deployment that sets `NODE_ENV=production` sees no change.
+
+While developing, set `NODE_ENV=development`, or set it in the app:
+
+```js
+app.set('env', 'development')
+app.set('view cache', false)
+```
+
+Upstream PR #7549 by Ulises Gascón makes `production` the default and stops reading `NODE_ENV`; this fork keeps reading it.

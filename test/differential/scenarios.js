@@ -380,6 +380,14 @@ const scenarios = [
     req: get('/')
   },
   {
+    name: 'req.query changed, then read again',
+    setup: route('get', '/', function (req, res) {
+      req.query.added = 'yes'
+      res.json([req.query === req.query, req.query])
+    }),
+    req: get('/?a=1')
+  },
+  {
     name: 'res.set Content-Type unknown',
     setup: route('get', '/', function (req, res) {
       res.set('Content-Type', 'definitely-unknown').end()
@@ -2799,6 +2807,9 @@ const allowed = {
   'app.listen(): server error listeners after a successful start':
     'fixed in the fork: app.listen() removes its startup error listener once the server listens, so a later error is not swallowed (upstream PR #7501)'
 }
+
+allowed['req.query changed, then read again'] =
+  '6.x: req.query is kept for the request, so the change sticks (upstream PR #7517; MIGRATING-6.md)'
 
 allowed['res.set Content-Type shorthand'] =
   '6.x: res.set sets Content-Type as given, with no extension lookup or added charset (MIGRATING-6.md)'

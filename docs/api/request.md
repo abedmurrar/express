@@ -625,6 +625,17 @@ console.dir(req.protocol);
 This property is an object containing a property for each query string parameter in the route.
 When [query parser](/api/application#application-settings) is set to disabled, it is an empty object `{}`, otherwise it is the result of the configured query parser.
 
+The query string is parsed on the first read, and every later read in the same request returns the same object, so a change to it sticks:
+
+```js
+app.use((req, res, next) => {
+  req.query.page ??= '1'; // a default for later handlers
+  next();
+});
+```
+
+It is parsed again when the query string in `req.url` changes, or when the request reaches a sub-app with a different `query parser`. A sub-app with the same parser sees the same object. In Express 5 every read parsed the string again and returned a new object, so a change was lost. `req.query` itself still can't be assigned.
+
 ::: warning
 
 As `req.query`'s shape is based on user-controlled input, all properties and values in this object

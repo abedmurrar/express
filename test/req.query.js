@@ -127,6 +127,165 @@ describe('req', function () {
 
     // 6.x: a 400 where the built-in parsers dropped every part after the
     // first 1,000 (#5878; MIGRATING-6.md)
+    // 6.x: kept for the request (upstream PR #7517 by Abdel-Monaam-Aouini)
+    describe('when read more than once', function () {
+      function counting() {
+        const parser = function (str) {
+          parser.calls++
+          return { str: str }
+        }
+        parser.calls = 0
+        return parser
+      }
+
+      it('should parse once per request', function (done) {
+        const app = express()
+        const parser = counting()
+        app.set('query parser', parser)
+
+        app.use(function (req, res) {
+          const first = req.query
+          res.send(String(first === req.query) + ' ' + parser.calls)
+        })
+
+        request(app).get('/?a=1').expect(200, 'true 1', done)
+      })
+
+      for (const setting of ['simple', 'extended', false]) {
+        it('should keep a change to it for later reads (' + setting + ')', function (done) {
+          const app = express()
+          app.set('query parser', setting)
+
+          app.use(function (req, res, next) {
+            req.query.added = 'yes'
+            delete req.query.a
+            next()
+          })
+
+          app.use(function (req, res) {
+            res.json([req.query.added, req.query.a])
+          })
+
+          request(app).get('/?a=1').expect(200, ['yes', null], done)
+        })
+      }
+
+      it('should not share between requests', function (done) {
+        const app = createApp()
+
+        request(app)
+          .get('/?a=1')
+          .expect(200, '{"a":"1"}', function (err) {
+            if (err) return done(err)
+            request(app).get('/?a=2').expect(200, '{"a":"2"}', done)
+          })
+      })
+
+      it('should parse again when the query in req.url changes', function (done) {
+        const app = express()
+
+        app.use(function (req, res, next) {
+          req.query.stale = 'yes'
+          req.url = '/?b=2'
+          next()
+        })
+
+        app.use(function (req, res) {
+          res.send(req.query)
+        })
+
+        request(app).get('/?a=1').expect(200, '{"b":"2"}', done)
+      })
+
+      it('should keep the object when only the path in req.url changes', function (done) {
+        const app = express()
+
+        app.use(function (req, res, next) {
+          req.query.kept = 'yes'
+          req.url = '/other?a=1'
+          next()
+        })
+
+        app.use(function (req, res) {
+          res.send(req.query)
+        })
+
+        request(app).get('/?a=1').expect(200, '{"a":"1","kept":"yes"}', done)
+      })
+
+      it('should keep the object in a mounted sub-app with the same parser', function (done) {
+        const app = express()
+        const sub = express()
+
+        app.use(function (req, res, next) {
+          req.query.fromParent = 'yes'
+          next()
+        })
+
+        sub.get('/', function (req, res) {
+          res.send(req.query)
+        })
+
+        app.use('/blog', sub)
+
+        request(app).get('/blog?a=1').expect(200, '{"a":"1","fromParent":"yes"}', done)
+      })
+
+      it('should parse again in a sub-app with its own parser', function (done) {
+        const app = express()
+        const sub = express()
+        sub.set('query parser', 'extended')
+
+        app.use(function (req, res, next) {
+          req.query.fromParent = 'yes'
+          next()
+        })
+
+        sub.get('/', function (req, res) {
+          res.send(req.query)
+        })
+
+        app.use('/blog', sub)
+
+        request(app).get('/blog?a[b]=1').expect(200, '{"a":{"b":"1"}}', done)
+      })
+
+      it('should parse again when the "query parser" setting changes', function (done) {
+        const app = express()
+
+        app.use(function (req, res) {
+          const simple = req.query
+          req.app.set('query parser', 'extended')
+          res.send({ simple: simple, extended: req.query })
+        })
+
+        request(app).get('/?a[b]=1').expect(200, '{"simple":{"a[b]":"1"},"extended":{"a":{"b":"1"}}}', done)
+      })
+
+      it('should not keep anything from a parser that throws', function (done) {
+        const app = express()
+        let calls = 0
+        app.set('query parser', function () {
+          calls++
+          throw new Error('boom ' + calls)
+        })
+
+        app.use(function (req, res) {
+          const messages = []
+          for (let i = 0; i < 2; i++) {
+            try {
+              req.query
+            } catch (err) {
+              messages.push(err.message)
+            }
+          }
+          res.json(messages)
+        })
+
+        request(app).get('/?a=1').expect(200, ['boom 1', 'boom 2'], done)
+      })
+    })
+
     describe('with more than 1000 parameters', function () {
       // n "&"-separated parts: k0=0&k1=1&...
       function parts(n) {

@@ -144,7 +144,9 @@ describe('path syntax guide', function () {
       next()
     })
     app.get('/user/:id', function (req, res) {
-      assert.strictEqual(Object.getPrototypeOf(req.params), null)
+      // path-to-regexp's null-object class: nothing inherited
+      assert.strictEqual(Object.getPrototypeOf(Object.getPrototypeOf(req.params)), null)
+      assert.strictEqual(Object.getOwnPropertyNames(Object.getPrototypeOf(req.params)).length, 0)
       res.end()
     })
 

@@ -133,7 +133,7 @@ app.get('/user/:id', (req, res, next) => {
 });
 ```
 
-A `RegExp` is used as written: the `case sensitive routing` and `strict routing` settings don't apply to it. The `i` flag and the `\/?` above give it what a string path has by default. Its `req.params` is a plain object, where a string path's has no prototype.
+A `RegExp` is used as written: the `case sensitive routing` and `strict routing` settings don't apply to it. The `i` flag and the `\/?` above give it what a string path has by default. Its `req.params` is a plain object, where a string path's inherits nothing (an instance of path-to-regexp's null-object class).
 
 ## Reserved characters
 

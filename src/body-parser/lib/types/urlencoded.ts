@@ -19,10 +19,10 @@
 const createError = require('http-errors') as typeof import('http-errors')
 const debug = (require('debug') as typeof import('debug'))('body-parser:urlencoded')
 const read = require('../read') as ReadFunction
-const qs = require('../../../qs') as Qs
+const qs = require('../../../qs') as typeof import('../../../qs')
 const { normalizeOptions } = require('../utils') as Utils
 
-import type { ParseOptions, Qs } from '../../../qs'
+import type { ParseOptions } from '../../../qs/types'
 import type { BodyParserHandler, ReadFunction } from '../read'
 import type { BodyParserOptions, Utils } from '../utils'
 

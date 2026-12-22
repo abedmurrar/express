@@ -2,6 +2,10 @@
 // Each block is the page's code, in its own scope so the names don't clash
 // (the imports are merged at the top); what the page says about the types
 // is checked after it. Keep the two in step.
+//
+// The page imports from 'express', which is the fork for an app that installs
+// it as express@npm:@abedmurrar/express. Here the package's own name is used,
+// because in this repository 'express' is npm's (its types: @types/express).
 
 import dc from 'node:diagnostics_channel'
 import { randomUUID } from 'node:crypto'
@@ -19,7 +23,7 @@ import express, {
   type Router,
   type RouterTraceContext,
   type RouterWithErrorHandlers
-} from 'express'
+} from '@abedmurrar/express'
 import { exactly } from './exact.js'
 
 // "Let the route type the handler"

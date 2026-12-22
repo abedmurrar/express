@@ -51,6 +51,36 @@ export interface NormalizedType {
 export const methods: string[] = METHODS.map((method) => method.toLowerCase())
 
 /**
+ * The deprecation codes that have printed in this process.
+ * @private
+ */
+
+const deprecated = new Set<string>()
+
+/**
+ * Print a deprecation once per process, through Node's own warnings: a
+ * `DeprecationWarning` with `code`, so `--no-deprecation`,
+ * `--throw-deprecation`, `--trace-deprecation` and
+ * `--disable-warning=<code>` apply, and `process.on('warning')` sees it.
+ *
+ * 6.x (MIGRATING-6.md): this replaces depd, which printed
+ * "express deprecated <message> at <file>:<line>" once per call site, read
+ * the stack on every call, and was turned off with NO_DEPRECATION=express.
+ * util.deprecate wraps a function with a fixed message, and res.send's names
+ * the type it was given.
+ *
+ * @param {String} code
+ * @param {String} message
+ * @private
+ */
+
+export function deprecate(code: string, message: string): void {
+  if (deprecated.has(code)) return
+  deprecated.add(code)
+  process.emitWarning(message, { type: 'DeprecationWarning', code: code })
+}
+
+/**
  * Return a strong ETag for the given `body`.
  *
  * @param {String|Buffer} body

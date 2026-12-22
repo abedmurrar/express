@@ -26,7 +26,6 @@ import type { ETagFunction } from './utils'
 
 const contentDisposition = require('./content-disposition') as typeof import('./content-disposition')
 const createError = require('http-errors') as typeof import('http-errors')
-const deprecate = (require('depd') as typeof import('depd'))('express')
 const encodeUrl = require('./encodeurl') as typeof import('./encodeurl')
 const escapeHtml = require('./escape-html') as typeof import('./escape-html')
 const http = require('node:http') as typeof import('node:http')
@@ -40,6 +39,7 @@ const normalizeType = (require('./utils') as typeof import('./utils')).normalize
 const normalizeTypes = (require('./utils') as typeof import('./utils')).normalizeTypes
 const setCharset = (require('./utils') as typeof import('./utils')).setCharset
 const mimeContentType = (require('./utils') as typeof import('./utils')).mimeContentType
+const deprecate = (require('./utils') as typeof import('./utils')).deprecate
 const cookie = require('./cookie') as typeof import('./cookie')
 const send = require('./send') as SendFunction
 const { withCode } = require('./error-code') as typeof import('./error-code')
@@ -50,9 +50,8 @@ const vary = require('./vary') as typeof import('./vary')
 
 /**
  * Not in Express 5.3.0: whether the res.send(object) deprecation has
- * printed. It prints once per process, not once per call site as depd does,
- * because depd reads the stack on every call to find the call site, and this
- * call is on the request path of apps that use it.
+ * printed, so later calls skip building its message. It prints once per
+ * process, as every deprecation does (utils.deprecate).
  * @private
  */
 
@@ -70,7 +69,7 @@ let warnedSendJson = false
 function sendJson(res: ExpressResponse, body: unknown): ExpressResponse {
   if (!warnedSendJson) {
     warnedSendJson = true
-    deprecate('res.send(' + typeof body + '): Use res.json(' + typeof body + ') instead')
+    deprecate('EXPRESS_DEP_SEND_JSON', 'res.send(' + typeof body + '): Use res.json(' + typeof body + ') instead')
   }
   return res.json(body)
 }
@@ -90,9 +89,6 @@ function sendJson(res: ExpressResponse, body: unknown): ExpressResponse {
 function contentTypeOf(type: string): string {
   return mimeContentType(type) as string
 }
-
-/** Not in Express 5.3.0: see app.render (src/application.ts). @private */
-const RENDER_CALLBACK_THREW = Symbol.for('express.renderCallbackThrew')
 
 /** A header value, as `setHeader` takes it. */
 export type HeaderValue = number | string | readonly string[]
@@ -1319,17 +1315,8 @@ res.render = function render(
       }
     }
 
-  // render. Not in Express 5.3.0: app.render marks opts when the callback
-  // threw on a missing view, which 6.x reports asynchronously, where the
-  // throw would end the process; the same value is rethrown
-  try {
-    app.render(view, opts, done)
-  } catch (thrown) {
-    if ((opts as Record<symbol, unknown>)[RENDER_CALLBACK_THREW] === true) {
-      deprecate('render callback threw on a missing view: in 6.x this ends the process; pass the error to next(err)')
-    }
-    throw thrown
-  }
+  // render
+  app.render(view, opts, done)
 }
 
 // pipe the send file stream

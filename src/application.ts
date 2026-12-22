@@ -39,23 +39,14 @@ import type { Engine, View as ViewInstance, ViewConstructor, ViewOptions } from 
 
 const finalhandler = require('./finalhandler') as typeof import('./finalhandler')
 const debug = (require('node:util') as typeof import('node:util')).debuglog('express:application')
-const deprecate = (require('depd') as typeof import('depd'))('express')
 
-/**
- * Not in Express 5.3.0: set by app.render on the options object res.render
- * passed (its own copy) when the callback threw on a missing view, so that
- * res.render prints the deprecation. A registered symbol, so response.ts
- * gets the same one without a new export.
- * @private
- */
-
-const RENDER_CALLBACK_THREW = Symbol.for('express.renderCallbackThrew')
 const View = require('./view') as ViewConstructor
 const http = require('node:http') as typeof import('node:http')
 const methods = (require('./utils') as typeof import('./utils')).methods as HttpMethod[]
 const compileETag = (require('./utils') as typeof import('./utils')).compileETag
 const compileQueryParser = (require('./utils') as typeof import('./utils')).compileQueryParser
 const compileTrust = (require('./utils') as typeof import('./utils')).compileTrust
+const deprecate = (require('./utils') as typeof import('./utils')).deprecate
 const resolve = (require('node:path') as typeof import('node:path')).resolve
 const Router = require('./router') as RouterConstructor
 const { withCode } = require('./error-code') as typeof import('./error-code')
@@ -750,18 +741,13 @@ app.render = function render(
 
       // Not in Express 5.3.0: 6.x looks views up asynchronously, where a throw
       // from this callback would end the process. The same value is rethrown.
-      // res.render (which always passes _locals) prints the warning itself,
-      // so that it names the res.render call rather than this file.
       try {
         return done(err)
       } catch (thrown) {
-        if (opts._locals === undefined) {
-          deprecate(
-            'render callback threw on a missing view: in 6.x this ends the process; pass the error to next(err)'
-          )
-        } else {
-          ;(opts as Record<symbol, unknown>)[RENDER_CALLBACK_THREW] = true
-        }
+        deprecate(
+          'EXPRESS_DEP_RENDER_CALLBACK_THREW',
+          'render callback threw on a missing view: in 6.x this ends the process; pass the error to next(err)'
+        )
         throw thrown
       }
     }

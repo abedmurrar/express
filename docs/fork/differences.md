@@ -77,14 +77,12 @@ Opt-in: an app that doesn't use them behaves as on Express 5.3.0.
 
 ## Deprecations
 
-The fork's 6.x line removes or changes a few things an app on Express 5.3.0 can call or rely on (see "Our 6.0" in the [roadmap](./roadmap)). Where the app's own code can tell, the compatible line keeps the old behaviour and prints a deprecation warning, as Express itself always has: through `depd`, to stderr, as `express deprecated <message> at <file>:<line>:<column>`. `node --no-deprecation` or `NO_DEPRECATION=express` turns them off, `--trace-deprecation` adds a stack trace, and a `process.on('deprecation')` listener gets them instead of stderr.
+The fork's 6.x line removes or changes a few things an app on Express 5.3.0 can call or rely on (see "Our 6.0" in the [roadmap](./roadmap)). Where the app's own code can tell, the line keeps the old behaviour and prints a deprecation warning. On 6.x these are Node's own `DeprecationWarning`s, each with a code, printed to stderr once per process as `(node:<pid>) [<code>] DeprecationWarning: <message>`. `node --no-deprecation` turns them all off, `--disable-warning=<code>` turns off one, `--trace-deprecation` adds a stack trace, `--throw-deprecation` throws them, and a `process.on('warning')` listener gets them. Express 5.3.0 and the compatible line print through `depd` instead (`express deprecated <message> at <file>:<line>:<column>`, turned off with `NO_DEPRECATION=express`); see MIGRATING-6.md.
 
-The ones that can fire on every request print once per process, at the first call site; the others once per call site.
-
-| Warning | When | Before moving to 6.x | Prints |
+| Code | Warning | When | Before moving to 6.x |
 |---|---|---|---|
-| `res.send(object): Use res.json(object) instead` | `res.send()` with an object, array, number or boolean, which it sends as JSON (#2249). 6.x keeps sending it | Use `res.json()` | once per process |
-| `render callback threw on a missing view: ...` | A `res.render()` or `app.render()` callback throws on a missing view, which reaches the error handler because the callback runs before `render` returns. 6.x looks views up asynchronously, where the throw ends the process | Pass the error to `next(err)` | once per call site |
+| `EXPRESS_DEP_SEND_JSON` | `res.send(object): Use res.json(object) instead` | `res.send()` with an object, array, number or boolean, which it sends as JSON (#2249). 6.x keeps sending it | Use `res.json()` |
+| `EXPRESS_DEP_RENDER_CALLBACK_THREW` | `render callback threw on a missing view: ...` | A `res.render()` or `app.render()` callback throws on a missing view, which reaches the error handler because the callback runs before `render` returns. A later 6.x change looks views up asynchronously, where the throw ends the process | Pass the error to `next(err)` |
 
 ## Tests that guard the drop-in promise
 

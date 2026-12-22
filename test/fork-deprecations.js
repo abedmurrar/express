@@ -2,11 +2,12 @@
 
 // Not in Express 5.3.0: deprecation warnings for what the fork's 6.x line
 // removes or changes (ROADMAP.md, "Our 6.0"), and for res.send(object)
-// (expressjs/express#2249). Each case runs in its own Node process, because
-// the warnings print once per process (or once per call site) to stderr, and
-// test/support/env.js turns them off for the rest of the suite with
-// NO_DEPRECATION. The child keeps the parent's environment otherwise, so its
-// coverage is still collected.
+// (expressjs/express#2249). On 6.x they are Node's own DeprecationWarnings,
+// with a code (utils.deprecate), where 5.x printed them through depd. Each
+// case runs in its own Node process, because each warning prints once per
+// process to stderr, and test/support/env.js turns them off for the rest of
+// the suite with process.noDeprecation. The child keeps the parent's
+// environment otherwise, so its coverage is still collected.
 
 const assert = require('node:assert')
 const path = require('node:path')
@@ -36,16 +37,21 @@ function run(body, options) {
     encoding: 'utf8',
     env: env
   })
+  if (opts.stderr) return child
   assert.strictEqual(child.status, 0, child.stdout + child.stderr)
   return child.stderr.split('\n').filter(function (line) {
-    return line.indexOf('express deprecated') !== -1
+    return line.indexOf('DeprecationWarning') !== -1
   })
 }
 
-// "express deprecated <message> at <file>:<line>:<column>"
+// "(node:<pid>) [<code>] DeprecationWarning: <message>", as "<code>: <message>"
+const LINE = /^\(node:\d+\) \[([A-Z_]+)\] DeprecationWarning: (.*)$/
+
 function messages(lines) {
   return lines.map(function (line) {
-    return line.replace(/^.*express deprecated /, '').replace(/ at \S+$/, '')
+    const m = LINE.exec(line)
+    assert.ok(m, line)
+    return m[1] + ': ' + m[2]
   })
 }
 
@@ -66,8 +72,7 @@ describe('deprecations', function () {
           "await request(app).get('/b').expect(200, 'true')"
         ].join('\n')
       )
-      assert.deepStrictEqual(messages(lines), ['res.send(object): Use res.json(object) instead'])
-      assert.match(lines[0], / at \[eval\]:\d+:\d+$/)
+      assert.deepStrictEqual(messages(lines), ['EXPRESS_DEP_SEND_JSON: res.send(object): Use res.json(object) instead'])
     })
 
     it('names the type of the first value it sees', function () {
@@ -78,7 +83,7 @@ describe('deprecations', function () {
           "await request(app).get('/').expect(200, '42')"
         ].join('\n')
       )
-      assert.deepStrictEqual(messages(lines), ['res.send(number): Use res.json(number) instead'])
+      assert.deepStrictEqual(messages(lines), ['EXPRESS_DEP_SEND_JSON: res.send(number): Use res.json(number) instead'])
     })
 
     it('does not warn for res.json, res.jsonp, or a string, Buffer, binary, null or undefined body', function () {
@@ -118,7 +123,7 @@ describe('deprecations', function () {
   })
 
   describe('a render callback that throws on a missing view', function () {
-    it('warns once per call site, and the error still reaches the error handler', function () {
+    it('warns once per process, from res.render or app.render, and the error still reaches the error handler', function () {
       const lines = run(
         [
           'const app = express()',
@@ -133,14 +138,22 @@ describe('deprecations', function () {
         ].join('\n')
       )
       assert.deepStrictEqual(messages(lines), [
-        'render callback threw on a missing view: in 6.x this ends the process; pass the error to next(err)',
-        'render callback threw on a missing view: in 6.x this ends the process; pass the error to next(err)',
-        'render callback threw on a missing view: in 6.x this ends the process; pass the error to next(err)'
+        'EXPRESS_DEP_RENDER_CALLBACK_THREW: render callback threw on a missing view: in 6.x this ends the process; pass the error to next(err)'
       ])
-      // each names the app's own res.render or app.render call
-      lines.forEach(function (line) {
-        assert.match(line, / at \[eval\]:\d+:\d+$/)
-      })
+    })
+
+    it('warns from app.render too', function () {
+      const lines = run(
+        [
+          'const app = express()',
+          "app.engine('tmpl', function (file, options, cb) { cb(null, 'unused') })",
+          'const thrown = new Error("own")',
+          "assert.throws(function () { app.render('missing.tmpl', function () { throw thrown }) }, function (e) { return e === thrown })"
+        ].join('\n')
+      )
+      assert.deepStrictEqual(messages(lines), [
+        'EXPRESS_DEP_RENDER_CALLBACK_THREW: render callback threw on a missing view: in 6.x this ends the process; pass the error to next(err)'
+      ])
     })
 
     it('does not warn for a callback that passes the error on, or for res.render without a callback', function () {
@@ -180,8 +193,32 @@ describe('deprecations', function () {
       assert.deepStrictEqual(run(body, { args: ['--no-deprecation'] }), [])
     })
 
-    it('honours NO_DEPRECATION=express', function () {
-      assert.deepStrictEqual(run(body, { env: { NO_DEPRECATION: 'express' } }), [])
+    it('honours --disable-warning with one code, for that warning only', function () {
+      const lines = run(body, { args: ['--disable-warning=EXPRESS_DEP_SEND_JSON'] })
+      assert.deepStrictEqual(
+        messages(lines).map((m) => m.split(':')[0]),
+        ['EXPRESS_DEP_RENDER_CALLBACK_THREW']
+      )
+    })
+
+    // Node throws the warning on a later tick, so it ends the process
+    it('honours --throw-deprecation: the warning is thrown, with its code', function () {
+      const child = run(
+        [
+          'const app = express()',
+          "app.get('/', function (req, res) { res.send({ a: 1 }) })",
+          "await request(app).get('/')"
+        ].join('\n'),
+        { args: ['--throw-deprecation'], stderr: true }
+      )
+      assert.notStrictEqual(child.status, 0)
+      assert.match(child.stderr, /DeprecationWarning: res\.send\(object\): Use res\.json\(object\) instead/)
+      assert.match(child.stderr, /code: 'EXPRESS_DEP_SEND_JSON'/)
+    })
+
+    // 6.x: depd's switch; --no-deprecation or --disable-warning instead
+    it('ignores NO_DEPRECATION=express', function () {
+      assert.strictEqual(run(body, { env: { NO_DEPRECATION: 'express' } }).length, 2)
     })
   })
 })

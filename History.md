@@ -4,6 +4,7 @@ Unreleased (fork)
 ## 🐞 Bug fixes
 
 * The release workflow starts on a version tag: its CI job now grants the `checks: write` permission that ci.yml's coverage job asks for. Without it GitHub refused to start the run, so v5.4.0's run failed before CI and is published by hand, as RELEASING.md describes for the first version.
+* The GitHub release page of a version links to its section of History.md at the tag (`node scripts/changelog.js link`) instead of copying the notes: on a release page, GitHub turns the upstream references the notes credit into links that show up on the upstream issues. No release page was made for v5.4.0 for that reason.
 
 5.4.0 / 2026-12-22
 ==================

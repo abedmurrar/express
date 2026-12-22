@@ -37,7 +37,7 @@ From then on, the release workflow publishes with a short-lived token npm issues
    git push origin master --follow-tags
    ```
 
-4. `.github/workflows/release.yml` runs CI on the tag, checks that the tag matches `package.json`, publishes with provenance (to the `next` dist-tag for prereleases, `latest` otherwise), and creates the GitHub release from that version's History.md section.
+4. `.github/workflows/release.yml` runs CI on the tag, checks that the tag matches `package.json`, publishes with provenance (to the `next` dist-tag for prereleases, `latest` otherwise), and creates the GitHub release, whose text links to that version's section of History.md at the tag. The notes aren't copied onto the release page, because GitHub turns the upstream references they credit (such as `owner/repo#N`) into links that show up on the upstream issues.
 
 To undo before pushing: `git tag -d v<version> && git reset --hard HEAD~1`.
 

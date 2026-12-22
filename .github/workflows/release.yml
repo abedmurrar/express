@@ -86,7 +86,8 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           PRERELEASE: ${{ steps.version.outputs.prerelease }}
         run: |
-          node scripts/changelog.js notes "$VERSION" > release-notes.md
+          # A link to the notes, not a copy: see scripts/changelog.js.
+          node scripts/changelog.js link "$VERSION" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" > release-notes.md
           flags=""
           if [ "$PRERELEASE" = "true" ]; then flags="--prerelease"; fi
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file release-notes.md $flags

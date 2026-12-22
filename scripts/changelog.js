@@ -11,7 +11,11 @@
 // The notes of the next release are collected under "Unreleased (fork)".
 // scripts/release.js moves them under "<version> / <date>".
 //
-//   node scripts/changelog.js notes <version>   print the notes of a version
+//   node scripts/changelog.js link <version> <owner/repo> <tag>
+//
+// prints the body of the version's GitHub release: a link to its section of
+// History.md at the tag. The notes aren't copied there, because GitHub links
+// the upstream issue references they credit (owner/repo#N) on a release page.
 //
 // Adapted from the objection fork (abedmurrar/objection.js, scripts/changelog.js).
 
@@ -34,14 +38,19 @@ function headings(lines) {
   return out
 }
 
-// The text under the heading whose title is `title` (exactly, or followed by
-// " / <date>"), up to the next heading.
+// The line index of the heading whose title is `title` (exactly, or followed
+// by " / <date>"), or undefined.
+function find(lines, heads, title) {
+  return heads.find(function (i) {
+    return lines[i] === title || lines[i].startsWith(title + ' / ')
+  })
+}
+
+// The text under that heading, up to the next heading.
 function section(history, title) {
   const lines = history.split('\n')
   const heads = headings(lines)
-  const start = heads.find(function (i) {
-    return lines[i] === title || lines[i].startsWith(title + ' / ')
-  })
+  const start = find(lines, heads, title)
   if (start === undefined) return null
   const next = heads.find(function (i) {
     return i > start
@@ -50,6 +59,24 @@ function section(history, title) {
     .slice(start + 2, next === undefined ? lines.length : next)
     .join('\n')
     .trim()
+}
+
+// The anchor GitHub gives a heading: lower case, punctuation dropped, each
+// space a hyphen, so "5.4.0 / 2026-12-22" is #540--2026-12-22.
+function anchor(title) {
+  return title
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+    .replace(/\s/g, '-')
+}
+
+// A link to the section of `version` in History.md at `tag`, or null.
+function link(history, version, repo, tag) {
+  const lines = history.split('\n')
+  const start = find(lines, headings(lines), version)
+  if (start === undefined) return null
+  const url = 'https://github.com/' + repo + '/blob/' + tag + '/History.md#' + anchor(lines[start])
+  return 'What changed in ' + version + ': [History.md](' + url + ')'
 }
 
 function unreleasedNotes(history) {
@@ -74,19 +101,18 @@ function write(history) {
   fs.writeFileSync(historyPath, history)
 }
 
-module.exports = { historyPath, read, section, unreleasedNotes, release, write }
+module.exports = { historyPath, read, section, link, unreleasedNotes, release, write }
 
 if (require.main === module) {
-  const command = process.argv[2]
-  const version = process.argv[3]
-  if (command !== 'notes' || !version) {
-    console.error('usage: node scripts/changelog.js notes <version>')
+  const [command, version, repo, tag] = process.argv.slice(2)
+  if (command !== 'link' || !version || !repo || !tag) {
+    console.error('usage: node scripts/changelog.js link <version> <owner/repo> <tag>')
     process.exit(1)
   }
-  const notes = section(read(), version)
-  if (notes === null) {
+  const body = link(read(), version, repo, tag)
+  if (body === null) {
     console.error('No section for ' + version + ' in History.md')
     process.exit(1)
   }
-  console.log(notes)
+  console.log(body)
 }

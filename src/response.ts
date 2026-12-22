@@ -33,7 +33,6 @@ const isAnyArrayBuffer = (require('node:util') as typeof import('node:util')).ty
 const onFinished = require('./on-finished') as OnFinished
 const path = require('node:path') as typeof import('node:path')
 const pathIsAbsolute = (require('node:path') as typeof import('node:path')).isAbsolute
-const statuses = require('statuses') as typeof import('statuses')
 const sign = (require('./cookie-signature') as typeof import('./cookie-signature')).sign
 const normalizeType = (require('./utils') as typeof import('./utils')).normalizeType
 const normalizeTypes = (require('./utils') as typeof import('./utils')).normalizeTypes
@@ -605,7 +604,7 @@ res.jsonp = function jsonp(this: ExpressResponse, obj?: unknown) {
 
 res.sendStatus = function sendStatus(this: ExpressResponse, statusCode: number) {
   try {
-    const body = statuses.message[statusCode] || String(statusCode)
+    const body = http.STATUS_CODES[statusCode] || String(statusCode)
 
     this.status(statusCode)
     this.type('txt')
@@ -1195,7 +1194,7 @@ res.redirect = function redirect(this: ExpressResponse, url: unknown) {
 
     // Support text/{plain,html} by default. A status without a standard
     // message is named by its number, as in res.sendStatus
-    const message = statuses.message[status as number] || String(status)
+    const message = http.STATUS_CODES[status as number] || String(status)
     this.format({
       text: function () {
         body = message + '. Redirecting to ' + address

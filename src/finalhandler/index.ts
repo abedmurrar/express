@@ -19,7 +19,7 @@ const encodeUrl = require('../encodeurl') as typeof import('../encodeurl')
 const escapeHtml = require('../escape-html') as typeof import('../escape-html')
 const onFinished = require('../on-finished') as typeof import('../on-finished')
 const parseUrl = require('../parseurl') as typeof import('../parseurl')
-const statuses = require('statuses') as typeof import('statuses')
+const { STATUS_CODES } = require('node:http') as typeof import('node:http')
 
 /**
  * Module variables.
@@ -218,7 +218,7 @@ function getErrorMessage(err: ErrorLike, status: number, env: unknown): unknown 
     }
   }
 
-  return msg || statuses.message[status]
+  return msg || STATUS_CODES[status]
 }
 
 /**
@@ -312,7 +312,7 @@ function send(
     res.statusCode = status
 
     if (req.httpVersionMajor < 2) {
-      res.statusMessage = statuses.message[status] as string
+      res.statusMessage = STATUS_CODES[status] as string
     }
 
     // remove any content headers

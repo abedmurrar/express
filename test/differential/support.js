@@ -17,11 +17,19 @@ function asOnSixX(app) {
   app.disable('x-powered-by')
 }
 
-// A new app from either Express copy, the baseline as 6.x behaves.
-function create(express) {
-  const app = express()
-  if (express === baseline) asOnSixX(app)
+// The baseline module as 6.x behaves: every app it makes, sub-apps a
+// scenario makes included, gets asOnSixX(). Its other exports are the
+// baseline's own.
+const baselineOnSixX = Object.assign(function createApplication() {
+  const app = baseline()
+  asOnSixX(app)
   return app
+}, baseline)
+
+// The Express module a harness uses on either side: ours as it is, the
+// baseline as 6.x behaves.
+function onSixX(express) {
+  return express === baseline ? baselineOnSixX : express
 }
 
 // Headers whose value depends on the moment, not on Express.
@@ -30,8 +38,9 @@ const VOLATILE = new Set(['date'])
 // `listen` true starts the app with app.listen() instead of
 // http.createServer(app); the fork skips the prototype swap there.
 function serve(express, setup, listen) {
-  const app = create(express)
-  setup(app, express)
+  const ex = onSixX(express)
+  const app = ex()
+  setup(app, ex)
   return new Promise(function (resolve) {
     const server = (listen ? app : http.createServer(app)).listen(0, '127.0.0.1', function () {
       resolve(server)
@@ -136,7 +145,7 @@ function useFixedClock() {
 }
 
 module.exports = {
-  create: create,
+  onSixX: onSixX,
   serve: serve,
   request: request,
   close: close,

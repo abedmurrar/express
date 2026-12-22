@@ -44,13 +44,11 @@ Coming next: the rest of the drop-in line, then the breaking changes on `6.x`. S
 
 Node.js 22, 24 or 26 is required. Older versions are not supported.
 
-The fork isn't on npm yet. To try it, install it from GitHub:
+The fork is published on npm as `@abedmurrar/express`. Install it under the name `express`, so `require('express')` and `import express from 'express'` keep working, and so does middleware that loads `express` itself:
 
 ```bash
-npm install github:abedmurrar/express
+npm install express@npm:@abedmurrar/express
 ```
-
-It installs under the name `express`, so `require('express')` keeps working.
 
 ## TypeScript and ES modules
 

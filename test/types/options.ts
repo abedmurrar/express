@@ -4,7 +4,7 @@
 import type { Buffer } from 'node:buffer'
 import type { Stats } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import express from 'express'
+import express from '@abedmurrar/express'
 import type * as core from '../../typings/core.js'
 import { exactly } from './exact.js'
 

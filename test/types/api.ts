@@ -3,7 +3,7 @@
 // typings/index.d.ts and the default import goes through esModuleInterop.
 
 import { createServer, type Server } from 'node:http'
-import express, { type Application, type Express, type Request, type Response, type Router } from 'express'
+import express, { type Application, type Express, type Request, type Response, type Router } from '@abedmurrar/express'
 
 const app: Express = express()
 const asApplication: Application = app
@@ -225,6 +225,8 @@ app.get('/response', (_req, res) => {
   res.cookie('session', 'x', { expires: 0, maxAge: 60000 })
   res.clearCookie('name', { path: '/admin' })
   res.location('/foo/bar')
+  res.location(new URL('http://example.com/'))
+  res.vary(['Accept', 'Origin'])
   const contentType: string | undefined = res.get('Content-Type')
   const sent: boolean = res.headersSent
   res.charset = 'utf-8'
@@ -249,6 +251,9 @@ app.get('/response', (_req, res) => {
     void err
   })
   res.download('/report.pdf', 'report.pdf', { headers: { 'x-a': 'b' }, root: '/' }, () => {})
+  // options in the filename's place
+  res.download('/report.pdf', { root: '/' })
+  res.download('/report.pdf', { root: '/' }, () => {})
   const fromRes: Application = res.app
   void [contentType, sent, fromRes]
 })

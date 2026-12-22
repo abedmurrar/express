@@ -133,11 +133,18 @@ function checkout(name, spec) {
   return { dir: dir, version: version }
 }
 
-// Point the package's `express` at a directory (installed as a link).
+// Point the package's `express` at a directory (installed as a link, under the
+// name `express` whatever the directory's package is called).
 // With a lock file, npm keeps the locked versions of everything else.
 function useExpress(dir, spec, expressDir) {
   const keep = spec.lockfile ? [] : ['--no-package-lock']
-  sh('npm', ['install', '--no-save', '--ignore-scripts', '--no-audit', '--no-fund'].concat(keep, [expressDir]), dir)
+  sh(
+    'npm',
+    ['install', '--no-save', '--ignore-scripts', '--no-audit', '--no-fund'].concat(keep, [
+      'express@file:' + expressDir
+    ]),
+    dir
+  )
   const linked = fs.realpathSync(path.join(dir, 'node_modules', 'express'))
   if (linked !== fs.realpathSync(expressDir)) throw new Error('express in ' + dir + ' did not link to ' + expressDir)
 }

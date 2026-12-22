@@ -1,7 +1,7 @@
 // Every member of Request, with its exact type.
 
 import type { IncomingMessage } from 'node:http'
-import express, { type ParamsDictionary, type Request } from 'express'
+import express, { type ParamsDictionary, type Request } from '@abedmurrar/express'
 import type * as core from '../../typings/core.js'
 import { exactly, sameMembers } from './exact.js'
 

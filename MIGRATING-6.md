@@ -183,3 +183,22 @@ When `X-Forwarded-Proto` or `X-Forwarded-Host` has several comma-separated value
 
 A single value, which is what nginx's `proxy_set_header X-Forwarded-Proto $scheme` and most load balancers send, is used as before. If your proxies append and you trust all of them, nothing changes either: the outermost trusted proxy's value is the first one. If you see a change, your `trust proxy` setting trusts fewer proxies than append to these headers; list them all.
 
+## Deprecations are Node warnings
+
+Express's deprecation warnings are Node's own `DeprecationWarning`s, with a code, rather than `depd`'s:
+
+```
+Express 5   express deprecated res.send(object): Use res.json(object) instead at app.js:12:7
+Express 6   (node:12345) [EXPRESS_DEP_SEND_JSON] DeprecationWarning: res.send(object): Use res.json(object) instead
+```
+
+Each prints once per process. To turn them off, use Node's switches in place of depd's:
+
+| Express 5 (`depd`) | Express 6 |
+|---|---|
+| `NO_DEPRECATION=express` | `node --no-deprecation` (all of them), or `node --disable-warning=EXPRESS_DEP_SEND_JSON` (one) |
+| `TRACE_DEPRECATION=express` | `node --trace-deprecation` |
+| `process.on('deprecation', fn)` | `process.on('warning', fn)`, where `warning.name === 'DeprecationWarning'` and `warning.code` starts with `EXPRESS_DEP_` |
+
+`node --throw-deprecation` throws the warning on the next tick, which ends the process. The codes are listed under Deprecations in docs/fork/differences.md.
+

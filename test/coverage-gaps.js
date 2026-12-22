@@ -10,17 +10,22 @@ const request = require('supertest')
 
 const FIXTURES = path.join(__dirname, 'fixtures')
 
-// depd emits a 'deprecation' event instead of printing when something listens
+// Express's deprecations are Node's DeprecationWarnings (6.x), which
+// test/support/env.js turns off with process.noDeprecation: turned back on
+// while capturing, so one would reach the 'warning' event
 function captureDeprecations() {
   const seen = []
-  function onDeprecation(err) {
-    seen.push(err.message)
+  const noDeprecation = process.noDeprecation
+  function onWarning(warning) {
+    if (warning.name === 'DeprecationWarning') seen.push(warning.message)
   }
-  process.on('deprecation', onDeprecation)
+  process.noDeprecation = false
+  process.on('warning', onWarning)
   return {
     seen: seen,
     stop: function () {
-      process.removeListener('deprecation', onDeprecation)
+      process.removeListener('warning', onWarning)
+      process.noDeprecation = noDeprecation
     }
   }
 }

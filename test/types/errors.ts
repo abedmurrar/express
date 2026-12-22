@@ -1,7 +1,7 @@
 // Calls the types must reject, in strict and in loose mode. tsc fails if the
 // line after an expected-error comment is not an error.
 
-import express, { type Request, type Response } from 'express'
+import express, { type Request, type Response } from '@abedmurrar/express'
 
 const app = express()
 

@@ -55,18 +55,8 @@ function main() {
   const notes = changelog.unreleasedNotes(changelog.read())
   if (!notes) fail('the "Unreleased (fork)" section of History.md is empty')
 
-  console.log('Checking lint and tests. The full matrix runs again in CI on the tag.')
-  const checks = [
-    ['npm', ['run', 'lint']],
-    ['npm', ['test']]
-  ]
-  for (const check of checks) {
-    try {
-      run(check[0], check[1], { stdio: 'inherit' })
-    } catch {
-      fail('"' + check[0] + ' ' + check[1].join(' ') + '" failed')
-    }
-  }
+  // No lint or tests here: the release workflow runs all of CI on the tag
+  // before it publishes, and publishes nothing if a check fails.
 
   const from = currentVersion()
   const versionArgs = ['version', target, '--no-git-tag-version', '--preid', preid(from)]

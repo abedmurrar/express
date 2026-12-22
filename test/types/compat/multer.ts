@@ -2,7 +2,7 @@
 // declares them, with an upload middleware typed as express.RequestHandler.
 
 import type { Buffer } from 'node:buffer'
-import express, { type RequestHandler } from 'express'
+import express, { type RequestHandler } from '@abedmurrar/express'
 
 declare global {
   namespace Express {

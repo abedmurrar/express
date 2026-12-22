@@ -6,6 +6,7 @@
 
 const http = require('node:http')
 const { Buffer } = require('node:buffer')
+const qs = require('qs')
 const baseline = require('express-baseline')
 
 // The 6.x line changes some of Express 5.3.0's behaviour on purpose
@@ -15,6 +16,21 @@ const baseline = require('express-baseline')
 function asOnSixX(app) {
   // "X-Powered-By is no longer sent"
   app.disable('x-powered-by')
+
+  // "Repeated query keys stay arrays": the extended parser passes qs
+  // arrayLimit 1000 where 5.3.0 passed nothing (qs's default is 20).
+  const set = app.set
+  app.set = function (setting, val) {
+    const result = set.apply(this, arguments)
+    if (arguments.length === 2 && setting === 'query parser' && val === 'extended') {
+      set.call(this, 'query parser fn', parseExtendedOnSixX)
+    }
+    return result
+  }
+}
+
+function parseExtendedOnSixX(str) {
+  return qs.parse(str, { allowPrototypes: true, arrayLimit: 1000 })
 }
 
 // The baseline module as 6.x behaves: every app it makes, sub-apps a

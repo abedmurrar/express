@@ -780,7 +780,7 @@ or the referring URL, and the URL specified in the `Location` header; and redire
 
 - **`path`** · `String`
 
-  The URL to redirect to.
+  The URL to redirect to. A missing or empty URL, a URL that isn't a string, or a status that isn't a number throws a `TypeError` (see [Errors](./errors.md)).
 
 Redirects to the URL derived from the specified `path`, with specified `status`, a positive integer
 that corresponds to an [HTTP status code](https://www.rfc-editor.org/rfc/rfc9110#name-status-codes).

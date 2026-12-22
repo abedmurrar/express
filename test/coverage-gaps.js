@@ -26,54 +26,73 @@ function captureDeprecations() {
 }
 
 describe('coverage gaps', function () {
-  describe('res.redirect deprecations', function () {
-    it('warns when no url is given', function (done) {
-      const dep = captureDeprecations()
-      const app = express()
-      app.get('/', function (req, res) {
-        res.redirect()
-      })
-      request(app)
-        .get('/')
-        .end(function (err, res) {
-          dep.stop()
-          if (err) return done(err)
-          assert.ok(dep.seen.includes('Provide a url argument'), dep.seen.join(', '))
-          done()
-        })
-    })
+  // 6.x: res.redirect throws where Express 5 printed a deprecation
+  // (MIGRATING-6.md, "res.redirect throws on a bad url or status")
+  describe('res.redirect argument errors', function () {
+    const cases = [
+      ['no url', [], 'EXPRESS_ERR_REDIRECT_URL_REQUIRED', 'url argument is required to res.redirect'],
+      ['an empty url', [''], 'EXPRESS_ERR_REDIRECT_URL_REQUIRED', 'url argument is required to res.redirect'],
+      [
+        'a status and no url',
+        [302, undefined],
+        'EXPRESS_ERR_REDIRECT_URL_REQUIRED',
+        'url argument is required to res.redirect'
+      ],
+      [
+        'a url that is not a string',
+        [302, 42],
+        'EXPRESS_ERR_REDIRECT_URL_NOT_STRING',
+        'res.redirect: url must be a string'
+      ],
+      ['an array url', [['/a']], 'EXPRESS_ERR_REDIRECT_URL_NOT_STRING', 'res.redirect: url must be a string'],
+      [
+        'a status that is not a number',
+        ['302', '/next'],
+        'EXPRESS_ERR_REDIRECT_STATUS_NOT_NUMBER',
+        'res.redirect: status must be a number'
+      ],
+      [
+        // read as status '/next' and url 301: the url is checked first
+        'the url first and the status second',
+        ['/next', 301],
+        'EXPRESS_ERR_REDIRECT_URL_NOT_STRING',
+        'res.redirect: url must be a string'
+      ]
+    ]
 
-    it('warns when the url is not a string', function (done) {
-      const dep = captureDeprecations()
-      const app = express()
-      app.get('/', function (req, res) {
-        res.redirect(302, 42)
-      })
-      request(app)
-        .get('/')
-        .end(function (err, res) {
-          dep.stop()
-          if (err) return done(err)
-          assert.ok(dep.seen.includes('Url must be a string'), dep.seen.join(', '))
-          assert.strictEqual(res.headers.location, '42')
-          done()
+    for (const [what, args, code, message] of cases) {
+      it('throws a TypeError for ' + what, function (done) {
+        const app = express()
+        let thrown
+        app.get('/', function (req, res) {
+          try {
+            res.redirect.apply(res, args)
+          } catch (err) {
+            thrown = err
+            throw err
+          }
         })
-    })
+        app.use(function (err, req, res, next) {
+          res.status(500).send(err.code)
+        })
+        request(app)
+          .get('/')
+          .expect(500, code, function (err, res) {
+            if (err) return done(err)
+            assert.ok(thrown instanceof TypeError)
+            assert.strictEqual(thrown.message, message)
+            assert.strictEqual(res.headers.location, undefined)
+            done()
+          })
+      })
+    }
 
-    it('warns when the status is not a number', function (done) {
-      const dep = captureDeprecations()
+    it('still redirects with a status and a url', function (done) {
       const app = express()
       app.get('/', function (req, res) {
-        res.redirect('302', '/next')
+        res.redirect(301, '/next')
       })
-      request(app)
-        .get('/')
-        .end(function (err, res) {
-          dep.stop()
-          if (err) return done(err)
-          assert.ok(dep.seen.includes('Status must be a number'), dep.seen.join(', '))
-          done()
-        })
+      request(app).get('/').expect('Location', '/next').expect(301, done)
     })
   })
 

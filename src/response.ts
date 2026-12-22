@@ -1153,21 +1153,22 @@ res.redirect = function redirect(this: ExpressResponse, url: unknown) {
       address = arguments[1]
     }
 
+    // 6.x: these throw where Express 5 printed a deprecation (upstream PR
+    // #6404 by Sebastian Beltran; MIGRATING-6.md)
     if (!address) {
-      deprecate('Provide a url argument')
+      throw withCode(new TypeError('url argument is required to res.redirect'), 'EXPRESS_ERR_REDIRECT_URL_REQUIRED')
     }
 
     if (typeof address !== 'string') {
-      deprecate('Url must be a string')
+      throw withCode(new TypeError('res.redirect: url must be a string'), 'EXPRESS_ERR_REDIRECT_URL_NOT_STRING')
     }
 
     if (typeof status !== 'number') {
-      deprecate('Status must be a number')
+      throw withCode(new TypeError('res.redirect: status must be a number'), 'EXPRESS_ERR_REDIRECT_STATUS_NOT_NUMBER')
     }
 
-    // Set location header (a url that isn't a string only gets the warnings
-    // above, and encodeurl turns it into a string)
-    address = this.location(address as string).get('Location')
+    // Set location header
+    address = this.location(address).get('Location')
 
     // Support text/{plain,html} by default. A status without a standard
     // message is named by its number, as in res.sendStatus

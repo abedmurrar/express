@@ -311,7 +311,7 @@ These are opt-in, and nothing existing changes.
 | [ ] | Node.js 24 minimum | PR #7552, discussions#236 | 6.x | Small | superseded for now: both lines require Node 22 (Foundation row); 6.x decides later whether to drop 22 | |
 | [x] | Drop `X-Powered-By` | PR #7554 | 6.x | Small | test/app.x-powered-by.js: not sent on responses, the 404 and error pages or by a mounted app, not after `app.enable('x-powered-by')`, no setting left, and a middleware can still send it; the differential harnesses give the 5.3.0 baseline `app.disable('x-powered-by')` (test/differential/support.js), so everything else still compares byte for byte. MIGRATING-6.md started | [#139](https://github.com/abedmurrar/express/pull/139) |
 | [ ] | ETags in etag 2.0.0's format: SHA-256 in base64url, the size in base 32, `~` between them (jshttp/etag#65) | | 6.x | Small | tests; every ETag changes, so caches revalidate once after the upgrade | |
-| [ ] | `res.redirect` throws on a bad url or status | #6391, #6941, PR #6404 | 6.x | Small | tests | |
+| [x] | `res.redirect` throws on a bad url or status | #6391, #6941, PR #6404 | 6.x | Small | test/coverage-gaps.js: a `TypeError` with its code for no url, an empty one, a status and no url, a number or an array as the url, a string status, and the url before the status, with no Location sent; the 5 generated differential calls with those arguments are allowed differences. Three new codes in docs/api/errors.md | REDIRPR |
 | [ ] | `req.get('referer')` prefers `Referer` | #3951, PR #6993 | 6.x | Small | tests | |
 | [ ] | `cookie@1` | PR #6875 | 6.x | Small | tests | |
 | [ ] | Remove the `res.set` Content-Type magic | #7145, PRs #7146, #7283 | 6.x | Small | tests and the ecosystem suite; dropped if any middleware breaks | |

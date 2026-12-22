@@ -227,11 +227,14 @@ describe('res.redirect with a non-standard status (fork)', function () {
     request(redirecting(399)).get('/').set('Accept', 'image/png').expect('Content-Length', '0').expect(399, '', done)
   })
 
-  it('still rejects a status that is not an integer, before sending a body', function (done) {
+  // 6.x: a status that isn't a number throws before res.status() sees it
+  // (MIGRATING-6.md, "res.redirect throws on a bad url or status")
+  it('still rejects a status that is not a number, before sending a body', function (done) {
     request(redirecting('<b>'))
       .get('/')
       .set('Accept', 'text/html')
-      .expect(500, /Invalid status code: &quot;&lt;b&gt;&quot;/, done)
+      .expect(utils.shouldNotHaveHeader('Location'))
+      .expect(500, /TypeError: res\.redirect: status must be a number/, done)
   })
 })
 

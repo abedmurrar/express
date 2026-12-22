@@ -21,18 +21,20 @@ export const methods = METHODS.map((method) => method.toLowerCase()) as HttpMeth
  * The methods with a helper on routes, routers and apps (`route.get()`,
  * `router.post()`, `app.put()`, ...): those HTTP itself defines (RFC 9110)
  * that reach a request handler (Node hands CONNECT to the server's 'connect'
- * event instead), PATCH (RFC 5789) and QUERY. Every other method goes through
- * `method()`. Express 5 had a helper for each method Node supports, and
- * `bind` replaced Function.prototype.bind on apps and routers.
+ * event instead), PATCH (RFC 5789) and QUERY, in `http.METHODS` order (which
+ * is alphabetical), as Express 5 added its helpers; QUERY even on a Node.js
+ * whose `http.METHODS` lacks it. Every other method goes through `method()`.
+ * Express 5 had a helper for each method Node supports, and `bind` replaced
+ * Function.prototype.bind on apps and routers.
  */
 export const helperMethods: HelperMethod[] = [
+  'delete',
   'get',
   'head',
+  'options',
+  'patch',
   'post',
   'put',
-  'delete',
-  'options',
-  'trace',
-  'patch',
-  'query'
+  'query',
+  'trace'
 ]

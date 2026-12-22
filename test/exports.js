@@ -53,8 +53,16 @@ describe('export shape', function () {
     assert.deepStrictEqual(shape(express), shape(baseline))
   })
 
-  it('keeps the prototype objects of Express 5.3.0', function () {
-    assert.deepStrictEqual(shape(express.application), shape(baseline.application))
+  // 6.x (MIGRATING-6.md, "Helpers only for the common methods; `method()`
+  // for the rest"): the app has a helper only for the methods below, and
+  // method() after them, where `all` was
+  it('keeps the prototype objects of Express 5.3.0, with 6.x helpers', function () {
+    const helpers = ['delete', 'get', 'head', 'options', 'patch', 'post', 'put', 'query', 'trace']
+    const methods = require('node:http').METHODS.map((m) => m.toLowerCase())
+    const expected = shape(baseline.application).filter(([name]) => !methods.includes(name) || helpers.includes(name))
+    const all = expected.findIndex(([name]) => name === 'all')
+    expected.splice(all, 0, ['method', 'function', 'method', 2])
+    assert.deepStrictEqual(shape(express.application), expected)
     assert.deepStrictEqual(Object.keys(express.request), Object.keys(baseline.request))
     assert.deepStrictEqual(Object.keys(express.response), Object.keys(baseline.response))
   })

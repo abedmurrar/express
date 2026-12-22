@@ -237,7 +237,10 @@ app.get('/users/:userId/books/:bookId', (req, res) => {
 
 In TypeScript, the types infer the parameters from the route path, so in the handler above
 `req.params.userId` and `req.params.bookId` are already typed as `string` with no extra annotation.
-Reading a name that is not in the route (such as `req.params.other`) is a type error. You only need
+Reading a name that is not in the route (such as `req.params.other`) is a type error. The types read
+all of the path syntax: wildcards give `string[]`, names in optional segments are optional, quoted
+names (`:"user name"`) keep their quotes' contents, and a name ends at any character that can't be
+in one, so `/at/:lat,:lng` gives `lat` and `lng`. You only need
 to annotate the parameters when the handler is defined separately from the route, because the type
 checker can no longer see the path. In that case, pass them as the first type argument of `Request`:
 

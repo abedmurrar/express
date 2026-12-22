@@ -292,3 +292,19 @@ Where two parameters share a segment and the text between them can appear more t
 - A path that ends with a `/` no longer gets another optional `/` after it, so `router.get('//', handler)` answers `//` but no longer `///`.
 - An empty array inside a route's array of paths (`app.get(['/a', []], handler)`) matches nothing, where Express 5 matched `/`.
 - `req.params` is an instance of path-to-regexp's null-object class: it still has no `hasOwnProperty`, `toString` or other inherited properties, and `JSON.stringify(req.params)` is the same, but `Object.getPrototypeOf(req.params)` is that class's empty prototype, not `null`, and `util.inspect()` prints `C <[Object: null prototype] {}> { id: '1' }`.
+
+## Typed route parameters read all of the path syntax
+
+In TypeScript, `req.params` in a handler given a path string has the names path-to-regexp finds in it, where Express 5's types (and `@types/express`'s) missed some or read them wrongly:
+
+```ts
+app.get('/at/:lat,:lng', (req) => {
+  req.params.lat // Express 5: a type error (the one name was 'lat,:lng'); Express 6: string
+})
+app.get('/*splat/:id', (req) => {
+  req.params.splat // Express 5: a type error; Express 6: string[]
+})
+```
+
+The same goes for nested optional groups, quoted names (`/:"my name"`) and an escaped character after a name (`/:id\\:cancel`). No name a path gave before is gone or has another type. A handler written for these names is no longer assignable to the `@types/express` handler type for the same path: type it with Express 6's own types.
+

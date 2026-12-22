@@ -1,12 +1,12 @@
 # Express research, 2026-11-21
 
-Fork: https://github.com/abedmurrar/express. The plan built from this research is [`ROADMAP.md`](../ROADMAP.md). We work on the fork only: nothing goes upstream. The raw GitHub dumps (`raw/`) stay out of git; re-create them with `./dump.sh`.
+Fork: https://github.com/abedmurrar/express. The plan built from this research is [`ROADMAP.md`](../ROADMAP.md). We work on the fork only: nothing goes upstream. The raw GitHub dumps (`raw/`) stay out of git; re-create them with `./dump.sh`. The current snapshot is from 2026-12-22: 115 open issues, 161 open PRs and 212 Discussions. `problems.md` analyses the 2026-11-21 one.
 
 ## What's in this folder
 
 | File | What it answers |
 |---|---|
-| `problems.md` | Every open issue (114), open PR (149) and Discussion (208), grouped and ranked, with 26 local repros |
+| `problems.md` | Every open issue (114), open PR (149) and Discussion (208) of the 2026-11-21 snapshot, grouped and ranked, with 26 local repros |
 | `6x-state.md` | What exists for Express 6: branches, PRs, the backlog, gaps, and how a 6.x change lands |
 | `forks.md` | 10,326 forks scanned, and what the Express-compatible rewrites do |
 | `fastify.md` | What Fastify does better, area by area, with file:line references on both sides |
@@ -14,7 +14,7 @@ Fork: https://github.com/abedmurrar/express. The plan built from this research i
 | `bench/` | Benchmark harness (`run.js`, `server.js`) and `results.json` |
 | `repro/` | Bug repro scripts. Run with `node repro/<issue>.js`; each prints a `VERDICT` line |
 | `raw/` | The GitHub data as dumped (not committed). Re-dump with `./dump.sh` |
-| `appendix-decisions.json`, `build-appendix.js` | Our decision for every open upstream issue and PR, and the script that renders it into `ROADMAP.md` |
+| `appendix-decisions.json`, `build-appendix.js` | Our decision for every open upstream issue and PR (snapshot of 2026-12-22), and the script that renders it into `ROADMAP.md` |
 
 ## The short version
 

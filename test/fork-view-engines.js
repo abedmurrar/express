@@ -210,13 +210,17 @@ describe('app.set("view engines") (fork)', function () {
       })
     })
 
-    it('should throw as "view engine" does when the module of the found file is missing', function () {
+    // 6.x: the engine is known once the file is found, on the first render,
+    // so the error reaches the callback ("view engine" throws from app.render)
+    it('should pass the error to the callback when the module of the found file is missing', function (done) {
       const app = createApp(viewsWith({ 'page.missing-engine-module': 'p' }))
       app.set('view engines', ['missing-engine-module'])
 
-      assert.throws(function () {
-        app.render('page', function () {})
-      }, /Cannot find module 'missing-engine-module'/)
+      app.render('page', function (err) {
+        assert.ok(err)
+        assert.match(err.message, /Cannot find module 'missing-engine-module'/)
+        done()
+      })
     })
   })
 
@@ -390,6 +394,17 @@ describe('app.set("view engines") (fork)', function () {
       app.set('view engines', ['tmpl'])
 
       failsWith(app, 'page.html', 'Failed to lookup view "page.html" in views directory "' + views + '"', done)
+    })
+
+    it('should give the error of a views entry that is not a string', function (done) {
+      const app = createApp([viewsWith({}), 123])
+      app.set('view engines', ['tmpl', 'html'])
+
+      app.render('page', function (err) {
+        assert.ok(err instanceof TypeError)
+        assert.match(err.message, /must be of type string/)
+        done()
+      })
     })
 
     it('should reach the error handler through res.render', function (done) {

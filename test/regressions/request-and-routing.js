@@ -249,40 +249,59 @@ describe('regressions: request, app and routing', function () {
       assert.strictEqual((await request(app, { path: '/strict/' })).status, 200)
     })
 
-    // Why the async view lookup (upstream PR #2653) is on 6.x: a missing view
-    // is reported to the callback before app.render returns, so the common
-    // `if (err) throw err` in a render callback reaches the route's caller and
-    // the error handler. An async lookup would report it from an fs callback,
-    // where the same throw ends the process.
-    it('PR #2653 a missing view reaches the render callback before app.render returns (6.x changes this)', async function () {
+    // 6.x (MIGRATING-6.md, "Views are looked up asynchronously"): the view
+    // file is looked up with fs.stat on its first render (upstream PR #2653),
+    // so a missing view reaches the render callback after app.render returns.
+    // Express 5 called it first, so a callback's `throw err` reached the
+    // caller; now it is thrown from an fs callback and ends the process.
+    it('PR #2653 a missing view reaches the render callback after app.render returns', async function () {
       const app = express()
       app.set('views', path.join(__dirname, '..', 'fixtures'))
       app.engine('tmpl', function (file, options, cb) {
         cb(null, 'unused')
       })
       const order = []
-      try {
+      const reported = new Promise(function (resolve) {
         app.render('missing.tmpl', function (err) {
-          order.push('callback')
-          throw err
+          order.push('callback: ' + err.message.split(' in views')[0])
+          resolve()
         })
-      } catch (e) {
-        order.push('caught: ' + e.message.split(' in views')[0])
-      }
-      assert.deepStrictEqual(order, ['callback', 'caught: Failed to lookup view "missing.tmpl"'])
+      })
+      order.push('returned')
+      await reported
+      assert.deepStrictEqual(order, ['returned', 'callback: Failed to lookup view "missing.tmpl"'])
 
-      app.get('/', function (req, res) {
+      // passed on with next(err), it reaches the error handler
+      app.get('/', function (req, res, next) {
         res.render('missing.tmpl', function (err, html) {
-          if (err) throw err
+          if (err) return next(err)
           res.send(html)
         })
       })
       app.use(function (err, req, res, next) {
-        res.status(500).send('handled')
+        res.status(500).send(err.code)
       })
       const r = await request(app)
       assert.strictEqual(r.status, 500)
-      assert.strictEqual(r.body.toString(), 'handled')
+      assert.strictEqual(r.body.toString(), 'EXPRESS_ERR_VIEW_NOT_FOUND')
+    })
+
+    it('PR #2653 a render callback that throws on a missing view ends the process', function () {
+      const script = [
+        'const express = require(' + JSON.stringify(path.join(__dirname, '..', '..')) + ')',
+        'const app = express()',
+        "app.engine('tmpl', function (file, options, cb) { cb(null, 'unused') })",
+        "app.render('missing.tmpl', function (err) { throw err })",
+        "process.on('exit', function () { process.stdout.write('exited') })"
+      ].join('\n')
+      const child = require('node:child_process').spawnSync(process.execPath, ['-e', script], {
+        cwd: __dirname,
+        encoding: 'utf8',
+        env: { ...process.env, NODE_ENV: 'test' }
+      })
+      assert.strictEqual(child.status, 1)
+      assert.match(child.stderr, /Error: Failed to lookup view "missing\.tmpl"/)
+      assert.strictEqual(child.stdout, 'exited')
     })
 
     // 6.x (MIGRATING-6.md, "More than 1,000 query parameters is a 400")

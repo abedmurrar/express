@@ -297,6 +297,28 @@ const CASES = [
     },
     check: rejected('ERR_INVALID_CHAR')
   },
+  // 6.x: res.links([{ href, ...params }]) (MIGRATING-6.md)
+  {
+    name: 'res.links([...]) href',
+    handler: function (req, res) {
+      res.links([{ href: '/a>' + CRLF, rel: 'next' }]).send('ok')
+    },
+    check: rejected('ERR_INVALID_CHAR')
+  },
+  {
+    name: 'res.links([...]) parameter value',
+    handler: function (req, res) {
+      res.links([{ href: '/a', title: 'x' + CRLF + 'Set-Cookie: a=b' }]).send('ok')
+    },
+    check: rejected('ERR_INVALID_CHAR')
+  },
+  {
+    name: 'res.links([...]) parameter name',
+    handler: function (req, res) {
+      res.links([{ href: '/a', ['title*' + CRLF]: 'x' }]).send('ok')
+    },
+    check: rejected('ERR_INVALID_CHAR')
+  },
   {
     name: 'res.vary',
     handler: function (req, res) {

@@ -288,28 +288,45 @@ res.status = function status(this: ExpressResponse, code: unknown) {
  *      ]
  *    });
  *
- * @param {Object} links
+ * 6.x also takes an array of link objects, each with an `href` and any other
+ * link parameters (upstream PR #2738 by leaves4j, #2575):
+ *
+ *    res.links([
+ *      { href: 'http://api.example.com/users?page=2', rel: 'next', title: 'next chapter' },
+ *      { href: 'http://api.example.com/users?page=5', rel: 'last' }
+ *    ]);
+ *
+ * @param {Object|Array} links
  * @return {ServerResponse}
  * @public
  */
 
-res.links = function (this: ExpressResponse, links: Record<string, string | string[]>) {
+res.links = function (
+  this: ExpressResponse,
+  links: Record<string, string | string[]> | Array<Record<string, unknown>>
+) {
   try {
     const values: string[] = []
-    Object.keys(links).forEach(function (rel) {
-      const targets = links[rel]
-      // Allow multiple links if links[rel] is an array
-      if (Array.isArray(targets)) {
-        targets.forEach(function (target) {
-          values.push(`<${target}>; rel="${rel}"`)
-        })
-      } else {
-        values.push(`<${targets}>; rel="${rel}"`)
-      }
-    })
+    if (Array.isArray(links)) {
+      links.forEach(function (link) {
+        values.push(formatLink(link))
+      })
+    } else {
+      Object.keys(links).forEach(function (rel) {
+        const targets = links[rel]
+        // Allow multiple links if links[rel] is an array
+        if (Array.isArray(targets)) {
+          targets.forEach(function (target) {
+            values.push(`<${target}>; rel="${rel}"`)
+          })
+        } else {
+          values.push(`<${targets}>; rel="${rel}"`)
+        }
+      })
+    }
 
-    // Nothing to add (an empty object, or only empty arrays): leave the header
-    // as it is, rather than sending an empty Link or a trailing ", "
+    // Nothing to add (an empty object or array, or only empty arrays): leave
+    // the header as it is, rather than sending an empty Link or a trailing ", "
     if (values.length === 0) return this
 
     let link = this.get('Link') || ''
@@ -318,6 +335,26 @@ res.links = function (this: ExpressResponse, links: Record<string, string | stri
   } catch (err) {
     throw headersSent(err, 'res.links()')
   }
+}
+
+/**
+ * One link of res.links()'s array form: `<href>` and then each other own
+ * property as a link parameter, in the object's order. A value is sent as a
+ * quoted string, with `\` and `"` escaped (RFC 9110 section 5.6.4), except
+ * for a name ending in `*` (such as `title*`), whose value is an RFC 8187
+ * extended value and goes as it is (RFC 8288 section 3.4.1). A parameter whose
+ * value is `undefined` is left out.
+ * @private
+ */
+
+function formatLink(link: Record<string, unknown>): string {
+  let value = `<${link.href}>`
+  Object.keys(link).forEach(function (name) {
+    const param = link[name]
+    if (name === 'href' || param === undefined) return
+    value += name.endsWith('*') ? `; ${name}=${param}` : `; ${name}="${String(param).replace(/[\\"]/g, '\\$&')}"`
+  })
+  return value
 }
 
 /**

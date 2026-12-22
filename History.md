@@ -5,6 +5,7 @@ Unreleased (fork)
 
 See MIGRATING-6.md for what to change in an app.
 
+* `res.links()` also takes an array of link objects, each with an `href` and any other link parameters (`title`, `type`, `hreflang`, RFC 8187 `title*`), with values quoted and escaped (upstream PR #2738 by leaves4j, #2575).
 * The default error handler doesn't log an error whose own status is 4xx (`err.status`, or `err.statusCode`, as finalhandler reads them), where Express 5 logged every error outside the test env (#2263). Errors with a 5xx status, or none, are still logged.
 * `res.send()` (and so `res.json()`, `res.jsonp()` and `res.format()`) sends no `ETag` when the response's `Cache-Control` has `no-store`, where Express 5 hashed the body for one anyway (upstream PR #6994 by Murat Kirazkaya). `res.sendFile()` and `express.static()` still send theirs.
 * `req.get('referer')` and `req.get('referrer')` return the `Referer` header when a request has both it and `Referrer`, where Express 5 returned `Referrer` (#3951, upstream PR #6993 by Sebastian Beltran). Express 5's warning about it is gone.

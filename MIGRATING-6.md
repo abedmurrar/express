@@ -73,3 +73,17 @@ app.use((err, req, res, next) => {
 
 From #2263 (Doug Wilson asked for it in Express 5; it never landed).
 
+## res.links() takes an array of link objects
+
+New, and not breaking for an app that passes an object: `res.links()` also takes an array of link objects, each with an `href` and any other link parameters:
+
+```js
+res.links([
+  { href: '/users?page=2', rel: 'next', title: 'next chapter' },
+  { href: '/users?page=5', rel: 'last' },
+])
+// Link: </users?page=2>; rel="next"; title="next chapter", </users?page=5>; rel="last"
+```
+
+Express 5 read an array as an object with the keys `0`, `1` and so on, which gave links like `<[object Object]>; rel="0"`. From upstream PR #2738 by leaves4j.
+

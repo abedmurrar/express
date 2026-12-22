@@ -306,7 +306,7 @@ These are opt-in, and nothing existing changes.
 
 | Status | Item | Upstream | Line | Size | Proof | PR |
 |---|---|---|---|---|---|---|
-| [ ] | Create the `6.x` branch | | 6.x | Small | | |
+| [x] | Create the `6.x` branch | | 6.x | Small | made from master `c2009c8e`; CI runs on pushes to `6.x`, and master is merged into it as the compatible line moves on | [#138](https://github.com/abedmurrar/express/pull/138) |
 | [x] | `env` defaults to production when `NODE_ENV` is unset, and we keep reading `NODE_ENV` | #3346, PR #7549 | 6.x | Small | test/app.js: with `NODE_ENV` empty or deleted, `env` is `production`, `view cache` is on and the default error page has no error details; a set `NODE_ENV` is still read. The standalone `finalhandler` keeps its own default (Express passes `env` to it) | #141 |
 | [ ] | Node.js 24 minimum | PR #7552, discussions#236 | 6.x | Small | superseded for now: both lines require Node 22 (Foundation row); 6.x decides later whether to drop 22 | |
 | [x] | Drop `X-Powered-By` | PR #7554 | 6.x | Small | test/app.x-powered-by.js: not sent on responses, the 404 and error pages or by a mounted app, not after `app.enable('x-powered-by')`, no setting left, and a middleware can still send it; the differential harnesses give the 5.3.0 baseline `app.disable('x-powered-by')` (test/differential/support.js), so everything else still compares byte for byte. MIGRATING-6.md started | [#139](https://github.com/abedmurrar/express/pull/139) |

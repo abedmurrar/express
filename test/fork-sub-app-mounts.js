@@ -312,7 +312,7 @@ describe('sub-app with "strict mount routing" mounted at a path', function () {
     )
   })
 
-  it("is read when the app's router is created", function (done) {
+  it("is read when the app's router is created, and again when the app is mounted (6.x)", function (done) {
     const app = express()
     app.use(
       '/blog',
@@ -322,6 +322,23 @@ describe('sub-app with "strict mount routing" mounted at a path', function () {
         blog.enable('strict mount routing')
       })
     )
+    expectStatuses(
+      app,
+      [
+        ['/blog', 404],
+        ['/blog/', 200]
+      ],
+      done
+    )
+  })
+
+  it('is not read when it changes after the mount', function (done) {
+    const app = express()
+    const blog = slashApp(function (blog) {
+      blog.enable('strict routing')
+    })
+    app.use('/blog', blog)
+    blog.enable('strict mount routing')
     expectStatuses(
       app,
       [

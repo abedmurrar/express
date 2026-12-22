@@ -133,6 +133,18 @@ const CASES = [
     (lib) => thrown(() => lib().set('trust proxy', 1)),
     { forkOnly: true }
   ],
+  [
+    'EXPRESS_ERR_CONFLICTING_ROUTING_SETTING',
+    'app.use() mounting a sub-app under a second parent whose routing settings differ (6.x)',
+    (lib) => {
+      const strict = lib()
+      const sub = lib()
+      strict.enable('strict routing')
+      strict.use('/sub', sub)
+      return thrown(() => lib().use('/sub', sub))
+    },
+    { forkOnly: true }
+  ],
   // views
   [
     'EXPRESS_ERR_NO_DEFAULT_ENGINE',

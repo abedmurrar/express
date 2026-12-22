@@ -1575,11 +1575,11 @@ Sub-apps will not inherit the value of `view cache` in production (when `NODE_EN
 
   Enable case sensitivity. When enabled, "/Foo" and "/foo" are different routes. When disabled, "/Foo" and "/foo" are treated the same.
 
-  This setting is read when the app first creates its router. Adding a route or middleware, calling `app.param()`, accessing `app.router`, or handling a request can create the router. Set it before any of these operations. Changing it afterwards has no effect on routing, including routes added later.
+  This setting is read when the app first creates its router, and again when the app is mounted with `parent.use()`. Adding a route or middleware, calling `app.param()`, accessing `app.router`, or handling a request can create the router. Set it before any of these operations, or before the mount. Changing it afterwards has no effect on routing, including routes added later.
 
   ::: info
 
-  Sub-apps inherit this setting unless they explicitly set their own value. If the sub-app's router already exists when the setting is inherited, `subApp.get('case sensitive routing')` reports the inherited value, but the router keeps its original configuration. To avoid relying on mount order, set `case sensitive routing` on the sub-app before its router is created.
+  Sub-apps inherit this setting unless they explicitly set their own value. All of a sub-app's routes follow the value it has when it is mounted, including the routes it added before the mount (6.x; Express 5 kept the value the sub-app's router was created with, though `subApp.get('case sensitive routing')` reported the inherited one). A sub-app that is already mounted can't be mounted under another app whose value differs, unless it sets its own: `app.use()` throws `EXPRESS_ERR_CONFLICTING_ROUTING_SETTING`.
 
   :::
 
@@ -1658,21 +1658,21 @@ Sub-apps will not inherit the value of `view cache` in production (when `NODE_EN
 
   Enable strict routing. When enabled, the router treats "/foo" and "/foo/" as different. Otherwise, the router treats "/foo" and "/foo/" as the same.
 
-  This setting is read when the app first creates its router. Adding a route or middleware, calling `app.param()`, accessing `app.router`, or handling a request can create the router. Set it before any of these operations. Changing it afterwards has no effect on routing, including routes added later.
+  This setting is read when the app first creates its router, and again when the app is mounted with `parent.use()`. Adding a route or middleware, calling `app.param()`, accessing `app.router`, or handling a request can create the router. Set it before any of these operations, or before the mount. Changing it afterwards has no effect on routing, including routes added later.
 
   ::: info
 
-  Sub-apps inherit this setting unless they explicitly set their own value. If the sub-app's router already exists when the setting is inherited, `subApp.get('strict routing')` reports the inherited value, but the router keeps its original configuration. To avoid relying on mount order, set `strict routing` on the sub-app before its router is created.
+  Sub-apps inherit this setting unless they explicitly set their own value. All of a sub-app's routes follow the value it has when it is mounted, including the routes it added before the mount (6.x; Express 5 kept the value the sub-app's router was created with, though `subApp.get('strict routing')` reported the inherited one). A sub-app that is already mounted can't be mounted under another app whose value differs, unless it sets its own: `app.use()` throws `EXPRESS_ERR_CONFLICTING_ROUTING_SETTING`.
 
   :::
 
 - **`strict mount routing`** · `Boolean` · default: N/A (undefined)
 
-  With `strict routing`, be strict about the mount path too. When the app is mounted with `parent.use('/blog', app)`, a request for `/blog` (nothing after the mount path) matches only the app's routes for `''`, so `app.get('/')` answers `/blog/` and not `/blog`. Without it, the app's `/` route answers both, as in Express 5.3.0 ([#2281](https://github.com/expressjs/express/issues/2281)). It gives the app's router the [`strictMount`](/api/router#router) option, and is read when the router is created, like `strict routing`. Without `strict routing` it does nothing. Not in Express 5.3.0.
+  With `strict routing`, be strict about the mount path too. When the app is mounted with `parent.use('/blog', app)`, a request for `/blog` (nothing after the mount path) matches only the app's routes for `''`, so `app.get('/')` answers `/blog/` and not `/blog`. Without it, the app's `/` route answers both, as in Express 5.3.0 ([#2281](https://github.com/expressjs/express/issues/2281)). It gives the app's router the [`strictMount`](/api/router#router) option, and is read when the router is created and when the app is mounted, like `strict routing`. Without `strict routing` it does nothing. Not in Express 5.3.0.
 
   ::: info
 
-  Sub-apps inherit this setting unless they explicitly set their own value, as with `strict routing`.
+  Sub-apps inherit this setting unless they explicitly set their own value, and follow the value they have when they are mounted, as with `strict routing`.
 
   :::
 

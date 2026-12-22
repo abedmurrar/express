@@ -87,6 +87,7 @@ with no error, so the request can reach the routes after it.
 | `EXPRESS_ERR_INVALID_ETAG_OPTION` | `TypeError` | `app.set('etag', value)` with a value it doesn't know |
 | `EXPRESS_ERR_INVALID_QUERY_PARSER_OPTION` | `TypeError` | `app.set('query parser', value)` with a value it doesn't know |
 | `EXPRESS_ERR_TRUST_PROXY_HOP_COUNT` | `TypeError` | `app.set('trust proxy', n)` with a number (a hop count); list the proxies' addresses or subnets instead |
+| `EXPRESS_ERR_CONFLICTING_ROUTING_SETTING` | `Error` | `app.use()` mounting a sub-app that is already mounted under another app, when one of its routing settings (`case sensitive routing`, `strict routing`, `strict mount routing`) is inherited and the new parent's value differs; set it on the sub-app instead (6.x) |
 | `EXPRESS_ERR_NO_DEFAULT_ENGINE` | `Error` | `res.render()` or `app.render()` of a name without an extension, with no `view engine` set |
 | `EXPRESS_ERR_VIEW_ENGINE_NOT_FOUND` | `Error` | `res.render()` or `app.render()` with an extension whose module has no `__express` export |
 | `EXPRESS_ERR_VIEW_NOT_FOUND` | `Error` | `res.render()` or `app.render()` of a view that isn't in any `views` folder; passed to the callback or `next()`, with the `View` as `err.view` |

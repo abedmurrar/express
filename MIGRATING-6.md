@@ -234,3 +234,22 @@ Express 6   400, err.type 'entity.parse.failed', err.message 'Object contains fo
 
 The keys count however their letters are written (`"\u005f_proto__"` is the same key). `{"constructor": "x"}` and `{"constructor": {"name": "x"}}` are parsed as before. This is what [secure-json-parse](https://www.npmjs.com/package/secure-json-parse) does by default; an app that needs such a key has to read the raw body itself (`express.text({ type: 'application/json' })`, then its own `JSON.parse`).
 
+## Sub-apps follow the routing settings they inherit
+
+A sub-app's routes follow `case sensitive routing`, `strict routing` and `strict mount routing` as the sub-app has them when it is mounted, including the routes it added before the mount:
+
+```js
+const blog = express()
+blog.get('/Post', handler)       // added before the mount
+app.enable('case sensitive routing')
+app.use('/blog', blog)
+
+// GET /blog/post
+// Express 5   200: blog's router was built case-insensitive, though blog.get('case sensitive routing') is true
+// Express 6   404, as for a route blog adds after the mount
+```
+
+A sub-app that changed its own routing setting after its router was created, but before the mount, now gets the new value at the mount too. Changes after the mount still do nothing, as for any app's router.
+
+Mounting one sub-app under two parents that disagree on a routing setting the sub-app inherits now throws `EXPRESS_ERR_CONFLICTING_ROUTING_SETTING`: its routes can follow only one. Set the setting on the sub-app itself to mount it under both.
+

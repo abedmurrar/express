@@ -803,7 +803,11 @@ const scenarios = [
         return [req.host, req.hostname, req.subdomains]
       })(app)
     },
-    req: get('/', { 'x-forwarded-host': 'admin.example:x@tobi.ferrets.example.com:8443, other.example' })
+    // two trusted proxies, so 6.x takes the first value too
+    req: get('/', {
+      'x-forwarded-host': 'admin.example:x@tobi.ferrets.example.com:8443, other.example',
+      'x-forwarded-for': '1.2.3.4, 10.0.0.1'
+    })
   },
   {
     name: 'req.host non-numeric port',

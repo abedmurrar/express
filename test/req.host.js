@@ -129,6 +129,7 @@ describe('req', function () {
           .get('/')
           .set('Host', 'localhost')
           .set('X-Forwarded-Host', 'example.com, foobar.com')
+          .set('X-Forwarded-For', '1.2.3.4, 10.0.0.1') // 6.x: two trusted proxies, so the first of two values (MIGRATING-6.md)
           .expect('example.com', done)
       })
     })

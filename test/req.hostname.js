@@ -111,6 +111,7 @@ describe('req', function () {
             .get('/')
             .set('Host', 'localhost')
             .set('X-Forwarded-Host', 'example.com, foobar.com')
+            .set('X-Forwarded-For', '1.2.3.4, 10.0.0.1') // 6.x: two trusted proxies, so the first of two values (MIGRATING-6.md)
             .expect(200, 'example.com', done)
         })
 
@@ -127,6 +128,7 @@ describe('req', function () {
             .get('/')
             .set('Host', 'localhost')
             .set('X-Forwarded-Host', 'example.com , foobar.com')
+            .set('X-Forwarded-For', '1.2.3.4, 10.0.0.1') // 6.x: two trusted proxies, so the first of two values (MIGRATING-6.md)
             .expect(200, 'example.com', done)
         })
 
@@ -143,6 +145,7 @@ describe('req', function () {
             .get('/')
             .set('Host', 'localhost')
             .set('X-Forwarded-Host', 'example.com:8080 , foobar.com:8888')
+            .set('X-Forwarded-For', '1.2.3.4, 10.0.0.1') // 6.x: two trusted proxies, so the first of two values (MIGRATING-6.md)
             .expect(200, 'example.com', done)
         })
       })

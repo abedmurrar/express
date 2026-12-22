@@ -18,6 +18,7 @@ import type {
 } from './range-parser'
 import type { Application } from './application'
 import type { Fresh } from './fresh'
+import type { TrustFunction } from './utils'
 import type { ExpressResponse } from './response'
 import type { Params } from './router'
 import type { Route } from './router/lib/route'
@@ -525,15 +526,38 @@ defineGetter(req, 'protocol', function protocol() {
     return proto
   }
 
-  // Note: X-Forwarded-Proto is normally only ever a
-  //       single value, but this is to be safe.
   const header = this.get('X-Forwarded-Proto') || proto
-  const index = header.indexOf(',')
 
   // A URI scheme is case-insensitive (RFC 3986 section 3.1), so a proxy that
   // sends "HTTPS" means https, and req.secure must say so
-  return (index !== -1 ? header.substring(0, index).trim() : header.trim()).toLowerCase()
+  return forwardedValue(this, trust, header).toLowerCase()
 })
+
+/**
+ * The value of an X-Forwarded-Proto or X-Forwarded-Host header that the
+ * outermost trusted proxy wrote. A proxy that appends adds its value on the
+ * right, as for X-Forwarded-For, so with several values the one to use is as
+ * many from the right as there are trusted proxies, counted the way req.ip
+ * counts them: the socket, then each X-Forwarded-For address until the first
+ * that isn't trusted. With fewer values than that, some proxy replaced the
+ * header, and the first value is the earliest one left.
+ *
+ * 6.x (#6541; MIGRATING-6.md): Express 5 always took the first value, which
+ * the client wrote when the proxies append ("https, http" for a plain-HTTP
+ * request made req.secure true). One value, the usual case, is used as is,
+ * without reading X-Forwarded-For.
+ * @private
+ */
+
+function forwardedValue(req: Request, trust: TrustFunction, header: string): string {
+  if (header.indexOf(',') === -1) return header.trim()
+
+  const values = header.split(',')
+  const proxies = Math.max(1, proxyaddr.all(req, trust).length - 1)
+  const index = values.length - proxies
+
+  return values[index > 0 ? index : 0]!.trim()
+}
 
 /**
  * Short-hand for:
@@ -653,9 +677,8 @@ defineGetter(req, 'host', function host() {
   if (!val || !trust(this.socket.remoteAddress as string, 0)) {
     val = this.get('Host')
   } else if (val.indexOf(',') !== -1) {
-    // Note: X-Forwarded-Host is normally only ever a
-    //       single value, but this is to be safe.
-    val = val.substring(0, val.indexOf(',')).trimEnd()
+    // 6.x: the value the outermost trusted proxy wrote, not the first
+    val = forwardedValue(this, trust, val)
   }
 
   if (!val) return undefined

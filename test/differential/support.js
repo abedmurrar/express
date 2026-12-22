@@ -7,6 +7,7 @@
 const http = require('node:http')
 const { Buffer } = require('node:buffer')
 const qs = require('qs')
+const proxyaddr = require('proxy-addr')
 const baseline = require('express-baseline')
 
 // The 6.x line changes some of Express 5.3.0's behaviour on purpose
@@ -16,6 +17,8 @@ const baseline = require('express-baseline')
 function asOnSixX(app) {
   // "X-Powered-By is no longer sent"
   app.disable('x-powered-by')
+
+  forwardedGettersOnSixX(app.request)
 
   // "Repeated query keys stay arrays": the extended parser passes qs
   // arrayLimit 1000 where 5.3.0 passed nothing (qs's default is 20).
@@ -38,6 +41,44 @@ function asOnSixX(app) {
     }
     return result
   }
+}
+
+// "X-Forwarded-Proto and X-Forwarded-Host come from the trusted hop": 5.3.0's
+// req.protocol and req.host, with the value of a comma-separated header taken
+// as many from the right as there are trusted proxies (counted as req.ip
+// counts them), or the first when there are fewer values.
+function forwardedOnSixX(req, trust, header) {
+  const values = header.split(',')
+  const proxies = Math.max(1, proxyaddr.all(req, trust).length - 1)
+  return values[Math.max(0, values.length - proxies)].trim()
+}
+
+function forwardedGettersOnSixX(request) {
+  Object.defineProperty(request, 'protocol', {
+    configurable: true,
+    enumerable: true,
+    get: function protocol() {
+      const proto = this.socket.encrypted ? 'https' : 'http'
+      const trust = this.app.get('trust proxy fn')
+      if (!trust(this.socket.remoteAddress, 0)) return proto
+      const header = this.get('X-Forwarded-Proto') || proto
+      return header.indexOf(',') !== -1 ? forwardedOnSixX(this, trust, header) : header.trim()
+    }
+  })
+  Object.defineProperty(request, 'host', {
+    configurable: true,
+    enumerable: true,
+    get: function host() {
+      const trust = this.app.get('trust proxy fn')
+      let val = this.get('X-Forwarded-Host')
+      if (!val || !trust(this.socket.remoteAddress, 0)) {
+        val = this.get('Host')
+      } else if (val.indexOf(',') !== -1) {
+        val = forwardedOnSixX(this, trust, val)
+      }
+      return val || undefined
+    }
+  })
 }
 
 function parseExtendedOnSixX(str) {

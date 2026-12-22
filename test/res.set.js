@@ -216,6 +216,22 @@ describe('res', function () {
         })
     })
 
+    // res.type remembers up to 100 looked-up values, then starts again; other
+    // tests have put some in already, so every value is checked
+    it('should keep res.type() right past 100 different types', function (done) {
+      sending(function (req, res) {
+        const wrong = []
+        for (let i = 0; i < 150; i++) {
+          res.type('text/x-n' + i)
+          if (res.get('Content-Type') !== 'text/x-n' + i + '; charset=utf-8') wrong.push(res.get('Content-Type'))
+        }
+        res.type('html')
+        const html = res.get('Content-Type')
+        res.removeHeader('Content-Type')
+        res.json([wrong, html])
+      }).expect(200, [[], 'text/html; charset=utf-8'], done)
+    })
+
     it('should still throw for an array', function (done) {
       const app = express()
       app.use(function (req, res) {

@@ -28,6 +28,8 @@ const ORIGINAL = Object.getOwnPropertyNames(Object.prototype).sort()
 function prototypeName(value) {
   const proto = Object.getPrototypeOf(value)
   if (proto === null) return 'null'
+  // path-to-regexp's null-object class: an empty prototype with none of its own
+  if (Object.getPrototypeOf(proto) === null && Reflect.ownKeys(proto).length === 0) return 'null'
   if (proto === Object.prototype) return 'Object'
   if (proto === Array.prototype) return 'Array'
   if (proto === String.prototype) return 'String'

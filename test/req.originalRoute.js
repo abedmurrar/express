@@ -128,10 +128,10 @@ describe('req', function () {
         request(app).get('/str/1').expect(200, '/str/:id', done)
       })
 
-      it('should be undefined when only an empty nested array matched', function (done) {
+      it('should not match with only an empty nested array (6.x)', function (done) {
         const app = express()
         app.get(['/a', []], send)
-        request(app).get('/').expect(200, 'undefined', done)
+        request(app).get('/').expect(404, done)
       })
     })
 

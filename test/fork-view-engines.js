@@ -210,13 +210,17 @@ describe('app.set("view engines") (fork)', function () {
       })
     })
 
-    it('should throw as "view engine" does when the module of the found file is missing', function () {
+    // 6.x: the engine is known once the file is found, on the first render,
+    // so the error reaches the callback ("view engine" throws from app.render)
+    it('should pass the error to the callback when the module of the found file is missing', function (done) {
       const app = createApp(viewsWith({ 'page.missing-engine-module': 'p' }))
       app.set('view engines', ['missing-engine-module'])
 
-      assert.throws(function () {
-        app.render('page', function () {})
-      }, /Cannot find module 'missing-engine-module'/)
+      app.render('page', function (err) {
+        assert.ok(err)
+        assert.match(err.message, /Cannot find module 'missing-engine-module'/)
+        done()
+      })
     })
   })
 

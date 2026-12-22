@@ -66,6 +66,49 @@ const deprecated = new Set<string>()
  * @private
  */
 
+/**
+ * The error for a view whose file wasn't found: the name, the views roots,
+ * and, with the "view engines" setting, the extensions tried, in order.
+ * `err.view` is the view.
+ *
+ * @param {object} view
+ * @param {string} name the name rendered; the view's own by default
+ * @return {Error}
+ * @private
+ */
+
+export function viewNotFound(
+  view: { name?: string; root: string | string[]; extensions?: string[] | undefined },
+  name: string | undefined = view.name
+): Error & { view?: unknown } {
+  const dirs =
+    Array.isArray(view.root) && view.root.length > 1
+      ? 'directories "' + view.root.slice(0, -1).join('", "') + '" or "' + view.root[view.root.length - 1] + '"'
+      : 'directory "' + view.root + '"'
+  // with "view engines", the extensions it tried, in order
+  const tried = view.extensions ? ' with extension ' + quotedList(view.extensions) : ''
+  const err: Error & { view?: unknown } = withCode(
+    new Error('Failed to lookup view "' + name + '" in views ' + dirs + tried),
+    'EXPRESS_ERR_VIEW_NOT_FOUND'
+  )
+  err.view = view
+  return err
+}
+
+/**
+ * A list of names, each quoted, joined with "or": `"a", "b" or "c"`.
+ *
+ * @param {string[]} items
+ * @return {string}
+ * @private
+ */
+
+function quotedList(items: string[]): string {
+  const last = '"' + items[items.length - 1] + '"'
+
+  return items.length > 1 ? '"' + items.slice(0, -1).join('", "') + '" or ' + last : last
+}
+
 export function deprecate(code: string, message: string): void {
   if (deprecated.has(code)) return
   deprecated.add(code)

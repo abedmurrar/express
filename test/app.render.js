@@ -1,8 +1,10 @@
 'use strict'
 
 const assert = require('node:assert')
+const after = require('after')
 const ejs = require('ejs')
 const express = require('..')
+const fs = require('node:fs')
 const path = require('node:path')
 const tmpl = require('./support/tmpl')
 
@@ -480,6 +482,336 @@ describe('app', function () {
           })
         })
       })
+    })
+  })
+
+  // 6.x: the view file is looked up with fs.stat on its first render. The
+  // tests from "should invoke the callback once" to "should deliver the lookup
+  // error to every coalesced render" are upstream PR #2653's (by Aria Stewart
+  // and Sebastian Beltran), without its stat-limit test (this fork has no
+  // limit); the rest are the fork's.
+  describe('view lookup (6.x)', function () {
+    const originalStat = fs.stat
+
+    afterEach(function () {
+      fs.stat = originalStat
+    })
+
+    // count fs.stat calls while delegating to the real implementation
+    function countStats() {
+      const realStat = fs.stat
+      const counter = {
+        n: 0,
+        restore: function () {
+          fs.stat = realStat
+        }
+      }
+
+      fs.stat = function countingStat() {
+        counter.n++
+        return realStat.apply(fs, arguments)
+      }
+
+      return counter
+    }
+
+    it('should invoke the callback once when the engine calls back and then throws', function (done) {
+      const app = express()
+
+      app.engine('tmpl', function (filePath, options, cb) {
+        cb(null, 'html')
+        throw new Error('post-callback throw')
+      })
+      app.set('views', path.join(__dirname, 'fixtures'))
+
+      let calls = 0
+
+      app.render('user.tmpl', function (err, str) {
+        calls++
+        if (err) return done(err)
+        assert.strictEqual(str, 'html')
+
+        setImmediate(function () {
+          assert.strictEqual(calls, 1)
+          done()
+        })
+      })
+    })
+
+    it('should ignore stat errors and keep looking up', function (done) {
+      const app = createApp()
+
+      // a file: lookups inside it fail with ENOTDIR
+      app.set('views', [path.join(__dirname, 'fixtures', 'user.tmpl'), path.join(__dirname, 'fixtures')])
+      app.locals.user = { name: 'tobi' }
+
+      app.render('user.tmpl', function (err, str) {
+        if (err) return done(err)
+        assert.strictEqual(str, '<p>tobi</p>')
+        done()
+      })
+    })
+
+    it('should complete with many renders in flight', function (done) {
+      const app = createApp()
+
+      app.set('views', path.join(__dirname, 'fixtures'))
+      app.locals.user = { name: 'tobi' }
+
+      const cb = after(30, done)
+
+      for (let i = 0; i < 30; i++) {
+        app.render('user.tmpl', function (err, str) {
+          if (err) return cb(err)
+          assert.strictEqual(str, '<p>tobi</p>')
+          cb()
+        })
+      }
+    })
+
+    it('should coalesce concurrent lookups of the same cached view', function (done) {
+      const app = createApp()
+
+      app.set('views', path.join(__dirname, 'fixtures'))
+      app.enable('view cache')
+      app.locals.user = { name: 'tobi' }
+
+      const stats = countStats()
+
+      const cb = after(10, function (err) {
+        stats.restore()
+        if (err) return done(err)
+        assert.strictEqual(stats.n, 1)
+        done()
+      })
+
+      for (let i = 0; i < 10; i++) {
+        app.render('user.tmpl', function (err, str) {
+          if (err) return cb(err)
+          assert.strictEqual(str, '<p>tobi</p>')
+          cb()
+        })
+      }
+    })
+
+    it('should treat a synchronously-throwing stat as a lookup miss', function (done) {
+      const app = createApp()
+
+      app.set('views', path.join(__dirname, 'fixtures'))
+
+      // a null byte makes fs.stat throw synchronously instead of
+      // reporting the error through its callback
+      const bad = 'nul\u0000byte.tmpl'
+      const cb = after(12, function (err) {
+        if (err) return done(err)
+
+        app.locals.user = { name: 'tobi' }
+        app.render('user.tmpl', function (err2, str) {
+          if (err2) return done(err2)
+          assert.strictEqual(str, '<p>tobi</p>')
+          done()
+        })
+      })
+
+      for (let i = 0; i < 12; i++) {
+        app.render(bad, function (err) {
+          assert.ok(err)
+          assert.match(err.message, /^Failed to lookup view/)
+          cb()
+        })
+      }
+    })
+
+    it('should deliver sync stat failures asynchronously', function (done) {
+      const app = createApp()
+
+      app.set('views', path.join(__dirname, 'fixtures'))
+
+      let returned = false
+
+      app.render('nul\u0000byte.tmpl', function (err) {
+        assert.ok(returned, 'callback ran synchronously inside app.render')
+        assert.ok(err)
+        done()
+      })
+
+      returned = true
+    })
+
+    it('should error like the sync implementation for a misconfigured views setting', function (done) {
+      const app = createApp()
+
+      app.set('views', 123)
+      app.enable('view cache')
+
+      app.render('user.tmpl', function (err) {
+        assert.ok(err instanceof TypeError)
+        assert.match(err.message, /must be of type string/)
+
+        // the cached instance must accept new renders, not queue them forever
+        app.render('user.tmpl', function (err2) {
+          assert.ok(err2 instanceof TypeError)
+          assert.match(err2.message, /must be of type string/)
+          done()
+        })
+      })
+    })
+
+    it('should error instead of crashing when a later root is invalid', function (done) {
+      const app = createApp()
+
+      app.set('views', [path.join(__dirname, 'fixtures', 'local_layout'), 123])
+
+      // email.tmpl does not exist in the first (valid) root
+      app.render('email.tmpl', function (err) {
+        assert.ok(err instanceof TypeError)
+        assert.match(err.message, /must be of type string/)
+        done()
+      })
+    })
+
+    it('should reuse the resolved path on subsequent renders', function (done) {
+      const app = createApp()
+
+      app.set('views', path.join(__dirname, 'fixtures'))
+      app.enable('view cache')
+      app.locals.user = { name: 'tobi' }
+
+      app.render('user.tmpl', function (err, str) {
+        if (err) return done(err)
+        assert.strictEqual(str, '<p>tobi</p>')
+
+        const stats = countStats()
+
+        app.render('user.tmpl', function (err2, str2) {
+          stats.restore()
+          if (err2) return done(err2)
+          assert.strictEqual(str2, '<p>tobi</p>')
+          assert.strictEqual(stats.n, 0)
+          done()
+        })
+      })
+    })
+
+    it('should deliver the lookup error to every coalesced render', function (done) {
+      const app = createApp()
+
+      app.set('views', path.join(__dirname, 'fixtures'))
+      app.enable('view cache')
+
+      const cb = after(10, done)
+
+      for (let i = 0; i < 10; i++) {
+        app.render('does-not-exist.tmpl', function (err) {
+          assert.ok(err)
+          assert.match(err.message, /^Failed to lookup view/)
+          cb()
+        })
+      }
+    })
+
+    it('should make no synchronous fs call from app.render to the rendered string', function (done) {
+      const app = createApp()
+
+      // email.tmpl is only in the second folder, so the lookup misses first
+      app.set('views', [path.join(__dirname, 'fixtures', 'local_layout'), path.join(__dirname, 'fixtures')])
+
+      // every fs.*Sync function, counting its calls
+      const calls = []
+      const originals = {}
+      for (const name of Object.keys(fs)) {
+        if (name.endsWith('Sync') && typeof fs[name] === 'function') {
+          originals[name] = fs[name]
+          fs[name] = function () {
+            calls.push(name)
+            return originals[name].apply(fs, arguments)
+          }
+        }
+      }
+
+      function restore() {
+        Object.assign(fs, originals)
+      }
+
+      try {
+        app.render('email.tmpl', function (err, str) {
+          restore()
+          if (err) return done(err)
+          assert.strictEqual(str, '<p>This is an email</p>')
+          assert.deepStrictEqual(calls, [])
+          done()
+        })
+      } catch (err) {
+        restore()
+        throw err
+      }
+    })
+
+    it('should create a View without looking its file up', function () {
+      const View = express().get('view')
+      const stats = countStats()
+
+      const view = new View('user.tmpl', {
+        root: path.join(__dirname, 'fixtures'),
+        engines: { '.tmpl': tmpl }
+      })
+
+      stats.restore()
+      assert.strictEqual(view.path, undefined)
+      assert.ok(Object.hasOwn(view, 'path'))
+      assert.strictEqual(stats.n, 0)
+    })
+
+    it('should look the file up for a View subclass that keeps path unset', function (done) {
+      const app = createApp()
+      const BaseView = app.get('view')
+      const created = []
+
+      function LoggedView(name, options) {
+        BaseView.call(this, name, options)
+        created.push(name)
+      }
+      LoggedView.prototype = Object.create(BaseView.prototype)
+      LoggedView.prototype.constructor = LoggedView
+
+      app.set('view', LoggedView)
+      app.set('views', path.join(__dirname, 'fixtures'))
+      app.locals.user = { name: 'tobi' }
+
+      app.render('user.tmpl', function (err, str) {
+        if (err) return done(err)
+        assert.strictEqual(str, '<p>tobi</p>')
+        assert.deepStrictEqual(created, ['user.tmpl'])
+        done()
+      })
+    })
+
+    it('should look the "view engines" extensions up once for concurrent renders of a cached view', function (done) {
+      const app = createApp()
+
+      app.engine('html', function (file, options, cb) {
+        cb(null, 'html:' + path.basename(file))
+      })
+      app.set('views', path.join(__dirname, 'fixtures'))
+      app.set('view engines', ['tmpl', 'html'])
+      app.enable('view cache')
+
+      const stats = countStats()
+      const cb = after(5, function (err) {
+        stats.restore()
+        if (err) return done(err)
+        // todo.tmpl and todo/index.tmpl (misses), then todo.html
+        assert.strictEqual(stats.n, 3)
+        done()
+      })
+
+      for (let i = 0; i < 5; i++) {
+        app.render('todo', function (err, str) {
+          if (err) return cb(err)
+          assert.strictEqual(str, 'html:todo.html')
+          cb()
+        })
+      }
     })
   })
 

@@ -46,7 +46,7 @@ const { helperMethods, methods } = require('./router/lib/methods') as typeof imp
 const compileETag = (require('./utils') as typeof import('./utils')).compileETag
 const compileQueryParser = (require('./utils') as typeof import('./utils')).compileQueryParser
 const compileTrust = (require('./utils') as typeof import('./utils')).compileTrust
-const deprecate = (require('./utils') as typeof import('./utils')).deprecate
+const { viewNotFound } = require('./utils') as typeof import('./utils')
 const resolve = (require('node:path') as typeof import('node:path')).resolve
 const Router = require('./router') as RouterConstructor
 const { withCode } = require('./error-code') as typeof import('./error-code')
@@ -821,7 +821,7 @@ app.render = function render(
 
   // view
   if (!view) {
-    const View = this.get('view')
+    const ViewClass = this.get('view')
 
     const viewOptions: ViewOptions = {
       defaultEngine: this.get('view engine'),
@@ -836,37 +836,33 @@ app.render = function render(
       viewOptions.extensions = extensions
     }
 
-    view = new View(name, viewOptions)
+    view = new ViewClass(name, viewOptions)
 
-    if (!view.path) {
-      const dirs =
-        Array.isArray(view.root) && view.root.length > 1
-          ? 'directories "' + view.root.slice(0, -1).join('", "') + '" or "' + view.root[view.root.length - 1] + '"'
-          : 'directory "' + view.root + '"'
-      // with "view engines", the extensions it tried, in order
-      const tried = view.extensions ? ' with extension ' + quotedList(view.extensions) : ''
-      const err: Error & { view?: ViewInstance } = withCode(
-        new Error('Failed to lookup view "' + name + '" in views ' + dirs + tried),
-        'EXPRESS_ERR_VIEW_NOT_FOUND'
-      )
-      err.view = view
-
-      // Not in Express 5.3.0: 6.x looks views up asynchronously, where a throw
-      // from this callback would end the process. The same value is rethrown.
-      try {
-        return done(err)
-      } catch (thrown) {
-        deprecate(
-          'EXPRESS_DEP_RENDER_CALLBACK_THREW',
-          'render callback threw on a missing view: in 6.x this ends the process; pass the error to next(err)'
-        )
-        throw thrown
-      }
+    // A view that has no file yet and renders with View's own render() looks
+    // its file up on that first render (6.x), from fs callbacks: View itself,
+    // and a subclass that leaves `path` as View sets it. Any other view
+    // without a `path`, as from a custom "view" class, wasn't found.
+    if (!view.path && !(view.path === undefined && view.render === View.prototype.render)) {
+      return done(viewNotFound(view, name))
     }
 
     // prime the cache
     if (renderOptions.cache) {
       cache[name] = view
+
+      // a view whose file isn't found isn't kept, as when it was looked up here
+      if (!view.path) {
+        const found = view
+        const callerDone = done
+
+        done = function forgetMissing(this: unknown, err, str) {
+          if (err && !found.path && cache[name] === found) {
+            delete cache[name]
+          }
+
+          return callerDone.call(this, err, str)
+        }
+      }
     }
   }
 
@@ -979,17 +975,6 @@ function isClientError(err: unknown): boolean {
         ? statusCode
         : undefined
   return code !== undefined && code < 500
-}
-
-/**
- * Quote a list for an error message: `"a"`, `"a" or "b"`, `"a", "b" or "c"`.
- * @private
- */
-
-function quotedList(items: string[]): string {
-  const last = '"' + items[items.length - 1] + '"'
-
-  return items.length > 1 ? '"' + items.slice(0, -1).join('", "') + '" or ' + last : last
 }
 
 /**

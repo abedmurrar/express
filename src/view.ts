@@ -20,6 +20,7 @@ const debug = (require('node:util') as typeof import('node:util')).debuglog('exp
 const path = require('node:path') as typeof import('node:path')
 const fs = require('node:fs') as typeof import('node:fs')
 const { withCode } = require('./error-code') as typeof import('./error-code')
+const { viewNotFound } = require('./utils') as typeof import('./utils')
 
 /** The callback a template engine calls when it has rendered: an error, or the output. */
 export type RenderCallback = (err: Error | null | undefined, str?: string) => void
@@ -54,11 +55,15 @@ export interface View {
    * when the "view engines" setting is used. Unset otherwise.
    */
   extensions?: string[]
+  /** The file found for the view: unset until its first render has looked it up. */
   path: string | undefined
-  lookup(name: string): string | undefined
+  lookup(name: string, callback: LookupCallback): void
   render(options: object, callback: RenderCallback): void
-  resolve(dir: string, file: string): string | undefined
+  resolve(dir: string, file: string, callback: LookupCallback): void
 }
+
+/** Called with the file found for a view, or none. */
+export type LookupCallback = (err: Error | null, path?: string) => void
 
 /** The `View` constructor, the default "view" setting. */
 export interface ViewConstructor {
@@ -76,6 +81,16 @@ const basename = path.basename
 const extname = path.extname
 const join = path.join
 const resolve = path.resolve
+
+/**
+ * The engines each view was created with, for the "view engines" lookup on
+ * its first render, and the renders waiting on a view's lookup, which share
+ * it. Kept here, not on the view, so a view has the properties it had.
+ * @private
+ */
+
+const enginesOf = new WeakMap<View, Record<string, Engine>>()
+const waiting = new WeakMap<View, Array<[object, RenderCallback]>>()
 
 /**
  * Module exports.
@@ -120,9 +135,12 @@ function View(this: View, name: string, options: ViewOptions) {
   // and takes the first that has a file
   const extensions = opts.extensions ? engineExtensions(this.defaultEngine, opts.extensions) : undefined
 
+  // the file is looked up on the first render (6.x): no file I/O here
+  this.path = undefined
+
   if (extensions && !knownExtension(this.ext, extensions, opts.engines)) {
     this.extensions = extensions
-    this.path = lookupExtensions(this, name, extensions, opts.engines)
+    enginesOf.set(this, opts.engines)
     return
   }
 
@@ -133,21 +151,14 @@ function View(this: View, name: string, options: ViewOptions) {
     )
   }
 
-  let fileName = name
-
   if (!this.ext) {
     // get extension from default engine name (set, as checked above)
     const defaultEngine = this.defaultEngine as string
     this.ext = defaultEngine[0] !== '.' ? '.' + defaultEngine : defaultEngine
-
-    fileName += this.ext
   }
 
   // store loaded engine
   this.engine = loadEngine(opts.engines, this.ext)
-
-  // lookup path
-  this.path = this.lookup(fileName)
 }
 
 /**
@@ -158,35 +169,52 @@ function View(this: View, name: string, options: ViewOptions) {
 const proto = View.prototype as View
 
 /**
- * Lookup view by the given `name`
+ * Lookup view by the given `name` in each root in turn, calling back with
+ * the first file found, or none.
  *
  * @param {string} name
+ * @param {function} callback
  * @private
  */
 
-proto.lookup = function lookup(name) {
-  let path: string | undefined
+proto.lookup = function lookup(name, callback) {
+  const view = this
   const roots = ([] as string[]).concat(this.root)
+  let i = 0
 
   debug('lookup "%s"', name)
 
-  for (let i = 0; i < roots.length && !path; i++) {
-    const root = roots[i] as string
+  next()
 
-    // resolve the path
-    const loc = resolve(root, name)
-    const dir = dirname(loc)
-    const file = basename(loc)
+  function next(): void {
+    if (i === roots.length) {
+      return callback(null, undefined)
+    }
+
+    const root = roots[i++] as string
+    let loc: string
+
+    // resolve the path; a views entry that isn't a string throws, as it did
+    try {
+      loc = resolve(root, name)
+    } catch (err) {
+      return callback(err as Error)
+    }
 
     // resolve the file
-    path = this.resolve(dir, file)
-  }
+    view.resolve(dirname(loc), basename(loc), function onResolve(_err, path) {
+      if (path) {
+        return callback(null, path)
+      }
 
-  return path
+      next()
+    })
+  }
 }
 
 /**
- * Render with the given options.
+ * Render with the given options. The first render looks the file up; the
+ * renders that come while it does wait for that lookup.
  *
  * @param {object} options
  * @param {function} callback
@@ -194,12 +222,162 @@ proto.lookup = function lookup(name) {
  */
 
 proto.render = function render(options, callback) {
+  if (this.path) {
+    return renderFile(this, options, callback)
+  }
+
+  const renders = waiting.get(this)
+
+  if (renders) {
+    renders.push([options, callback])
+    return
+  }
+
+  const view = this
+  waiting.set(view, [[options, callback]])
+
+  findFile(view, function onFound(err, path) {
+    const renders = waiting.get(view) as Array<[object, RenderCallback]>
+    waiting.delete(view)
+
+    if (path) {
+      view.path = path
+    }
+
+    for (const [options, callback] of renders) {
+      if (path) {
+        renderFile(view, options, callback)
+      } else {
+        // each on its own tick, so one callback that throws can't keep
+        // the others from being called
+        process.nextTick(callback, err || viewNotFound(view))
+      }
+    }
+  })
+}
+
+/**
+ * Resolve the file within the given directory: `<file>`, then
+ * `<file without its extension>/index<ext>`. Calls back with the first that
+ * is a file, or none; a stat that fails is a miss.
+ *
+ * @param {string} dir
+ * @param {string} file
+ * @param {function} callback
+ * @private
+ */
+
+proto.resolve = function resolve(dir, file, callback) {
+  const ext = this.ext
+
+  // <path>.<ext>
+  const path = join(dir, file)
+
+  isFile(path, function onFile(found) {
+    if (found) {
+      return callback(null, path)
+    }
+
+    // <path>/index.<ext>
+    const index = join(dir, basename(file, ext), 'index' + ext)
+
+    isFile(index, function onIndex(found) {
+      callback(null, found ? index : undefined)
+    })
+  })
+}
+
+/**
+ * Look the file up for `view`: its name, with the engine's extension when
+ * it has none, through `view.lookup`. With the "view engines" setting, the
+ * name with each of its extensions in turn, each one in every root before
+ * the next one, taking the first that has a file: the view's `ext` and
+ * `engine` become its own. Only one lookup runs for a view at a time.
+ *
+ * @param {View} view
+ * @param {function} callback
+ * @private
+ */
+
+function findFile(view: View, callback: LookupCallback): void {
+  const extensions = view.extensions
+  const engines = enginesOf.get(view)
+
+  if (!extensions || !engines) {
+    // a name without its own extension gets the engine's
+    const name = extname(view.name) === view.ext ? view.name : view.name + view.ext
+    return view.lookup(name, callback)
+  }
+
+  const ext = view.ext
+  let i = 0
+
+  next()
+
+  function next(): void {
+    if (i === (extensions as string[]).length) {
+      view.ext = ext
+      return callback(null, undefined)
+    }
+
+    view.ext = (extensions as string[])[i++] as string
+
+    view.lookup(view.name + view.ext, function onLookup(err, path) {
+      if (err) {
+        view.ext = ext
+        return callback(err)
+      }
+
+      if (!path) {
+        return next()
+      }
+
+      try {
+        view.engine = loadEngine(engines as Record<string, Engine>, view.ext)
+      } catch (err) {
+        return callback(err as Error)
+      }
+
+      callback(null, path)
+    })
+  }
+}
+
+/**
+ * Render `view`'s file with its engine, calling back on a later tick when the
+ * engine calls back at once. An engine that throws before it calls back
+ * passes the error to the callback.
+ *
+ * @param {View} view
+ * @param {object} options
+ * @param {function} callback
+ * @private
+ */
+
+function renderFile(view: View, options: object, callback: RenderCallback): void {
   let sync = true
+  let called = false
 
-  debug('render "%s"', this.path)
+  debug('render "%s"', view.path)
 
-  // render, normalizing sync callbacks
-  this.engine(this.path as string, options, function onRender(this: unknown, ...args) {
+  try {
+    // render, normalizing sync callbacks
+    view.engine(view.path as string, options, onRender)
+  } catch (err) {
+    // the first render runs after the lookup's stat, where a throw would end
+    // the process: an engine that throws gives the callback the error. One
+    // that throws after it called back has already given its result, and the
+    // throw is ignored, so the callback is called once (as in PR #2653)
+    if (!called) {
+      onRender(err as Error)
+    }
+  }
+
+  sync = false
+
+  function onRender(this: unknown, ...args: Parameters<RenderCallback>) {
+    called = true
+
     if (!sync) {
       return callback.apply(this, args)
     }
@@ -211,77 +389,7 @@ proto.render = function render(options, callback) {
     return process.nextTick(function renderTick() {
       return callback.apply(cntx, args)
     })
-  })
-
-  sync = false
-}
-
-/**
- * Resolve the file within the given directory.
- *
- * @param {string} dir
- * @param {string} file
- * @private
- */
-
-proto.resolve = function resolve(dir, file) {
-  const ext = this.ext
-
-  // <path>.<ext>
-  let path = join(dir, file)
-  let stat = tryStat(path)
-
-  if (stat && stat.isFile()) {
-    return path
   }
-
-  // <path>/index.<ext>
-  path = join(dir, basename(file, ext), 'index' + ext)
-  stat = tryStat(path)
-
-  if (stat && stat.isFile()) {
-    return path
-  }
-
-  return undefined
-}
-
-/**
- * Lookup `view` by `name` (a name without a known extension) with each of
- * the given extensions in turn, each one in every root before the next one,
- * through `view.lookup`, and take the first that has a file: sets the view's
- * `ext` and `engine` to its own. Undefined when none has; `ext` is then the
- * name's own extension.
- *
- * @param {View} view
- * @param {string} name
- * @param {string[]} extensions
- * @param {object} engines
- * @return {string}
- * @private
- */
-
-function lookupExtensions(
-  view: View,
-  name: string,
-  extensions: string[],
-  engines: Record<string, Engine>
-): string | undefined {
-  const ext = view.ext
-
-  for (let i = 0; i < extensions.length; i++) {
-    view.ext = extensions[i] as string
-
-    const path = view.lookup(name + view.ext)
-
-    if (path) {
-      view.engine = loadEngine(engines, view.ext)
-      return path
-    }
-  }
-
-  view.ext = ext
-  return undefined
 }
 
 /**
@@ -405,19 +513,22 @@ function engineIgnoringCase(engines: Record<string, Engine>, ext: string): Engin
 }
 
 /**
- * Return a stat, maybe.
+ * Call back with whether `path` is a file. A stat that fails, or that
+ * fs.stat() refuses at once (a path with a null byte), is a miss.
  *
  * @param {string} path
- * @return {fs.Stats}
+ * @param {function} callback
  * @private
  */
 
-function tryStat(path: string): import('node:fs').Stats | undefined {
+function isFile(path: string, callback: (found: boolean) => void): void {
   debug('stat "%s"', path)
 
   try {
-    return fs.statSync(path)
+    fs.stat(path, function onStat(err, stat) {
+      callback(!err && stat.isFile())
+    })
   } catch {
-    return undefined
+    process.nextTick(callback, false)
   }
 }

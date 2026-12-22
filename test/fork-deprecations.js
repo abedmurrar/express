@@ -122,82 +122,28 @@ describe('deprecations', function () {
     })
   })
 
-  describe('a render callback that throws on a missing view', function () {
-    it('warns once per process, from res.render or app.render, and the error still reaches the error handler', function () {
-      const lines = run(
-        [
-          'const app = express()',
-          "app.engine('tmpl', function (file, options, cb) { cb(null, 'unused') })",
-          "app.get('/', function (req, res) { res.render('missing.tmpl', function (err) { throw err }) })",
-          'app.use(function (err, req, res, next) { res.status(500).send(err.code) })',
-          "await request(app).get('/').expect(500, 'EXPRESS_ERR_VIEW_NOT_FOUND')",
-          "await request(app).get('/').expect(500, 'EXPRESS_ERR_VIEW_NOT_FOUND')",
-          'const thrown = new Error("own")',
-          "assert.throws(function () { app.render('missing.tmpl', function () { throw thrown }) }, function (e) { return e === thrown })",
-          "assert.throws(function () { app.render('missing.tmpl', function () { throw thrown }) }, function (e) { return e === thrown })"
-        ].join('\n')
-      )
-      assert.deepStrictEqual(messages(lines), [
-        'EXPRESS_DEP_RENDER_CALLBACK_THREW: render callback threw on a missing view: in 6.x this ends the process; pass the error to next(err)'
-      ])
-    })
-
-    it('warns from app.render too', function () {
-      const lines = run(
-        [
-          'const app = express()',
-          "app.engine('tmpl', function (file, options, cb) { cb(null, 'unused') })",
-          'const thrown = new Error("own")',
-          "assert.throws(function () { app.render('missing.tmpl', function () { throw thrown }) }, function (e) { return e === thrown })"
-        ].join('\n')
-      )
-      assert.deepStrictEqual(messages(lines), [
-        'EXPRESS_DEP_RENDER_CALLBACK_THREW: render callback threw on a missing view: in 6.x this ends the process; pass the error to next(err)'
-      ])
-    })
-
-    it('does not warn for a callback that passes the error on, or for res.render without a callback', function () {
-      const lines = run(
-        [
-          'const app = express()',
-          "app.engine('tmpl', function (file, options, cb) { cb(null, 'unused') })",
-          "app.get('/cb', function (req, res, next) { res.render('missing.tmpl', function (err) { next(err) }) })",
-          "app.get('/plain', function (req, res) { res.render('missing.tmpl') })",
-          "app.get('/no-engine', function (req, res) { res.render('index', function (err) { throw err }) })",
-          'app.use(function (err, req, res, next) { res.status(500).send(err.code) })',
-          "await request(app).get('/cb').expect(500, 'EXPRESS_ERR_VIEW_NOT_FOUND')",
-          "await request(app).get('/plain').expect(500, 'EXPRESS_ERR_VIEW_NOT_FOUND')",
-          "await request(app).get('/no-engine').expect(500, 'EXPRESS_ERR_NO_DEFAULT_ENGINE')"
-        ].join('\n')
-      )
-      assert.deepStrictEqual(lines, [])
-    })
-  })
-
   describe('turning them off', function () {
+    // 6.x has one deprecation, EXPRESS_DEP_SEND_JSON: the render callback
+    // warning went with the async view lookup (MIGRATING-6.md)
     const body = [
       'const app = express()',
-      "app.engine('tmpl', function (file, options, cb) { cb(null, 'unused') })",
       "app.get('/', function (req, res) { res.send({ a: 1 }) })",
-      "app.get('/view', function (req, res) { res.render('missing.tmpl', function (err) { throw err }) })",
-      'app.use(function (err, req, res, next) { res.status(500).send(err.code) })',
-      "await request(app).get('/').expect(200)",
-      "await request(app).get('/view').expect(500)"
+      "await request(app).get('/').expect(200)"
     ].join('\n')
 
-    it('prints both without a flag', function () {
-      assert.strictEqual(run(body).length, 2)
+    it('prints it without a flag', function () {
+      assert.strictEqual(run(body).length, 1)
     })
 
     it('honours --no-deprecation', function () {
       assert.deepStrictEqual(run(body, { args: ['--no-deprecation'] }), [])
     })
 
-    it('honours --disable-warning with one code, for that warning only', function () {
-      const lines = run(body, { args: ['--disable-warning=EXPRESS_DEP_SEND_JSON'] })
+    it('honours --disable-warning with its code, and not with another', function () {
+      assert.deepStrictEqual(run(body, { args: ['--disable-warning=EXPRESS_DEP_SEND_JSON'] }), [])
       assert.deepStrictEqual(
-        messages(lines).map((m) => m.split(':')[0]),
-        ['EXPRESS_DEP_RENDER_CALLBACK_THREW']
+        messages(run(body, { args: ['--disable-warning=EXPRESS_DEP_OTHER'] })).map((m) => m.split(':')[0]),
+        ['EXPRESS_DEP_SEND_JSON']
       )
     })
 
@@ -218,7 +164,7 @@ describe('deprecations', function () {
 
     // 6.x: depd's switch; --no-deprecation or --disable-warning instead
     it('ignores NO_DEPRECATION=express', function () {
-      assert.strictEqual(run(body, { env: { NO_DEPRECATION: 'express' } }).length, 2)
+      assert.strictEqual(run(body, { env: { NO_DEPRECATION: 'express' } }).length, 1)
     })
   })
 })

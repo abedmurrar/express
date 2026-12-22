@@ -154,3 +154,19 @@ app.set('trust proxy', '10.0.0.0/8')
 
 If you can't name them, a function still counts hops, the same way `1` did, with the same risk: `app.set('trust proxy', (addr, i) => i < 1)`. A string such as `'1'` (from an environment variable, say) was already read as an address list in Express 5, the IPv4 address `0.0.0.1`, and still is: it trusts no real proxy. Master's 5.x line warns about a number once per call site.
 
+## req.query is kept for the request
+
+`req.query` is parsed on the first read, and later reads in the same request return the same object. In Express 5 each read parsed the query string again and returned a new object, so this did nothing:
+
+```js
+app.use((req, res, next) => {
+  req.query.page ??= '1';
+  next();
+});
+app.get('/items', (req, res) => {
+  res.send(req.query.page); // Express 5: undefined without ?page; Express 6: '1'
+});
+```
+
+Code that changed `req.query` and expected the next read to be fresh (rare) now sees its change. A rewrite of the query string in `req.url` gives a freshly parsed object, and so does a sub-app with a different `query parser`. `req.query` still has no setter: assign properties, not the object. From upstream PR #7517 by Abdel-Monaam-Aouini.
+

@@ -377,26 +377,53 @@ req.range = function range(size, options) {
 }
 
 /**
+ * The last `req.query` result, kept on the request itself (as the
+ * AbortController below) with what it was parsed from.
+ * @private
+ */
+
+const kQuery = Symbol('express.query')
+
+interface QueryCache {
+  parser: unknown
+  querystring: string | null
+  value: unknown
+}
+
+/**
  * Parse the query string of `req.url`.
  *
  * This uses the "query parser" setting to parse the raw
  * string into an object.
+ *
+ * 6.x: the result is kept for the request, so every read returns the same
+ * object and a change to it sticks (upstream PR #7517 by Abdel-Monaam-Aouini;
+ * MIGRATING-6.md). It is parsed again when the query string or the "query
+ * parser" function changes: a rewrite of `req.url`'s query, or a sub-app with
+ * its own setting. Mounting keeps the query string, so it keeps the object.
  *
  * @return {Object}
  * @api public
  */
 
 defineGetter(req, 'query', function query() {
+  const self = this as typeof this & { [kQuery]?: QueryCache }
   const queryparse = this.app.get('query parser fn')
+  const cached = self[kQuery]
 
   if (!queryparse) {
-    // parsing is disabled
-    return Object.create(null)
+    // parsing is disabled: an empty object, whatever the URL
+    if (cached !== undefined && cached.parser === queryparse) return cached.value
+    return (self[kQuery] = { parser: queryparse, querystring: null, value: Object.create(null) }).value
   }
 
   // parseurl leaves the query unparsed: a string, or null when there is none,
   // which the query parsers accept
   const querystring = parse(this)!.query as string
+
+  if (cached !== undefined && cached.parser === queryparse && cached.querystring === querystring) {
+    return cached.value
+  }
 
   // 6.x: more than 1,000 parameters is a 400 where the built-in parsers
   // dropped the rest (#5878; MIGRATING-6.md). Counting needs at least 1,000
@@ -408,7 +435,8 @@ defineGetter(req, 'query', function query() {
     )
   }
 
-  return queryparse(querystring)
+  // a parser that throws keeps nothing, so the next read throws again
+  return (self[kQuery] = { parser: queryparse, querystring: querystring, value: queryparse(querystring) }).value
 })
 
 /**

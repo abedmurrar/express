@@ -308,16 +308,12 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
   // alter the prototypes, unless app.listen() already made req and res with
   // them. Not in 5.3.0: a request from Node's HTTP/2 compatibility API gets
   // prototypes made from the app's that keep its class's members (src/http2.ts)
-  if (reqProto !== this.request) {
-    if (isHttp2(req)) {
-      Object.setPrototypeOf(req, requestPrototype(this.request))
-      Object.setPrototypeOf(res, responsePrototype(this.response))
-    } else {
-      Object.setPrototypeOf(req, this.request)
-      if (resProto !== this.response) Object.setPrototypeOf(res, this.response)
-    }
-  } else if (resProto !== this.response) {
-    Object.setPrototypeOf(res, this.response)
+  if (reqProto !== this.request && isHttp2(req)) {
+    Object.setPrototypeOf(req, requestPrototype(this.request))
+    Object.setPrototypeOf(res, responsePrototype(this.response))
+  } else {
+    if (reqProto !== this.request) Object.setPrototypeOf(req, this.request)
+    if (resProto !== this.response) Object.setPrototypeOf(res, this.response)
   }
 
   // setup locals

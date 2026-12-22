@@ -250,7 +250,7 @@ export function compileQueryParser(val: unknown): QueryParser | undefined {
 /**
  * Compile "proxy trust" value to function.
  *
- * @param  {Boolean|String|Number|Array|Function} val
+ * @param  {Boolean|String|Array|Function} val
  * @return {Function}
  * @api private
  */
@@ -262,13 +262,6 @@ export function compileTrust(val: unknown): TrustFunction {
     // Support plain true/false
     return function () {
       return true
-    }
-  }
-
-  if (typeof val === 'number') {
-    // Support trusting hop count
-    return function (a, i) {
-      return i < val
     }
   }
 

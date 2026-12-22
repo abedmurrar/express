@@ -122,6 +122,11 @@ function trustTwoHops(addr, i) {
   return i < 2
 }
 
+// what `trust proxy` 1 did in Express 5; 6.x throws for a hop count (#6541)
+function trustOneHop(addr, i) {
+  return i < 1
+}
+
 function rawQuery(str) {
   return { raw: str }
 }
@@ -159,7 +164,7 @@ const SETTINGS = {
     ['', null],
     ['trust proxy=true', setting('trust proxy', true)],
     ['trust proxy=loopback', setting('trust proxy', 'loopback')],
-    ['trust proxy=1', setting('trust proxy', 1)],
+    ['trust proxy=fn one hop', setting('trust proxy', trustOneHop)],
     ['trust proxy=list', setting('trust proxy', '10.0.0.0/8, 127.0.0.1')],
     ['trust proxy=fn', setting('trust proxy', trustTwoHops)]
   ],

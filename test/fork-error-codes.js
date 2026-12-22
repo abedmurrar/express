@@ -127,6 +127,12 @@ const CASES = [
     'app.set("query parser") with an unknown value',
     (lib) => thrown(() => lib().set('query parser', 'bogus'))
   ],
+  [
+    'EXPRESS_ERR_TRUST_PROXY_HOP_COUNT',
+    'app.set("trust proxy") with a hop count',
+    (lib) => thrown(() => lib().set('trust proxy', 1)),
+    { forkOnly: true }
+  ],
   // views
   [
     'EXPRESS_ERR_NO_DEFAULT_ENGINE',

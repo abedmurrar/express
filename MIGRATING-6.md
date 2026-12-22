@@ -135,3 +135,22 @@ With the `extended` query parser, a key repeated more than 20 times still gives 
 
 The limit is now 1,000, the same as the parameter limit, so a repeated key is always an array. An index below 1,000 gives an array too, with the gaps removed (`?a[25]=x&a[3]=y` gives `['y', 'x']`), so code that read `req.query.a['25']` needs the value's position or a different key. The `simple` parser always gave arrays. From upstream PR #7151 by wwenrr.
 
+## trust proxy no longer takes a hop count
+
+`app.set('trust proxy', n)` with a number throws a `TypeError` with the code `EXPRESS_ERR_TRUST_PROXY_HOP_COUNT` (#6541). A hop count trusted the nearest *n* hops (the connection, then `X-Forwarded-For` from the right), whoever wrote them: a request that reached the app through fewer proxies than *n* (another route in, a misconfigured load balancer, a port left open) could put any address it liked into `req.ip`, `req.protocol` and `req.host`.
+
+Name the proxies instead:
+
+```js
+// Express 5
+app.set('trust proxy', 1)
+
+// Express 6: a proxy on the same machine (nginx, Caddy)
+app.set('trust proxy', 'loopback')
+
+// a load balancer in your private network
+app.set('trust proxy', '10.0.0.0/8')
+```
+
+If you can't name them, a function still counts hops, the same way `1` did, with the same risk: `app.set('trust proxy', (addr, i) => i < 1)`. A string such as `'1'` (from an environment variable, say) was already read as an address list in Express 5, the IPv4 address `0.0.0.1`, and still is: it trusts no real proxy. Master's 5.x line warns about a number once per call site.
+

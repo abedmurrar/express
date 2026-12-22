@@ -524,18 +524,23 @@ app.set = function set(this: Application, setting: string, val?: unknown) {
 } as Application['set']
 
 /**
- * compileTrust, with a deprecation for a hop count, which 6.x rejects
- * (#6541). Not in Express 5.3.0. The check lives here and not in app.set(),
- * because app.get() goes through app.set() on every request, and any code
- * added to app.set() changed how V8 optimized app.handle (0.3% more
- * instructions per request).
+ * compileTrust, rejecting a hop count (#6541; MIGRATING-6.md): `trust proxy`
+ * set to n trusted the nearest n hops (the connection, then X-Forwarded-For
+ * from the right) whoever wrote them, so a client on a shorter path than
+ * expected could set req.ip. Not in
+ * Express 5.3.0. The check lives here and not in app.set(), because app.get()
+ * goes through app.set() on every request, and any code added to app.set()
+ * changed how V8 optimized app.handle (0.3% more instructions per request).
  * @private
  */
 
 function compileTrustSetting(val: unknown): ReturnType<typeof compileTrust> {
   if (typeof val === 'number') {
-    deprecate(
-      "app.set('trust proxy', " + val + '): a hop count throws in 6.x; list the proxy addresses or subnets instead'
+    throw withCode(
+      new TypeError(
+        "app.set('trust proxy', " + val + '): a hop count is not supported; list the proxy addresses or subnets instead'
+      ),
+      'EXPRESS_ERR_TRUST_PROXY_HOP_COUNT'
     )
   }
 

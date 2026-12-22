@@ -50,13 +50,7 @@ When specified, the IP addresses or the subnets are excluded from the address de
 
 **Number**
 
-Use the address that is at most `n` number of hops away from the Express application. `req.socket.remoteAddress` is the first hop, and the rest are looked for in the `X-Forwarded-For` header from right to left. A value of `0` means that the first untrusted address would be `req.socket.remoteAddress`, i.e. there is no reverse proxy.
-
-::: warning
-
-When using this setting, it is important to ensure there are not multiple, different-length paths to the Express application such that the client can be less than the configured number of hops away, otherwise it may be possible for the client to provide any value.
-
-:::
+Not supported: `app.set('trust proxy', 1)` throws (`EXPRESS_ERR_TRUST_PROXY_HOP_COUNT`). Express 5 used the address at most `n` hops away, which let a client that reached the app through fewer proxies than `n` set `req.ip` itself. Name the proxies instead: `'loopback'` when the proxy runs on the same machine, its address or subnet otherwise (`'10.0.0.0/8'`, or the load balancer's published ranges). If you must count hops, a function does it, and the risk is yours: `app.set('trust proxy', (addr, i) => i < 1)`.
 
 **Function**
 

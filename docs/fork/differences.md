@@ -84,7 +84,6 @@ The ones that can fire on every request print once per process, at the first cal
 | Warning | When | Before moving to 6.x | Prints |
 |---|---|---|---|
 | `res.send(object): Use res.json(object) instead` | `res.send()` with an object, array, number or boolean, which it sends as JSON (#2249). 6.x keeps sending it | Use `res.json()` | once per process |
-| `app.set('trust proxy', 1): a hop count throws in 6.x; ...` | `trust proxy` set to a number (#6541) | List the proxies' addresses or subnets, such as `'loopback, 10.0.0.0/8'` | once per call site |
 | `render callback threw on a missing view: ...` | A `res.render()` or `app.render()` callback throws on a missing view, which reaches the error handler because the callback runs before `render` returns. 6.x looks views up asynchronously, where the throw ends the process | Pass the error to `next(err)` | once per call site |
 
 ## Tests that guard the drop-in promise

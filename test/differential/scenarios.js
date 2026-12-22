@@ -833,9 +833,12 @@ const scenarios = [
     })
   },
   {
-    name: 'req.protocol trust proxy hop count',
+    // what `trust proxy` 1 did in Express 5; 6.x throws for a hop count (#6541)
+    name: 'req.protocol trust proxy one hop, as a function',
     setup: function (app) {
-      app.set('trust proxy', 1)
+      app.set('trust proxy', function (addr, i) {
+        return i < 1
+      })
       echo(function (req) {
         return [req.protocol, req.ip, req.hostname]
       })(app)

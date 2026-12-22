@@ -103,41 +103,6 @@ describe('deprecations', function () {
     })
   })
 
-  describe("res.set('Content-Type', extension)", function () {
-    it('warns once per process, naming res.type, and still sets the looked-up type', function () {
-      const lines = run(
-        [
-          'const app = express()',
-          "app.get('/', function (req, res) { res.set('Content-Type', 'json').end('{}') })",
-          "app.get('/html', function (req, res) { res.set({ 'Content-Type': 'html' }).end('') })",
-          "await request(app).get('/').expect('Content-Type', 'application/json; charset=utf-8').expect(200)",
-          "await request(app).get('/').expect(200)",
-          "await request(app).get('/html').expect('Content-Type', 'text/html; charset=utf-8').expect(200)"
-        ].join('\n')
-      )
-      assert.deepStrictEqual(messages(lines), ["res.set('Content-Type', 'json'): Use res.type('json') instead"])
-    })
-
-    it('does not warn for a full type, an unknown value, other headers or res.type', function () {
-      const lines = run(
-        [
-          'const app = express()',
-          'app.get("/", function (req, res) {',
-          "  res.set('Content-Type', 'text/html')",
-          "  res.set('content-type', 'application/json; charset=utf-8')",
-          "  res.set('Content-Type', 'not-a-type')",
-          "  res.set('X-Kind', 'json')",
-          "  for (let i = 0; i < 101; i++) res.set('Content-Type', 'x/y' + i)",
-          "  res.type('json')",
-          "  res.send('{}')",
-          '})',
-          "await request(app).get('/').expect('Content-Type', 'application/json; charset=utf-8').expect(200)"
-        ].join('\n')
-      )
-      assert.deepStrictEqual(lines, [])
-    })
-  })
-
   describe("app.set('trust proxy', number)", function () {
     it('warns once per call site', function () {
       const lines = run(

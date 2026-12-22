@@ -49,16 +49,14 @@ const basename = path.basename
 const vary = require('./vary') as typeof import('./vary')
 
 /**
- * Not in Express 5.3.0: whether the res.send(object) and the res.set
- * Content-Type shorthand deprecations have printed. They print once per
- * process, not once per call site as depd does, because depd reads the stack
- * on every call to find the call site, and these calls are on the request
- * path of apps that use them.
+ * Not in Express 5.3.0: whether the res.send(object) deprecation has
+ * printed. It prints once per process, not once per call site as depd does,
+ * because depd reads the stack on every call to find the call site, and this
+ * call is on the request path of apps that use it.
  * @private
  */
 
 let warnedSendJson = false
-let warnedSetTypeShorthand = false
 
 /**
  * res.json(body), for res.send() given a value it sends as JSON, with a
@@ -78,34 +76,19 @@ function sendJson(res: ExpressResponse, body: unknown): ExpressResponse {
 }
 
 /**
- * mimeContentType, for res.set('Content-Type', value), remembered per value
- * here, with a deprecation (once per process) when the value is a file
- * extension that the lookup turns into a type, such as "json": 6.x sets the
- * value as given (#7145). Not in Express 5.3.0. The check runs only when a
- * value is first seen: scanning every value for a "/" on every res.set cost
- * 0.3% more instructions per JSON response (two res.set calls each).
- * At most 100 values, emptied when full, as utils' caches.
+ * The Content-Type that res.type(), res.format(), res.json() and res.jsonp()
+ * set: `type` with the charset its MIME type has, as Express 5's
+ * res.set('Content-Type') added it. On 6.x, res.set itself sets the value as
+ * given (#7145; MIGRATING-6.md). Every caller passes a type with a "/", for
+ * which mime-types' contentType never gives false (it does only for an empty
+ * value or an extension it can't look up): res.type looks an extension up
+ * first, and res.format only sends a key that req.accepts picked, which
+ * normalizeType has made a type. utils.mimeContentType remembers each value.
  * @private
  */
 
-const setContentTypeCache = new Map<string, string | false>()
-
-function setContentType(value: string): string | false {
-  let type = setContentTypeCache.get(value)
-
-  if (type === undefined) {
-    type = mimeContentType(value)
-
-    if (type && !warnedSetTypeShorthand && value.indexOf('/') === -1) {
-      warnedSetTypeShorthand = true
-      deprecate("res.set('Content-Type', '" + value + "'): Use res.type('" + value + "') instead")
-    }
-
-    if (setContentTypeCache.size >= 100) setContentTypeCache.clear()
-    setContentTypeCache.set(value, type)
-  }
-
-  return type
+function contentTypeOf(type: string): string {
+  return mimeContentType(type) as string
 }
 
 /** Not in Express 5.3.0: see app.render (src/application.ts). @private */
@@ -542,7 +525,7 @@ res.json = function json(this: ExpressResponse, obj?: unknown) {
 
     // content-type
     if (!this.get('Content-Type')) {
-      this.set('Content-Type', 'application/json')
+      this.set('Content-Type', contentTypeOf('application/json'))
     }
 
     return this.send(body)
@@ -577,7 +560,7 @@ res.jsonp = function jsonp(this: ExpressResponse, obj?: unknown) {
     // content-type
     if (!this.get('Content-Type')) {
       this.set('X-Content-Type-Options', 'nosniff')
-      this.set('Content-Type', 'application/json')
+      this.set('Content-Type', contentTypeOf('application/json'))
     }
 
     // fixup callback
@@ -594,7 +577,7 @@ res.jsonp = function jsonp(this: ExpressResponse, obj?: unknown) {
     // jsonp
     if (typeof callback === 'string' && callback.length !== 0) {
       this.set('X-Content-Type-Options', 'nosniff')
-      this.set('Content-Type', 'text/javascript')
+      this.set('Content-Type', contentTypeOf('text/javascript'))
 
       if (body === undefined) {
         // empty argument
@@ -842,7 +825,7 @@ res.contentType = res.type = function contentType(this: ExpressResponse, type: s
   try {
     const ct = type.indexOf('/') === -1 ? mimeContentType(type) || 'application/octet-stream' : type
 
-    return this.set('Content-Type', ct)
+    return this.set('Content-Type', contentTypeOf(ct))
   } catch (err) {
     throw headersSent(err, 'res.type()')
   }
@@ -926,7 +909,7 @@ res.format = function (this: ExpressResponse, obj: Record<string, FormatHandler>
   }
 
   if (key) {
-    this.set('Content-Type', normalizeType(key).value)
+    this.set('Content-Type', contentTypeOf(normalizeType(key).value))
     // key is one of obj's own keys, picked by req.accepts
     obj[key]!(req, this, next)
   } else if (obj.default) {
@@ -1032,14 +1015,10 @@ res.set = res.header = function header(this: ExpressResponse, field: string | Re
     if (arguments.length === 2) {
       let value: string | string[] = Array.isArray(val) ? val.map(String) : String(val)
 
-      // add charset to content-type
-      if ((field as string).toLowerCase() === 'content-type') {
-        if (Array.isArray(value)) {
-          throw withCode(new TypeError('Content-Type cannot be set to an Array'), 'EXPRESS_ERR_CONTENT_TYPE_ARRAY')
-        }
-        // mime.contentType gives false for a type it doesn't know, which Node
-        // would write as "false"; keep the value as given instead
-        value = setContentType(value) || value
+      // 6.x: Content-Type is set as given, with no file-extension lookup and
+      // no charset added (#7145; MIGRATING-6.md); res.type() does those
+      if (Array.isArray(value) && (field as string).toLowerCase() === 'content-type') {
+        throw withCode(new TypeError('Content-Type cannot be set to an Array'), 'EXPRESS_ERR_CONTENT_TYPE_ARRAY')
       }
 
       this.setHeader(field as string, value)

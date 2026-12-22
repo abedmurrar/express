@@ -2797,6 +2797,9 @@ const allowed = {
     'fixed in the fork: app.listen() removes its startup error listener once the server listens, so a later error is not swallowed (upstream PR #7501)'
 }
 
+allowed['res.set Content-Type shorthand'] =
+  '6.x: res.set sets Content-Type as given, with no extension lookup or added charset (MIGRATING-6.md)'
+
 // 6.x: more than 1000 query parameters is a 400 (MIGRATING-6.md)
 allowed['req.query 1200 keys'] =
   '6.x: more than 1000 query parameters is a 400 instead of dropping the rest (MIGRATING-6.md)'

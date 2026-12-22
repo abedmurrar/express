@@ -1045,6 +1045,10 @@ const allowed = {
   'res.send DataView': BINARY,
   'res.redirect 999, "/foo"':
     'fixed in the fork: `res.redirect` body says `undefined` for non-standard status codes (it now says 999)',
+  'res.set "Content-Type", "json"':
+    '6.x: res.set sets Content-Type as given, with no extension lookup or added charset (MIGRATING-6.md)',
+  'res.end after set Content-Type':
+    '6.x: res.set sets Content-Type as given, with no extension lookup or added charset (MIGRATING-6.md)',
   'res.redirect ""': '6.x: res.redirect throws on a missing url (MIGRATING-6.md)',
   'res.redirect undefined': '6.x: res.redirect throws on a missing url (MIGRATING-6.md)',
   'res.redirect 42': '6.x: res.redirect throws on a url that is not a string (MIGRATING-6.md)',

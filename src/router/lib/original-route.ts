@@ -15,7 +15,7 @@
  * @private
  */
 
-import type { MatchFunction } from 'path-to-regexp'
+import type { MatchFunction } from '../../path-to-regexp'
 import type { Layer, Params, RouterRequest } from './layer'
 import type { MatchedRequest, MatchRecord } from './symbols'
 

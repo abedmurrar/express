@@ -38,6 +38,7 @@ for (const dir of [
   'negotiator',
   'on-finished',
   'parseurl',
+  'path-to-regexp',
   'proxy-addr',
   'qs',
   'range-parser',

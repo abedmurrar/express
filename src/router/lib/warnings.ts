@@ -15,11 +15,11 @@
  * @private
  */
 
-import type { Token } from 'path-to-regexp'
+import type { Token } from '../../path-to-regexp'
 import type { Layer, PathParams } from './layer'
 import type { Route } from './route'
 
-const { parse } = require('path-to-regexp') as typeof import('path-to-regexp')
+const { parse } = require('../../path-to-regexp') as typeof import('../../path-to-regexp')
 const warn = (require('debug') as typeof import('debug'))('express:router')
 
 /** A registered route, with its router and its place in the router's stack. */

@@ -19,8 +19,19 @@ function asOnSixX(app) {
 
   // "Repeated query keys stay arrays": the extended parser passes qs
   // arrayLimit 1000 where 5.3.0 passed nothing (qs's default is 20).
+  // "trust proxy no longer takes a hop count": app.set stores the value,
+  // then throws, and the trust function stays as it was. Written out here,
+  // not taken from src.
   const set = app.set
   app.set = function (setting, val) {
+    if (arguments.length === 2 && setting === 'trust proxy' && typeof val === 'number') {
+      this.settings[setting] = val
+      const err = new TypeError(
+        "app.set('trust proxy', " + val + '): a hop count is not supported; list the proxy addresses or subnets instead'
+      )
+      err.code = 'EXPRESS_ERR_TRUST_PROXY_HOP_COUNT'
+      throw err
+    }
     const result = set.apply(this, arguments)
     if (arguments.length === 2 && setting === 'query parser' && val === 'extended') {
       set.call(this, 'query parser fn', parseExtendedOnSixX)

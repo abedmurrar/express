@@ -22,13 +22,16 @@ describe('req', function () {
         it('should stop at first untrusted', function (done) {
           const app = express()
 
-          app.set('trust proxy', 2)
+          app.set('trust proxy', 'loopback, 10.0.0.2')
 
           app.use(function (req, res, next) {
             res.send(req.ips)
           })
 
-          request(app).get('/').set('X-Forwarded-For', 'client, p1, p2').expect('["p1","p2"]', done)
+          request(app)
+            .get('/')
+            .set('X-Forwarded-For', '10.0.0.9, 10.0.0.1, 10.0.0.2')
+            .expect('["10.0.0.1","10.0.0.2"]', done)
         })
       })
 

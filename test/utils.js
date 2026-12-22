@@ -167,12 +167,10 @@ describe('utils.compileTrust()', function () {
     assert.strictEqual(utils.compileTrust(custom), custom)
   })
 
-  it('should support numeric trust (hop count)', function () {
-    const fn = utils.compileTrust(2)
-    assert.strictEqual(typeof fn, 'function')
-    assert.strictEqual(fn('127.0.0.1', 0), true)
-    assert.strictEqual(fn('127.0.0.1', 1), true)
-    assert.strictEqual(fn('127.0.0.1', 2), false)
+  // 6.x: app.set('trust proxy', n) throws first (#6541); a number that gets
+  // here is what proxy-addr rejects
+  it('should not take a number (hop count)', function () {
+    assert.throws(() => utils.compileTrust(2), { name: 'TypeError', message: 'unsupported trust argument' })
   })
 
   it('should support comma-separated string values', function () {

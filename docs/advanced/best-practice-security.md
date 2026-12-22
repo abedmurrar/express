@@ -173,7 +173,7 @@ To avoid this problem, use generic cookie names; for example using [express-sess
 
 ```js [index.cjs]
 const session = require('express-session');
-app.set('trust proxy', 1); // trust first proxy
+app.set('trust proxy', 'loopback'); // trust a proxy on the same machine
 app.use(
   session({
     secret: 's3Cur3',
@@ -185,7 +185,7 @@ app.use(
 ```js [index.mjs]
 import session from 'express-session';
 
-app.set('trust proxy', 1); // trust first proxy
+app.set('trust proxy', 'loopback'); // trust a proxy on the same machine
 app.use(
   session({
     secret: 's3Cur3',

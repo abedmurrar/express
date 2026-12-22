@@ -296,8 +296,8 @@ describe('fork: request getters', function () {
       })
     })
 
-    it('a trusted "HTTPS" through a hop count is secure too', function () {
-      return request(protoApp(1)).get('/').set('X-Forwarded-Proto', 'HTTPS').expect(200, ['https', true])
+    it('a trusted "HTTPS" through a proxy trusted by address is secure too', function () {
+      return request(protoApp('loopback')).get('/').set('X-Forwarded-Proto', 'HTTPS').expect(200, ['https', true])
     })
 
     it('an untrusted "HTTPS" is still ignored', function () {

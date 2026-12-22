@@ -59,6 +59,45 @@ describe('config', function () {
         app.set('trust proxy', fn)
         assert.equal(app.get('trust proxy fn'), fn)
       })
+
+      // 6.x (#6541; MIGRATING-6.md)
+      // app.set stores the value first, as for a bad "etag" or "query parser"
+      // value; the compiled function stays the one before
+      it('should throw for a hop count, leaving "trust proxy fn" as it was', function () {
+        for (const n of [0, 1, 2, 1.5, -1, Number.NaN]) {
+          const app = express()
+          app.set('trust proxy', 'loopback')
+          const before = app.get('trust proxy fn')
+          assert.throws(() => app.set('trust proxy', n), {
+            name: 'TypeError',
+            code: 'EXPRESS_ERR_TRUST_PROXY_HOP_COUNT',
+            message:
+              "app.set('trust proxy', " +
+              n +
+              '): a hop count is not supported; list the proxy addresses or subnets instead'
+          })
+          assert.strictEqual(app.get('trust proxy fn'), before)
+        }
+      })
+
+      it('should still take true, false, an address list, an array and a function', function () {
+        const fn = function () {
+          return true
+        }
+        for (const value of [true, false, 'loopback', '10.0.0.0/8, 127.0.0.1', ['loopback', '10.0.0.1'], fn]) {
+          const app = express()
+          app.set('trust proxy', value)
+          assert.strictEqual(typeof app.get('trust proxy fn'), 'function')
+        }
+      })
+
+      it('should read the string "1" as an address, as Express 5 did, not as a hop count', function () {
+        // proxy-addr reads "1" as the IPv4 address 0.0.0.1
+        const fn = express().set('trust proxy', '1').get('trust proxy fn')
+        assert.strictEqual(fn('0.0.0.1', 0), true)
+        assert.strictEqual(fn('127.0.0.1', 0), false)
+        assert.strictEqual(fn('127.0.0.1', 1), false)
+      })
     })
   })
 

@@ -20,16 +20,18 @@ describe('req', function () {
           request(app).get('/').set('X-Forwarded-For', 'client, p1, p2').expect('client', done)
         })
 
-        it('should return the addr after trusted proxy based on count', function (done) {
+        // 6.x: a hop count throws (#6541); this is the list that trusts the
+        // same two hops Express 5's `2` did here
+        it('should return the addr after the trusted proxies, listed by address', function (done) {
           const app = express()
 
-          app.set('trust proxy', 2)
+          app.set('trust proxy', 'loopback, 10.0.0.2')
 
           app.use(function (req, res, next) {
             res.send(req.ip)
           })
 
-          request(app).get('/').set('X-Forwarded-For', 'client, p1, p2').expect('p1', done)
+          request(app).get('/').set('X-Forwarded-For', '10.0.0.9, 10.0.0.1, 10.0.0.2').expect('10.0.0.1', done)
         })
 
         it('should return the addr after trusted proxy based on list', function (done) {
@@ -51,14 +53,14 @@ describe('req', function () {
           const app = express()
           const sub = express()
 
-          app.set('trust proxy', 2)
+          app.set('trust proxy', 'loopback, 10.0.0.2')
           app.use(sub)
 
           sub.use(function (req, res, next) {
             res.send(req.ip)
           })
 
-          request(app).get('/').set('X-Forwarded-For', 'client, p1, p2').expect(200, 'p1', done)
+          request(app).get('/').set('X-Forwarded-For', '10.0.0.9, 10.0.0.1, 10.0.0.2').expect(200, '10.0.0.1', done)
         })
       })
 

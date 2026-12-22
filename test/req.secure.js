@@ -66,11 +66,12 @@ describe('req', function () {
         request(app).get('/').set('X-Forwarded-Proto', 'https, http').expect('yes', done)
       })
 
-      describe('when "trust proxy" trusting hop count', function () {
+      // 6.x: a hop count throws (#6541)
+      describe('when "trust proxy" trusts the proxy by address', function () {
         it('should respect X-Forwarded-Proto', function (done) {
           const app = express()
 
-          app.set('trust proxy', 1)
+          app.set('trust proxy', 'loopback')
 
           app.get('/', function (req, res) {
             res.send(req.secure ? 'yes' : 'no')

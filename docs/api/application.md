@@ -1748,13 +1748,7 @@ app.set('trust proxy', ['loopback', 'linklocal', 'uniquelocal']);
 
 When specified, the IP addresses or the subnets are excluded from the address determination process, and the untrusted IP address nearest to the application server is determined as the client's IP address.
 
-**Number**: Trust the *n*th hop from the front-facing proxy server as the client.
-
-::: warning Deprecated in the fork
-
-A number still works, and prints a deprecation warning once per call site: the fork's 6.x throws for a hop count. List the proxies' addresses or subnets instead, as above. See [Deprecations](/fork/differences#deprecations).
-
-:::
+**Number**: not supported. `app.set('trust proxy', 1)` throws a `TypeError` with the code `EXPRESS_ERR_TRUST_PROXY_HOP_COUNT`. Express 5 trusted the nearest *n* hops (the connection, then `X-Forwarded-For` from the right), whoever wrote them, so a client that reached the app through fewer proxies than that could choose `req.ip`. List the proxies' addresses or subnets instead, as above (`'loopback'` for a proxy on the same machine), or use a function.
 
 **Function**: Custom trust implementation. Use this only if you know what you are doing.
 

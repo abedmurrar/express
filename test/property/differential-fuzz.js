@@ -91,6 +91,13 @@ const trustProxy = fc.constantFrom(
   1,
   2,
   3,
+  // what 1 and 2 did in Express 5; 6.x throws for a number (#6541)
+  function trustOneHop(addr, i) {
+    return i < 1
+  },
+  function trustTwoHops(addr, i) {
+    return i < 2
+  },
   'loopback',
   '127.0.0.1',
   '10.0.0.0/8',

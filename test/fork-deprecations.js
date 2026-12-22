@@ -103,43 +103,6 @@ describe('deprecations', function () {
     })
   })
 
-  describe("app.set('trust proxy', number)", function () {
-    it('warns once per call site', function () {
-      const lines = run(
-        [
-          'function make(n) { const app = express(); app.set("trust proxy", n); return app }',
-          'make(1)',
-          'make(2)',
-          "express().set('trust proxy', 0)",
-          "const app = express(); app.set('trust proxy', 1)",
-          "app.get('/', function (req, res) { res.send(req.ip) })",
-          "await request(app).get('/').set('X-Forwarded-For', '10.0.0.9').expect(200, '10.0.0.9')"
-        ].join('\n')
-      )
-      assert.deepStrictEqual(messages(lines), [
-        "app.set('trust proxy', 1): a hop count throws in 6.x; list the proxy addresses or subnets instead",
-        "app.set('trust proxy', 0): a hop count throws in 6.x; list the proxy addresses or subnets instead",
-        "app.set('trust proxy', 1): a hop count throws in 6.x; list the proxy addresses or subnets instead"
-      ])
-    })
-
-    it('does not warn for true, false, addresses, a list or a function', function () {
-      const lines = run(
-        [
-          'const app = express()',
-          "app.set('trust proxy', true)",
-          "app.set('trust proxy', false)",
-          "app.set('trust proxy', 'loopback, 10.0.0.0/8')",
-          "app.set('trust proxy', ['loopback'])",
-          "app.set('trust proxy', function () { return true })",
-          "app.enable('trust proxy')"
-        ].join('\n')
-      )
-      assert.deepStrictEqual(lines, [])
-    })
-  })
-
-  // 6.x: req.get('referer') returns Referer first, with no warning
   describe("req.get('referer')", function () {
     it('does not warn when Referer and Referrer differ', function () {
       const lines = run(
@@ -201,9 +164,12 @@ describe('deprecations', function () {
   describe('turning them off', function () {
     const body = [
       'const app = express()',
-      "app.set('trust proxy', 1)",
+      "app.engine('tmpl', function (file, options, cb) { cb(null, 'unused') })",
       "app.get('/', function (req, res) { res.send({ a: 1 }) })",
-      "await request(app).get('/').expect(200)"
+      "app.get('/view', function (req, res) { res.render('missing.tmpl', function (err) { throw err }) })",
+      'app.use(function (err, req, res, next) { res.status(500).send(err.code) })',
+      "await request(app).get('/').expect(200)",
+      "await request(app).get('/view').expect(500)"
     ].join('\n')
 
     it('prints both without a flag', function () {

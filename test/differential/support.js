@@ -32,6 +32,19 @@ function onSixX(express) {
   return express === baseline ? baselineOnSixX : express
 }
 
+// Whether 6.x's default error log prints `err`, for a harness that compares
+// what the baseline logs: "The default error log skips 4xx errors". 5.3.0
+// logs every error outside the test env; 6.x leaves out one whose own status
+// is 4xx, read as finalhandler reads it (`status`, then `statusCode`, each
+// only as a number from 400 to 599). Written out here, not taken from src, so
+// the check doesn't share the code it checks.
+function loggedOnSixX(err) {
+  if (err === null || (typeof err !== 'object' && typeof err !== 'function')) return true
+  const valid = (code) => typeof code === 'number' && code >= 400 && code < 600
+  const code = valid(err.status) ? err.status : valid(err.statusCode) ? err.statusCode : 500
+  return code >= 500
+}
+
 // Headers whose value depends on the moment, not on Express.
 const VOLATILE = new Set(['date'])
 
@@ -146,6 +159,7 @@ function useFixedClock() {
 
 module.exports = {
   onSixX: onSixX,
+  loggedOnSixX: loggedOnSixX,
   serve: serve,
   request: request,
   close: close,

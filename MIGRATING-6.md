@@ -58,3 +58,18 @@ When a request has both a `Referer` and a `Referrer` header, `req.get('referer')
 
 `res.send()`, `res.json()`, `res.jsonp()` and `res.format()` don't make an `ETag` for a response whose `Cache-Control` header has `no-store` (in any case, among other directives). A cache doesn't keep such a response, so it has nothing to revalidate, and the server skips hashing the body. Such a response can't get a `304` from an `If-None-Match` either. An `ETag` the app sets itself is kept, and `res.sendFile()` and `express.static()` are unchanged. From upstream PR #6994 by Murat Kirazkaya.
 
+## The default error log skips 4xx errors
+
+Outside the `test` environment, the default error handler logs each error with `console.error`. In Express 6 it leaves out an error whose own status is 4xx: `err.status`, or `err.statusCode` when `status` isn't a number from 400 to 599 (the status the error page gets). That covers http-errors' client errors, the body parsers' `400`, `413` and `415`, `res.format()`'s `406`, and the router's `400` for a route parameter that doesn't decode. A plain `Error`, or one with a 5xx status, is still logged. The response is the same as before.
+
+To keep logging every error, add an error handler before the default one:
+
+```js
+app.use((err, req, res, next) => {
+  console.error(err)
+  next(err)
+})
+```
+
+From #2263 (Doug Wilson asked for it in Express 5; it never landed).
+

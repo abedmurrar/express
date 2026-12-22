@@ -322,6 +322,8 @@ response:
   environment, otherwise will be `err.stack`.
 - Any headers specified in an `err.headers` object.
 
+Outside the `test` environment, the default error handler also logs the error with `console.error`, unless the error's own status (`err.status`, or `err.statusCode`, read the same way) is a 4xx: a bad request, a body that is too large or a route parameter that doesn't decode is the client's error, and Express 6 doesn't log it. Express 5 logged every error. To log them all, add your own error handler.
+
 If you call `next()` with an error after you have started writing the
 response (for example, if you encounter an error while streaming the
 response to the client), the Express default error handler closes the

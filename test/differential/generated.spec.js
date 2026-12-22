@@ -13,7 +13,7 @@ const util = require('node:util')
 const baseline = require('express-baseline')
 const ours = require('../..')
 const { scenarios, groups, allowed } = require('./generated')
-const { onSixX, sequence, close, useFixedClock } = require('./support')
+const { onSixX, loggedOnSixX, sequence, close, useFixedClock } = require('./support')
 
 // res.cookie({ maxAge }) sets Expires to "now + maxAge", so the two servers
 // stamp it a few milliseconds apart and it can fall on different seconds.
@@ -58,6 +58,8 @@ async function respond(side, express, scenario) {
   const log = console.error
   const limit = Error.stackTraceLimit
   console.error = function (message) {
+    // what 5.3.0 logs that 6.x doesn't (./support.js)
+    if (express === baseline && !loggedOnSixX(message)) return
     logged.push(String(message).split('\n')[0])
   }
   Error.stackTraceLimit = 0

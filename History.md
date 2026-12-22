@@ -5,6 +5,7 @@ Unreleased (fork)
 
 See MIGRATING-6.md for what to change in an app.
 
+* The default error handler doesn't log an error whose own status is 4xx (`err.status`, or `err.statusCode`, as finalhandler reads them), where Express 5 logged every error outside the test env (#2263). Errors with a 5xx status, or none, are still logged.
 * `res.send()` (and so `res.json()`, `res.jsonp()` and `res.format()`) sends no `ETag` when the response's `Cache-Control` has `no-store`, where Express 5 hashed the body for one anyway (upstream PR #6994 by Murat Kirazkaya). `res.sendFile()` and `express.static()` still send theirs.
 * `req.get('referer')` and `req.get('referrer')` return the `Referer` header when a request has both it and `Referrer`, where Express 5 returned `Referrer` (#3951, upstream PR #6993 by Sebastian Beltran). Express 5's warning about it is gone.
 * `res.redirect()` throws a `TypeError` for a missing or empty URL, a URL that isn't a string, or a status that isn't a number, where Express 5 printed a deprecation and went on (upstream PR #6404 by Sebastian Beltran, #6391, #6941). The errors have the codes `EXPRESS_ERR_REDIRECT_URL_REQUIRED`, `EXPRESS_ERR_REDIRECT_URL_NOT_STRING` and `EXPRESS_ERR_REDIRECT_STATUS_NOT_NUMBER`.

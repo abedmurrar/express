@@ -852,12 +852,30 @@ function withPrototype(Base: Function, proto: object): Function {
 /**
  * Log error using console.error.
  *
+ * 6.x: an error whose own status is 4xx is the client's (a bad request, a
+ * body too large, a route parameter that doesn't decode), which the server
+ * can do nothing about, so it isn't logged (#2263; MIGRATING-6.md). The
+ * status is read as finalhandler reads it for the response: `status`, then
+ * `statusCode`, each only when it is a number from 400 to 599.
+ *
  * @param {Error} err
  * @private
  */
 
 function logerror(this: Application, err: unknown) {
-  if (this.get('env') !== 'test') console.error(err)
+  if (this.get('env') !== 'test' && !isClientError(err)) console.error(err)
+}
+
+function isClientError(err: unknown): boolean {
+  if (err === null || (typeof err !== 'object' && typeof err !== 'function')) return false
+  const { status, statusCode } = err as { status?: unknown; statusCode?: unknown }
+  const code =
+    typeof status === 'number' && status >= 400 && status < 600
+      ? status
+      : typeof statusCode === 'number' && statusCode >= 400 && statusCode < 600
+        ? statusCode
+        : undefined
+  return code !== undefined && code < 500
 }
 
 /**

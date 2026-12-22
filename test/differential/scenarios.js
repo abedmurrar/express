@@ -149,7 +149,9 @@ const scenarios = [
   {
     name: 'res.send 304 with If-None-Match',
     setup: sendWith('cached body'),
-    req: get('/', { 'if-none-match': 'W/"b-g5MtDBk2zQGRc1vOKoUw7g8ykPU"' })
+    // the body's own tag, so both sides answer 304 (the 5.x value here was
+    // never this body's tag, and both answered 200)
+    req: get('/', { 'if-none-match': 'W/"b~sl-4S0dVxVumV-5W1adRv4cHgB5TJPOE-b8I7jl6E74"' })
   },
   {
     name: 'res.send 204 strips body',

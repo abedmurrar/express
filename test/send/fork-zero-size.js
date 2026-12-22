@@ -210,7 +210,7 @@ describe('send: files that stat as 0 bytes', function () {
       return request(sendServer(EMPTY))
         .get('/')
         .expect('Accept-Ranges', 'bytes')
-        .expect('ETag', /^W\/"0-/)
+        .expect('ETag', /^W\/"0~/)
         .expect(200)
     })
   })

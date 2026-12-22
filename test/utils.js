@@ -6,19 +6,19 @@ const utils = require('../lib/utils')
 
 describe('utils.etag(body, encoding)', function () {
   it('should support strings', function () {
-    assert.strictEqual(utils.etag('express!'), '"8-O2uVAFaQ1rZvlKLT14RnuvjPIdg"')
+    assert.strictEqual(utils.etag('express!'), '"8~nV6bx-ik3HUbwA4w4hn7ajlAw9eAqIjyyTzj0Fk9Zfk"')
   })
 
   it('should support utf8 strings', function () {
-    assert.strictEqual(utils.etag('express❤', 'utf8'), '"a-JBiXf7GyzxwcrxY4hVXUwa7tmks"')
+    assert.strictEqual(utils.etag('express❤', 'utf8'), '"a~mnGiaQ0hz4fmH_CaWJYMxuUrlh3S8hOw_cRvsqztyds"')
   })
 
   it('should support buffer', function () {
-    assert.strictEqual(utils.etag(Buffer.from('express!')), '"8-O2uVAFaQ1rZvlKLT14RnuvjPIdg"')
+    assert.strictEqual(utils.etag(Buffer.from('express!')), '"8~nV6bx-ik3HUbwA4w4hn7ajlAw9eAqIjyyTzj0Fk9Zfk"')
   })
 
   it('should support empty string', function () {
-    assert.strictEqual(utils.etag(''), '"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"')
+    assert.strictEqual(utils.etag(''), '"0~47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU"')
   })
 })
 
@@ -65,19 +65,19 @@ describe('utils.setCharset(type, charset)', function () {
 
 describe('utils.wetag(body, encoding)', function () {
   it('should support strings', function () {
-    assert.strictEqual(utils.wetag('express!'), 'W/"8-O2uVAFaQ1rZvlKLT14RnuvjPIdg"')
+    assert.strictEqual(utils.wetag('express!'), 'W/"8~nV6bx-ik3HUbwA4w4hn7ajlAw9eAqIjyyTzj0Fk9Zfk"')
   })
 
   it('should support utf8 strings', function () {
-    assert.strictEqual(utils.wetag('express❤', 'utf8'), 'W/"a-JBiXf7GyzxwcrxY4hVXUwa7tmks"')
+    assert.strictEqual(utils.wetag('express❤', 'utf8'), 'W/"a~mnGiaQ0hz4fmH_CaWJYMxuUrlh3S8hOw_cRvsqztyds"')
   })
 
   it('should support buffer', function () {
-    assert.strictEqual(utils.wetag(Buffer.from('express!')), 'W/"8-O2uVAFaQ1rZvlKLT14RnuvjPIdg"')
+    assert.strictEqual(utils.wetag(Buffer.from('express!')), 'W/"8~nV6bx-ik3HUbwA4w4hn7ajlAw9eAqIjyyTzj0Fk9Zfk"')
   })
 
   it('should support empty string', function () {
-    assert.strictEqual(utils.wetag(''), 'W/"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"')
+    assert.strictEqual(utils.wetag(''), 'W/"0~47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU"')
   })
 })
 

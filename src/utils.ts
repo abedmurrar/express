@@ -437,9 +437,11 @@ function createETagGenerator(options: { weak: boolean }): ETagFunction {
 }
 
 /**
- * The entity tag of `etag` 1.8.1 for a body: its byte length in hex and the
- * first 27 characters of its base64 SHA-1, in quotes. The same output, through
- * Node's one-shot crypto.hash() instead of createHash().update().digest().
+ * The entity tag of `etag` 2.0.0 for a body: its byte length in base 32, `~`,
+ * and its base64url SHA-256, in quotes, as src/etag gives (jshttp/etag#65).
+ * 6.x (MIGRATING-6.md): 1.8.1's was the length in hex, `-`, and the first 27
+ * characters of the base64 SHA-1. res.send bodies are not streamed, so this
+ * always uses the one-shot crypto.hash().
  *
  * @param {String|Buffer} entity
  * @param {Number} length the entity's length in bytes
@@ -449,11 +451,11 @@ function createETagGenerator(options: { weak: boolean }): ETagFunction {
 
 function entityTag(entity: string | Buffer, length: number): string {
   if (length === 0) {
-    // the SHA-1 of an empty body
-    return '"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"'
+    // the SHA-256 of an empty body
+    return '"0~47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU"'
   }
 
-  return '"' + length.toString(16) + '-' + hash('sha1', entity, 'base64').substring(0, 27) + '"'
+  return '"' + length.toString(32) + '~' + hash('sha256', entity, 'base64url') + '"'
 }
 
 /**

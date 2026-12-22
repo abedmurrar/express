@@ -18,26 +18,26 @@ describe('etag(entity)', function () {
 
   describe('when "entity" is a string', function () {
     it('should generate a strong ETag', function () {
-      assert.equal(etag('beep boop'), '"9-fINXV39R1PCo05OqGqr7KIY9lCE"')
+      assert.equal(etag('beep boop'), '"9~kOpojiddWAVnMlAySStZe8dyIcYkk-djMLhd3aGR73w"')
     })
 
     it('should work containing Unicode', function () {
-      assert.equal(etag('论'), '"3-QkSKq8sXBjHL2tFAZknA2n6LYzM"')
-      assert.equal(etag('论', { weak: true }), 'W/"3-QkSKq8sXBjHL2tFAZknA2n6LYzM"')
+      assert.equal(etag('论'), '"3~x8ziQE-YlDcTOdm8SeUCOgGhK60yyXFdum_Oy6-gH-g"')
+      assert.equal(etag('论', { weak: true }), 'W/"3~x8ziQE-YlDcTOdm8SeUCOgGhK60yyXFdum_Oy6-gH-g"')
     })
 
     it('should work for empty string', function () {
-      assert.equal(etag(''), '"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"')
+      assert.equal(etag(''), '"0~47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU"')
     })
   })
 
   describe('when "entity" is a Buffer', function () {
     it('should generate a strong ETag', function () {
-      assert.equal(etag(Buffer.from([1, 2, 3])), '"3-cDeAcZjCKn0rCAc3HXY3eahP388"')
+      assert.equal(etag(Buffer.from([1, 2, 3])), '"3~A5BYxvLAy0ksUzsKTRTvd8wPeKvMztUofYShogEc-4E"')
     })
 
     it('should work for empty Buffer', function () {
-      assert.equal(etag(Buffer.alloc(0)), '"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"')
+      assert.equal(etag(Buffer.alloc(0)), '"0~47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU"')
     })
   })
 
@@ -59,22 +59,22 @@ describe('etag(entity)', function () {
         ino: 0,
         size: 3027
       }
-      assert.equal(etag(fakeStat), 'W/"bd3-14831b399d8"')
+      assert.equal(etag(fakeStat), 'W/"2uj~190or76eo"')
     })
   })
 
   describe('with "weak" option', function () {
     describe('when "false"', function () {
       it('should generate a strong ETag for a string', function () {
-        assert.equal(etag('', { weak: false }), '"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"')
-        assert.equal(etag('beep boop', { weak: false }), '"9-fINXV39R1PCo05OqGqr7KIY9lCE"')
-        assert.equal(etag(str5kb, { weak: false }), '"1400-4tg/lObev1K1qbklIG2B2UBtszk"')
+        assert.equal(etag('', { weak: false }), '"0~47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU"')
+        assert.equal(etag('beep boop', { weak: false }), '"9~kOpojiddWAVnMlAySStZe8dyIcYkk-djMLhd3aGR73w"')
+        assert.equal(etag(str5kb, { weak: false }), '"500~5LnbD3U9_YHDcyuPVi5-ICAvez7H2P0q8c7w8MgyK1c"')
       })
 
       it('should generate a strong ETag for a Buffer', function () {
-        assert.equal(etag(Buffer.alloc(0), { weak: false }), '"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"')
-        assert.equal(etag(Buffer.from([1, 2, 3]), { weak: false }), '"3-cDeAcZjCKn0rCAc3HXY3eahP388"')
-        assert.equal(etag(buf5kb, { weak: false }), '"1400-4tg/lObev1K1qbklIG2B2UBtszk"')
+        assert.equal(etag(Buffer.alloc(0), { weak: false }), '"0~47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU"')
+        assert.equal(etag(Buffer.from([1, 2, 3]), { weak: false }), '"3~A5BYxvLAy0ksUzsKTRTvd8wPeKvMztUofYShogEc-4E"')
+        assert.equal(etag(buf5kb, { weak: false }), '"500~5LnbD3U9_YHDcyuPVi5-ICAvez7H2P0q8c7w8MgyK1c"')
       })
 
       it('should generate a strong ETag for fs.Stats', function () {
@@ -84,15 +84,15 @@ describe('etag(entity)', function () {
 
     describe('when "true"', function () {
       it('should generate a weak ETag for a string', function () {
-        assert.equal(etag('', { weak: true }), 'W/"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"')
-        assert.equal(etag('beep boop', { weak: true }), 'W/"9-fINXV39R1PCo05OqGqr7KIY9lCE"')
-        assert.equal(etag(str5kb, { weak: true }), 'W/"1400-4tg/lObev1K1qbklIG2B2UBtszk"')
+        assert.equal(etag('', { weak: true }), 'W/"0~47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU"')
+        assert.equal(etag('beep boop', { weak: true }), 'W/"9~kOpojiddWAVnMlAySStZe8dyIcYkk-djMLhd3aGR73w"')
+        assert.equal(etag(str5kb, { weak: true }), 'W/"500~5LnbD3U9_YHDcyuPVi5-ICAvez7H2P0q8c7w8MgyK1c"')
       })
 
       it('should generate a weak ETag for a Buffer', function () {
-        assert.equal(etag(Buffer.alloc(0), { weak: true }), 'W/"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"')
-        assert.equal(etag(Buffer.from([1, 2, 3]), { weak: true }), 'W/"3-cDeAcZjCKn0rCAc3HXY3eahP388"')
-        assert.equal(etag(buf5kb, { weak: true }), 'W/"1400-4tg/lObev1K1qbklIG2B2UBtszk"')
+        assert.equal(etag(Buffer.alloc(0), { weak: true }), 'W/"0~47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU"')
+        assert.equal(etag(Buffer.from([1, 2, 3]), { weak: true }), 'W/"3~A5BYxvLAy0ksUzsKTRTvd8wPeKvMztUofYShogEc-4E"')
+        assert.equal(etag(buf5kb, { weak: true }), 'W/"500~5LnbD3U9_YHDcyuPVi5-ICAvez7H2P0q8c7w8MgyK1c"')
       })
 
       it('should generate a weak ETag for fs.Stats', function () {

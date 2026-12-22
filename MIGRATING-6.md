@@ -183,3 +183,16 @@ When `X-Forwarded-Proto` or `X-Forwarded-Host` has several comma-separated value
 
 A single value, which is what nginx's `proxy_set_header X-Forwarded-Proto $scheme` and most load balancers send, is used as before. If your proxies append and you trust all of them, nothing changes either: the outermost trusted proxy's value is the first one. If you see a change, your `trust proxy` setting trusts fewer proxies than append to these headers; list them all.
 
+## ETags use etag 2.0.0's format
+
+Every ETag Express sends has a new value. A body's tag (`res.send`, `res.json`) is its length in base 32, `~`, and its SHA-256 in base64url; a file's tag (`res.sendFile`, `express.static`) is its size and modification time, both in base 32, with `~` between them. This is etag 2.0.0's format (jshttp/etag#65).
+
+```
+Express 5   W/"5-9/+ei3uy4Jtwk1pdeF4MxdnQq/A"                 res.send('Hello')
+Express 6   W/"5~GF-NsyJx_iX1Yab8k4suJkMG7DBO2lGAB9F2SCY4GWk"
+Express 5   W/"68b-1a29bacbda3"                                a 1,675-byte file
+Express 6   W/"68b~1kadqpfd3"
+```
+
+Browsers and caches send the old tag in `If-None-Match` once, get a full `200` with the new tag, and then revalidate as before, so the cost is one full response per cached URL after the upgrade. Code that compares an ETag with a stored value it computed with the `etag` package (1.x) or with SHA-1 needs etag 2.0.0 or the format above. An `app.set('etag', fn)` function, and ETags an app sets itself, are not changed.
+

@@ -15,7 +15,9 @@
  */
 
 const Buffer = (require('node:buffer') as typeof import('node:buffer')).Buffer
-const hash = (require('node:crypto') as typeof import('node:crypto')).hash
+const crypto = require('node:crypto') as typeof import('node:crypto')
+const createHash = crypto.createHash
+const hash = crypto.hash
 const Stats = (require('node:fs') as typeof import('node:fs')).Stats
 
 import type { Buffer as NodeBuffer } from 'node:buffer'
@@ -39,12 +41,19 @@ export = etag
 const toString = Object.prototype.toString
 
 /**
- * Generate an entity tag: the byte length in hex and the first 27
- * characters of the base64 SHA-1 of the entity, in quotes.
+ * Above this many bytes, crypto.hash() is no faster than createHash(), and
+ * etag 2.0.0 streams through createHash() instead. The same digest either way.
+ * @private
+ */
+
+const ONESHOT_MAX_LENGTH = 100 * 1024
+
+/**
+ * Generate an entity tag in etag 2.0.0's format: the byte length in base 32,
+ * `~`, and the base64url SHA-256 of the entity, in quotes (jshttp/etag#65).
  *
- * Node's one-shot crypto.hash() replaces 1.8.1's
- * createHash().update().digest(), with the same output. A string is hashed
- * as it is: crypto.hash encodes it as UTF-8, as update(entity, 'utf8') did.
+ * 6.x (MIGRATING-6.md): 1.8.1's tag was the length in hex, `-`, and the
+ * first 27 characters of the base64 SHA-1. A string is hashed as UTF-8.
  *
  * @param {Buffer|string} entity
  * @return {string}
@@ -53,14 +62,18 @@ const toString = Object.prototype.toString
 
 function entitytag(entity: string | NodeBuffer): string {
   if (entity.length === 0) {
-    // fast-path empty
-    return '"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"'
+    // the SHA-256 of nothing
+    return '"0~47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU"'
   }
 
   // compute length of entity
   const len = typeof entity === 'string' ? Buffer.byteLength(entity, 'utf8') : entity.length
+  const digest =
+    len <= ONESHOT_MAX_LENGTH
+      ? hash('sha256', entity, 'base64url')
+      : createHash('sha256').update(entity).digest('base64url')
 
-  return '"' + len.toString(16) + '-' + hash('sha1', entity, 'base64').substring(0, 27) + '"'
+  return '"' + len.toString(32) + '~' + digest + '"'
 }
 
 /**
@@ -135,7 +148,9 @@ function isstats(obj: unknown): boolean {
 }
 
 /**
- * Generate a tag for a stat.
+ * Generate a tag for a stat in etag 2.0.0's format: the size and the
+ * modification time in milliseconds, both in base 32, with `~` between them.
+ * 1.8.1 wrote both in hex with `-` between them.
  *
  * @param {object} stat
  * @return {string}
@@ -143,10 +158,12 @@ function isstats(obj: unknown): boolean {
  */
 
 function stattag(stat: etag.StatsLike): string {
-  const mtime = stat.mtime.getTime().toString(16)
-  const size = stat.size.toString(16)
+  const ms = stat.mtime.getTime()
+  // as etag 2.0.0 writes it: through BigInt when the time is a safe integer
+  const mtime = Number.isSafeInteger(ms) ? BigInt(ms).toString(32) : ms.toString(32)
+  const size = stat.size.toString(32)
 
-  return '"' + size + '-' + mtime + '"'
+  return '"' + size + '~' + mtime + '"'
 }
 
 /**

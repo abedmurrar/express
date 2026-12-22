@@ -8,6 +8,7 @@ const http = require('node:http')
 const { Buffer } = require('node:buffer')
 const qs = require('qs')
 const proxyaddr = require('proxy-addr')
+const { etag: etag2 } = require('etag-2.0.0')
 const baseline = require('express-baseline')
 
 // The 6.x line changes some of Express 5.3.0's behaviour on purpose
@@ -19,6 +20,11 @@ function asOnSixX(app) {
   app.disable('x-powered-by')
 
   forwardedGettersOnSixX(app.request)
+
+  // "ETags use etag 2.0.0's format": res.send's tags come from etag 2.0.0
+  // itself, and the file tags that send sets are rewritten from 1.8.1's
+  // format, which holds the same size and time
+  etagsOnSixX(app)
 
   // "Repeated query keys stay arrays": the extended parser passes qs
   // arrayLimit 1000 where 5.3.0 passed nothing (qs's default is 20).
@@ -39,6 +45,9 @@ function asOnSixX(app) {
     if (arguments.length === 2 && setting === 'query parser' && val === 'extended') {
       set.call(this, 'query parser fn', parseExtendedOnSixX)
     }
+    if (arguments.length === 2 && setting === 'etag') {
+      setETagOnSixX(this, set)
+    }
     return result
   }
 }
@@ -51,6 +60,35 @@ function forwardedOnSixX(req, trust, header) {
   const values = header.split(',')
   const proxies = Math.max(1, proxyaddr.all(req, trust).length - 1)
   return values[Math.max(0, values.length - proxies)].trim()
+}
+
+function etagOnSixX(weak) {
+  return function generateETag(body, encoding) {
+    return etag2(Buffer.isBuffer(body) ? body : Buffer.from(body, encoding), { weak: weak })
+  }
+}
+
+// the "etag" setting's compiled function, as 5.3.0's compileETag maps the
+// value, with etag 2.0.0's tags; a function or false is left as it is
+function setETagOnSixX(app, set) {
+  const val = app.settings.etag
+  if (val === true || val === 'weak') set.call(app, 'etag fn', etagOnSixX(true))
+  else if (val === 'strong') set.call(app, 'etag fn', etagOnSixX(false))
+}
+
+// 1.8.1's tag for file stats: the size and the time in hex, with "-"
+const STAT_TAG_1_8_1 = /^(W\/)?"([0-9a-f]+)-([0-9a-f]+)"$/
+
+function etagsOnSixX(app) {
+  setETagOnSixX(app, app.set)
+  const setHeader = app.response.setHeader
+  app.response.setHeader = function (name, value) {
+    const m = typeof value === 'string' && name.toLowerCase() === 'etag' && STAT_TAG_1_8_1.exec(value)
+    if (m) {
+      value = (m[1] || '') + '"' + parseInt(m[2], 16).toString(32) + '~' + parseInt(m[3], 16).toString(32) + '"'
+    }
+    return setHeader.call(this, name, value)
+  }
 }
 
 function forwardedGettersOnSixX(request) {

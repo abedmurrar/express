@@ -1770,6 +1770,8 @@ These settings apply only to dynamic files, not static files. The `express.stati
 
 The ETag functionality is implemented using the [etag](https://www.npmjs.com/package/etag) package. For more information, see its documentation.
 
+A body's tag is in etag 2.0.0's format: the body's length in bytes in base 32, `~`, and its SHA-256 in base64url, so `res.send('Hello')` sends `W/"5~GF-NsyJx_iX1Yab8k4suJkMG7DBO2lGAB9F2SCY4GWk"`. A file's tag (`res.sendFile`, `express.static`) is its size and modification time in milliseconds, both in base 32, with `~` between them, such as `W/"68b~1kadqpfd3"`. Express 5 used etag 1.8.1's format (`W/"5-9/+ei3uy4Jtwk1pdeF4MxdnQq/A"`, `W/"68b-1a29bacbda3"` in hex).
+
 **Values**
 
 - **`Boolean`**

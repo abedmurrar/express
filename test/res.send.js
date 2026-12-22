@@ -77,7 +77,7 @@ describe('res', function () {
         res.send(str)
       })
 
-      request(app).get('/').expect('ETag', 'W/"3e7-qPnkJ3CVdVhFJQvUBfF10TmVA7g"').expect(200, done)
+      request(app).get('/').expect('ETag', 'W/"v7~6ELx0qYc-KlgQoxNqUGW82wuGhnYjKR8HMJEFlcGMA8"').expect(200, done)
     })
 
     it('should not override Content-Type', function (done) {
@@ -154,7 +154,7 @@ describe('res', function () {
         res.send(Buffer.alloc(999, '-'))
       })
 
-      request(app).get('/').expect('ETag', 'W/"3e7-qPnkJ3CVdVhFJQvUBfF10TmVA7g"').expect(200, done)
+      request(app).get('/').expect('ETag', 'W/"v7~6ELx0qYc-KlgQoxNqUGW82wuGhnYjKR8HMJEFlcGMA8"').expect(200, done)
     })
 
     it('should not override Content-Type', function (done) {
@@ -336,7 +336,7 @@ describe('res', function () {
 
         app.enable('etag')
 
-        request(app).get('/').expect('ETag', 'W/"c-IgR/L5SF7CJQff4wxKGF/vfPuZ0"').expect(200, done)
+        request(app).get('/').expect('ETag', 'W/"c~rE6llsHozGb1gmNrq6CB-UYpBHahD24BJJZSLK_RHUM"').expect(200, done)
       })
 
       methods.forEach(function (method) {
@@ -352,7 +352,10 @@ describe('res', function () {
             res.send('kajdslfkasdf')
           })
 
-          request(app)[method]('/').expect('ETag', 'W/"c-IgR/L5SF7CJQff4wxKGF/vfPuZ0"').expect(200, done)
+          request(app)
+            [method]('/')
+            .expect('ETag', 'W/"c~rE6llsHozGb1gmNrq6CB-UYpBHahD24BJJZSLK_RHUM"')
+            .expect(200, done)
         })
       })
 
@@ -365,7 +368,7 @@ describe('res', function () {
 
         app.enable('etag')
 
-        request(app).get('/').expect('ETag', 'W/"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"').expect(200, done)
+        request(app).get('/').expect('ETag', 'W/"0~47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU"').expect(200, done)
       })
 
       it('should send ETag for long response', function (done) {
@@ -378,7 +381,7 @@ describe('res', function () {
 
         app.enable('etag')
 
-        request(app).get('/').expect('ETag', 'W/"3e7-qPnkJ3CVdVhFJQvUBfF10TmVA7g"').expect(200, done)
+        request(app).get('/').expect('ETag', 'W/"v7~6ELx0qYc-KlgQoxNqUGW82wuGhnYjKR8HMJEFlcGMA8"').expect(200, done)
       })
 
       it('should not override ETag when manually set', function (done) {
@@ -462,7 +465,7 @@ describe('res', function () {
       it('should answer 200, not 304, to an If-None-Match with the ETag it would have had', function (done) {
         request(sendWith('no-store', 'kajdslfkasdf'))
           .get('/')
-          .set('If-None-Match', 'W/"c-IgR/L5SF7CJQff4wxKGF/vfPuZ0"')
+          .set('If-None-Match', 'W/"c~rE6llsHozGb1gmNrq6CB-UYpBHahD24BJJZSLK_RHUM"')
           .expect(utils.shouldNotHaveHeader('ETag'))
           .expect(200, 'kajdslfkasdf', done)
       })
@@ -479,7 +482,7 @@ describe('res', function () {
         it('should still send ETag for ' + JSON.stringify(value), function (done) {
           request(sendWith(value, 'kajdslfkasdf'))
             .get('/')
-            .expect('ETag', 'W/"c-IgR/L5SF7CJQff4wxKGF/vfPuZ0"')
+            .expect('ETag', 'W/"c~rE6llsHozGb1gmNrq6CB-UYpBHahD24BJJZSLK_RHUM"')
             .expect(200, done)
         })
       })
@@ -523,7 +526,7 @@ describe('res', function () {
           res.send('hello, world!')
         })
 
-        request(app).get('/').expect('ETag', '"d-HwnTDHB9U/PRbFMN1z1wps51lqk"').expect(200, done)
+        request(app).get('/').expect('ETag', '"d~aOZWslHmfoNYvvhIOrDVHGYZ8-ehqfDnWDjUH_No9yg"').expect(200, done)
       })
     })
 
@@ -537,7 +540,7 @@ describe('res', function () {
           res.send('hello, world!')
         })
 
-        request(app).get('/').expect('ETag', 'W/"d-HwnTDHB9U/PRbFMN1z1wps51lqk"').expect(200, done)
+        request(app).get('/').expect('ETag', 'W/"d~aOZWslHmfoNYvvhIOrDVHGYZ8-ehqfDnWDjUH_No9yg"').expect(200, done)
       })
     })
 
@@ -604,7 +607,7 @@ describe('res', function () {
         .get('/')
         .expect(utils.shouldNotHaveHeader('Content-Length'))
         .expect(utils.shouldHaveHeader('Transfer-Encoding'))
-        .expect('ETag', 'W/"5-qvTGHdzF6KLavt4PO0gs2a6pQ00"')
+        .expect('ETag', 'W/"5~LPJNul-wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ"')
         .expect(200, 'hello', done)
     })
   })

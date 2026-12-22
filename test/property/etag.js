@@ -18,12 +18,12 @@ function bytes(b) {
   return Buffer.isBuffer(b) ? b : Buffer.from(b, 'utf8')
 }
 
-// Reference: the length in hex and the first 27 characters of the base64
-// SHA-1 of the body, quoted, with W/ for weak tags.
+// Reference: etag 2.0.0's format (6.x): the length in base 32, `~`, and the
+// base64url SHA-256 of the body, quoted, with W/ for weak tags.
 function reference(b, weak) {
   const buf = bytes(b)
-  const hash = crypto.createHash('sha1').update(buf).digest('base64').substring(0, 27)
-  return (weak ? 'W/' : '') + '"' + buf.length.toString(16) + '-' + hash + '"'
+  const hash = crypto.createHash('sha256').update(buf).digest('base64url')
+  return (weak ? 'W/' : '') + '"' + buf.length.toString(32) + '~' + hash + '"'
 }
 
 describe('property: ETag', function () {
@@ -125,10 +125,11 @@ describe('property: ETag', function () {
 
 // utils.etag and utils.wetag compute the tag with crypto.hash() (and hash
 // UTF-8 strings without copying them into a Buffer). They must give exactly
-// what the etag package (1.8.1) gives for the body's bytes, for every
+// what the etag package (2.0.0 on 6.x) gives for the body's bytes, for every
 // encoding res.send can pass.
 describe('property: the ETag generator matches the etag package', function () {
-  const etagPackage = require('etag-1.8.1')
+  // 6.x: etag 2.0.0's format
+  const { etag: etagPackage } = require('etag-2.0.0')
   const utils = require('../../lib/utils')
   const encodings = [undefined, 'utf8', 'utf-8', 'latin1', 'binary', 'ascii', 'hex', 'base64', 'ucs2', 'utf16le']
   const anyBody = fc.oneof(

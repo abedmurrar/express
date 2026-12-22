@@ -1,192 +1,248 @@
 'use strict'
 
-// path-to-regexp 8.4.2's src/cases.spec.ts, in JavaScript: the types are
-// removed with Node.js's module.stripTypeScriptTypes(), and the exports are
-// CommonJS. The cases themselves are unchanged.
-
-const { TokenData } = require('../../../lib/path-to-regexp')
+// path-to-regexp 9.0.1's src/cases.spec.ts, in JavaScript: the types are
+// removed with Node.js's module.stripTypeScriptTypes(), the type-only imports
+// are dropped, and the exports are CommonJS. The cases themselves are
+// unchanged.
 
 const PARSER_TESTS = [
   {
     path: '/',
-    expected: new TokenData([{ type: 'text', value: '/' }], '/')
+    expected: { tokens: [{ type: 'text', value: '/' }], originalPath: '/' }
   },
   {
     path: '/:test',
-    expected: new TokenData(
-      [
+    expected: {
+      tokens: [
         { type: 'text', value: '/' },
         { type: 'param', name: 'test' }
       ],
-      '/:test'
-    )
+      originalPath: '/:test'
+    }
   },
   {
     path: '/:a:b',
-    expected: new TokenData(
-      [
+    expected: {
+      tokens: [
         { type: 'text', value: '/' },
         { type: 'param', name: 'a' },
         { type: 'param', name: 'b' }
       ],
-      '/:a:b'
-    )
+      originalPath: '/:a:b'
+    }
   },
   {
     path: '/:"0"',
-    expected: new TokenData(
-      [
+    expected: {
+      tokens: [
         { type: 'text', value: '/' },
         { type: 'param', name: '0' }
       ],
-      '/:"0"'
-    )
+      originalPath: '/:"0"'
+    }
   },
   {
     path: '/:_',
-    expected: new TokenData(
-      [
+    expected: {
+      tokens: [
         { type: 'text', value: '/' },
         { type: 'param', name: '_' }
       ],
-      '/:_'
-    )
+      originalPath: '/:_'
+    }
   },
   {
     path: '/:café',
-    expected: new TokenData(
-      [
+    expected: {
+      tokens: [
         { type: 'text', value: '/' },
         { type: 'param', name: 'café' }
       ],
-      '/:café'
-    )
+      originalPath: '/:café'
+    }
   },
   {
     path: '/:"123"',
-    expected: new TokenData(
-      [
+    expected: {
+      tokens: [
         { type: 'text', value: '/' },
         { type: 'param', name: '123' }
       ],
-      '/:"123"'
-    )
+      originalPath: '/:"123"'
+    }
   },
   {
     path: '/:"1\\"\\2\\"3"',
-    expected: new TokenData(
-      [
+    expected: {
+      tokens: [
         { type: 'text', value: '/' },
         { type: 'param', name: '1"2"3' }
       ],
-      '/:"1\\"\\2\\"3"'
-    )
+      originalPath: '/:"1\\"\\2\\"3"'
+    }
   },
   {
     path: '/*path',
-    expected: new TokenData(
-      [
+    expected: {
+      tokens: [
         { type: 'text', value: '/' },
         { type: 'wildcard', name: 'path' }
       ],
-      '/*path'
-    )
+      originalPath: '/*path'
+    }
   },
   {
     path: '/:"test"stuff',
-    expected: new TokenData(
-      [
+    expected: {
+      tokens: [
         { type: 'text', value: '/' },
         { type: 'param', name: 'test' },
         { type: 'text', value: 'stuff' }
       ],
-      '/:"test"stuff'
-    )
+      originalPath: '/:"test"stuff'
+    }
   },
   {
     path: '\\\\:test',
-    expected: new TokenData(
-      [
+    expected: {
+      tokens: [
         { type: 'text', value: '\\' },
         { type: 'param', name: 'test' }
       ],
-      '\\\\:test'
-    )
+      originalPath: '\\\\:test'
+    }
   }
 ]
 
 const STRINGIFY_TESTS = [
   {
-    data: new TokenData([{ type: 'text', value: '/' }]),
+    data: { tokens: [{ type: 'text', value: '/' }] },
     expected: '/'
   },
   {
-    data: new TokenData([
-      { type: 'text', value: '/' },
-      { type: 'param', name: 'test' }
-    ]),
+    data: {
+      tokens: [
+        { type: 'text', value: '/' },
+        { type: 'param', name: 'test' }
+      ]
+    },
     expected: '/:test'
   },
   {
-    data: new TokenData([
-      { type: 'text', value: '/' },
-      { type: 'param', name: 'café' }
-    ]),
+    data: {
+      tokens: [
+        { type: 'text', value: '/' },
+        { type: 'param', name: 'café' }
+      ]
+    },
     expected: '/:café'
   },
   {
-    data: new TokenData([
-      { type: 'text', value: '/' },
-      { type: 'param', name: '0' }
-    ]),
+    data: {
+      tokens: [
+        { type: 'text', value: '/' },
+        { type: 'param', name: '0' }
+      ]
+    },
     expected: '/:"0"'
   },
   {
-    data: new TokenData([
-      { type: 'text', value: '/' },
-      { type: 'wildcard', name: 'test' }
-    ]),
+    data: {
+      tokens: [
+        { type: 'text', value: '/' },
+        { type: 'wildcard', name: 'test' }
+      ]
+    },
     expected: '/*test'
   },
   {
-    data: new TokenData([
-      { type: 'text', value: '/' },
-      { type: 'wildcard', name: '0' }
-    ]),
+    data: {
+      tokens: [
+        { type: 'text', value: '/' },
+        { type: 'wildcard', name: '0' }
+      ]
+    },
     expected: '/*"0"'
   },
   {
-    data: new TokenData([
-      { type: 'text', value: '/users' },
-      {
-        type: 'group',
-        tokens: [
-          { type: 'text', value: '/' },
-          { type: 'param', name: 'id' }
-        ]
-      },
-      { type: 'text', value: '/delete' }
-    ]),
+    data: {
+      tokens: [
+        { type: 'text', value: '/users' },
+        {
+          type: 'group',
+          tokens: [
+            { type: 'text', value: '/' },
+            { type: 'param', name: 'id' }
+          ]
+        },
+        { type: 'text', value: '/delete' }
+      ]
+    },
     expected: '/users{/:id}/delete'
   },
   {
-    data: new TokenData([{ type: 'text', value: '/:+?*' }]),
+    data: { tokens: [{ type: 'text', value: '/:+?*' }] },
     expected: '/\\:\\+\\?\\*'
   },
   {
-    data: new TokenData([
-      { type: 'text', value: '/' },
-      { type: 'param', name: 'test' },
-      { type: 'text', value: 'stuff' }
-    ]),
+    data: {
+      tokens: [
+        { type: 'text', value: '/' },
+        { type: 'param', name: 'test' },
+        { type: 'text', value: 'stuff' }
+      ]
+    },
     expected: '/:"test"stuff'
   },
   {
-    data: new TokenData([
-      { type: 'text', value: '\\' },
-      { type: 'param', name: 'test' }
-    ]),
+    // `\u{1D6FC}` is `ID_Continue`, so a bare name would absorb it on re-parse.
+    data: {
+      tokens: [
+        { type: 'text', value: '/' },
+        { type: 'param', name: 'test' },
+        { type: 'text', value: '\u{1D6FC}' }
+      ]
+    },
+    expected: '/:"test"\u{1D6FC}'
+  },
+  {
+    data: {
+      tokens: [
+        { type: 'text', value: '/' },
+        { type: 'wildcard', name: 'test' },
+        { type: 'text', value: '\u{1D6FC}' }
+      ]
+    },
+    expected: '/*"test"\u{1D6FC}'
+  },
+  {
+    // `\u{1F600}` is not `ID_Continue`, so the name stays unquoted.
+    data: {
+      tokens: [
+        { type: 'text', value: '/' },
+        { type: 'param', name: 'test' },
+        { type: 'text', value: '\u{1F600}' }
+      ]
+    },
+    expected: '/:test\u{1F600}'
+  },
+  {
+    data: {
+      tokens: [
+        { type: 'text', value: '\\' },
+        { type: 'param', name: 'test' }
+      ]
+    },
     expected: '\\\\:test'
+  },
+  {
+    data: {
+      tokens: [
+        { type: 'text', value: '/' },
+        { type: 'param', name: 'a\nb' }
+      ]
+    },
+    expected: '/:"a\nb"'
   },
   {
     data: {
@@ -238,6 +294,7 @@ const COMPILE_TESTS = [
     tests: [
       { input: undefined, expected: null },
       { input: {}, expected: null },
+      { input: { test: '' }, expected: null },
       { input: { test: '123' }, expected: '/123' },
       { input: { test: '123/xyz' }, expected: '/123%2Fxyz' }
     ]
@@ -288,6 +345,7 @@ const COMPILE_TESTS = [
       { input: undefined, expected: null },
       { input: {}, expected: null },
       { input: { test: [] }, expected: null },
+      { input: { test: [''] }, expected: null },
       { input: { test: ['123'] }, expected: '/123' },
       { input: { test: ['123', 'xyz'] }, expected: '/123/xyz' }
     ]
@@ -356,10 +414,7 @@ const MATCH_TESTS = [
       },
       { input: '/route', expected: false },
       { input: '/test', expected: false },
-      {
-        input: '/test//',
-        expected: { path: '/test//', params: {} }
-      }
+      { input: '/test//', expected: false }
     ]
   },
   {
@@ -599,7 +654,7 @@ const MATCH_TESTS = [
       },
       {
         input: '/test//',
-        expected: { path: '/test//', params: {} }
+        expected: { path: '/test/', params: {} }
       },
       {
         input: '/test/route',
@@ -898,6 +953,41 @@ const MATCH_TESTS = [
    * Format and path params.
    */
   {
+    path: '/:a-:b',
+    tests: [
+      {
+        input: '/one-two-three',
+        expected: {
+          path: '/one-two-three',
+          params: { a: 'one', b: 'two-three' }
+        }
+      },
+      {
+        input: '/-one-two',
+        expected: {
+          path: '/-one-two',
+          params: { a: '-one', b: 'two' }
+        }
+      }
+    ]
+  },
+  {
+    path: '/:file.txt',
+    tests: [
+      {
+        input: '/report.txt',
+        expected: { path: '/report.txt', params: { file: 'report' } }
+      },
+      {
+        input: '/report.txt.txt',
+        expected: {
+          path: '/report.txt.txt',
+          params: { file: 'report.txt' }
+        }
+      }
+    ]
+  },
+  {
     path: '/:test.:format',
     tests: [
       {
@@ -915,7 +1005,7 @@ const MATCH_TESTS = [
         input: '/route.html.json',
         expected: {
           path: '/route.html.json',
-          params: { test: 'route.html', format: 'json' }
+          params: { test: 'route', format: 'html.json' }
         }
       }
     ]
@@ -938,7 +1028,7 @@ const MATCH_TESTS = [
         input: '/route.json.html',
         expected: {
           path: '/route.json.html',
-          params: { test: 'route.json', format: 'html' }
+          params: { test: 'route', format: 'json.html' }
         }
       }
     ]
@@ -1519,7 +1609,119 @@ const MATCH_TESTS = [
         input: '/1/2/3/4/5',
         expected: {
           path: '/1/2/3/4/5',
-          params: { foo: ['1', '2', '3'], bar: '4', baz: ['5'] }
+          params: { foo: ['1'], bar: '2', baz: ['3', '4', '5'] }
+        }
+      }
+    ]
+  },
+  {
+    path: '/*a/:b.:c',
+    tests: [
+      {
+        input: '/x/one.two.three',
+        expected: {
+          path: '/x/one.two.three',
+          params: { a: ['x'], b: 'one', c: 'two.three' }
+        }
+      }
+    ]
+  },
+  {
+    path: '/*a/:b.:c/*d',
+    tests: [
+      {
+        input: '/x/name.ext/p/q/r',
+        expected: {
+          path: '/x/name.ext/p/q/r',
+          params: { a: ['x'], b: 'name', c: 'ext', d: ['p', 'q', 'r'] }
+        }
+      },
+      {
+        input: '/x/name.ext/p',
+        expected: {
+          path: '/x/name.ext/p',
+          params: { a: ['x'], b: 'name', c: 'ext', d: ['p'] }
+        }
+      },
+      {
+        input: '/x/y/z/name.ext/name2.ext2/p/q/r',
+        expected: {
+          path: '/x/y/z/name.ext/name2.ext2/p/q/r',
+          params: {
+            a: ['x', 'y', 'z'],
+            b: 'name',
+            c: 'ext',
+            d: ['name2.ext2', 'p', 'q', 'r']
+          }
+        }
+      },
+      {
+        input: '/x/x/name.ext/ext/x/x',
+        expected: {
+          path: '/x/x/name.ext/ext/x/x',
+          params: { a: ['x', 'x'], b: 'name', c: 'ext', d: ['ext', 'x', 'x'] }
+        }
+      },
+      {
+        input: '/x/x/name.ext/name.ext/x/x/',
+        expected: {
+          path: '/x/x/name.ext/name.ext/x/x/',
+          params: {
+            a: ['x', 'x'],
+            b: 'name',
+            c: 'ext',
+            d: ['name.ext', 'x', 'x', '']
+          }
+        }
+      },
+      {
+        input: '/x/x/name.ext//name.ext/x/x/',
+        expected: {
+          path: '/x/x/name.ext//name.ext/x/x/',
+          params: {
+            a: ['x', 'x'],
+            b: 'name',
+            c: 'ext',
+            d: ['', 'name.ext', 'x', 'x', '']
+          }
+        }
+      }
+    ]
+  },
+  {
+    path: '/*a/_/:b.:c/*d',
+    tests: [
+      {
+        input: '/x/_/name.ext/p/q/r',
+        expected: {
+          path: '/x/_/name.ext/p/q/r',
+          params: { a: ['x'], b: 'name', c: 'ext', d: ['p', 'q', 'r'] }
+        }
+      },
+      {
+        input: '/x/_/name.ext/p',
+        expected: {
+          path: '/x/_/name.ext/p',
+          params: { a: ['x'], b: 'name', c: 'ext', d: ['p'] }
+        }
+      }
+    ]
+  },
+  {
+    path: '/*a/:b.:c/*d/',
+    tests: [
+      {
+        input: '/x/name.ext/p/q/r/',
+        expected: {
+          path: '/x/name.ext/p/q/r/',
+          params: { a: ['x'], b: 'name', c: 'ext', d: ['p', 'q', 'r'] }
+        }
+      },
+      {
+        input: '/x/name.ext/p/',
+        expected: {
+          path: '/x/name.ext/p/',
+          params: { a: ['x'], b: 'name', c: 'ext', d: ['p'] }
         }
       }
     ]
@@ -1888,7 +2090,7 @@ const MATCH_TESTS = [
         input: '/a-b-c-d',
         expected: {
           path: '/a-b-c-d',
-          params: { foo: ['a-b'], bar: ['c'], baz: 'd' }
+          params: { foo: ['a'], bar: ['b-c'], baz: 'd' }
         }
       }
     ]
@@ -1911,7 +2113,7 @@ const MATCH_TESTS = [
         input: '/a-b-c-d',
         expected: {
           path: '/a-b-c-d',
-          params: { foo: ['a-b'], bar: 'c', baz: ['d'] }
+          params: { foo: ['a'], bar: 'b', baz: ['c-d'] }
         }
       }
     ]
@@ -1945,11 +2147,11 @@ const MATCH_TESTS = [
       },
       {
         input: '/a-b-',
-        expected: false
+        expected: { path: '/a-b-', params: { foo: ['a'], bar: ['b-'] } }
       },
       {
         input: '/a-b-c-d',
-        expected: { path: '/a-b-c-d', params: { foo: ['a-b-c'], bar: ['d'] } }
+        expected: { path: '/a-b-c-d', params: { foo: ['a'], bar: ['b-c-d'] } }
       }
     ]
   },
@@ -2017,7 +2219,7 @@ const MATCH_TESTS = [
         input: '/a/b/c/d/e',
         expected: {
           path: '/a/b/c/d/e',
-          params: { foo: ['a', 'b'], bar: 'c', baz: ['d'], qux: 'e' }
+          params: { foo: ['a'], bar: 'b', baz: ['c', 'd'], qux: 'e' }
         }
       }
     ]
@@ -2106,7 +2308,181 @@ const MATCH_TESTS = [
         input: '/a-b-c.d.e@f@g',
         expected: {
           path: '/a-b-c.d.e@f@g',
-          params: { a: 'a', b: ['b-c.d'], c: 'e@f', d: ['g'] }
+          params: { a: 'a', b: ['b-c.d'], c: 'e', d: ['f@g'] }
+        }
+      }
+    ]
+  },
+  {
+    path: '/:a-.-*b',
+    tests: [
+      {
+        input: '/-.-.-x',
+        expected: {
+          path: '/-.-.-x',
+          params: { a: '-.', b: ['x'] }
+        }
+      }
+    ]
+  },
+  {
+    path: '/*a-:b',
+    tests: [
+      {
+        input: '/a--',
+        expected: { path: '/a--', params: { a: ['a'], b: '-' } }
+      }
+    ]
+  },
+  {
+    path: '/:a--*b',
+    tests: [
+      {
+        input: '/--x--y',
+        expected: {
+          path: '/--x--y',
+          params: { a: '--x', b: ['y'] }
+        }
+      }
+    ]
+  },
+  {
+    path: '/:a%25*b',
+    tests: [
+      {
+        input: '/%252%25x',
+        expected: {
+          path: '/%252%25x',
+          // Decodes `%25` to `%`.
+          params: { a: '%2', b: ['x'] }
+        }
+      }
+    ]
+  },
+  {
+    path: '/:a{%25*b}',
+    tests: [
+      {
+        input: '/%252%25x',
+        expected: {
+          path: '/%252%25x',
+          // Decodes `%25` to `%`.
+          params: { a: '%2', b: ['x'] }
+        }
+      }
+    ]
+  },
+  {
+    path: '/:a-:b/end',
+    tests: [
+      {
+        input: '/x-abc-/end',
+        expected: {
+          path: '/x-abc-/end',
+          params: { a: 'x', b: 'abc-' }
+        }
+      }
+    ]
+  },
+  {
+    path: '/*a.:b/end',
+    tests: [
+      {
+        input: '/x.abc./end',
+        expected: {
+          path: '/x.abc./end',
+          params: { a: ['x'], b: 'abc.' }
+        }
+      },
+      {
+        input: '/x.-./end',
+        expected: {
+          path: '/x.-./end',
+          params: { a: ['x'], b: '-.' }
+        }
+      }
+    ]
+  },
+  {
+    path: '/:a%25:b/end',
+    tests: [
+      {
+        input: '/x%25abc%25/end',
+        expected: {
+          path: '/x%25abc%25/end',
+          params: { a: 'x', b: 'abc%' }
+        }
+      }
+    ]
+  },
+  {
+    path: '/:a--:b--:c',
+    tests: [
+      {
+        input: '/x-----y',
+        expected: {
+          path: '/x-----y',
+          params: { a: 'x', b: '-', c: 'y' }
+        }
+      }
+    ]
+  },
+  {
+    path: '/*a-:p.*b.:q',
+    tests: [
+      {
+        input: '/a-b.c.d',
+        expected: {
+          path: '/a-b.c.d',
+          params: { a: ['a'], p: 'b', b: ['c'], q: 'd' }
+        }
+      }
+    ]
+  },
+  {
+    path: '/*a-:p.*b.:q/end',
+    tests: [
+      {
+        input: '/a-b.c.d/end',
+        expected: {
+          path: '/a-b.c.d/end',
+          params: { a: ['a'], p: 'b', b: ['c'], q: 'd' }
+        }
+      }
+    ]
+  },
+  {
+    path: '/*a/:b~:c.*d',
+    tests: [
+      {
+        input: '/x/a~..z',
+        expected: {
+          path: '/x/a~..z',
+          params: { a: ['x'], b: 'a', c: '.', d: ['z'] }
+        }
+      }
+    ]
+  },
+  {
+    path: '/*a-:p{.*b.:q}',
+    tests: [
+      {
+        input: '/a-b.c.d',
+        expected: {
+          path: '/a-b.c.d',
+          params: { a: ['a'], p: 'b', b: ['c'], q: 'd' }
+        }
+      }
+    ]
+  },
+  {
+    path: '/*a.:p--*b',
+    tests: [
+      {
+        input: '/a.b---',
+        expected: {
+          path: '/a.b---',
+          params: { a: ['a'], p: 'b', b: ['-'] }
         }
       }
     ]
@@ -2126,7 +2502,14 @@ const MATCH_TESTS = [
         input: '/a--b/c@@d--e@@f',
         expected: {
           path: '/a--b/c@@d--e@@f',
-          params: { a: ['a--b', 'c@@d'], b: ['e'], c: 'f' }
+          params: { a: ['a'], b: ['b', 'c@@d--e'], c: 'f' }
+        }
+      },
+      {
+        input: '/a/b@@c--d@@e',
+        expected: {
+          path: '/a/b@@c--d@@e',
+          params: { a: ['a', 'b@@c'], b: ['d'], c: 'e' }
         }
       }
     ]
@@ -2281,6 +2664,21 @@ const MATCH_TESTS = [
       }
     ]
   },
+  {
+    path: '1*a\\1*b',
+    options: {
+      delimiter: '1'
+    },
+    tests: [
+      {
+        input: '1x1y',
+        expected: {
+          path: '1x1y',
+          params: { a: ['x'], b: ['y'] }
+        }
+      }
+    ]
+  },
 
   /**
    * Multi character delimiters.
@@ -2335,7 +2733,7 @@ const MATCH_TESTS = [
         input: '%25555....222%25',
         expected: {
           path: '%25555....222%25',
-          params: { foo: '555..', bar: '222' }
+          params: { foo: '555', bar: '..222' }
         }
       }
     ]
@@ -2390,6 +2788,25 @@ const MATCH_TESTS = [
         expected: {
           path: '/x/foo/y-/bar/w',
           params: { a: ['foo'], b: ['bar'] }
+        }
+      }
+    ]
+  },
+  {
+    path: ['/x/*a/:b.:c/*d/z', '/x/*a/:b.:c/*d/w'],
+    tests: [
+      {
+        input: '/x/foo/name.ext/bar/z',
+        expected: {
+          path: '/x/foo/name.ext/bar/z',
+          params: { a: ['foo'], b: 'name', c: 'ext', d: ['bar'] }
+        }
+      },
+      {
+        input: '/x/foo/name.ext/bar/w',
+        expected: {
+          path: '/x/foo/name.ext/bar/w',
+          params: { a: ['foo'], b: 'name', c: 'ext', d: ['bar'] }
         }
       }
     ]

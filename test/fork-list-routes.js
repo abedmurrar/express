@@ -321,12 +321,17 @@ describe('listRoutes() (fork)', function () {
       ])
     })
 
-    it('an empty array has no path to list, even a nested one, which matches everything', async function () {
+    // 6.x: path-to-regexp 9 builds no alternative for a nested empty array,
+    // where 8.x's matched every path (MIGRATING-6.md)
+    it('an empty array has no path to list, even a nested one, which matches nothing', async function () {
       const app = express()
       app.get([], send('none'))
       app.get(['/a', []], send('all'))
       assert.deepStrictEqual(brief(app.listRoutes()), ['/a GET,HEAD'])
-      assert.deepStrictEqual(await responses(app, ['GET /']), [[200, 'all', undefined]])
+      assert.deepStrictEqual(await responses(app, ['GET /', 'GET /a']), [
+        [404, '', undefined],
+        [200, 'all', undefined]
+      ])
     })
 
     it('a route given no path is listed as it was registered', function () {

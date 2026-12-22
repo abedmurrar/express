@@ -22,6 +22,8 @@
 
 const path = require('node:path')
 const forkRouter = require('../../../lib/router')
+// "Routes match with path-to-regexp 9": upstream's router gets 9.0.1
+require('../../support/upstream-path-to-regexp')
 
 const upstreamDir = path.dirname(
   require.resolve('router', { paths: [path.dirname(require.resolve('express-baseline/package.json'))] })

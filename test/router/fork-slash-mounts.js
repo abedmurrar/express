@@ -128,7 +128,9 @@ describe('Router with a mount path made only of slashes', function () {
     )
   })
 
-  it('a route at "//" does not answer "/"', function (done) {
+  // 6.x: path-to-regexp 9 adds no optional trailing "/" to a path that ends
+  // with one, so "//" no longer answers "///" (MIGRATING-6.md)
+  it('a route at "//" answers "//" only', function (done) {
     const router = new Router()
     router.get('//', echo('route'))
     router.use(echo('outer'))
@@ -137,7 +139,7 @@ describe('Router with a mount path made only of slashes', function () {
       [
         ['/', 'outer  /'],
         ['//', 'route  //'],
-        ['///', 'route  ///']
+        ['///', 'outer  ///']
       ],
       done
     )

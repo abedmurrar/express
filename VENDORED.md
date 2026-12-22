@@ -32,7 +32,7 @@ This fork keeps its own copies of the packages it needs to change. Each one keep
 | `ipaddr.js` | https://github.com/abedmurrar/ipaddr.js (our fork of https://github.com/whitequark/ipaddr.js) | 1.9.2-fork.0 (the fork's `1.x`, with npm 1.9.1's results) | `ca8aa5b4` | `src/ipaddr/` | `test/ipaddr/` |
 | `mime-types` | https://github.com/abedmurrar/mime-types (our fork of https://github.com/jshttp/mime-types) | 3.0.3-fork.0 (the fork's `3.x`, with npm 3.0.2's results) | `1465dbbc` | `src/mime-types/` | `test/mime-types/` |
 | `media-typer` | https://github.com/abedmurrar/media-typer (our fork of https://github.com/jshttp/media-typer) | 1.1.2-fork.0 (the fork's `1.x`, with npm 1.1.1's results) | `c665b752` | `src/media-typer/` | `test/media-typer/` |
-| `path-to-regexp` | https://github.com/abedmurrar/path-to-regexp (our fork of https://github.com/pillarjs/path-to-regexp) | 8.4.3-fork.0 (the fork's `8.x`, with npm 8.4.2's results) | `40229bdc` | `src/path-to-regexp/` | `test/path-to-regexp/` |
+| `path-to-regexp` | https://github.com/pillarjs/path-to-regexp (on 6.x; master uses our fork, https://github.com/abedmurrar/path-to-regexp) | 9.0.1 (upstream's tag `v9.0.1`, with npm 9.0.1's results) | `fa86f571` | `src/path-to-regexp/` | `test/path-to-regexp/` |
 
 Why these twenty-nine: most of the routing bugs and routing performance work are in `router`. The empty-body bug for `/proc` files (#4944) is in `send`. `serve-static` is vendored so that `express.static` uses our `send` and gets its fixes: with the `send` that the npm package installs, a `setHeaders` function that throws crashes the process.
 
@@ -82,7 +82,7 @@ Six of the copies are the same versions Express 5.3.0 installs here, and match t
 
 `media-typer` is vendored from our fork for `req.is()` and the body parsers' type checks, through our `type-is`, which used the npm `media-typer`. Its source is https://github.com/abedmurrar/media-typer: the default branch `1.x` starts at upstream's tag `v1.1.1` (the code npm's 1.1.1 has; npm's `latest` is 2.0.0, but `type-is` 2.1.0 installs 1.1.1), and holds the TypeScript port (abedmurrar/media-typer#1, merge commit `c665b75203f707e54eb9bf9b7e3147fc479d26ce`). `src/media-typer/index.ts` is the fork's `src/index.ts` with no changes. With it, the npm `media-typer` is no longer installed in production.
 
-`path-to-regexp` is vendored from our fork for routing: our `router` compiles every route path with it. Its source is https://github.com/abedmurrar/path-to-regexp: the default branch `8.x` starts at upstream's tag `v8.4.2` (built with that tag's own settings, its source gives npm 8.4.2's `dist/` files byte for byte), and holds the port to our toolchain (abedmurrar/path-to-regexp#1, merge commit `40229bdc33da5cbd5172c7c59a36ca69b46a17c4`). `src/path-to-regexp/index.ts` is the fork's `src/index.ts` with no changes. With it, the npm `path-to-regexp` is no longer installed in production. Upstream's `latest` is 9.x, which changes how parameters match; that stays a 6.x item (ROADMAP.md, Our 6.0).
+`path-to-regexp` is vendored from our fork for routing: our `router` compiles every route path with it. Its source is https://github.com/abedmurrar/path-to-regexp: the default branch `8.x` starts at upstream's tag `v8.4.2` (built with that tag's own settings, its source gives npm 8.4.2's `dist/` files byte for byte), and holds the port to our toolchain (abedmurrar/path-to-regexp#1, merge commit `40229bdc33da5cbd5172c7c59a36ca69b46a17c4`). `src/path-to-regexp/index.ts` is the fork's `src/index.ts` with no changes. With it, the npm `path-to-regexp` is no longer installed in production. On the 6.x line the copy is path-to-regexp 9.0.1, taken from upstream's tag `v9.0.1` (commit `fa86f5718a587553ac87bf293ef553fc41b8c7c5`), because 9 changes how parameters match (MIGRATING-6.md, "Routes match with path-to-regexp 9"). Our fork has no 9.x branch yet, so the port's changes are listed below.
 
 `serve-static`'s source is our fork, https://github.com/abedmurrar/serve-static, created from expressjs/serve-static with only its default branch. Nothing is pushed to it yet: its `master` is upstream's, and the vendored code is upstream's tag `v2.2.1` (commit `76312e12c2754c226a685201ff43d785455d0590`, which the fork's `master` contains; the fork has no tags). Upstream's `master` has one later change to `index.js`, a comment typo fix (`fall-though` to `fall-through`, expressjs/serve-static#246), which is not released and not in our copy.
 
@@ -651,21 +651,23 @@ Where Express uses it:
 
 ### path-to-regexp
 
-The source is our fork's `8.x` at `40229bdc` (see above), copied unchanged: `src/index.ts` to `src/path-to-regexp/index.ts`. It needs nothing at runtime. `src/path-to-regexp/LICENSE` is upstream's `LICENSE` (MIT), copied into `lib/path-to-regexp/` by `scripts/build.js`. 8.4.2 is TypeScript already; compared with it, the fork:
+On 6.x the source is upstream's `src/index.ts` at tag `v9.0.1` (see above), formatted with our Biome settings, in `src/path-to-regexp/index.ts`. It needs nothing at runtime. `src/path-to-regexp/LICENSE` is upstream's `LICENSE` (MIT, the same in 9.0.1), copied into `lib/path-to-regexp/` by `scripts/build.js`. 9.0.1 is TypeScript already; compared with it, the copy:
 
-- compiles under our strict settings, with type-only casts where the code already knows the value is there, and `TokenData` and `PathError` assigning their properties in the constructor where 8.4.2 has parameter properties (not erasable syntax).
-- compiles for ES2024 where 8.4.2 compiles for ES2015. Apart from comments, quotes and trailing commas, the JavaScript is 8.4.2's, with `next?.type` as written where 8.4.2's build rewrote it; both read the same properties once.
-- keeps 8.4.2's module shape: the `__esModule` marker and the export order (`__esModule`, `TokenData`, `PathError`, `parse`, `compile`, `match`, `pathToRegexp`, `stringify`).
+- compiles under our strict settings, with type-only casts where the code already knows the value is there (the same ones our fork made to 8.4.2), `PathError` assigning `originalPath` in its constructor where 9.0.1 has a parameter property (not erasable syntax), and an explicit `return undefined` at the end of `textRemaining()`, which 9.0.1 ends without a return.
+- compiles to CommonJS for ES2024, where npm's 9.0.1 is ESM only. The exports are 9.0.1's names (`PathError`, `parse`, `compile`, `match`, `pathToRegexp`, `stringify`), with CommonJS's `__esModule` marker.
+
+On master the copy is our fork's `8.x` at `40229bdc`: 8.4.2's code under the same strict settings, with `TokenData` too.
 
 Where Express uses it:
 
 - `src/router/lib/layer.ts` and `src/router/lib/warnings.ts` load it with `require('../../path-to-regexp')`, and they and `src/router/lib/original-route.ts` import its types from there, where they used `'path-to-regexp'`.
-- `test/router/fork-fast-paths.js` predicts which routes match with npm `path-to-regexp@8.4.2` (`path-to-regexp-8.4.2`), independent of the copy under test, where it loaded `path-to-regexp`.
+- `test/router/fork-fast-paths.js` predicts which routes match with npm `path-to-regexp@9.0.1` (`path-to-regexp-9.0.1`), independent of the copy under test, where it loaded `path-to-regexp`.
+- `test/support/upstream-path-to-regexp.js` gives the `router` 2.2.0 that the Express 5.3.0 baseline installs npm's 9.0.1 in place of its 8.x, for the tests that compare with it (`test/differential/support.js`, `test/router/support/trace.js`).
 
 ### path-to-regexp tests
 
-- `test/path-to-regexp/test.js`, `support/cases.js` and `redos.js` are the fork's (`cases.js` in `support/` so Vitest doesn't run it as a test file): 8.4.2's specs (its cases, error tests and ReDoS check with `recheck`, now a dev dependency) with `node:assert`'s strict assertions, loading `lib/path-to-regexp`, with the `node:test` import gone.
-- `test/path-to-regexp/property.js` is the fork's `test/property.js`: a differential test against npm `path-to-regexp@8.4.2` (`path-to-regexp-8.4.2`) of `parse`, `stringify`, `pathToRegexp`, `match` and `compile` on generated paths, inputs, parameters, token lists and options (through a Proxy that logs each read, with logging `encode` and `decode` functions), the classes, the exports and the names `import` sees. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/path-to-regexp`.
+- `test/path-to-regexp/test.js`, `support/cases.js` and `redos.js` are the fork's (`cases.js` in `support/` so Vitest doesn't run it as a test file), brought to 9.0.1's specs: its cases (`cases.spec.ts` with the types removed by Node's `module.stripTypeScriptTypes()`), its error tests and the ReDoS check with `recheck` (a dev dependency; the same in 9.0.1), with `node:assert`'s strict assertions, loading `lib/path-to-regexp`. A match's `params` is checked to be an instance of 9.0.1's null object: its prototype is an empty object with no prototype.
+- `test/path-to-regexp/property.js` is the fork's `test/property.js`: a differential test against npm `path-to-regexp@9.0.1` (`path-to-regexp-9.0.1`, ESM, loaded with `require`) of `parse`, `stringify`, `pathToRegexp`, `match` and `compile` on generated paths, inputs, parameters, token lists and options (through a Proxy that logs each read, with logging `encode` and `decode` functions), `PathError`, the exports and the names `import` sees (9.0.1's, plus CommonJS's `__esModule`, `default` and `module.exports`). Token lists are plain `{ tokens, originalPath }` objects, as 9.0 has no `TokenData` class. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/path-to-regexp`.
 
 ### accepts tests
 

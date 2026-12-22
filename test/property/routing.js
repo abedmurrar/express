@@ -374,10 +374,22 @@ describe('property: route matching', function () {
         fc.string({ unit: 'binary', maxLength: 12 }).map((s) => '/' + s)
       )
       const options = fc.record({ sensitive: fc.boolean(), strict: fc.boolean(), end: fc.boolean() })
+      // path-to-regexp 9's params are instances of a class whose prototype
+      // is an empty object with no prototype, and each copy has its own
+      // class: compare what kind of prototype the params have, and their keys
+      function kind(params) {
+        if (params === undefined) return undefined
+        const proto = Object.getPrototypeOf(params)
+        if (proto === Object.prototype) return 'object'
+        if (proto === null) return 'null prototype'
+        return Object.getPrototypeOf(proto) === null && Reflect.ownKeys(proto).length === 0 ? 'null object' : 'other'
+      }
       function result(Layer, path, opts, request) {
         const layer = Layer(path, opts, function () {})
         try {
-          return { match: layer.match(request), params: layer.params, path: layer.path }
+          const match = layer.match(request)
+          const params = layer.params && { kind: kind(layer.params), own: { ...layer.params } }
+          return { match, params, path: layer.path }
         } catch (err) {
           return { error: err.message }
         }

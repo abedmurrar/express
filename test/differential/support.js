@@ -12,6 +12,9 @@ const { stringifySetCookie } = require('cookie-2.0.2')
 const { sign } = require('cookie-signature-1.2.2')
 const baseline = require('express-baseline')
 
+// "Routes match with path-to-regexp 9": the baseline's router gets 9.0.1
+require('../support/upstream-path-to-regexp')
+
 // The 6.x line changes some of Express 5.3.0's behaviour on purpose
 // (MIGRATING-6.md). An app made from the baseline gets each of those changes
 // the way an app on 5.3.0 would get it, so everything else still compares

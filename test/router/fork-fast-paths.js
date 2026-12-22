@@ -8,8 +8,8 @@
 // run in the same order with the same request state, and the same ending.
 
 const assert = require('node:assert')
-// npm path-to-regexp 8.4.2, independent of the router's copy in lib/
-const { pathToRegexp } = require('path-to-regexp-8.4.2')
+// npm path-to-regexp 9.0.1, independent of the router's copy in lib/
+const { pathToRegexp } = require('path-to-regexp-9.0.1')
 const { both, run, forkRouter, ForkLayer, UpstreamLayer } = require('./support/trace')
 
 // Checks one request against upstream and returns the fork's log.

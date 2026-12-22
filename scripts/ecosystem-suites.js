@@ -85,6 +85,11 @@ const PACKAGES = {
   'express-static-gzip': { repo: 'tkoenig89/express-static-gzip', runner: 'mocha', args: ['--exit', 'test/*.spec.js'] },
   'express-xss-sanitizer': { repo: 'AhmedAdelFahim/express-xss-sanitizer', runner: 'mocha', args: ['test'] },
   'express-mung': { repo: 'richardschneider/express-mung', runner: 'mocha', args: ['--exit', 'test'] },
+  // Its tests open the docs pages in headless Chrome through puppeteer, which
+  // `--ignore-scripts` keeps from downloading a browser: set
+  // PUPPETEER_EXECUTABLE_PATH to an installed Chrome (CI uses the runner's).
+  // Without one, every test fails on 5.3.0 as well, so none is counted.
+  'swagger-ui-express': { repo: 'scottie1984/swagger-ui-express', runner: 'mocha', args: ['test/*.spec.js'] },
   // Its gulpfile sets `global.expect` before running mocha on test/spec.
   hpp: {
     repo: 'analog-nico/hpp',

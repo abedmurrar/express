@@ -63,6 +63,28 @@ const PACKAGES = {
     args: ['test/**/*.spec.js']
   },
   'express-mongo-sanitize': { repo: 'fiznool/express-mongo-sanitize', runner: 'mocha', args: ['test.js'] },
+  // Two of its tests proxy to https://github.com; they are left out so a
+  // network error can't fail the job. The test of the same name that proxies
+  // to a local server still runs.
+  'express-http-proxy': {
+    repo: 'villadora/express-http-proxy',
+    runner: 'mocha',
+    args: [
+      '--recursive',
+      '--exit',
+      '--grep',
+      '(returns a Promise|from github) is able to read and manipulate the response',
+      '--invert',
+      'test'
+    ]
+  },
+  'express-slow-down': { repo: 'express-rate-limit/express-slow-down', runner: 'jest', args: [] },
+  'express-list-endpoints': { repo: 'AlbertoFdzM/express-list-endpoints', runner: 'mocha', args: ['test'] },
+  // Mocha 5 reads the option after an unknown one (`--no-config`) as its
+  // value unless it starts with a dash, so the file list comes after `--exit`.
+  'express-static-gzip': { repo: 'tkoenig89/express-static-gzip', runner: 'mocha', args: ['--exit', 'test/*.spec.js'] },
+  'express-xss-sanitizer': { repo: 'AhmedAdelFahim/express-xss-sanitizer', runner: 'mocha', args: ['test'] },
+  'express-mung': { repo: 'richardschneider/express-mung', runner: 'mocha', args: ['--exit', 'test'] },
   // Its gulpfile sets `global.expect` before running mocha on test/spec.
   hpp: {
     repo: 'analog-nico/hpp',

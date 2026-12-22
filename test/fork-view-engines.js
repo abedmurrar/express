@@ -396,6 +396,17 @@ describe('app.set("view engines") (fork)', function () {
       failsWith(app, 'page.html', 'Failed to lookup view "page.html" in views directory "' + views + '"', done)
     })
 
+    it('should give the error of a views entry that is not a string', function (done) {
+      const app = createApp([viewsWith({}), 123])
+      app.set('view engines', ['tmpl', 'html'])
+
+      app.render('page', function (err) {
+        assert.ok(err instanceof TypeError)
+        assert.match(err.message, /must be of type string/)
+        done()
+      })
+    })
+
     it('should reach the error handler through res.render', function (done) {
       const app = createApp(viewsWith({}))
       app.set('view engines', ['tmpl'])

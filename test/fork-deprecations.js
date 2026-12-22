@@ -122,6 +122,22 @@ describe('deprecations', function () {
     })
   })
 
+  describe('utils.deprecate', function () {
+    // res.send(object) keeps a flag of its own, so the helper's once per
+    // process is tested here: it is the only check a later deprecation needs
+    it('prints each code once per process', function () {
+      const lines = run(
+        [
+          'const { deprecate } = require(' + JSON.stringify(path.join(ROOT, 'lib', 'utils')) + ')',
+          "deprecate('EXPRESS_DEP_A', 'first')",
+          "deprecate('EXPRESS_DEP_A', 'again')",
+          "deprecate('EXPRESS_DEP_B', 'other')"
+        ].join('\n')
+      )
+      assert.deepStrictEqual(messages(lines), ['EXPRESS_DEP_A: first', 'EXPRESS_DEP_B: other'])
+    })
+  })
+
   describe('turning them off', function () {
     // 6.x has one deprecation, EXPRESS_DEP_SEND_JSON: the render callback
     // warning went with the async view lookup (MIGRATING-6.md)

@@ -18,7 +18,7 @@ export { shouldHaveStatusMessage }
 export { shouldNotHaveBody }
 export { shouldNotHaveHeader }
 
-function createError(message, props) {
+function createError(message?, props?) {
   const err = new Error(message)
 
   if (props) {

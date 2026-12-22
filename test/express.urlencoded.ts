@@ -810,7 +810,7 @@ function createManyParams(count) {
   return str
 }
 
-function createApp(options) {
+function createApp(options?) {
   const app = express()
 
   app.use(express.urlencoded(options))

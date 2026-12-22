@@ -1140,7 +1140,7 @@ describe('send(file, options)', function () {
   })
 })
 
-function createServer(opts, fn) {
+function createServer(opts, fn?) {
   return http.createServer(function onRequest(req, res) {
     try {
       fn && fn(req, res)

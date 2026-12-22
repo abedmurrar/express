@@ -16,7 +16,7 @@ function noop(req, res) {
 
 // Runs fn with the express:router namespace enabled (or not), and returns the
 // lines it logged through debug.
-function logged(fn, enabled) {
+function logged(fn, enabled?) {
   const previous = debug.disable()
   const log = debug.log
   const lines = []

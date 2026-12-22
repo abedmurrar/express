@@ -18,7 +18,7 @@ const enc = encodeURIComponent
 // Start an app with one route and record what the handler sees.
 async function recorder(build) {
   const app = express()
-  const state = { seen: null }
+  const state: Record<string, any> = { seen: null }
   build(app, function (req, res) {
     state.seen = { params: { ...req.params }, baseUrl: req.baseUrl, url: req.url, path: req.path }
     res.end()

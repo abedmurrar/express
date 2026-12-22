@@ -11,7 +11,7 @@ import express from '../../'
 import Router from '../../lib/router'
 import * as utils from './support/utils'
 
-const assert = utils.assert
+const assert: typeof utils.assert = utils.assert
 const createServer = utils.createServer
 const rawrequest = utils.rawrequest
 

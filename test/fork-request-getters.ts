@@ -10,7 +10,7 @@ import assert from 'node:assert'
 import express from '../'
 import request from 'supertest'
 
-function hostApp(settings) {
+function hostApp(settings?) {
   const app = express()
   Object.keys(settings || {}).forEach(function (name) {
     app.set(name, settings[name])

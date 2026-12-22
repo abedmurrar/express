@@ -8,7 +8,7 @@ describe('request-scoped matches', function () {
     const observed = []
     const callbacks = []
     const parentParams = { parent: 'original' }
-    const firstReq = { method: 'GET', url: '/users/1/alpha/detail/a?q=1', params: parentParams }
+    const firstReq: Record<string, any> = { method: 'GET', url: '/users/1/alpha/detail/a?q=1', params: parentParams }
     let resume
 
     router.param('id', function (req, res, next, id) {
@@ -99,7 +99,7 @@ describe('request-scoped matches', function () {
 })
 
 function dispatch(router, req) {
-  return new Promise(function (resolve, reject) {
+  return new Promise<void>(function (resolve, reject) {
     router(req, {}, function (err) {
       err ? reject(err) : resolve()
     })

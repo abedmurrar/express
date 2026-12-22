@@ -338,7 +338,7 @@ function valueCalls(method) {
 }
 
 // Calls that only set something, followed by res.send so the result shows.
-function then(label, fn, body) {
+function then(label, fn, body?) {
   return [
     label,
     function (req, res) {
@@ -383,7 +383,7 @@ function fileCallback(res) {
   }
 }
 
-const CALLS = {
+const CALLS: Record<string, any> = {
   send: valueCalls('send').concat([
     [
       'string after res.type("text")',

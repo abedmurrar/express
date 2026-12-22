@@ -42,7 +42,7 @@ function bodyCounter() {
     },
     seen: function (bytes) {
       if (seen >= bytes) return Promise.resolve()
-      return new Promise(function (resolve) {
+      return new Promise<any>(function (resolve) {
         waiting.push({ bytes: bytes, resolve: resolve })
       })
     },
@@ -55,7 +55,7 @@ function bodyCounter() {
 // Sends the body one byte at a time, each only once the server has read the
 // one before, so every byte reaches the app as a chunk of its own. `frame`
 // wraps each byte (for chunked encoding).
-async function writeSlowly(socket, counter, body, frame) {
+async function writeSlowly(socket, counter, body, frame?) {
   for (let i = 0; i < body.length; i++) {
     const byte = body.subarray(i, i + 1)
     socket.write(frame ? frame(byte) : byte)
@@ -193,7 +193,7 @@ describe('robustness: slow clients', function () {
       }, 'the server to be held back by the paused client')
       const buffered = res.writableLength
 
-      const ended = new Promise(function (resolve) {
+      const ended = new Promise<any>(function (resolve) {
         socket.on('end', resolve)
       })
       socket.resume()

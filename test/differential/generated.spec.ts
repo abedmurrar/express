@@ -28,11 +28,11 @@ function normalise(name, value) {
 }
 
 function listen() {
-  const side = { app: null }
+  const side: Record<string, any> = { app: null }
   side.server = http.createServer(function (req, res) {
     side.app(req, res)
   })
-  return new Promise(function (resolve) {
+  return new Promise<any>(function (resolve) {
     side.server.listen(0, '127.0.0.1', function () {
       resolve(side)
     })
@@ -64,7 +64,7 @@ async function respond(side, express, scenario) {
     side.app = express()
     scenario.setup(side.app, express)
     response = (await sequence(side.server, [scenario.req], normalise))[0]
-    await new Promise(setImmediate)
+    await new Promise<any>(setImmediate)
   } finally {
     console.error = log
     Error.stackTraceLimit = limit

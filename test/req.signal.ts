@@ -13,7 +13,7 @@ const nodeSignal = Object.getOwnPropertyDescriptor(http.IncomingMessage.prototyp
 
 // Starts the app (with app.listen(), or on http.createServer() with `plain`)
 // and resolves with the server once it listens.
-function listen(app, plain) {
+function listen(app, plain?) {
   const server = plain ? http.createServer(app) : app.listen(0, '127.0.0.1')
   if (plain) server.listen(0, '127.0.0.1')
   return once(server, 'listening').then(function () {
@@ -23,7 +23,7 @@ function listen(app, plain) {
 
 function close(server) {
   server.closeAllConnections()
-  return new Promise(function (resolve) {
+  return new Promise<any>(function (resolve) {
     server.close(resolve)
   })
 }
@@ -43,8 +43,8 @@ function connect(server, data) {
 }
 
 // Sends a request and resolves with the response body.
-function get(server, path, agent) {
-  return new Promise(function (resolve, reject) {
+function get(server, path, agent?) {
+  return new Promise<any>(function (resolve, reject) {
     http
       .get({ host: '127.0.0.1', port: server.address().port, path: path, agent: agent }, function (res) {
         let body = ''
@@ -63,7 +63,7 @@ function get(server, path, agent) {
 // A promise and the function that resolves it.
 function deferred() {
   let resolve
-  const promise = new Promise(function (r) {
+  const promise = new Promise<any>(function (r) {
     resolve = r
   })
   return { promise: promise, resolve: resolve }
@@ -112,7 +112,7 @@ describe('req.signal', function () {
 
   it('adds no listener and no state until it is read', async function () {
     const app = express()
-    const counts = {}
+    const counts: Record<string, any> = {}
     app.get('/', function (req, res) {
       const symbols = function () {
         return Object.getOwnPropertySymbols(req).length

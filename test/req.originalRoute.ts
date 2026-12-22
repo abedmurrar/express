@@ -13,7 +13,7 @@ function send(req, res) {
   res.send(String(req.originalRoute))
 }
 
-function router(options) {
+function router(options?) {
   return express.Router(options)
 }
 

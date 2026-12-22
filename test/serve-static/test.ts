@@ -689,7 +689,7 @@ describe('serveStatic()', function () {
   })
 })
 
-function createServer(dir, opts, fn) {
+function createServer(dir?, opts?, fn?) {
   dir = dir || fixtures
 
   const _serve = serveStatic(dir, opts)

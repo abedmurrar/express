@@ -55,7 +55,7 @@ describe('property: ranges', function () {
     return client.close()
   })
 
-  async function range(header, n, options) {
+  async function range(header, n, options?) {
     args = [n, options]
     result = null
     await client.request({ headers: header === undefined ? {} : { range: header } })
@@ -117,7 +117,7 @@ describe('property: ranges', function () {
 
   describe('res.sendFile', function () {
     let dir
-    const files = {}
+    const files: Record<string, any> = {}
     let fileClient
     let seen
 

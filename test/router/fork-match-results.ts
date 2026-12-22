@@ -12,7 +12,7 @@ import dc from 'node:diagnostics_channel'
 import Router from '../../lib/router'
 
 function dispatch(router, req) {
-  return new Promise(function (resolve, reject) {
+  return new Promise<void>(function (resolve, reject) {
     router(Object.defineProperties({}, Object.getOwnPropertyDescriptors(req)), {}, function (err) {
       err ? reject(err) : resolve()
     })
@@ -33,7 +33,7 @@ function reenterOnce(router, url) {
 
 // A mounted middleware (a path array, so each request can have other
 // parameter names) that records what it and its parameter callbacks see.
-function mounted(options) {
+function mounted(options?) {
   const router = new Router(options)
   const seen = []
   for (const name of ['id', 'other']) {

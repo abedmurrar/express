@@ -321,7 +321,7 @@ const script = fc.record({ req: requestSpec, steps: fc.array(step, { minLength: 
 function runScript(parseurl, spec) {
   const labels = new Map()
   const log = []
-  const target = {}
+  const target: Record<string, any> = {}
   const r = spec.req
 
   if (r.url !== null) {

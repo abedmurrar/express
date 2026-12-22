@@ -296,7 +296,7 @@ function fail(problems) {
   }
 }
 
-function test(name, opts, fn) {
+function test(name, opts, fn?) {
   const spec = parseArgs(name, opts, fn)
   if (spec.opts.skip) {
     describe.skip(spec.name, function () {

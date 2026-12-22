@@ -9,6 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import request from 'supertest'
 import send from '../../lib/send'
+import type { AddressInfo } from 'node:net'
 
 const FIXTURES = path.join(__dirname, 'fixtures')
 
@@ -100,7 +101,7 @@ describe('send (fork additions)', function () {
           .pipe(res)
       })
       server.listen(0, function () {
-        http.get({ port: server.address().port, path: '/' }, function (res) {
+        http.get({ port: (server.address() as AddressInfo).port, path: '/' }, function (res) {
           res.once('data', function () {
             res.destroy()
           })

@@ -992,7 +992,7 @@ test('parse()', function (t) {
     const date = new Date(0)
     st.equal(qs.parse({ a: date }).a, date, 'a non-plain object is not copied')
 
-    const cyclic = { b: 'c' }
+    const cyclic: Record<string, any> = { b: 'c' }
     cyclic.self = cyclic
     const result = qs.parse({ a: cyclic })
     st.notEqual(result.a, cyclic, 'a cyclic input object is copied')
@@ -1013,7 +1013,7 @@ test('parse()', function (t) {
   })
 
   t.test('does not crash when parsing circular references', function (st) {
-    const a = {}
+    const a: Record<string, any> = {}
     a.b = a
 
     let parsed
@@ -1031,7 +1031,7 @@ test('parse()', function (t) {
   })
 
   t.test('does not crash on multi-step circular references', function (st) {
-    const a = {}
+    const a: Record<string, any> = {}
     a.b = { c: { d: a } }
 
     let parsed
@@ -1128,7 +1128,7 @@ test('parse()', function (t) {
 
       st['throws'](
         function () {
-          const obj = {}
+          const obj: Record<string, any> = {}
           obj.frozenProp = 'bar'
         },
         // node < 6 has a different error message

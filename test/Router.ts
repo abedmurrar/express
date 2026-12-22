@@ -1,6 +1,11 @@
 import after from 'after'
 import express from '../'
-const Router = express.Router
+// `new Router()` works, as in Express 5.3.0; the types (as @types/express's)
+// declare express.Router as a function only
+const Router = express.Router as typeof express.Router &
+  (new (
+    options?: express.RouterOptions
+  ) => express.RouterWithErrorHandlers)
 import { methods } from '../lib/utils'
 import assert from 'node:assert'
 
@@ -564,7 +569,7 @@ describe('Router', function () {
 
     it('should only call once per request', function (done) {
       let count = 0
-      const req = { url: '/foo/bob/bar', method: 'get' }
+      const req: Record<string, any> = { url: '/foo/bob/bar', method: 'get' }
       const router = new Router()
       const sub = new Router()
 
@@ -591,7 +596,7 @@ describe('Router', function () {
 
     it('should call when values differ', function (done) {
       let count = 0
-      const req = { url: '/foo/bob/bar', method: 'get' }
+      const req: Record<string, any> = { url: '/foo/bob/bar', method: 'get' }
       const router = new Router()
       const sub = new Router()
 
@@ -619,8 +624,8 @@ describe('Router', function () {
 
   describe('parallel requests', function () {
     it('should not mix requests', function (done) {
-      const req1 = { url: '/foo/50/bar', method: 'get' }
-      const req2 = { url: '/foo/10/bar', method: 'get' }
+      const req1: Record<string, any> = { url: '/foo/50/bar', method: 'get' }
+      const req2: Record<string, any> = { url: '/foo/10/bar', method: 'get' }
       const router = new Router()
       const sub = new Router()
       const cb = after(2, done)

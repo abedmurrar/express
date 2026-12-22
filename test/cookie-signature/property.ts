@@ -192,7 +192,7 @@ describe('unsign(input, secret)', () => {
   })
 
   it('calls the module’s own sign, as 1.2.2 calls exports.sign', () => {
-    const seen = {}
+    const seen: Record<string, any> = {}
     for (const [label, module] of [
       ['fork', fork],
       ['1.2.2', reference]

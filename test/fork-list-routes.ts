@@ -9,6 +9,7 @@ import assert from 'node:assert'
 import http from 'node:http'
 import express from '../'
 import baseline from 'express-baseline'
+import type { AddressInfo } from 'node:net'
 
 function noop(req, res, next) {
   next()
@@ -28,7 +29,7 @@ function brief(routes) {
 }
 
 // Every path of an app or router, as someone reading the list would walk it.
-function walk(target, prefix) {
+function walk(target, prefix?) {
   return target.listRoutes().flatMap(function (route) {
     const path = (prefix || '') + (route.router && route.path === '/' ? '' : String(route.path))
     return route.router ? walk(route.router, path) : [path]
@@ -38,17 +39,23 @@ function walk(target, prefix) {
 // Send requests (`METHOD /path`) one after the other; [status, body, Allow] of each.
 async function responses(app, list) {
   const server = http.createServer(app).listen(0, '127.0.0.1')
-  await new Promise(function (resolve) {
+  await new Promise<any>(function (resolve) {
     server.once('listening', resolve)
   })
   const out = []
   for (const line of list) {
     out.push(
-      await new Promise(function (resolve, reject) {
+      await new Promise<any>(function (resolve, reject) {
         const parts = line.split(' ')
         http
           .request(
-            { host: '127.0.0.1', port: server.address().port, method: parts[0], path: parts[1], agent: false },
+            {
+              host: '127.0.0.1',
+              port: (server.address() as AddressInfo).port,
+              method: parts[0],
+              path: parts[1],
+              agent: false
+            },
             function (res) {
               let body = ''
               res.setEncoding('utf8')
@@ -65,7 +72,7 @@ async function responses(app, list) {
       })
     )
   }
-  await new Promise(function (resolve) {
+  await new Promise<any>(function (resolve) {
     server.close(resolve)
   })
   return out

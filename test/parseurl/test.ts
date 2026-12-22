@@ -362,7 +362,7 @@ describe('parseurl.original(req) beyond the 1.3.3 suite', function () {
   })
 })
 
-function createReq(url, originalUrl) {
+function createReq(url?, originalUrl?) {
   return {
     originalUrl: originalUrl,
     url: url

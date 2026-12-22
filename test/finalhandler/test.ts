@@ -11,7 +11,7 @@ import http from 'http'
 
 import * as utils from './support/utils'
 
-const assert = utils.assert
+const assert: typeof utils.assert = utils.assert
 const createError = utils.createError
 const createHTTPServer = utils.createHTTPServer
 const createHTTP2Server = utils.createHTTP2Server

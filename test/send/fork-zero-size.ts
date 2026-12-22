@@ -37,7 +37,7 @@ function statAsZero(file) {
   return stub
 }
 
-function sendServer(file, options) {
+function sendServer(file, options?) {
   return http.createServer(function (req, res) {
     send(req, path.basename(file), Object.assign({ root: path.dirname(file) }, options)).pipe(res)
   })

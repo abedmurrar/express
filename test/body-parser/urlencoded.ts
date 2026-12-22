@@ -985,7 +985,7 @@ function createManyParams(count) {
   return str
 }
 
-function createServer(opts) {
+function createServer(opts?) {
   const _bodyParser = typeof opts !== 'function' ? bodyParser.urlencoded(opts) : opts
 
   return http.createServer(function (req, res) {

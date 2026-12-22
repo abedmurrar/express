@@ -10,6 +10,7 @@ import request from 'supertest'
 
 import bodyParser from '../../lib/body-parser'
 import json from '../../lib/body-parser/lib/types/json'
+import type { AddressInfo } from 'node:net'
 
 const hasZstandardSupport = 'createZstdDecompress' in zlib
 const zstandardit = hasZstandardSupport ? it : it.skip
@@ -233,11 +234,11 @@ describe('bodyParser.json()', function () {
         server.listen(0, '127.0.0.1')
         await once(server, 'listening')
 
-        const response = await new Promise(function (resolve, reject) {
+        const response = await new Promise<any>(function (resolve, reject) {
           client = http.request(
             {
               host: '127.0.0.1',
-              port: server.address().port,
+              port: (server.address() as AddressInfo).port,
               method: 'POST',
               agent: false,
               headers: {
@@ -269,7 +270,7 @@ describe('bodyParser.json()', function () {
         assert.strictEqual(response.body, '{"a":1}')
       } finally {
         if (client) client.destroy()
-        await new Promise(function (resolve) {
+        await new Promise<any>(function (resolve) {
           server.close(resolve)
         })
       }
@@ -302,11 +303,11 @@ describe('bodyParser.json()', function () {
         server.listen(0, '127.0.0.1')
         await once(server, 'listening')
 
-        const response = await new Promise(function (resolve, reject) {
+        const response = await new Promise<any>(function (resolve, reject) {
           client = http.request(
             {
               host: '127.0.0.1',
-              port: server.address().port,
+              port: (server.address() as AddressInfo).port,
               method: 'POST',
               agent: false,
               headers: {
@@ -339,7 +340,7 @@ describe('bodyParser.json()', function () {
         assert.strictEqual(response.res.headers['x-body-sha256'], expectedHash)
       } finally {
         if (client) client.destroy()
-        await new Promise(function (resolve) {
+        await new Promise<any>(function (resolve) {
           server.close(resolve)
         })
       }
@@ -348,7 +349,7 @@ describe('bodyParser.json()', function () {
     it('should not crash on trailing bytes after a gzip body', function (done) {
       const server = createServer()
       server.listen(0, '127.0.0.1', function () {
-        const port = server.address().port
+        const port = (server.address() as AddressInfo).port
         const body = Buffer.concat([
           zlib.gzipSync(Buffer.from('{"a":1}')),
           Buffer.from([0x00]),
@@ -390,7 +391,7 @@ describe('bodyParser.json()', function () {
     it('should not crash when an unsupported charset rejects a compressed body', function (done) {
       const server = createServer({ verify: function () {} })
       server.listen(0, '127.0.0.1', function () {
-        const port = server.address().port
+        const port = (server.address() as AddressInfo).port
         const body = Buffer.concat([
           zlib.gzipSync(Buffer.from('{"a":1}')),
           Buffer.from([0x00]),
@@ -983,7 +984,7 @@ describe('bodyParser.json()', function () {
   })
 })
 
-function createServer(opts) {
+function createServer(opts?) {
   const _bodyParser = typeof opts !== 'function' ? bodyParser.json(opts) : opts
 
   return http.createServer(function (req, res) {

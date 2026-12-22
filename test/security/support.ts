@@ -7,24 +7,25 @@
 import http from 'node:http'
 import net from 'node:net'
 import { Buffer } from 'node:buffer'
+import type { AddressInfo } from 'node:net'
 
 // Start `app` once and return a client for it. Tests that need the same app
 // to answer several requests (for example a stateful RegExp) must reuse it.
 function serve(app) {
   const server = http.createServer(app)
-  const ready = new Promise(function (resolve) {
+  const ready = new Promise<any>(function (resolve) {
     server.listen(0, '127.0.0.1', resolve)
   })
 
   function send(opts) {
     if (typeof opts === 'string') opts = { path: opts }
     return ready.then(function () {
-      return raw(server.address().port, opts)
+      return raw((server.address() as AddressInfo).port, opts)
     })
   }
 
   send.close = function () {
-    return new Promise(function (resolve) {
+    return new Promise<any>(function (resolve) {
       server.close(resolve)
       server.closeAllConnections()
     })
@@ -50,7 +51,7 @@ function raw(port, opts) {
   let head = (opts.method || 'GET') + ' ' + (opts.path || '/') + ' HTTP/1.1\r\n'
   for (const name in headers) head += name + ': ' + headers[name] + '\r\n'
 
-  return new Promise(function (resolve, reject) {
+  return new Promise<any>(function (resolve, reject) {
     const chunks = []
     const socket = net.connect(port, '127.0.0.1', function () {
       // write, not end: a half-closed socket makes Node abort a streamed

@@ -21,7 +21,7 @@ function echo(tag) {
 }
 
 // A strict router with a route for "" and then one for "/".
-function strictRouter(options) {
+function strictRouter(options?) {
   const router = new Router(Object.assign({ strict: true }, options))
   router.get('', echo('empty'))
   router.get('/', echo('slash'))

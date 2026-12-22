@@ -487,7 +487,7 @@ function materializeOptions(spec, bodyLength, log) {
     case 'value':
       return spec.value
     case 'object': {
-      const options = {}
+      const options: Record<string, any> = {}
       if ('encoding' in spec) options.encoding = materializeEncoding(spec.encoding, log)
       if ('limit' in spec) options.limit = spec.limit
       if ('length' in spec) options.length = materializeLength(spec.length, bodyLength, log)
@@ -1060,7 +1060,7 @@ describe('the same as raw-body 3.0.2 on HTTP requests', function () {
       let payload
 
       handler = function (req, res) {
-        const options = { limit: spec.limit, encoding: spec.encoding }
+        const options: Record<string, any> = { limit: spec.limit, encoding: spec.encoding }
         if (spec.length === 'header') options.length = req.headers['content-length']
         else if (spec.length === 'exact') options.length = body.length
         else if (spec.length === 'exact+1') options.length = body.length + 1

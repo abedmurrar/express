@@ -10,10 +10,10 @@ import { check, timeout, listen, PROPERTY, QUERY_CHARS, URL_CHARS, queryString }
 import { parserCalls, shape } from '../support/query-fast-path'
 
 // Start an app whose only route records req.query.
-async function queryApp(parser) {
+async function queryApp(parser?) {
   const app = express()
   if (parser !== undefined) app.set('query parser', parser)
-  const state = { query: null }
+  const state: Record<string, any> = { query: null }
   app.get('/', function (req, res) {
     state.query = req.query
     res.end()

@@ -673,7 +673,7 @@ describe('express.static()', function () {
   })
 })
 
-function createApp(dir, options, fn) {
+function createApp(dir?, options?, fn?) {
   const app = express()
   const root = dir || fixtures
 

@@ -203,7 +203,7 @@ describe('regressions: request, app and routing', function () {
         res.status(err.status || 500).end()
       })
       const r = await request(app, { path: '/u/42', headers: { Accept: 'text/csv' } })
-      await new Promise(function (resolve) {
+      await new Promise<any>(function (resolve) {
         setTimeout(resolve, 20)
       })
       assert.strictEqual(r.status, 406)

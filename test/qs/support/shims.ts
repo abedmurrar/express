@@ -41,7 +41,7 @@ function hasOverrideMistake() {
 }
 
 /* for-each, on an array or an object's own keys */
-function forEach(list, fn, thisArg) {
+function forEach(list, fn, thisArg?) {
   if (Array.isArray(list)) {
     for (let i = 0; i < list.length; i++) fn.call(thisArg, list[i], i, list)
   } else {

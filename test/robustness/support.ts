@@ -19,7 +19,7 @@ const canCountFds = process.platform === 'linux' && fs.existsSync('/proc/self/fd
 
 // Starts the app with app.listen(), or on http.createServer() with `plain`,
 // and resolves with the server once it listens.
-function listen(app, plain) {
+function listen(app, plain?) {
   const server = plain ? http.createServer(app) : app.listen(0, '127.0.0.1')
   if (plain) server.listen(0, '127.0.0.1')
   return once(server, 'listening').then(function () {
@@ -29,7 +29,7 @@ function listen(app, plain) {
 
 function close(server) {
   server.closeAllConnections()
-  return new Promise(function (resolve) {
+  return new Promise<void>(function (resolve) {
     server.close(function () {
       resolve()
     })
@@ -110,7 +110,7 @@ function reader(socket) {
 
   return {
     next: function () {
-      return new Promise(function (resolve) {
+      return new Promise<any>(function (resolve) {
         waiting.push(resolve)
         drain()
       })
@@ -123,7 +123,7 @@ function reader(socket) {
 }
 
 // A raw HTTP/1.1 request with a Host header.
-function rawRequest(method, target, headers, body) {
+function rawRequest(method, target, headers?, body?) {
   let head = method + ' ' + target + ' HTTP/1.1\r\nHost: localhost\r\n'
   Object.keys(headers || {}).forEach(function (name) {
     head += name + ': ' + headers[name] + '\r\n'
@@ -134,9 +134,9 @@ function rawRequest(method, target, headers, body) {
 // Polls `check` every few milliseconds until it returns true, for server
 // state that has no event (a file descriptor closing, a socket buffer
 // filling). Fails after `timeout` ms with `message`.
-function waitFor(check, message, timeout) {
+function waitFor(check, message, timeout?) {
   const deadline = Date.now() + (timeout || 3000)
-  return new Promise(function (resolve, reject) {
+  return new Promise<any>(function (resolve, reject) {
     ;(function poll() {
       Promise.resolve(check()).then(function (ok) {
         if (ok) return resolve()
@@ -148,7 +148,7 @@ function waitFor(check, message, timeout) {
 }
 
 function connections(server) {
-  return new Promise(function (resolve, reject) {
+  return new Promise<any>(function (resolve, reject) {
     server.getConnections(function (err, count) {
       if (err) reject(err)
       else resolve(count)
@@ -214,7 +214,7 @@ function readFds() {
 
 // Waits until no descriptor of this process is open on `file`, or on any of
 // the `sockets` (from socketsOnPort). Does nothing where /proc is missing.
-function noLeakedFds(file, sockets) {
+function noLeakedFds(file, sockets?) {
   if (!canCountFds) return Promise.resolve()
   return waitFor(
     function () {
@@ -276,7 +276,7 @@ function trackUncaught() {
 // A promise and the function that resolves it.
 function deferred() {
   let resolve
-  const promise = new Promise(function (r) {
+  const promise = new Promise<any>(function (r) {
     resolve = r
   })
   return { promise: promise, resolve: resolve }

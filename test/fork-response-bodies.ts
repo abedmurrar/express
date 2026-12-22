@@ -20,7 +20,7 @@ function detach(arrayBuffer) {
   assert.strictEqual(arrayBuffer.byteLength, 0)
 }
 
-function appSending(body, etag) {
+function appSending(body, etag?) {
   const app = express()
   if (etag !== undefined) app.set('etag', etag)
   app.use(function (req, res) {

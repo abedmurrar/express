@@ -69,7 +69,7 @@ function withDone(fn) {
     } finally {
       running = false
     }
-    return new Promise(function (resolve, reject) {
+    return new Promise<void>(function (resolve, reject) {
       let called = false
       function fail(err) {
         if (failRunning === fail) failRunning = null

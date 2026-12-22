@@ -435,7 +435,7 @@ function alterVary(header, field) {
   }
 }
 
-function callVary(field) {
+function callVary(field?) {
   return function call() {
     const res = createRes()
     vary(res, field)
@@ -453,7 +453,7 @@ function shouldNotHaveHeader(res, header) {
 
 // a method that returns `value` and records each call: `this` and the
 // arguments
-function logged(value) {
+function logged(value?) {
   const fn = function (...args) {
     fn.calls.push({ self: this, args: args })
     return value

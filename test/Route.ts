@@ -14,7 +14,7 @@ describe('Route', function () {
   it('should not stack overflow with a large sync stack', function (done) {
     this.timeout(5000) // long-running test
 
-    const req = { method: 'GET', url: '/' }
+    const req: Record<string, any> = { method: 'GET', url: '/' }
     const route = new Route('/foo')
 
     route.get(function (req, res, next) {
@@ -44,7 +44,7 @@ describe('Route', function () {
 
   describe('.all', function () {
     it('should add handler', function (done) {
-      const req = { method: 'GET', url: '/' }
+      const req: Record<string, any> = { method: 'GET', url: '/' }
       const route = new Route('/foo')
 
       route.all(function (req, res, next) {
@@ -103,7 +103,7 @@ describe('Route', function () {
 
   describe('.VERB', function () {
     it('should support .get', function (done) {
-      const req = { method: 'GET', url: '/' }
+      const req: Record<string, any> = { method: 'GET', url: '/' }
       const route = new Route('')
 
       route.get(function (req, res, next) {
@@ -119,7 +119,7 @@ describe('Route', function () {
     })
 
     it('should limit to just .VERB', function (done) {
-      const req = { method: 'POST', url: '/' }
+      const req: Record<string, any> = { method: 'POST', url: '/' }
       const route = new Route('')
 
       route.get(function () {
@@ -219,7 +219,7 @@ describe('Route', function () {
     })
 
     it('should handle throwing inside error handlers', function (done) {
-      const req = { method: 'GET', url: '/' }
+      const req: Record<string, any> = { method: 'GET', url: '/' }
       const route = new Route('')
 
       route.get(function () {

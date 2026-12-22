@@ -589,7 +589,7 @@ test('stringify()', function (t) {
       'the allowEmptyArrays fast path matches the default path when the array has own keys'
     )
 
-    const container = {}
+    const container: Record<string, any> = {}
     const cyclic = []
     cyclic.back = container
     container.a = cyclic
@@ -1463,7 +1463,7 @@ test('stringify()', function (t) {
   })
 
   t.test('does not crash when parsing circular references', function (st) {
-    const a = {}
+    const a: Record<string, any> = {}
     a.b = a
 
     st['throws'](

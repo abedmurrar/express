@@ -132,7 +132,7 @@ describe('regressions: response', function () {
     })
     try {
       const r = await request(app)
-      await new Promise(function (resolve) {
+      await new Promise<any>(function (resolve) {
         setTimeout(resolve, 50)
       })
       assert.strictEqual(r.body.toString(), 'already sent')

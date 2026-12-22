@@ -512,12 +512,7 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
 
 res.json = function json(this: ExpressResponse, obj?: unknown) {
   try {
-    // settings
-    const app = this.app
-    const escape = app.get('json escape')
-    const replacer = app.get('json replacer')
-    const spaces = app.get('json spaces')
-    const body = stringify(obj, replacer, spaces, escape)
+    const body = jsonText(this, obj)
 
     // content-type
     if (!this.get('Content-Type')) {
@@ -544,12 +539,8 @@ res.json = function json(this: ExpressResponse, obj?: unknown) {
 
 res.jsonp = function jsonp(this: ExpressResponse, obj?: unknown) {
   try {
-    // settings
     const app = this.app
-    const escape = app.get('json escape')
-    const replacer = app.get('json replacer')
-    const spaces = app.get('json spaces')
-    let body = stringify(obj, replacer, spaces, escape)
+    let body = jsonText(this, obj)
     // the setting is used as a property key as it is
     let callback: unknown = (this.req.query as Record<string, unknown>)[app.get('jsonp callback name') as string]
 
@@ -1420,28 +1411,40 @@ function sendfile(res: ExpressResponse, file: SendStream, options: SendFileOptio
 }
 
 /**
- * Stringify JSON, like JSON.stringify, but v8 optimized, with the
- * ability to escape characters that can trigger HTML sniffing.
+ * The JSON text res.json() and res.jsonp() send for `value`: the app's
+ * `json serializer` called as `serializer(value, res)` when it is set
+ * (#2422), or else JSON.stringify with `json replacer` and
+ * `json spaces`; then `json escape`, either way.
  *
+ * @param {ServerResponse} res
  * @param {*} value
- * @param {function} replacer
- * @param {number} spaces
- * @param {boolean} escape
  * @returns {string}
  * @private
  */
 
-function stringify(value: unknown, replacer: unknown, spaces: unknown, escape: unknown): string | undefined {
-  // v8 checks arguments.length for optimizing simple call
-  // https://bugs.chromium.org/p/v8/issues/detail?id=4730
-  // JSON.stringify takes any replacer and space at run time, ignoring the ones
-  // it can't use; the casts only pick its overload.
-  let json: string | undefined =
-    replacer || spaces
-      ? JSON.stringify(value, replacer as (this: unknown, key: string, value: unknown) => unknown, spaces as string)
-      : JSON.stringify(value)
+function jsonText(res: ExpressResponse, value: unknown): string | undefined {
+  const app = res.app
+  const serializer = app.get('json serializer') as ((value: unknown, res: ExpressResponse) => string) | undefined
+  let json: string | undefined
 
-  if (escape && typeof json === 'string') {
+  if (serializer) {
+    json = serializer(value, res)
+  } else {
+    const replacer = app.get('json replacer')
+    const spaces = app.get('json spaces')
+
+    // v8 checks arguments.length for optimizing simple call
+    // https://bugs.chromium.org/p/v8/issues/detail?id=4730
+    // JSON.stringify takes any replacer and space at run time, ignoring the ones
+    // it can't use; the casts only pick its overload.
+    json =
+      replacer || spaces
+        ? JSON.stringify(value, replacer as (this: unknown, key: string, value: unknown) => unknown, spaces as string)
+        : JSON.stringify(value)
+  }
+
+  // escape characters that can trigger HTML sniffing
+  if (app.get('json escape') && typeof json === 'string') {
     json = json.replace(/[<>&]/g, function (c) {
       switch (c.charCodeAt(0)) {
         case 0x3c:

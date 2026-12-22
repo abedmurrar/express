@@ -1607,7 +1607,7 @@ Sub-apps will not inherit the value of `view cache` in production (when `NODE_EN
 
 - **`json replacer`** · `Function | Array` · default: N/A (undefined)
 
-  The ['replacer' argument used by `JSON.stringify`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify#the_replacer_parameter).
+  The ['replacer' argument used by `JSON.stringify`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify#the_replacer_parameter). Not used when `json serializer` is set.
 
   ::: info
 
@@ -1615,9 +1615,34 @@ Sub-apps will not inherit the value of `view cache` in production (when `NODE_EN
 
   :::
 
+- **`json serializer`** · `Function` · default: N/A (undefined)
+
+  A function that turns the value given to `res.json()`, `res.jsonp()` or `res.send(object)` into the JSON text sent, in place of `JSON.stringify`. It is called as `serializer(value, res)` and returns a string (or `undefined`, for no body, as `JSON.stringify(undefined)` does). `json escape` still applies to what it returns; `json replacer` and `json spaces` are not used. What it throws goes to the error handler.
+
+  A schema-compiled serializer such as [fast-json-stringify](https://www.npmjs.com/package/fast-json-stringify) skips the type checks `JSON.stringify` makes on every value, and drops properties the schema doesn't list. `res` gives the serializer the request (`res.req`) and `res.locals`, for output that depends on them.
+
+  ```js
+  const fastJson = require('fast-json-stringify');
+  const stringifyUser = fastJson({
+    type: 'object',
+    properties: { id: { type: 'integer' }, name: { type: 'string' } }
+  });
+
+  app.set('json serializer', (value, res) =>
+    res.locals.schema === 'user' ? stringifyUser(value) : JSON.stringify(value));
+  ```
+
+  `JSON.stringify` itself can be the setting: it takes `res` as its replacer argument and ignores it, as it ignores any object that is not a function or an array.
+
+  ::: info
+
+  Sub-apps will inherit the value of this setting. This fork's 6.x only; Express 5 has no such setting.
+
+  :::
+
 - **`json spaces`** · `Number | String` · default: N/A (undefined)
 
-  The ['space' argument used by `JSON.stringify`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify#the_space_parameter). This is typically set to the number of spaces to use to indent prettified JSON.
+  The ['space' argument used by `JSON.stringify`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify#the_space_parameter). This is typically set to the number of spaces to use to indent prettified JSON. Not used when `json serializer` is set.
 
   ::: info
 

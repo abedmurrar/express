@@ -1,0 +1,635 @@
+// Not in Express 5.3.0's tests (discussions#407, #5462): Express apps and the
+// vendored router, send, serve-static and finalhandler behind Node's HTTP/2
+// compatibility API (http2.createServer, whose req and res are
+// Http2ServerRequest and Http2ServerResponse). Each case runs the same handler on an HTTP/1.1 server
+// and an HTTP/2 (h2c) server, sends the same request to both, and expects the
+// same status, headers and body, and no warning from Node's HTTP/2 layer
+// (which warns when a status message is set, for one). The headers HTTP/2
+// forbids or sets itself (connection, keep-alive, transfer-encoding, date)
+// are left out of the comparison, and so is a Content-Length that only the
+// HTTP/1.1 response has: Node's HTTP/1.1 server adds one for res.end(data)
+// when the handler set none, and its HTTP/2 layer ends the stream instead.
+
+import assert from 'node:assert'
+import { Buffer } from 'node:buffer'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import http from 'node:http'
+import http2 from 'node:http2'
+import path from 'node:path'
+import express from '../'
+import finalhandler from '../lib/finalhandler'
+import Router from '../lib/router'
+import send from '../lib/send'
+import serveStatic from '../lib/serve-static'
+
+const FIXTURES = path.join(__dirname, 'fixtures')
+const PER_CONNECTION = ['connection', 'keep-alive', 'transfer-encoding', 'date']
+
+function listen(server) {
+  return new Promise(function (resolve) {
+    server.listen(0, '127.0.0.1', function () {
+      resolve(server.address().port)
+    })
+  })
+}
+
+function close(server) {
+  return new Promise(function (resolve) {
+    server.close(resolve)
+  })
+}
+
+function headersOf(raw) {
+  const headers = {}
+  for (const name of Object.keys(raw).sort()) {
+    if (name[0] !== ':' && !PER_CONNECTION.includes(name)) headers[name] = raw[name]
+  }
+  return headers
+}
+
+function overHttp1(port, req) {
+  return new Promise(function (resolve, reject) {
+    const r = http.request(
+      {
+        host: '127.0.0.1',
+        port,
+        method: req.method || 'GET',
+        path: req.path,
+        headers: req.headers || {},
+        agent: false
+      },
+      function (res) {
+        let body = ''
+        res.setEncoding('latin1')
+        res.on('data', function (chunk) {
+          body += chunk
+        })
+        res.on('end', function () {
+          resolve({ status: res.statusCode, headers: headersOf(res.headers), body })
+        })
+      }
+    )
+    r.on('error', reject)
+    r.end(req.body)
+  })
+}
+
+function overHttp2(client, req) {
+  return new Promise(function (resolve, reject) {
+    // HTTP/2 sends the host as ":authority" (RFC 9113 section 8.3.1)
+    const { host, ...headers } = req.headers || {}
+    if (host !== undefined) headers[':authority'] = host
+    const stream = client.request({ ':method': req.method || 'GET', ':path': req.path, ...headers })
+    let head
+    let body = ''
+    stream.setEncoding('latin1')
+    stream.on('response', function (headers) {
+      head = headers
+    })
+    stream.on('data', function (chunk) {
+      body += chunk
+    })
+    stream.on('end', function () {
+      resolve({ status: head[':status'], headers: headersOf(head), body })
+    })
+    stream.on('error', reject)
+    stream.end(req.body)
+  })
+}
+
+// Runs `handler` on both servers, sends each request to both, and returns the
+// HTTP/1.1 responses after checking the HTTP/2 ones are the same.
+async function same(handler, requests) {
+  const warnings = []
+  function onWarning(warning) {
+    warnings.push(warning.message)
+  }
+  process.on('warning', onWarning)
+
+  const h1 = http.createServer(handler)
+  const h2 = http2.createServer(handler)
+  const [port1, port2] = await Promise.all([listen(h1), listen(h2)])
+  const client = http2.connect('http://127.0.0.1:' + port2)
+  const results = []
+
+  try {
+    for (const req of requests) {
+      const one = await overHttp1(port1, req)
+      const two = await overHttp2(client, req)
+      if (!('content-length' in two.headers)) delete one.headers['content-length']
+      assert.deepStrictEqual(two, one, (req.method || 'GET') + ' ' + req.path)
+      results.push(one)
+    }
+  } finally {
+    client.close()
+    await Promise.all([close(h1), close(h2)])
+    process.removeListener('warning', onWarning)
+  }
+
+  assert.deepStrictEqual(warnings, [])
+  return results
+}
+
+function withRouter(build) {
+  const router = new Router()
+  build(router)
+  return function (req, res) {
+    router(req, res, finalhandler(req, res))
+  }
+}
+
+describe('HTTP/2 (fork)', function () {
+  describe('router', function () {
+    it('matches routes and parameters, and runs the handlers in order', async function () {
+      const handler = withRouter(function (router) {
+        router.use(function (req, res, next) {
+          res.setHeader('x-seen', req.method + ' ' + req.url)
+          next()
+        })
+        router.get('/users/:id{/:tab}', function (req, res) {
+          res.setHeader('content-type', 'application/json')
+          res.end(JSON.stringify({ params: req.params, url: req.url }))
+        })
+        router.route('/items/*rest').put(function (req, res) {
+          res.end('put ' + req.params.rest.join('/'))
+        })
+      })
+      const [user, tab, put] = await same(handler, [
+        { path: '/users/7?x=1' },
+        { path: '/users/7/posts' },
+        { method: 'PUT', path: '/items/a/b', body: 'x' }
+      ])
+      assert.strictEqual(user.body, '{"params":{"id":"7"},"url":"/users/7?x=1"}')
+      assert.strictEqual(tab.body, '{"params":{"id":"7","tab":"posts"},"url":"/users/7/posts"}')
+      assert.strictEqual(put.body, 'put a/b')
+    })
+
+    it('answers HEAD from a GET route, and OPTIONS with the methods', async function () {
+      const handler = withRouter(function (router) {
+        router.get('/r', function (req, res) {
+          res.setHeader('content-length', 2)
+          res.end('ok')
+        })
+        router.post('/r', function (req, res) {
+          res.end()
+        })
+      })
+      const [head, options] = await same(handler, [
+        { method: 'HEAD', path: '/r' },
+        { method: 'OPTIONS', path: '/r' }
+      ])
+      assert.strictEqual(head.body, '')
+      assert.strictEqual(options.headers.allow, 'GET, HEAD, POST')
+    })
+
+    it('mounts routers, and strips and restores the mount path', async function () {
+      const handler = withRouter(function (router) {
+        const inner = new Router({ mergeParams: true })
+        inner.get('/:page', function (req, res) {
+          res.end(req.baseUrl + ' ' + req.url + ' ' + JSON.stringify(req.params))
+        })
+        router.use('/blog/:lang', inner)
+        router.use(function (req, res) {
+          res.end('after ' + req.url)
+        })
+      })
+      const [page, rest] = await same(handler, [{ path: '/blog/en/about?q=1' }, { path: '/blog/en' }])
+      assert.strictEqual(page.body, '/blog/en /about?q=1 {"lang":"en","page":"about"}')
+      assert.strictEqual(rest.body, 'after /blog/en')
+    })
+
+    it("sends finalhandler's page without the HTTP/1 headers the app or the error set", async function () {
+      const warnings = []
+      function onWarning(warning) {
+        warnings.push(warning.message)
+      }
+      const app = express()
+      app.get('/set', function (req, res) {
+        // Node throws when the response is sent; the error page dropped none
+        // of them and threw again outside the router, ending the process
+        res.set('Transfer-Encoding', 'chunked').set('Keep-Alive', 'timeout=5')
+        res.set('Upgrade', 'h2c').set('Proxy-Connection', 'keep-alive').set('TE', 'gzip')
+        res.set('HTTP2-Settings', 'AAMAAABkAARAAAAAAAIAAAAA').set('X-Kept', 'yes')
+        res.send('never sent')
+      })
+      app.get('/error', function (req, res, next) {
+        next(
+          Object.assign(new Error('busy'), { status: 503, headers: { 'Keep-Alive': 'timeout=5', 'Retry-After': '1' } })
+        )
+      })
+      const client = await connect(app)
+      process.on('warning', onWarning)
+      try {
+        const set = await overHttp2(client.session, { path: '/set' })
+        assert.strictEqual(set.status, 500)
+        assert.strictEqual(set.headers['x-kept'], 'yes')
+        assert.match(set.body, /HTTP\/1 Connection specific headers are forbidden/)
+        const error = await overHttp2(client.session, { path: '/error' })
+        assert.strictEqual(error.status, 503)
+        assert.strictEqual(error.headers['retry-after'], '1')
+        for (const res of [set, error]) {
+          for (const name of [
+            'keep-alive',
+            'proxy-connection',
+            'transfer-encoding',
+            'upgrade',
+            'te',
+            'http2-settings'
+          ]) {
+            assert.ok(!(name in res.headers), name)
+          }
+        }
+      } finally {
+        process.removeListener('warning', onWarning)
+        await client.close()
+      }
+      assert.deepStrictEqual(warnings, [])
+    })
+
+    it("sends finalhandler's 404, and 500 for an error, a rejected promise and a thrown one", async function () {
+      const handler = withRouter(function (router) {
+        router.get('/next', function (req, res, next) {
+          next(Object.assign(new Error('teapot'), { status: 418 }))
+        })
+        router.get('/reject', function () {
+          return Promise.reject(new Error('rejected'))
+        })
+        router.get('/throw', function () {
+          throw new Error('thrown')
+        })
+      })
+      const results = await same(handler, [
+        { path: '/missing' },
+        { path: '/next' },
+        { path: '/reject' },
+        { path: '/throw' }
+      ])
+      assert.deepStrictEqual(
+        results.map((r) => r.status),
+        [404, 418, 500, 500]
+      )
+    })
+  })
+
+  describe('send', function () {
+    function sendFrom(root, options) {
+      return function (req, res) {
+        // the path as sent, so send sees a "/../" in it
+        send(req, req.url.split('?')[0], { root, ...options })
+          .on('error', function (err) {
+            res.statusCode = err.status || 500
+            res.end(err.message)
+          })
+          .pipe(res)
+      }
+    }
+
+    it('sends a file, a range, several ranges, and HEAD', async function () {
+      const [whole, range, ranges, head] = await same(sendFrom(FIXTURES), [
+        { path: '/name.txt' },
+        { path: '/name.txt', headers: { range: 'bytes=1-2' } },
+        { path: '/nums.txt', headers: { range: 'bytes=0-1,3-4' } },
+        { method: 'HEAD', path: '/name.txt' }
+      ])
+      assert.strictEqual(whole.body, 'tobi')
+      assert.strictEqual(range.status, 206)
+      assert.strictEqual(range.body, 'ob')
+      // several ranges get the whole file, as send answers them
+      assert.strictEqual(ranges.status, 200)
+      assert.strictEqual(ranges.body, require('node:fs').readFileSync(path.join(FIXTURES, 'nums.txt'), 'latin1'))
+      assert.strictEqual(head.body, '')
+    })
+
+    it('answers conditional requests: 304, 412 and an unsatisfiable range', async function () {
+      const first = await same(sendFrom(FIXTURES), [{ path: '/name.txt' }])
+      const etag = first[0].headers.etag
+      const results = await same(sendFrom(FIXTURES), [
+        { path: '/name.txt', headers: { 'if-none-match': etag } },
+        { path: '/name.txt', headers: { 'if-match': '"nope"' } },
+        { path: '/name.txt', headers: { range: 'bytes=9-' } },
+        { path: '/name.txt', headers: { 'if-modified-since': first[0].headers['last-modified'] } }
+      ])
+      assert.deepStrictEqual(
+        results.map((r) => r.status),
+        [304, 412, 416, 304]
+      )
+    })
+
+    it('redirects a directory, and refuses a missing file, a dotfile and a path out of the root', async function () {
+      const results = await same(sendFrom(FIXTURES), [
+        { path: '/users' },
+        { path: '/missing.txt' },
+        { path: '/.hidden' },
+        { path: '/../package.json' }
+      ])
+      assert.deepStrictEqual(
+        results.map((r) => r.status),
+        [301, 404, 404, 403]
+      )
+      assert.strictEqual(results[0].headers.location, '/users/')
+    })
+  })
+
+  describe('serve-static', function () {
+    it('serves files and indexes under a mount path, redirects a directory, and falls through', async function () {
+      const handler = withRouter(function (router) {
+        router.use('/static', serveStatic(FIXTURES))
+        router.use(function (req, res) {
+          res.end('fell through to ' + req.url)
+        })
+      })
+      const [file, index, redirect, missing] = await same(handler, [
+        { path: '/static/users/tobi.txt' },
+        { path: '/static/users/' },
+        { path: '/static/users' },
+        { path: '/static/missing.txt' }
+      ])
+      assert.strictEqual(file.status, 200)
+      assert.strictEqual(index.status, 200)
+      assert.strictEqual(redirect.status, 301)
+      assert.strictEqual(redirect.headers.location, '/static/users/')
+      assert.strictEqual(missing.body, 'fell through to /static/missing.txt')
+    })
+  })
+
+  describe('express()', function () {
+    function app() {
+      const app = express()
+      app.get('/users/:id', function (req, res) {
+        res.json({
+          params: req.params,
+          query: req.query,
+          path: req.path,
+          host: req.host,
+          hostname: req.hostname,
+          protocol: req.protocol,
+          secure: req.secure,
+          ip: req.ip,
+          accepts: req.accepts(['json', 'html']),
+          fresh: req.fresh,
+          xhr: req.xhr
+        })
+      })
+      app.get('/text', function (req, res) {
+        res.status(201).set('X-Thing', 'a').append('X-Thing', 'b').type('txt').send('made')
+      })
+      app.get('/buffer', function (req, res) {
+        res.vary('Accept').send(Buffer.from('bytes'))
+      })
+      app.get('/redirect', function (req, res) {
+        res.redirect('/text')
+      })
+      app.get('/cookie', function (req, res) {
+        res.cookie('a', 'b', { httpOnly: true }).clearCookie('c').sendStatus(204)
+      })
+      app.get('/file', function (req, res) {
+        res.sendFile(path.join(FIXTURES, 'name.txt'))
+      })
+      app.get('/download', function (req, res) {
+        res.download(path.join(FIXTURES, 'name.txt'), 'n.txt')
+      })
+      app.get('/format', function (req, res) {
+        res.format({
+          text: function () {
+            res.send('text')
+          },
+          json: function () {
+            res.json('json')
+          }
+        })
+      })
+      app.post('/json', express.json(), function (req, res) {
+        res.json(req.body)
+      })
+      app.post('/urlencoded', express.urlencoded(), function (req, res) {
+        res.json(req.body)
+      })
+      app.get('/error', function () {
+        throw Object.assign(new Error('nope'), { status: 409, expose: true })
+      })
+      app.use('/static', express.static(FIXTURES))
+      return app
+    }
+
+    it('answers as over HTTP/1.1: routing, the request, the response and the body parsers', async function () {
+      const results = await same(app(), [
+        { path: '/users/7?a=1&a=2', headers: { host: 'example.com:8080', accept: 'application/json' } },
+        { path: '/text' },
+        { method: 'HEAD', path: '/text' },
+        { path: '/buffer' },
+        { path: '/redirect', headers: { accept: 'text/html' } },
+        { path: '/cookie' },
+        { path: '/file', headers: { range: 'bytes=1-2' } },
+        { path: '/download' },
+        { path: '/format', headers: { accept: 'application/json' } },
+        {
+          method: 'POST',
+          path: '/json',
+          headers: { 'content-type': 'application/json' },
+          body: '{"a":[1]}'
+        },
+        {
+          method: 'POST',
+          path: '/urlencoded',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: 'a=1&b=2'
+        },
+        { path: '/static/users/' },
+        { path: '/error' },
+        { path: '/missing' }
+      ])
+      assert.deepStrictEqual(JSON.parse(results[0].body), {
+        params: { id: '7' },
+        query: { a: ['1', '2'] },
+        path: '/users/7',
+        host: 'example.com:8080',
+        hostname: 'example.com',
+        protocol: 'http',
+        secure: false,
+        ip: '127.0.0.1',
+        accepts: 'json',
+        fresh: false,
+        xhr: false
+      })
+      assert.strictEqual(results[1].status, 201)
+      assert.strictEqual(results[1].headers['x-thing'], 'a, b')
+      assert.strictEqual(results[6].body, 'ob')
+      assert.strictEqual(results[9].body, '{"a":[1]}')
+      assert.deepStrictEqual(
+        results.slice(-2).map((r) => r.status),
+        [409, 404]
+      )
+    })
+
+    it('gives a request and response that keep their HTTP/2 members under the app prototypes', async function () {
+      const server = express()
+      let seen
+      server.get('/', function (req, res) {
+        const http2Req = http2.Http2ServerRequest.prototype
+        seen = {
+          app: req.app === server && res.app === server,
+          reqProto: Object.getPrototypeOf(Object.getPrototypeOf(req)) === server.request,
+          resProto: Object.getPrototypeOf(Object.getPrototypeOf(res)) === server.response,
+          url: req.url,
+          method: req.method,
+          httpVersion: req.httpVersion,
+          authority: req.authority === req.headers[':authority'],
+          stream: req.stream === res.stream && typeof req.stream.respond === 'function',
+          push: typeof res.createPushResponse,
+          // the members HTTP/1 has and Http2ServerRequest doesn't are its own
+          dump: req._dump,
+          destroy: req._destroy === Object.getPrototypeOf(http2Req)._destroy,
+          storeHeader: res._storeHeader,
+          setHeaders: res.setHeaders,
+          signal: req.signal instanceof AbortSignal && req.signal.aborted
+        }
+        res.end()
+      })
+      const client = await connect(server)
+      try {
+        await overHttp2(client.session, { path: '/' })
+      } finally {
+        await client.close()
+      }
+      assert.deepStrictEqual(seen, {
+        app: true,
+        reqProto: true,
+        resProto: true,
+        url: '/',
+        method: 'GET',
+        httpVersion: '2.0',
+        authority: true,
+        stream: true,
+        push: 'function',
+        dump: undefined,
+        destroy: true,
+        storeHeader: undefined,
+        setHeaders: undefined,
+        signal: false
+      })
+    })
+
+    it('shows members added to app.request and app.response after the first request', async function () {
+      const server = express()
+      server.get('/', function (req, res) {
+        res.send(typeof req.later + ' ' + typeof res.later)
+      })
+      const client = await connect(server)
+      try {
+        assert.strictEqual((await overHttp2(client.session, { path: '/' })).body, 'undefined undefined')
+        server.request.later = function () {}
+        express.response.later = function () {}
+        assert.strictEqual((await overHttp2(client.session, { path: '/' })).body, 'function function')
+      } finally {
+        delete express.response.later
+        await client.close()
+      }
+    })
+
+    it('runs a mounted app with its own prototypes and gives the parent its own back', async function () {
+      const parent = express()
+      const child = express()
+      parent.request.fromParent = 'parent'
+      child.request.fromChild = 'child'
+      child.get('/x', function (req, res, next) {
+        res.set('X-Child', [req.app === child, req.fromParent, req.fromChild].join(' '))
+        next()
+      })
+      parent.use('/child', child)
+      parent.use(function (req, res) {
+        res.send([req.app === parent, req.fromParent, String(req.fromChild), req.url].join(' '))
+      })
+      const [result] = await same(parent, [{ path: '/child/x' }])
+      assert.strictEqual(result.headers['x-child'], 'true parent child')
+      assert.strictEqual(result.body, 'true parent undefined /child/x')
+    })
+
+    it('ends res.sendFile with ECONNABORTED and aborts req.signal when the client cancels the stream', async function () {
+      const big = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'express-http2-')), 'big.bin')
+      fs.writeFileSync(big, Buffer.alloc(8 * 1024 * 1024))
+      const server = express()
+      let signal
+      const done = new Promise(function (resolve) {
+        server.get('/big', function (req, res) {
+          signal = req.signal
+          res.sendFile(big, resolve)
+        })
+      })
+      const client = await connect(server)
+      try {
+        const stream = client.session.request({ ':path': '/big' })
+        stream.once('data', function () {
+          stream.close(http2.constants.NGHTTP2_CANCEL)
+        })
+        const err = await done
+        assert.strictEqual(err && err.code, 'ECONNABORTED')
+        assert.strictEqual(signal.aborted, true)
+        // the session stays open for other streams
+        assert.strictEqual(client.session.closed, false)
+      } finally {
+        await client.close()
+        fs.rmSync(path.dirname(big), { recursive: true })
+      }
+    })
+
+    it('answers HTTP/2 and HTTP/1.1 on http2.createSecureServer({ allowHTTP1: true })', async function () {
+      // TLS with a pre-shared key needs no certificate (as in test/app.listen.js)
+      const psk = crypto.randomBytes(32)
+      const tls = { ciphers: 'PSK-AES128-GCM-SHA256', maxVersion: 'TLSv1.2' }
+      const server = express()
+      server.get('/', function (req, res) {
+        res.json({ version: req.httpVersion, protocol: req.protocol, secure: req.secure, host: req.host })
+      })
+      const secure = http2.createSecureServer({ ...tls, allowHTTP1: true, pskCallback: () => psk }, server)
+      const port = await listen(secure)
+      const clientTls = {
+        ...tls,
+        pskCallback: () => ({ psk, identity: 'test' }),
+        checkServerIdentity: () => undefined
+      }
+      const session = http2.connect('https://127.0.0.1:' + port, clientTls)
+      try {
+        const two = await overHttp2(session, { path: '/', headers: { host: 'example.com' } })
+        const one = await new Promise(function (resolve, reject) {
+          const https = require('node:https')
+          https
+            .get(
+              { host: '127.0.0.1', port, path: '/', headers: { host: 'example.com' }, agent: false, ...clientTls },
+              function (res) {
+                let body = ''
+                res.setEncoding('utf8')
+                res.on('data', (chunk) => (body += chunk))
+                res.on('end', () => resolve(JSON.parse(body)))
+              }
+            )
+            .on('error', reject)
+        })
+        assert.deepStrictEqual(JSON.parse(two.body), {
+          version: '2.0',
+          protocol: 'https',
+          secure: true,
+          host: 'example.com'
+        })
+        assert.deepStrictEqual(one, { version: '1.1', protocol: 'https', secure: true, host: 'example.com' })
+      } finally {
+        session.close()
+        await close(secure)
+      }
+    })
+  })
+})
+
+async function connect(handler) {
+  const server = http2.createServer(handler)
+  const port = await listen(server)
+  const session = http2.connect('http://127.0.0.1:' + port)
+  return {
+    session,
+    close: function () {
+      session.close()
+      return close(server)
+    }
+  }
+}

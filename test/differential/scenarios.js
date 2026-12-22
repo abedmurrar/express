@@ -2164,8 +2164,10 @@ if (HAS_PROC) {
 // differ from 5.3.0 on purpose. The last one has no effect on a response
 // (res.format only uses the type before the parameters), so it shows what
 // each side's lib/utils parses.
+// (Setups get the baseline as support.js's onSixX() gives it.)
 const UTILS = new Map([
   [require('express-baseline'), require('express-baseline/lib/utils')],
+  [require('./support').onSixX(require('express-baseline')), require('express-baseline/lib/utils')],
   [require('../..'), require('../../lib/utils')]
 ])
 
@@ -2710,6 +2712,7 @@ scenarios.push(
 )
 
 const allowed = {
+  'app.locals settings': '6.x: there is no `x-powered-by` setting (MIGRATING-6.md, "X-Powered-By is no longer sent")',
   'res.render with frozen options':
     "fixed in the fork: `res.render` mutates the caller's options (it now merges res.locals into a copy)",
   'res.render view name ending in a dot':

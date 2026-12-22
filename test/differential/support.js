@@ -6,6 +6,31 @@
 
 const http = require('node:http')
 const { Buffer } = require('node:buffer')
+const baseline = require('express-baseline')
+
+// The 6.x line changes some of Express 5.3.0's behaviour on purpose
+// (MIGRATING-6.md). An app made from the baseline gets each of those changes
+// the way an app on 5.3.0 would get it, so everything else still compares
+// byte for byte. Each line names its MIGRATING-6.md section.
+function asOnSixX(app) {
+  // "X-Powered-By is no longer sent"
+  app.disable('x-powered-by')
+}
+
+// The baseline module as 6.x behaves: every app it makes, sub-apps a
+// scenario makes included, gets asOnSixX(). Its other exports are the
+// baseline's own.
+const baselineOnSixX = Object.assign(function createApplication() {
+  const app = baseline()
+  asOnSixX(app)
+  return app
+}, baseline)
+
+// The Express module a harness uses on either side: ours as it is, the
+// baseline as 6.x behaves.
+function onSixX(express) {
+  return express === baseline ? baselineOnSixX : express
+}
 
 // Headers whose value depends on the moment, not on Express.
 const VOLATILE = new Set(['date'])
@@ -13,8 +38,9 @@ const VOLATILE = new Set(['date'])
 // `listen` true starts the app with app.listen() instead of
 // http.createServer(app); the fork skips the prototype swap there.
 function serve(express, setup, listen) {
-  const app = express()
-  setup(app, express)
+  const ex = onSixX(express)
+  const app = ex()
+  setup(app, ex)
   return new Promise(function (resolve) {
     const server = (listen ? app : http.createServer(app)).listen(0, '127.0.0.1', function () {
       resolve(server)
@@ -119,6 +145,7 @@ function useFixedClock() {
 }
 
 module.exports = {
+  onSixX: onSixX,
   serve: serve,
   request: request,
   close: close,

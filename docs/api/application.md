@@ -1708,10 +1708,6 @@ Sub-apps will not inherit the value of `view cache` in production (when `NODE_EN
 
   :::
 
-- **`x-powered-by`** · `Boolean` · default: `true`
-
-  Enables the "X-Powered-By: Express" HTTP header.
-
 #### Options for `trust proxy` setting
 
 Read [Express behind proxies](/guide/behind-proxies) for more information.

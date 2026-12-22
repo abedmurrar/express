@@ -13,7 +13,7 @@ const fc = require('fast-check')
 const baseline = require('express-baseline')
 const ours = require('../..')
 const http = require('node:http')
-const { request, close } = require('../differential/support')
+const { onSixX, request, close } = require('../differential/support')
 const { FUZZ, URL_CHARS, queryString, timeout } = require('./support')
 
 // Route tables
@@ -350,8 +350,9 @@ function droppingFragments(app) {
 
 async function run(express, c, wrap) {
   let errors
-  const app = express()
-  errors = build(app, express, c)
+  const ex = onSixX(express)
+  const app = ex()
+  errors = build(app, ex, c)
   const server = await new Promise(function (resolve) {
     const s = http.createServer(wrap ? wrap(app) : app).listen(0, '127.0.0.1', function () {
       resolve(s)

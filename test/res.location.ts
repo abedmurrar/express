@@ -91,7 +91,6 @@ describe('res', function () {
         const app = express()
 
         app.use(function (req, res) {
-          // @ts-expect-error a URL, which res.location() turns into a string
           res.location(new URL('http://google.com/')).end()
         })
 

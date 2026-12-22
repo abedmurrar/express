@@ -6,17 +6,10 @@ import { methods } from '../lib/utils'
 
 import { shouldSkipQuery } from './support/utils'
 
-// `new Router()` works, as in Express 5.3.0; the types (as @types/express's)
-// declare express.Router as a function only
-const Router = express.Router as typeof express.Router &
-  (new (
-    options?: express.RouterOptions
-  ) => express.RouterWithErrorHandlers)
-
 describe('app.router', function () {
   it('should restore req.params after leaving router', function (done) {
     const app = express()
-    const router = new Router()
+    const router = new express.Router()
 
     function handler1(req, res, next) {
       res.setHeader('x-user-id', String(req.params.id))
@@ -257,7 +250,7 @@ describe('app.router', function () {
   describe('params', function () {
     it('should overwrite existing req.params by default', function (done) {
       const app = express()
-      const router = new Router()
+      const router = new express.Router()
 
       router.get('/:action', function (req, res) {
         res.send(req.params)
@@ -270,7 +263,7 @@ describe('app.router', function () {
 
     it('should allow merging existing req.params', function (done) {
       const app = express()
-      const router = new Router({ mergeParams: true })
+      const router = new express.Router({ mergeParams: true })
 
       router.get('/:action', function (req, res) {
         const keys = Object.keys(req.params).sort()
@@ -288,7 +281,7 @@ describe('app.router', function () {
 
     it('should use params from router', function (done) {
       const app = express()
-      const router = new Router({ mergeParams: true })
+      const router = new express.Router({ mergeParams: true })
 
       router.get('/:thing', function (req, res) {
         const keys = Object.keys(req.params).sort()
@@ -306,7 +299,7 @@ describe('app.router', function () {
 
     it('should merge numeric indices req.params', function (done) {
       const app = express()
-      const router = new Router({ mergeParams: true })
+      const router = new express.Router({ mergeParams: true })
 
       router.get(/^\/(.*)\.(.*)/, function (req, res) {
         const keys = Object.keys(req.params).sort()
@@ -324,7 +317,7 @@ describe('app.router', function () {
 
     it('should merge numeric indices req.params when more in parent', function (done) {
       const app = express()
-      const router = new Router({ mergeParams: true })
+      const router = new express.Router({ mergeParams: true })
 
       router.get(/\/(.*)/, function (req, res) {
         const keys = Object.keys(req.params).sort()
@@ -342,7 +335,7 @@ describe('app.router', function () {
 
     it('should merge numeric indices req.params when parent has same number', function (done) {
       const app = express()
-      const router = new Router({ mergeParams: true })
+      const router = new express.Router({ mergeParams: true })
 
       router.get(/\/name:(\w+)/, function (req, res) {
         const keys = Object.keys(req.params).sort()
@@ -360,7 +353,7 @@ describe('app.router', function () {
 
     it('should ignore invalid incoming req.params', function (done) {
       const app = express()
-      const router = new Router({ mergeParams: true })
+      const router = new express.Router({ mergeParams: true })
 
       router.get('/:name', function (req, res) {
         const keys = Object.keys(req.params).sort()
@@ -381,7 +374,7 @@ describe('app.router', function () {
 
     it('should restore req.params', function (done) {
       const app = express()
-      const router = new Router({ mergeParams: true })
+      const router = new express.Router({ mergeParams: true })
 
       router.get(/\/user:(\w+)\//, function (req, res, next) {
         next()
@@ -873,7 +866,7 @@ describe('app.router', function () {
   describe('promise support', function () {
     it('should pass rejected promise value', function (done) {
       const app = express()
-      const router = new Router()
+      const router = new express.Router()
 
       router.use(function createError(req, res, next) {
         return Promise.reject(new Error('boom!'))
@@ -890,7 +883,7 @@ describe('app.router', function () {
 
     it('should pass rejected promise without value', function (done) {
       const app = express()
-      const router = new Router()
+      const router = new express.Router()
 
       router.use(function createError(req, res, next) {
         return Promise.reject()
@@ -907,7 +900,7 @@ describe('app.router', function () {
 
     it('should ignore resolved promise', function (done) {
       const app = express()
-      const router = new Router()
+      const router = new express.Router()
 
       router.use(function createError(req, res, next) {
         res.send('saw GET /foo')
@@ -926,7 +919,7 @@ describe('app.router', function () {
     describe('error handling', function () {
       it('should pass rejected promise value', function (done) {
         const app = express()
-        const router = new Router()
+        const router = new express.Router()
 
         router.use(function createError(req, res, next) {
           return Promise.reject(new Error('boom!'))
@@ -947,7 +940,7 @@ describe('app.router', function () {
 
       it('should pass rejected promise without value', function (done) {
         const app = express()
-        const router = new Router()
+        const router = new express.Router()
 
         router.use(function createError(req, res, next) {
           return Promise.reject()
@@ -968,7 +961,7 @@ describe('app.router', function () {
 
       it('should ignore resolved promise', function (done) {
         const app = express()
-        const router = new Router()
+        const router = new express.Router()
 
         router.use(function createError(req, res, next) {
           return Promise.reject(new Error('boom!'))
@@ -1055,7 +1048,7 @@ describe('app.router', function () {
     // more context: https://github.com/expressjs/express/issues/5743#issuecomment-2277148412
 
     const app = express()
-    let router = new Router()
+    let router = new express.Router()
 
     router.use(function (req, res, next) {
       res.setHeader('old', 'foo')
@@ -1082,7 +1075,7 @@ describe('app.router', function () {
       .expect(200, 'yee', function (err, res) {
         if (err) return done(err)
 
-        router = new Router()
+        router = new express.Router()
 
         router.use(function (req, res, next) {
           res.setHeader('new', 'bar')

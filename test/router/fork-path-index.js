@@ -319,6 +319,51 @@ describe('router path index (fork)', function () {
       other.route('/r11').all(record('replaced'))
       router.stack[3] = other.stack[0]
       assert.deepStrictEqual((await run(router, '/r11')).trace, ['replaced  /r11 {}', 'r11  /r11 {}'])
+      // the request that found the change dropped the index; the next one has
+      // a new one, which skips again
+      const again = await run(router, '/r11')
+      assert.deepStrictEqual(again.trace, ['replaced  /r11 {}', 'r11  /r11 {}'])
+      assert.ok(again.execs < (await run(unindexed(router), '/r11')).execs)
+    })
+
+    it('indexes a new stack array of the same length', async function () {
+      const router = literalRouter()
+      await run(router, '/r11')
+      const other = new Router()
+      for (let i = 0; i < 12; i++) other.route('/s' + i).all(record('s' + i))
+      router.stack = other.stack
+      const ours = await run(router, '/s11')
+      assert.deepStrictEqual(ours.trace, ['s11  /s11 {}'])
+      assert.strictEqual(ours.execs, (await run(other, '/s11')).execs)
+    })
+
+    it('skips the layers around one with a match of its own', async function () {
+      const router = new Router()
+      for (let i = 0; i < 8; i++) router.route('/a' + i).all(record('a' + i))
+      router.route('/own').all(record('own'))
+      const own = router.stack[8]
+      own.match = function (path) {
+        return Layer.prototype.match.call(this, path)
+      }
+      for (let i = 0; i < 8; i++) router.route('/b' + i).all(record('b' + i))
+      const ours = await run(router, '/b7')
+      assert.deepStrictEqual(ours.trace, ['b7  /b7 {}'])
+      // trying all 17 layers runs 17 regexes
+      assert.ok(ours.execs * 3 < (await run(unindexed(router), '/b7')).execs)
+    })
+
+    it('looks the new path up after a handler rewrites req.url', async function () {
+      const router = new Router()
+      router.route('/old').all(function rewrite(req, res, next) {
+        req.trace.push('rewrite')
+        req.url = '/new'
+        next()
+      })
+      for (let i = 0; i < 10; i++) router.route('/r' + i).all(record('r' + i))
+      router.route('/new').all(record('new'))
+      const ours = await run(router, '/old')
+      assert.deepStrictEqual(ours.trace, ['rewrite', 'new  /new {}'])
+      assert.deepStrictEqual(ours.trace, (await run(unindexed(router), '/old')).trace)
     })
 
     it('runs a layer whose matchers configureRouter rebuilt', async function () {
@@ -364,7 +409,10 @@ describe('router path index (fork)', function () {
       for (let i = 12; i < 24; i++) router.route('/r' + i).all(record('r' + i))
       const ours = await run(router, '/r23')
       assert.deepStrictEqual(ours.trace, ['r23  /r23 {}'])
-      assert.ok(ours.execs < (await run(unindexed(router), '/r23')).execs)
+      // as many regex runs as a router made with all 24 at once
+      const fresh = new Router()
+      for (let i = 0; i < 24; i++) fresh.route('/r' + i).all(record('r' + i))
+      assert.strictEqual(ours.execs, (await run(fresh, '/r23')).execs)
     })
   })
 

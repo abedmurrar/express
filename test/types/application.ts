@@ -82,6 +82,7 @@ createServer(app)
 // 6.x: Node's HTTP/2 compatibility API, with and without allowHTTP1
 http2.createServer(app)
 http2.createSecureServer({ allowHTTP1: true }, app)
+exactly<Any>()(app({} as http2.Http2ServerRequest, {} as http2.Http2ServerResponse))
 // Express 4's, which Express 5 doesn't have
 exactly<Any>()(app.resource)
 exactly<Any>()(app.map)

@@ -75,11 +75,15 @@ function prototypeFor(proto: object, http2Proto: object, http1Protos: object[]):
 
   for (const http1Proto of http1Protos) {
     for (const key of Reflect.ownKeys(http1Proto)) {
-      if (Object.hasOwn(own, key) || Object.hasOwn(layer, key) || definedBelow(proto, http1Proto, key)) continue
+      // skipped when the app's prototypes define it below the HTTP/1 class
+      if (Object.hasOwn(own, key) || Object.hasOwn(layer, key) || holder(proto, key) !== http1Proto) continue
+      const from = holder(inherited, key)
       Object.defineProperty(
         layer,
         key,
-        find(inherited, key) ?? { configurable: true, enumerable: false, value: undefined, writable: true }
+        from !== undefined
+          ? (Object.getOwnPropertyDescriptor(from, key) as PropertyDescriptor)
+          : { configurable: true, enumerable: false, value: undefined, writable: true }
       )
     }
   }
@@ -88,21 +92,11 @@ function prototypeFor(proto: object, http2Proto: object, http1Protos: object[]):
   return layer
 }
 
-/** Whether a prototype from `from` down to (not including) `to` has `key`. */
+/** `from`, or the first of its prototypes, that has `key` of its own. */
 
-function definedBelow(from: object, to: object, key: PropertyKey): boolean {
-  for (let o: object | null = from; o !== null && o !== to; o = Object.getPrototypeOf(o) as object | null) {
-    if (Object.hasOwn(o, key)) return true
-  }
-  return false
-}
-
-/** `key`'s descriptor on `from` or the first of its prototypes that has it. */
-
-function find(from: object, key: PropertyKey): PropertyDescriptor | undefined {
+function holder(from: object, key: PropertyKey): object | undefined {
   for (let o: object | null = from; o !== null; o = Object.getPrototypeOf(o) as object | null) {
-    const descriptor = Object.getOwnPropertyDescriptor(o, key)
-    if (descriptor !== undefined) return descriptor
+    if (Object.hasOwn(o, key)) return o
   }
   return undefined
 }

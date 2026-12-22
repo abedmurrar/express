@@ -306,7 +306,7 @@ These are opt-in, and nothing existing changes.
 
 | Status | Item | Upstream | Line | Size | Proof | PR |
 |---|---|---|---|---|---|---|
-| [ ] | Create the `6.x` branch | | 6.x | Small | | |
+| [x] | Create the `6.x` branch | | 6.x | Small | made from master `c2009c8e`; CI runs on pushes to it, and PRs against it run every check a master PR runs | [#138](https://github.com/abedmurrar/express/pull/138) |
 | [ ] | `env` defaults to production when `NODE_ENV` is unset, and we keep reading `NODE_ENV` | #3346, PR #7549 | 6.x | Small | tests | |
 | [ ] | Node.js 24 minimum | PR #7552, discussions#236 | 6.x | Small | superseded for now: both lines require Node 22 (Foundation row); 6.x decides later whether to drop 22 | |
 | [ ] | Drop `X-Powered-By` | PR #7554 | 6.x | Small | test that the header is gone | |

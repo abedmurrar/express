@@ -404,13 +404,13 @@ describe('fork: diagnostics_channel', function () {
 
         app.use(function subject(req, res) {
           if (!rejects) res.send('resolved')
-          return {
+          return withThen({
             then: function (resolve, reject) {
               if (rejects) reject(new Error('first'))
               else resolve('first')
               resolve('late')
             }
-          }
+          })
         })
         app.use(function recover(err, req, res, next) {
           res.status(500).send(err.message)
@@ -703,3 +703,11 @@ describe('fork: diagnostics_channel', function () {
     })
   })
 })
+
+// 6.x awaits only native promises (MIGRATING-6.md, "Only native promises are
+// awaited"), so a test that needs a `then` of its own (one that settles
+// synchronously, throws, or calls its callbacks oddly) gives it to a native
+// promise.
+function withThen(own) {
+  return Object.assign(Promise.resolve(), own)
+}

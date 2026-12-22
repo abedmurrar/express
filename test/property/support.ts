@@ -13,6 +13,7 @@
 import http from 'node:http'
 import { Buffer } from 'node:buffer'
 import fc from 'fast-check'
+import type { AddressInfo } from 'node:net'
 
 const DEFAULT_SEED = 20261121
 
@@ -30,12 +31,12 @@ const PROPERTY = { numRuns: envInt('PROPERTY_RUNS', 300, 1), seed: envInt('PROPE
 const FUZZ = { numRuns: envInt('FUZZ_RUNS', 300, 1), seed: envInt('FUZZ_SEED', DEFAULT_SEED, -(2 ** 31)) }
 
 // Run an (async) property with the shared settings.
-function check(property, options) {
+function check(property, options?) {
   return fc.assert(property, Object.assign({}, PROPERTY, options))
 }
 
 // A mocha timeout that grows with the number of runs.
-function timeout(runs, perRunMs) {
+function timeout(runs, perRunMs?) {
   return 5000 + runs * (perRunMs || 2)
 }
 
@@ -43,11 +44,11 @@ function timeout(runs, perRunMs) {
 // property can send thousands of requests cheaply. Responses resolve as
 // { status, headers, body } with `body` a Buffer.
 function listen(app) {
-  return new Promise(function (resolve) {
+  return new Promise<any>(function (resolve) {
     const server = http.createServer(app)
     const agent = new http.Agent({ keepAlive: true, maxSockets: 1 })
     server.listen(0, '127.0.0.1', function () {
-      const port = server.address().port
+      const port = (server.address() as AddressInfo).port
       resolve({
         request: function (opts) {
           return send(agent, port, opts)
@@ -55,7 +56,7 @@ function listen(app) {
         close: function () {
           agent.destroy()
           server.closeAllConnections()
-          return new Promise(function (done) {
+          return new Promise<any>(function (done) {
             server.close(done)
           })
         }
@@ -65,7 +66,7 @@ function listen(app) {
 }
 
 function send(agent, port, opts) {
-  return new Promise(function (resolve, reject) {
+  return new Promise<any>(function (resolve, reject) {
     const req = http.request(
       {
         agent: agent,

@@ -117,12 +117,12 @@ async function listen(options) {
   return example
 }
 
-function get(example, url, agent) {
+function get(example, url, agent?) {
   return request(example.server.address().port, url, agent)
 }
 
-function request(port, url, agent) {
-  return new Promise(function (resolve, reject) {
+function request(port, url, agent?) {
+  return new Promise<any>(function (resolve, reject) {
     http
       .get({ host: '127.0.0.1', port, path: url, agent }, function (res) {
         let body = ''

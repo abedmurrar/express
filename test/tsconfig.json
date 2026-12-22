@@ -1,0 +1,21 @@
+{
+  // Type-checks the test suite (npm run test:typecheck). The tests are
+  // checked against the published types (index.d.ts and typings/) and Node's,
+  // with `strict` off: most callbacks take untyped arguments, as in the
+  // mocha-era tests, so the check catches calls to APIs that don't exist and
+  // wrong argument counts rather than asking for annotations everywhere.
+  // test/types and test/types-drift have their own, strict, configs.
+  "compilerOptions": {
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "target": "es2024",
+    "lib": ["es2024"],
+    // test/support/vitest-setup.ts gives the suite mocha's API
+    "types": ["node", "mocha"],
+    "strict": false,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["types/**", "types-drift/**", "**/fixtures/**"]
+}

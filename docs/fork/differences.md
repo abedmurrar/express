@@ -104,7 +104,7 @@ The ones that can fire on every request print once per process, at the first cal
 
 ## Tooling
 
-- **Tests in TypeScript.** Every test file under `test/` is a TypeScript module, run by Vitest.
+- **Tests in TypeScript.** Every test file under `test/` is a TypeScript module, run by Vitest, and CI type-checks them against the published types (`npm run test:typecheck`).
 - **Biome** is the only linter and formatter (no ESLint, no Prettier).
 - **No `var`:** Biome's `noVar` rule rejects it. The code, the vendored packages, the tests, the examples and the scripts use `const`, or `let` where a variable is assigned again.
 - **A benchmark on every PR** that changes code, against Express 5.3.0, Fastify, Koa, Hono, polka and plain `node:http`. See [Benchmarks](./benchmarks).

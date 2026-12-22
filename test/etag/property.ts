@@ -61,7 +61,7 @@ describe('property: the same output as etag 1.8.1', function () {
       fc.uint8Array({ maxLength: 10 }),
       // a stats object with one field of the wrong type
       fc.tuple(stats, fc.constantFrom('ctime', 'mtime', 'ino', 'size'), fc.anything()).map(([s, k, v]) => {
-        s[k] = v
+        s[k] = v as any
         return s
       })
     )

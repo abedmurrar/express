@@ -9,6 +9,7 @@ import assert from 'node:assert'
 import http from 'node:http'
 import express from '../'
 import baseline from 'express-baseline'
+import type { AddressInfo } from 'node:net'
 
 function noop(req, res, next) {
   next()
@@ -28,7 +29,7 @@ function brief(routes) {
 }
 
 // Every path of an app or router, as someone reading the list would walk it.
-function walk(target, prefix) {
+function walk(target, prefix?) {
   return target.listRoutes().flatMap(function (route) {
     const path = (prefix || '') + (route.router && route.path === '/' ? '' : String(route.path))
     return route.router ? walk(route.router, path) : [path]
@@ -38,17 +39,23 @@ function walk(target, prefix) {
 // Send requests (`METHOD /path`) one after the other; [status, body, Allow] of each.
 async function responses(app, list) {
   const server = http.createServer(app).listen(0, '127.0.0.1')
-  await new Promise(function (resolve) {
+  await new Promise<any>(function (resolve) {
     server.once('listening', resolve)
   })
   const out = []
   for (const line of list) {
     out.push(
-      await new Promise(function (resolve, reject) {
+      await new Promise<any>(function (resolve, reject) {
         const parts = line.split(' ')
         http
           .request(
-            { host: '127.0.0.1', port: server.address().port, method: parts[0], path: parts[1], agent: false },
+            {
+              host: '127.0.0.1',
+              port: (server.address() as AddressInfo).port,
+              method: parts[0],
+              path: parts[1],
+              agent: false
+            },
             function (res) {
               let body = ''
               res.setEncoding('utf8')
@@ -65,7 +72,7 @@ async function responses(app, list) {
       })
     )
   }
-  await new Promise(function (resolve) {
+  await new Promise<any>(function (resolve) {
     server.close(resolve)
   })
   return out
@@ -168,7 +175,7 @@ describe('listRoutes() (fork)', function () {
       walk(app)
       app.enable('case sensitive routing')
       sub.get('/Users', send('users'))
-      assert.strictEqual(sub.router.caseSensitive, true)
+      assert.strictEqual((sub.router as any).caseSensitive, true)
       assert.deepStrictEqual(
         (await responses(app, ['GET /sub/Users', 'GET /sub/users'])).map(function (r) {
           return r[0]
@@ -304,7 +311,9 @@ describe('listRoutes() (fork)', function () {
 
     it('path arrays give one per path, nested ones flattened', function () {
       const app = express()
+      // @ts-expect-error nested path arrays, which Express flattens
       app.get(['/a', ['/b', ['/c', /^\/d$/.source]]], noop)
+      // @ts-expect-error nested path arrays, which Express flattens
       app.use(['/e', ['/f']], express.Router())
       app.get([/^\/g$/, '/h/:id'], noop)
       assert.deepStrictEqual(brief(app.listRoutes()), [
@@ -322,6 +331,7 @@ describe('listRoutes() (fork)', function () {
     it('an empty array has no path to list, even a nested one, which matches everything', async function () {
       const app = express()
       app.get([], send('none'))
+      // @ts-expect-error a nested path array, which Express flattens
       app.get(['/a', []], send('all'))
       assert.deepStrictEqual(brief(app.listRoutes()), ['/a GET,HEAD'])
       assert.deepStrictEqual(await responses(app, ['GET /']), [[200, 'all', undefined]])
@@ -406,6 +416,7 @@ describe('listRoutes() (fork)', function () {
     it('an object app.use() takes for an app is listed', function () {
       const app = express()
       const object = { handle: noop, set: noop, emit: send }
+      // @ts-expect-error an object shaped like an app, which app.use() takes as one
       app.use('/object', object)
       assert.strictEqual(app.listRoutes()[0].router, object)
     })
@@ -434,9 +445,11 @@ describe('listRoutes() (fork)', function () {
     it('a refused error router or app leaves no entry', function () {
       const app = express()
       assert.throws(function () {
+        // @ts-expect-error a router, which app.error() refuses
         app.error('/x', express.Router())
       }, TypeError)
       assert.throws(function () {
+        // @ts-expect-error an app, which app.error() refuses
         app.error('/x', express())
       }, TypeError)
       assert.deepStrictEqual(app.listRoutes(), [])
@@ -493,11 +506,11 @@ describe('listRoutes() (fork)', function () {
       function patched() {
         return 'patched'
       }
-      express.application.listRoutes = patched
+      ;(express.application as any).listRoutes = patched
       try {
         assert.strictEqual(express().listRoutes, patched)
       } finally {
-        delete express.application.listRoutes
+        delete (express.application as any).listRoutes
       }
       assert.strictEqual(express().listRoutes.name, 'listRoutes')
       assert.strictEqual(express().listRoutes.length, 0)

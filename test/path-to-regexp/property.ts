@@ -418,7 +418,7 @@ describe('the module', () => {
         Object.getOwnPropertyDescriptor(reference, k).enumerable
       ])
     )
-    assert.strictEqual(fork.__esModule, reference.__esModule)
+    assert.strictEqual(fork.__esModule, (reference as any).__esModule)
     for (const k of Object.keys(fork)) {
       if (typeof fork[k] === 'function') {
         assert.deepStrictEqual([fork[k].name, fork[k].length], [reference[k].name, reference[k].length], k)

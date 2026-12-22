@@ -13,11 +13,11 @@ import tmpl from '../support/tmpl'
 
 const FIXTURES = path.join(__dirname, '..', 'fixtures')
 
-function get(p, headers) {
+function get(p, headers?) {
   return { method: 'GET', path: p, headers: headers || {} }
 }
 
-function post(p, body, headers) {
+function post(p, body, headers?) {
   return { method: 'POST', path: p, headers: headers || {}, body: body }
 }
 
@@ -105,11 +105,11 @@ function bodyScenario(name, parser, req) {
   }
 }
 
-function form(body, headers) {
+function form(body, headers?) {
   return post('/', body, Object.assign({ 'content-type': 'application/x-www-form-urlencoded' }, headers))
 }
 
-function jsonBody(body, headers) {
+function jsonBody(body, headers?) {
   return post('/', body, Object.assign({ 'content-type': 'application/json' }, headers))
 }
 
@@ -2442,7 +2442,7 @@ scenarios.push(
 // A custom `etag` function that records its calls. X-ETag-Calls, set as the
 // head is written, has each call's arguments (and not only the number of
 // calls), so responses without a body (HEAD, 204, 304) show them too.
-function etagCallsScenario(name, handler, req, options) {
+function etagCallsScenario(name, handler, req?, options?) {
   options = options || {}
   return {
     name: 'custom etag calls: ' + name,
@@ -2510,7 +2510,7 @@ const CUSTOM_ETAG_RESPONDERS = Object.assign({}, ETAG_RESPONDERS, {
   },
   // the error handler answers
   "res.send object that can't be JSON": function (res) {
-    const cycle = {}
+    const cycle: Record<string, any> = {}
     cycle.self = cycle
     res.send(cycle)
   },

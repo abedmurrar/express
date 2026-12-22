@@ -135,7 +135,7 @@ describe('fork: routing fast paths', function () {
         next()
       })
       function send(method) {
-        return new Promise(function (resolve) {
+        return new Promise<any>(function (resolve) {
           router({ method: method, url: '/late', headers: {} }, {}, resolve)
         })
       }

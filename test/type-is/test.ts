@@ -403,7 +403,7 @@ describe('typeis.match(expected, actual), edge cases', function () {
   })
 })
 
-function createRequest(type) {
+function createRequest(type?) {
   return {
     headers: {
       'content-type': type || undefined,

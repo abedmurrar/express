@@ -61,7 +61,7 @@ function describeValue(value, labels, depth) {
   if (depth > 3) return 'object:deep'
   const proto = Object.getPrototypeOf(value)
   const protoName =
-    proto === url.Url.prototype
+    proto === (url as any).Url.prototype
       ? 'Url'
       : proto === Object.prototype
         ? 'Object'
@@ -230,7 +230,7 @@ function makeValue(spec, labels, name) {
       value = function urlFunction() {}
       break
     case 'inheritsUrl':
-      value = Object.create(url.Url.prototype)
+      value = Object.create((url as any).Url.prototype)
       break
   }
   labels.set(value, name)
@@ -252,21 +252,21 @@ function makeCache(spec, current, labels, name) {
   const raw = spec.raw.same ? current : makeValue(spec.raw.value, labels, name + '._raw')
   switch (spec.kind) {
     case 'Url':
-      value = Object.assign(new url.Url(), { pathname: '/cached', _raw: raw })
+      value = Object.assign(new (url as any).Url(), { pathname: '/cached', _raw: raw })
       break
     case 'inheritsUrl':
-      value = Object.create(url.Url.prototype)
+      value = Object.create((url as any).Url.prototype)
       value._raw = raw
       break
     case 'plain':
       value = { pathname: '/cached', _raw: raw }
       break
     case 'frozenUrl':
-      value = Object.freeze(Object.assign(new url.Url(), { pathname: '/cached', _raw: raw }))
+      value = Object.freeze(Object.assign(new (url as any).Url(), { pathname: '/cached', _raw: raw }))
       break
     case 'proxyUrl':
       // a Proxy of a url.Url: instanceof sees through it
-      value = new Proxy(Object.assign(new url.Url(), { pathname: '/cached', _raw: raw }), {})
+      value = new Proxy(Object.assign(new (url as any).Url(), { pathname: '/cached', _raw: raw }), {})
       break
     case 'function':
       value = Object.assign(function cachedFunction() {}, { _raw: raw })
@@ -321,7 +321,7 @@ const script = fc.record({ req: requestSpec, steps: fc.array(step, { minLength: 
 function runScript(parseurl, spec) {
   const labels = new Map()
   const log = []
-  const target = {}
+  const target: Record<string, any> = {}
   const r = spec.req
 
   if (r.url !== null) {

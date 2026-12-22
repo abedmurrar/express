@@ -12,7 +12,7 @@ import Router from '../../lib/router'
 import * as utils from './support/utils'
 
 const createServer = utils.createServer
-const rawrequest = utils.rawrequest
+const rawrequest: (server) => any = utils.rawrequest
 
 function echo(tag) {
   return function (req, res) {
@@ -21,7 +21,7 @@ function echo(tag) {
 }
 
 // A strict router with a route for "" and then one for "/".
-function strictRouter(options) {
+function strictRouter(options?) {
   const router = new Router(Object.assign({ strict: true }, options))
   router.get('', echo('empty'))
   router.get('/', echo('slash'))

@@ -36,8 +36,8 @@ function thrown(fn) {
 // Requests `url` from an app made with `lib` and `setup`, and resolves with
 // the error that reached the app's error handler (or that `setup` passes to
 // `done`).
-function caught(lib, setup, url, headers) {
-  return new Promise(function (resolve, reject) {
+function caught(lib, setup, url?, headers?) {
+  return new Promise<any>(function (resolve, reject) {
     const app = lib()
     setup(app, resolve)
     app.use(function (err, req, res, next) {
@@ -55,7 +55,7 @@ function caught(lib, setup, url, headers) {
 }
 
 // Runs `handler` as the only route of an app made with `lib`.
-function handled(lib, handler, url, headers) {
+function handled(lib, handler, url?, headers?) {
   return caught(
     lib,
     function (app) {
@@ -68,8 +68,8 @@ function handled(lib, handler, url, headers) {
 
 // Pipes a send stream for `url` (after `before(res)`, if given) and resolves
 // with the error it emits.
-function emitted(sendFn, url, options, before) {
-  return new Promise(function (resolve, reject) {
+function emitted(sendFn, url, options, before?) {
+  return new Promise<any>(function (resolve, reject) {
     const server = http.createServer(function (req, res) {
       if (before) before(res)
       sendFn(req, url, options)
@@ -107,7 +107,12 @@ function frames(err) {
 
 // Each code, what raises it, and how to get the error from an Express:
 // get(lib, sendFn) resolves with the error.
-const CASES = [
+const CASES: [
+  string,
+  string,
+  (lib, sendFn?) => Promise<any>,
+  { forkOnly?: boolean; addedFrame?: string; added?: Record<string, unknown> }?
+][] = [
   // application
   ['EXPRESS_ERR_MIDDLEWARE_REQUIRED', 'app.use() without a function', (lib) => thrown(() => lib().use('/'))],
   [
@@ -377,7 +382,7 @@ const CASES = [
       const realStat = fs.stat
       fs.stat = function (p, cb) {
         return p === file + path.sep ? realStat.call(fs, file, cb) : realStat.apply(fs, arguments)
-      }
+      } as typeof fs.stat
       return emitted(sendFn, '/name.txt/', { root: SEND_FIXTURES, index: false }).finally(function () {
         fs.stat = realStat
       })
@@ -535,7 +540,7 @@ describe('error codes (fork)', function () {
 
   it("send's error() still emits an error without a code when it is given none", function () {
     const bare = (sendFn) =>
-      new Promise(function (resolve) {
+      new Promise<any>(function (resolve) {
         const stream = sendFn({ headers: {}, url: '/' }, '/name.txt', { root: SEND_FIXTURES })
         stream.on('error', resolve)
         stream.error(404)

@@ -25,7 +25,8 @@ const BIG = 32 * 1024 * 1024
 // An app whose first middleware keeps each request's signal and response, so
 // the tests can wait on them.
 function tracked() {
-  const app = express()
+  // onRequest: set by the tests that wait for a request to arrive
+  const app = express() as express.Express & { onRequest?: (entry) => void }
   const seen = []
   app.use(function (req, res, next) {
     const entry = { url: req.originalUrl, signal: req.signal, res: res, closed: deferred() }
@@ -40,7 +41,7 @@ function tracked() {
 
 // Waits until the server holds no connection, then closes it and checks
 // that no descriptor is left on a socket of its port or on `file`.
-async function settled(server, file) {
+async function settled(server, file?) {
   await waitFor(async function () {
     return (await support.connections(server)) === 0
   }, 'the server to drop the connection')
@@ -187,7 +188,7 @@ describe('robustness: client aborts', function () {
     async function leaveEarly(target) {
       const socket = connect(server)
       socket.write(rawRequest('GET', target))
-      await new Promise(function (resolve) {
+      await new Promise<any>(function (resolve) {
         socket.once('data', resolve)
       })
       socket.destroy()
@@ -308,7 +309,7 @@ describe('robustness: client aborts', function () {
         })
       })
       app.get('/', function (req, res) {
-        const seen = { aborted: req.signal.aborted }
+        const seen: Record<string, any> = { aborted: req.signal.aborted }
         res.set('X-Late', '1')
         res.send('too late')
         seen.ended = res.writableEnded
@@ -373,7 +374,7 @@ describe('robustness: client aborts', function () {
       socket.write(rawRequest('GET', '/'))
       const res = await started.promise
       socket.destroy()
-      await new Promise(function (resolve) {
+      await new Promise<any>(function (resolve) {
         res.once('close', resolve)
       })
       gate.resolve()

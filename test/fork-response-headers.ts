@@ -10,6 +10,7 @@ import express from '..'
 import request from 'supertest'
 import * as utils from './support/utils'
 import { normalizeType } from '../lib/utils'
+import type { AddressInfo } from 'node:net'
 
 function appWith(handler) {
   const app = express()
@@ -20,10 +21,10 @@ function appWith(handler) {
 // Send one GET and resolve with the raw header lines for `name`, which
 // supertest's merged headers hide.
 function rawHeaderLines(app, name) {
-  return new Promise(function (resolve, reject) {
+  return new Promise<any>(function (resolve, reject) {
     const server = http.createServer(app).listen(0, '127.0.0.1', function () {
       http
-        .get({ host: '127.0.0.1', port: server.address().port, path: '/' }, function (res) {
+        .get({ host: '127.0.0.1', port: (server.address() as AddressInfo).port, path: '/' }, function (res) {
           const lines = []
           for (let i = 0; i < res.rawHeaders.length; i += 2) {
             if (res.rawHeaders[i].toLowerCase() === name) lines.push(res.rawHeaders[i + 1])

@@ -11,7 +11,7 @@ import * as utils from './support/utils'
 const FILE = path.join(__dirname, 'fixtures', 'name.txt')
 const ETAG = /^W\/"[^"]+"$/
 
-function appSending(options, appEtag) {
+function appSending(options, appEtag?) {
   const app = express()
   if (appEtag !== undefined) app.set('etag', appEtag)
   app.get('/', function (req, res) {

@@ -58,7 +58,7 @@ function sameFormat(...args) {
 }
 
 // random upper and lower case
-function oddCase(arb) {
+function oddCase(arb: fc.Arbitrary<string>) {
   return fc
     .tuple(arb, fc.array(fc.boolean(), { minLength: 16, maxLength: 16 }))
     .map(([s, flips]) => [...s].map((c, i) => (flips[i % 16] ? c.toUpperCase() : c.toLowerCase())).join(''))

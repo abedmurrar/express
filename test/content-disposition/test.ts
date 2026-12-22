@@ -16,7 +16,12 @@ function plain(value) {
   return copy
 }
 
-const assert = {
+// typed, so TypeScript takes strictEqual as the assertion it is
+const assert: {
+  deepEqual: (actual: unknown, expected: unknown) => void
+  strictEqual: typeof nodeAssert.strictEqual
+  throws: typeof nodeAssert.throws
+} = {
   deepEqual: (actual, expected) => nodeAssert.deepStrictEqual(plain(actual), plain(expected)),
   strictEqual: nodeAssert.strictEqual,
   throws: nodeAssert.throws

@@ -6,7 +6,7 @@ import { matchedPattern } from '../../lib/router/lib/original-route'
 // (pillarjs/router#216, not taken). Here it returns whether it matched and
 // stores the result in layer.params, layer.path and layer.keys, so this reads
 // the same object from there, and the pattern as tracing does.
-function matchOf(layer, path) {
+function matchOf(layer, path): any {
   if (!layer.match(path)) {
     assert.strictEqual(layer.params, undefined)
     assert.strictEqual(layer.path, undefined)
@@ -145,7 +145,7 @@ describe('decodeParam', function () {
       function (err) {
         assert.ok(err instanceof URIError)
         assert.strictEqual(err.status, 400)
-        assert.strictEqual(err.statusCode, 400)
+        assert.strictEqual((err as any).statusCode, 400)
         assert.strictEqual(err.message, "Failed to decode param '%Z'")
         return true
       }

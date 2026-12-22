@@ -198,7 +198,7 @@ describe('robustness: large bodies', function () {
       big.remove()
     })
 
-    const ranges = [
+    const ranges: [string, string, number, string, string][] = [
       ['the first bytes', 'bytes=0-4', 206, 'START', 'bytes 0-4/' + BIG],
       [
         'the middle',
@@ -227,7 +227,7 @@ describe('robustness: large bodies', function () {
           app.use(express.static(big.dir))
         }
       ]
-    ].forEach(function (sender) {
+    ].forEach(function (sender: [string, (app) => void]) {
       it('sends each range through ' + sender[0] + ', several on one connection', async function () {
         const app = express()
         sender[1](app)

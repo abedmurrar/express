@@ -182,7 +182,7 @@ function buildError(spec) {
 
 function buildOptions(spec, log) {
   if (spec === null || typeof spec !== 'object') return spec
-  const options = {}
+  const options: Record<string, any> = {}
   if ('env' in spec) options.env = spec.env
   if (spec.onerror === true) {
     options.onerror = function onerror(err, req, res) {
@@ -301,7 +301,7 @@ let port
 
 before(async () => {
   server = http.createServer((req, res) => handle(req, res))
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  await new Promise<any>((resolve) => server.listen(0, '127.0.0.1', resolve))
   port = server.address().port
 })
 
@@ -328,7 +328,7 @@ function rawRequest(spec) {
 async function observe(spec, finalhandler) {
   const log = []
   current = { spec, finalhandler, log }
-  const received = await new Promise((resolve) => {
+  const received = await new Promise<any>((resolve) => {
     const chunks = []
     const socket = net.connect(port, '127.0.0.1', () => socket.end(rawRequest(spec)))
     socket.on('data', (chunk) => chunks.push(chunk))
@@ -337,8 +337,8 @@ async function observe(spec, finalhandler) {
     socket.on('close', () => resolve(Buffer.concat(chunks).toString('latin1')))
   })
   // the onerror callback runs on setImmediate
-  await new Promise((resolve) => setImmediate(resolve))
-  await new Promise((resolve) => setImmediate(resolve))
+  await new Promise<any>((resolve) => setImmediate(resolve))
+  await new Promise<any>((resolve) => setImmediate(resolve))
   current = null
   return {
     received: received.replace(/^Date: .*$/m, 'Date: -'),

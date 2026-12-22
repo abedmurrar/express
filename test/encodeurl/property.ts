@@ -37,7 +37,7 @@ import { PROPERTY } from '../property/support'
 const SEED = PROPERTY.seed
 const RUNS = PROPERTY.numRuns
 
-function check(property, numRuns) {
+function check(property, numRuns?) {
   return fc.assert(property, { numRuns: numRuns || RUNS, seed: SEED })
 }
 

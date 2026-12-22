@@ -943,7 +943,9 @@ show on both, at any time. The differences from HTTP/1.1:
   that sets one with `res.set()` gets what Node gives: `Connection` is dropped
   with a warning, and `Keep-Alive`, `Proxy-Connection`, `Transfer-Encoding` or
   `Upgrade` makes the response throw `ERR_HTTP2_INVALID_CONNECTION_HEADERS`
-  when it is sent.
+  when it is sent. That error reaches the error handlers as any other, and the
+  default error page leaves these headers out (with `TE` and
+  `HTTP2-Settings`), so it can be sent.
 
 ### app.listRoutes()
 

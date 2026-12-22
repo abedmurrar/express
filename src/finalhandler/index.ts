@@ -29,6 +29,17 @@ const statuses = require('statuses') as typeof import('statuses')
 const isFinished = onFinished.isFinished
 
 /**
+ * Not in finalhandler 2.1.1: the connection-specific headers HTTP/2 forbids
+ * (RFC 9113 section 8.2.2), with HTTP/1's upgrade request header, for which
+ * Node throws when an HTTP/2 response is sent (`TE` unless it is "trailers",
+ * which a response has no use for). `Connection` isn't one: Node drops it
+ * with a warning when it is set.
+ * @private
+ */
+
+const HTTP1_ONLY = ['Keep-Alive', 'Proxy-Connection', 'Transfer-Encoding', 'Upgrade', 'HTTP2-Settings', 'TE']
+
+/**
  * An error, as this module reads it. 2.1.1 takes any value that is truthy
  * (a string, an object with a null prototype, ...) and reads these
  * properties from it, whatever their types.
@@ -312,6 +323,13 @@ function send(
     // response headers
     for (const [key, value] of Object.entries(headers ?? {})) {
       res.setHeader(key, value as string)
+    }
+
+    // Not in finalhandler 2.1.1: on HTTP/2, an HTTP/1 header the app or the
+    // error set would make Node throw when the page is sent, here where no
+    // handler catches it, which ends the process
+    if (req.httpVersionMajor >= 2) {
+      for (const name of HTTP1_ONLY) res.removeHeader(name)
     }
 
     // security headers

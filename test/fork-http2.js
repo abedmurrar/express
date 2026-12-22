@@ -202,6 +202,54 @@ describe('HTTP/2 (fork)', function () {
       assert.strictEqual(rest.body, 'after /blog/en')
     })
 
+    it("sends finalhandler's page without the HTTP/1 headers the app or the error set", async function () {
+      const warnings = []
+      function onWarning(warning) {
+        warnings.push(warning.message)
+      }
+      const app = express()
+      app.get('/set', function (req, res) {
+        // Node throws when the response is sent; the error page dropped none
+        // of them and threw again outside the router, ending the process
+        res.set('Transfer-Encoding', 'chunked').set('Keep-Alive', 'timeout=5')
+        res.set('Upgrade', 'h2c').set('Proxy-Connection', 'keep-alive').set('TE', 'gzip')
+        res.set('HTTP2-Settings', 'AAMAAABkAARAAAAAAAIAAAAA').set('X-Kept', 'yes')
+        res.send('never sent')
+      })
+      app.get('/error', function (req, res, next) {
+        next(
+          Object.assign(new Error('busy'), { status: 503, headers: { 'Keep-Alive': 'timeout=5', 'Retry-After': '1' } })
+        )
+      })
+      const client = await connect(app)
+      process.on('warning', onWarning)
+      try {
+        const set = await overHttp2(client.session, { path: '/set' })
+        assert.strictEqual(set.status, 500)
+        assert.strictEqual(set.headers['x-kept'], 'yes')
+        assert.match(set.body, /HTTP\/1 Connection specific headers are forbidden/)
+        const error = await overHttp2(client.session, { path: '/error' })
+        assert.strictEqual(error.status, 503)
+        assert.strictEqual(error.headers['retry-after'], '1')
+        for (const res of [set, error]) {
+          for (const name of [
+            'keep-alive',
+            'proxy-connection',
+            'transfer-encoding',
+            'upgrade',
+            'te',
+            'http2-settings'
+          ]) {
+            assert.ok(!(name in res.headers), name)
+          }
+        }
+      } finally {
+        process.removeListener('warning', onWarning)
+        await client.close()
+      }
+      assert.deepStrictEqual(warnings, [])
+    })
+
     it("sends finalhandler's 404, and 500 for an error, a rejected promise and a thrown one", async function () {
       const handler = withRouter(function (router) {
         router.get('/next', function (req, res, next) {

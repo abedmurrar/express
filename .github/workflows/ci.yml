@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - master
+      - '6.x'
       - develop
       - '4.x'
       - '5.x'

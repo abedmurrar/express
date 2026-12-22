@@ -2,9 +2,20 @@
 set -u
 R=~/Dev/express/research/raw
 cd "$R"
+# Run a command up to 3 times and write its output to $1 only when it succeeds:
+# large GraphQL queries (the open PR list with its files) sometimes answer 502.
+retry () {
+  local out=$1 i; shift
+  for i in 1 2 3; do
+    if "$@" > "$out.tmp"; then mv "$out.tmp" "$out"; return 0; fi
+    echo "try $i of 3 failed: $*" >&2
+    [ $i -lt 3 ] && sleep $((i * 15))
+  done
+  rm -f "$out.tmp"; return 1
+}
 F='number,title,body,author,createdAt,updatedAt,labels,comments,reactionGroups,state,url'
-gh issue list -R expressjs/express --state open --limit 500 --json "$F" > issues-open.json
-gh pr list -R expressjs/express --state open --limit 500 --json "$F,baseRefName,headRefName,isDraft,reviewDecision,additions,deletions,files" > prs-open.json
+retry issues-open.json gh issue list -R expressjs/express --state open --limit 500 --json "$F" || exit 1
+retry prs-open.json gh pr list -R expressjs/express --state open --limit 500 --json "$F,baseRefName,headRefName,isDraft,reviewDecision,additions,deletions,files" || exit 1
 gh issue list -R expressjs/discussions --state open --limit 500 --json "$F" > tc-discussions-open.json
 gh issue list -R expressjs/perf-wg --state all --limit 500 --json "$F" > perf-wg-all.json
 gh issue list -R expressjs/security-wg --state all --limit 500 --json "$F" > security-wg-all.json 2>/dev/null || echo '[]' > security-wg-all.json
@@ -19,8 +30,9 @@ while :; do
   i=$((i+1)); [ "$more" = true ] && [ $i -lt 20 ] || break
 done
 # Closed issues/PRs: titles for skimming + targeted searches
-gh issue list -R expressjs/express --state closed --limit 6000 --json number,title,labels,closedAt,stateReason,reactionGroups > issues-closed-titles.json
-gh pr list -R expressjs/express --state merged --limit 3000 --json number,title,mergedAt,baseRefName > prs-merged-titles.json
+# (gh issue list no longer takes stateReason, so the closed list has no close reason)
+retry issues-closed-titles.json gh issue list -R expressjs/express --state closed --limit 6000 --json number,title,labels,closedAt,reactionGroups
+retry prs-merged-titles.json gh pr list -R expressjs/express --state merged --limit 3000 --json number,title,mergedAt,baseRefName
 for q in perf performance security vulnerability "6.x" v6 router async "req.query" redirect header http2 typescript; do
   gh api -X GET search/issues -f q="repo:expressjs/express is:closed $q" -f per_page=50 --jq '.items[]|{number,title,state,html_url,comments,reactions:.reactions.total_count}' >> closed-targeted.jsonl
 done

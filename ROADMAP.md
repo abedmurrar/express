@@ -260,6 +260,12 @@ Each dependency is moved to its latest release once it is outside the 7-day npm 
 | [x] | A RegExp path with the `g` or `y` flag matches only every other request (an auth bypass: `app.use(/^\/admin/g, auth)` was skipped on every other request) | | master | Small | the 16 security-suite tests (app.use, app.all, router.use and a route, with g, y, gi and iy) pass; router tests for params, path arrays, router.route, a lastIndex left by the app, y staying anchored; a differential scenario that differs from 5.3.0 on purpose. Removing the fix fails 27 tests | [#62](https://github.com/abedmurrar/express/pull/62) |
 | [x] | `req.signal` does not abort when the response is ended after the client left but before Node emits its `close` | | master | Small | found by the robustness suite (#78); the signal now counts a response as finished only if it finished while the connection was open. The robustness test passes (it was a skipped bug test), and fails with the fix reverted | [#79](https://github.com/abedmurrar/express/pull/79) |
 | [x] | With `view cache` on, a cached view keeps its old engine after `app.engine()` replaces it, and its old file after `views` changes | #7625 | master | Small | the issue's script prints `first second second` (was `first first second`); 8 new tests in `test/fork-view-cache.ts`, one per setting, the engine, a parent app's engine, and two that must keep the cached view; without the fix 6 of them fail. Render-time checks only: nothing on the request path changes | [#182](https://github.com/abedmurrar/express/pull/182) |
+| [ ] | `res.links` writes `<undefined>` and `<null>` for a relation whose URL is missing | PR #7610 | master | Small | reproduced on the fork and on 5.3.0: `res.links({ next: '/p2', prev: undefined, first: null })` sends `</p2>; rel="next", <undefined>; rel="prev", <null>; rel="first"`, and a `null` or `undefined` in an array value gives the same. A regression test that fails before and passes after; differential scenarios that differ on purpose | |
+| [ ] | `res.format` drops the parameters of the type it picked, such as a multipart `boundary` | PR #7638 | master | Small | reproduced on the fork and on 5.3.0: a `'multipart/mixed; boundary=example'` handler answers `Content-Type: multipart/mixed`, which no client can split, and `'text/html; foo=bar; q=0.5'` answers `text/html; charset=utf-8`. The `q` parameter must still go. `test/res.format.ts` ("with parameters") pins the dropped parameters today, so that test changes with the fix. A regression test that fails before and passes after | |
+| [ ] | `res.clearCookie` with `signed: true` signs the cleared cookie, or throws without a cookie secret | PR #7639 | master | Small | reproduced on the fork and on 5.3.0: with `cookieParser()` and no secret, `res.clearCookie('sid', { path: '/admin', signed: true })` throws `cookieParser("secret") required for signed cookies` (a 500); with a secret it sends `sid=s%3A.<signature>` instead of `sid=`. `clearCookie` already ignores `maxAge` and `expires` so one options object works for both calls. A regression test that fails before and passes after | |
+| [ ] | `res.send` puts an ETag made from the body it drops on a 204, 205 or 304, so a conditional GET turns a 204 or 205 into a 304 | PR #7640 | master | Small | reproduced on the fork and on 5.3.0: `res.sendStatus(204)` sends `ETag: W/"a-..."` (the hash of `No Content`), and the same request with that `If-None-Match` answers 304; 205 does the same and loses its `Content-Length: 0`; `res.sendStatus(304)` sends the hash of `Not Modified`; a custom `etag` function is called for the dropped body. An ETag set by the app stays. The won't-do row "Skip ETag hashing work that can't change the output" (Performance) is about work that leaves the output alone; this one changes those headers on purpose. A regression test that fails before and passes after; differential scenarios that differ on purpose | |
+| [ ] | A value `app.set` rejects for `etag`, `query parser` or `trust proxy` is stored anyway | PR #7645 | master | Small | reproduced on the fork and on 5.3.0: after `app.disable('etag')`, a throwing `app.set('etag', 'invalid')` leaves `etag` `'invalid'`, so `res.sendFile` sends ETags while `res.send` doesn't; a throwing `child.set('trust proxy', 'not-an-ip')` on a mounted app makes an own setting that hides the parent's from then on; `query parser` keeps the rejected value too. Compile first, store after. `app.set` runs on every request through `app.get`, and code added to it changed how V8 optimised `app.handle` before (`compileTrustSetting`), so the instruction count must stay within the gate. A regression test that fails before and passes after | |
+| [ ] | `res.download` with an empty path falls through to the next handler, and `res.download(path, options, null)` answers 500 | PR #7646 | master | Small | reproduced on the fork and on 5.3.0: `res.download('')` and `res.download('', 'report.pdf')` resolve `''` to the working directory, get `EISDIR` and call `next()` (the next handler or a 404), where `res.sendFile('')` throws `path argument is required`; `res.download(file, { maxAge: '4h' }, null)` throws `The "path" argument must be of type string` (a 500), where `undefined` in its place works. A regression test that fails before and passes after | |
 
 ## Performance on the compatible line
 
@@ -405,15 +411,19 @@ Modelled on the objection fork's release flow. Publishing itself waits for your 
 - Vendored packages: compare the upstream releases of `router` and `send` against the version in `VENDORED.md`, and port their fixes by hand, naming the upstream commit.
 - Re-dump issues and PRs with `research/dump.sh`, and add new items to the appendix.
 
+| Status | Item | Line | Size | Proof | PR |
+|---|---|---|---|---|---|
+| [x] | Re-dump upstream's open issues and pull requests (the appendix's snapshot is from 2026-11-21) and give each new one a decision | master | Small | the snapshot of 2026-12-22 has 115 open issues and 161 open PRs, each with a decision, and `node research/build-appendix.js` passes. Each of the 17 new items was read with its diff and comments and reproduced on the fork's build next to Express 5.3.0: 6 are bugs the fork has too (new rows under Bug fixes on the compatible line: PRs #7610, #7638, #7639, #7640, #7645 and #7646), 6 are done already (#7625 and PR #7626 by #182, PRs #7636, #7637, #7641 and #7642), 3 are won't do, 1 docs PR goes to the trust-proxy row and 1 is upstream process. #5150, #7527 and PRs #5151 and #7539 were closed upstream and left the appendix (our `expires: 0` fix for #5150 stays). 14 decisions named rows by titles that have since changed, and now use the current ones. `research/dump.sh` no longer asks `gh issue list` for `stateReason`, which it rejects, and tries each list query up to 3 times, since the open PR list with its files answered 502 | |
+
 ## Appendix: every open upstream issue and pull request
 
-Generated by `node research/build-appendix.js` from `research/appendix-decisions.json` and the upstream snapshot in `research/raw/` (2026-11-21). Edit the JSON, not this section.
+Generated by `node research/build-appendix.js` from `research/appendix-decisions.json` and the upstream snapshot in `research/raw/` (2026-12-22). Edit the JSON, not this section.
 
 "Roadmap" and "Cherry-pick" name the roadmap item that covers the entry. "Cherry-pick" means we take that PR's code.
 
-### Issues (114)
+### Issues (115)
 
-Already fixed 2, Duplicate 1, Roadmap 56, Support question 7, Upstream process 3, Won't do 45.
+Already fixed 2, Duplicate 1, Roadmap 55, Support question 7, Upstream process 3, Won't do 47.
 
 | Issue | Title | Decision | Item or reason |
 |---|---|---|---|
@@ -476,7 +486,7 @@ Already fixed 2, Duplicate 1, Roadmap 56, Support question 7, Upstream process 3
 | [#4557](https://github.com/expressjs/express/issues/4557) | `App.use(path, ...)` Does Not Mount at `'//'` | Roadmap | A `//` mount also matches `/` |
 | [#4594](https://github.com/expressjs/express/issues/4594) | `ext` should be case-insensitive for view engines. | Roadmap | View engine extension matching ignores case |
 | [#4697](https://github.com/expressjs/express/issues/4697) | Request: Introduce a `req.completeURL()` method | Won't do | It is one line from req.protocol, req.host and req.originalUrl; not worth new API. |
-| [#4750](https://github.com/expressjs/express/issues/4750) | custom ETag function isn't working for SendFile | Roadmap | `sendFile` ignores a per-call `etag: false` |
+| [#4750](https://github.com/expressjs/express/issues/4750) | custom ETag function isn't working for SendFile | Roadmap | `sendFile` ignores a per-call `etag: false` (it also wrote the app setting onto the caller's options object) |
 | [#4755](https://github.com/expressjs/express/issues/4755) | Ability to get req and res context inside json replacer | Roadmap | `json serializer` setting, so plugins can use fast-json-stringify |
 | [#4889](https://github.com/expressjs/express/issues/4889) | How to hold a response? And are there something called "maxHeldResponseCount"? | Support question |  |
 | [#4944](https://github.com/expressjs/express/issues/4944) | response.download does not return /proc/* files | Roadmap | `/proc` files are sent empty |
@@ -484,14 +494,13 @@ Already fixed 2, Duplicate 1, Roadmap 56, Support question 7, Upstream process 3
 | [#5004](https://github.com/expressjs/express/issues/5004) | Issue a warning when GET route declared before HEAD | Roadmap | `debug` warning for duplicate routes at startup |
 | [#5006](https://github.com/expressjs/express/issues/5006) | Router mergerParams setting on app initialization | Won't do | A global mergeParams setting is more config; pass mergeParams to each router. |
 | [#5008](https://github.com/expressjs/express/issues/5008) | ERR_EMPTY_RESPONSE every time i try to access from a device not local | Support question |  |
-| [#5150](https://github.com/expressjs/express/issues/5150) | res.cookie does not allow setting Max-Age only, without Expires (One should be able to set maxAge alone, with expires: 0) | Roadmap | `res.cookie` adds Expires despite `expires: 0` |
 | [#5249](https://github.com/expressjs/express/issues/5249) | Extension to add Global Error Handler/Response Handler | Won't do | A final error-handling middleware already is the global handler; response envelopes are app code. |
 | [#5309](https://github.com/expressjs/express/issues/5309) | Split the examples from this repo | Upstream process |  |
 | [#5462](https://github.com/expressjs/express/issues/5462) | http/2 initiative | Roadmap | Express on `http2.createSecureServer({ allowHTTP1: true })`, fixing on-finished and the colon headers |
 | [#5623](https://github.com/expressjs/express/issues/5623) | [v5] Lock down valid status code ranges to 1xx through 5xx | Won't do | Express 5 already validates 100-999 like Node; tightening to 1xx-5xx breaks apps for little gain. |
 | [#5626](https://github.com/expressjs/express/issues/5626) | Can not set response headers when send a json body in a options request | Already fixed | Repro research/repro/5626.js does not reproduce on master: 200 with the header and body. |
 | [#5878](https://github.com/expressjs/express/issues/5878) | Query Param Silently Remove param query value if it is over 1000 | Roadmap | Too many query parameters gives a 400 instead of dropping them |
-| [#5906](https://github.com/expressjs/express/issues/5906) | Cache `accepts` Instance in Request Methods? | Roadmap | Cache the `accepts` instance per request |
+| [#5906](https://github.com/expressjs/express/issues/5906) | Cache `accepts` Instance in Request Methods? | Won't do | Measured: an accepts instance costs about 200 ns to build and a per-request cache adds about 200 ns to the first call, while req.accepts() takes about 4.4 µs that a cached instance does not save (Performance section). |
 | [#5986](https://github.com/expressjs/express/issues/5986) | ETag should consider CORS headers | Won't do | Not Express's job: set Vary: Origin; ETags shouldn't depend on CORS headers. |
 | [#5995](https://github.com/expressjs/express/issues/5995) | Add encryption as a new feature/option to the cookies provided with secret | Won't do | Cookie encryption belongs in cookie-session or a dedicated package, not res.cookie. |
 | [#6039](https://github.com/expressjs/express/issues/6039) | Response built by express is broken if res and req don't extend node's http.IncomingMessage and http.ServerResponse | Won't do | Express targets node:http objects; foreign req/res implementations must extend Node's classes. |
@@ -511,7 +520,7 @@ Already fixed 2, Duplicate 1, Roadmap 56, Support question 7, Upstream process 3
 | [#6926](https://github.com/expressjs/express/issues/6926) | I am unable to set cookies in vercel app for my application. While my backend is deployed in render. | Support question |  |
 | [#6941](https://github.com/expressjs/express/issues/6941) | res.redirect(undefined) sends invalid Location: undefined header | Roadmap | `res.redirect` throws on a bad url or status |
 | [#6951](https://github.com/expressjs/express/issues/6951) | Standardize on error codes for errors express throws | Roadmap | Stable `code` on every error Express throws |
-| [#7034](https://github.com/expressjs/express/issues/7034) | res.set('Content-Type') silently sets header to literal string 'false' for unknown types | Roadmap | `res.set` sends `Content-Type: false` for unknown types |
+| [#7034](https://github.com/expressjs/express/issues/7034) | res.set('Content-Type') silently sets header to literal string 'false' for unknown types | Roadmap | `res.set` sends `Content-Type: false` for unknown types. `res.send` then keeps that value too (it has no `/`, so no charset), where 5.3.0 swapped in its default type |
 | [#7140](https://github.com/expressjs/express/issues/7140) | View.prototype.lookup() lacks path containment check (unlike send library for res.sendFile) | Won't do | View names are not user input; containment would break absolute view paths (working as designed). |
 | [#7145](https://github.com/expressjs/express/issues/7145) | Remove magic from `res.set` | Roadmap | Remove the `res.set` Content-Type magic |
 | [#7231](https://github.com/expressjs/express/issues/7231) | Docs: Add instructions for TypeScript | Roadmap | Ship TypeScript types in the repo, from `@types/express` |
@@ -523,7 +532,6 @@ Already fixed 2, Duplicate 1, Roadmap 56, Support question 7, Upstream process 3
 | [#7506](https://github.com/expressjs/express/issues/7506) | res.redirect() sets Content-Length when Transfer-Encoding is already set | Roadmap | `res.redirect` sends Content-Length with Transfer-Encoding |
 | [#7510](https://github.com/expressjs/express/issues/7510) | res.send(DataView) silently drops the view’s bytes | Roadmap | `res.send` corrupts ArrayBuffer, DataView and typed-array bodies |
 | [#7525](https://github.com/expressjs/express/issues/7525) | JSDoc for the req.query getter documents the wrong return type | Roadmap | Fix JSDoc and README errors |
-| [#7527](https://github.com/expressjs/express/issues/7527) | Readme: project name 'express.js' is not capitalized | Won't do | Cosmetic README wording with no user impact. |
 | [#7532](https://github.com/expressjs/express/issues/7532) | req.subdomains splits an IPv6 host that contains dots | Roadmap | `req.subdomains` splits IPv6 literals |
 | [#7538](https://github.com/expressjs/express/issues/7538) | res.send() with a non-Uint8Array typed array loses data, or returns 500 without ETag | Roadmap | `res.send` corrupts ArrayBuffer, DataView and typed-array bodies |
 | [#7547](https://github.com/expressjs/express/issues/7547) | Update to mocha 12.x | Roadmap | Update mocha and supertest |
@@ -531,15 +539,18 @@ Already fixed 2, Duplicate 1, Roadmap 56, Support question 7, Upstream process 3
 | [#7564](https://github.com/expressjs/express/issues/7564) | Express 4: update body-parser minimum to 1.20.9 for security fix | Already fixed | Express 4 only: 4.x pins body-parser ~1.20.9 via merged #7565; our master uses body-parser ^2.4.0. |
 | [#7588](https://github.com/expressjs/express/issues/7588) | Outdated res.send() syntax in lib/response.js documentation example | Roadmap | Fix JSDoc and README errors |
 | [#7592](https://github.com/expressjs/express/issues/7592) | Use cross-platform directory name in QS guide | Roadmap | Fix JSDoc and README errors |
+| [#7606](https://github.com/expressjs/express/issues/7606) | Support for promised middleware and readiness conditions | Won't do | App code already does it: call listen() once the readiness promises resolve, and a small wrapper holds requests until a middleware promise resolves (Express 5 passes the rejection to next(err)). waitFor() and an async listen() add core API for that. |
+| [#7607](https://github.com/expressjs/express/issues/7607) | Add request lifecycle hooks to support extensibility | Won't do | Fastify-style hooks in core (Won't do table). Router and handler entry are already observable through the express.router.request tracing channel (`diagnostics_channel` events row). |
+| [#7625](https://github.com/expressjs/express/issues/7625) | app.render() keeps using the previous template engine with view caching enabled | Roadmap | With `view cache` on, a cached view keeps its old engine after `app.engine()` replaces it, and its old file after `views` changes |
 
-### Pull requests (149)
+### Pull requests (161)
 
-Already fixed 2, Cherry-pick 40, Duplicate 9, Roadmap 47, Upstream process 10, Won't do 41.
+Already fixed 2, Cherry-pick 36, Duplicate 9, Roadmap 60, Upstream process 11, Won't do 43.
 
 | PR | Title | Decision | Item or reason |
 |---|---|---|---|
 | [#2422](https://github.com/expressjs/express/pull/2422) | Optional custom json replacer/spaces per response | Roadmap | `json serializer` setting, so plugins can use fast-json-stringify |
-| [#2653](https://github.com/expressjs/express/pull/2653) | Resolve paths for views asynchronously | Roadmap | Async view lookup (no sync file I/O after startup), moved from the compatible line (Our 6.0) |
+| [#2653](https://github.com/expressjs/express/pull/2653) | Resolve paths for views asynchronously | Roadmap | Async view lookup (no sync file I/O after startup), moved from the compatible line |
 | [#2738](https://github.com/expressjs/express/pull/2738) | feat: Add array support to res.links() | Cherry-pick | `res.links()` accepts arrays |
 | [#2935](https://github.com/expressjs/express/pull/2935) | Add support for overriding settings per request | Won't do | Per-request settings overrides add hidden state; pass options to the call instead. |
 | [#3114](https://github.com/expressjs/express/pull/3114) | Options for Engines | Won't do | A custom View class via app.set('view') already bypasses the file system. |
@@ -558,7 +569,6 @@ Already fixed 2, Cherry-pick 40, Duplicate 9, Roadmap 47, Upstream process 10, W
 | [#4946](https://github.com/expressjs/express/pull/4946) | Clean architecture example | Won't do | A new example app on a dead base branch; our docs pages cover these topics instead. |
 | [#4958](https://github.com/expressjs/express/pull/4958) | Implemented req.completeUrl | Won't do | It is one line from req.protocol, req.host and req.originalUrl; not worth new API. |
 | [#5007](https://github.com/expressjs/express/pull/5007) | "merge params" option | Won't do | A global mergeParams setting is more config; pass mergeParams to each router. |
-| [#5151](https://github.com/expressjs/express/pull/5151) | Don't automatically add Expires in res.cookie if expires option is explicitly set to 0 | Cherry-pick | `res.cookie` adds Expires despite `expires: 0` |
 | [#5225](https://github.com/expressjs/express/pull/5225) | Updated for modern versions of Node Redis | Roadmap | Examples: fix security bugs and outdated dependencies |
 | [#5311](https://github.com/expressjs/express/pull/5311) | Split examples from Express Core | Upstream process |  |
 | [#5320](https://github.com/expressjs/express/pull/5320) | Do not auto-remove content headers for body-less status codes | Won't do | Stripping content headers on 204 and 304 is correct and saves bytes. |
@@ -606,8 +616,8 @@ Already fixed 2, Cherry-pick 40, Duplicate 9, Roadmap 47, Upstream process 10, W
 | [#6982](https://github.com/expressjs/express/pull/6982) | feat: add stable error codes to errors thrown by Express | Roadmap | Stable `code` on every error Express throws |
 | [#6993](https://github.com/expressjs/express/pull/6993) | fix: prefer Referer header over Referrer | Cherry-pick | `req.get('referer')` prefers `Referer` |
 | [#6994](https://github.com/expressjs/express/pull/6994) | Prevent ETag generation when Cache-Control: no-store is set | Cherry-pick | No ETag when `Cache-Control: no-store` |
-| [#7008](https://github.com/expressjs/express/pull/7008) | perf: cache accepts instance on request object | Cherry-pick | Cache the `accepts` instance per request |
-| [#7035](https://github.com/expressjs/express/pull/7035) | fix: prevent Content-Type header from being set to 'false' | Cherry-pick | `res.set` sends `Content-Type: false` for unknown types |
+| [#7008](https://github.com/expressjs/express/pull/7008) | perf: cache accepts instance on request object | Won't do | Measured: an accepts instance costs about 200 ns to build and a per-request cache adds about 200 ns to the first call, while req.accepts() takes about 4.4 µs that a cached instance does not save (Performance section). |
+| [#7035](https://github.com/expressjs/express/pull/7035) | fix: prevent Content-Type header from being set to 'false' | Cherry-pick | `res.set` sends `Content-Type: false` for unknown types. `res.send` then keeps that value too (it has no `/`, so no charset), where 5.3.0 swapped in its default type |
 | [#7038](https://github.com/expressjs/express/pull/7038) | test: add unit tests for compileQueryParser, compileTrust, and normalizeTypes | Roadmap | Port upstream test-coverage PRs |
 | [#7041](https://github.com/expressjs/express/pull/7041) | feat: add diagnostics_channel support for app initialization | Roadmap | `diagnostics_channel` events |
 | [#7045](https://github.com/expressjs/express/pull/7045) | fix: non standard status code will result in undefined | Duplicate | of #7407 |
@@ -627,8 +637,8 @@ Already fixed 2, Cherry-pick 40, Duplicate 9, Roadmap 47, Upstream process 10, W
 | [#7275](https://github.com/expressjs/express/pull/7275) | feat: handle circular structure serialization | Won't do | Throwing on circular JSON is correct; custom handling goes through the json serializer setting. |
 | [#7283](https://github.com/expressjs/express/pull/7283) | fix: remove implicit Content-Type magic in res.set (#7145) | Duplicate | of #7146 |
 | [#7286](https://github.com/expressjs/express/pull/7286) | fix: normalize all-slash mount paths in app.use to '/' | Roadmap | A `//` mount also matches `/` |
-| [#7317](https://github.com/expressjs/express/pull/7317) | fix: prevent host header injection by sanitizing userinfo in Host header | Cherry-pick | Userinfo in the Host header becomes `req.hostname` |
-| [#7320](https://github.com/expressjs/express/pull/7320) | fix(res.links): skip empty-array rel values to prevent trailing comma in Link header | Cherry-pick | `res.links` with empty values |
+| [#7317](https://github.com/expressjs/express/pull/7317) | fix: prevent host header injection by sanitizing userinfo in Host header | Cherry-pick | Userinfo in the Host header becomes `req.hostname` (a host-guard bypass: `Host: admin.example:x@public.example` gave `admin.example`) |
+| [#7320](https://github.com/expressjs/express/pull/7320) | fix(res.links): skip empty-array rel values to prevent trailing comma in Link header | Cherry-pick | `res.links` with empty values: `res.links({})` sent an empty `Link` header, and a relation given an empty array (or a later call that added nothing) left a trailing `, ` |
 | [#7330](https://github.com/expressjs/express/pull/7330) | fix(req): normalize forwarded protocol casing | Cherry-pick | Uppercase `X-Forwarded-Proto: HTTPS` is not secure |
 | [#7331](https://github.com/expressjs/express/pull/7331) | fix(req): ignore trailing root dot in subdomains | Roadmap | `req.subdomains` ignores a trailing root dot |
 | [#7332](https://github.com/expressjs/express/pull/7332) | fix(res.append): preserve empty header values | Roadmap | `res.append` keeps an existing empty header value |
@@ -647,10 +657,10 @@ Already fixed 2, Cherry-pick 40, Duplicate 9, Roadmap 47, Upstream process 10, W
 | [#7410](https://github.com/expressjs/express/pull/7410) | fix: support raw ArrayBuffer in res.send (#7362) | Duplicate | of #7363 |
 | [#7423](https://github.com/expressjs/express/pull/7423) | test: add test cases for null, string, and NaN status codes in res.sendStatus | Roadmap | Port upstream test-coverage PRs |
 | [#7452](https://github.com/expressjs/express/pull/7452) | Make it clear what arguments `req.accepts*` functions accept | Roadmap | Fix JSDoc and README errors |
-| [#7467](https://github.com/expressjs/express/pull/7467) | fix(res.sendFile): treat the app etag setting as a default, not an override | Cherry-pick | `sendFile` ignores a per-call `etag: false` |
+| [#7467](https://github.com/expressjs/express/pull/7467) | fix(res.sendFile): treat the app etag setting as a default, not an override | Cherry-pick | `sendFile` ignores a per-call `etag: false` (it also wrote the app setting onto the caller's options object) |
 | [#7470](https://github.com/expressjs/express/pull/7470) | docs: fix parameter name in req.acceptsLanguages JSDoc | Roadmap | Fix JSDoc and README errors |
-| [#7479](https://github.com/expressjs/express/pull/7479) | fix: acceptParams truncates quoted values containing a semicolon | Cherry-pick | Quoted `;` in `acceptParams` |
-| [#7481](https://github.com/expressjs/express/pull/7481) | perf: memoise the Content-Type resolution in res.set, res.type and setCharset | Cherry-pick | Memoise content-type lookups |
+| [#7479](https://github.com/expressjs/express/pull/7479) | fix: acceptParams truncates quoted values containing a semicolon | Cherry-pick | Quoted `;` in `acceptParams`: `text/plain; foo="a;q=0"` cut `foo` at the quoted `;` and read the quoted `q=0` as the quality |
+| [#7481](https://github.com/expressjs/express/pull/7481) | perf: memoise the Content-Type resolution in res.set, res.type and setCharset | Cherry-pick | Memoise content-type lookups: `mime.contentType` in `res.set` and `res.type`, and `setCharset` in `res.send`, in maps capped at 100 entries (emptied when full) |
 | [#7485](https://github.com/expressjs/express/pull/7485) | fix(res.send): add Content-Length only if Transfer-Encoding is not present | Already fixed | 4.x backport; master already has the fix as 18e5985b (#4893), see lib/response.js line 182. |
 | [#7495](https://github.com/expressjs/express/pull/7495) | fix(security): Stored XSS in online example via unescaped User-Agent rendered into the visitor list | Roadmap | Examples: fix security bugs and outdated dependencies |
 | [#7496](https://github.com/expressjs/express/pull/7496) | fix(security): Prototype-pollution write via __proto__ route param in route-separation user loader | Roadmap | Examples: fix security bugs and outdated dependencies |
@@ -658,14 +668,13 @@ Already fixed 2, Cherry-pick 40, Duplicate 9, Roadmap 47, Upstream process 10, W
 | [#7508](https://github.com/expressjs/express/pull/7508) | fix(res.redirect): avoid Content-Length with Transfer-Encoding | Cherry-pick | `res.redirect` sends Content-Length with Transfer-Encoding |
 | [#7511](https://github.com/expressjs/express/pull/7511) | fix(res.send): preserve DataView byte ranges | Duplicate | of #7574 |
 | [#7515](https://github.com/expressjs/express/pull/7515) | perf: skip content-type re-parse in setCharset for utf-8 | Roadmap | Re-review the other perf PRs against the bench |
-| [#7516](https://github.com/expressjs/express/pull/7516) | perf: set default html and json content types directly | Cherry-pick | Write the default HTML and JSON content types directly |
+| [#7516](https://github.com/expressjs/express/pull/7516) | perf: set default html and json content types directly | Won't do | It skips res.type and res.set, so an app or middleware that overrides them would no longer see those calls; the memoised content-type lookups already remove the cost (Performance section). |
 | [#7517](https://github.com/expressjs/express/pull/7517) | perf: cache parsed req.query per request | Cherry-pick | `req.query` is cached per request, so changes to it stick |
-| [#7519](https://github.com/expressjs/express/pull/7519) | perf: cache trust proxy lookups in req.ip, protocol and host | Cherry-pick | Cache the trust-proxy getters (`req.ip`, `protocol`, `host`, `hostname`), keyed on their inputs |
+| [#7519](https://github.com/expressjs/express/pull/7519) | perf: cache trust proxy lookups in req.ip, protocol and host | Roadmap | Trust-proxy cost: remember each address's trust decision for a trust list (`'loopback, 10.0.0.0/8'` and the like), in a map of at most 1,000 entries per compiled setting, instead of caching each getter per request (which only helps apps that read `req.ip` twice). proxy-addr's compiled function parses the address and matches every subnet on each call, and its result depends only on the address |
 | [#7526](https://github.com/expressjs/express/pull/7526) | docs: fix req.query JSDoc return type | Roadmap | Fix JSDoc and README errors |
 | [#7531](https://github.com/expressjs/express/pull/7531) | feat: add app.listRoutes with sub-application support | Cherry-pick | `app.listRoutes()` |
 | [#7533](https://github.com/expressjs/express/pull/7533) | fix(req.subdomains): do not split IPv6 hosts that contain dots | Cherry-pick | `req.subdomains` splits IPv6 literals |
 | [#7534](https://github.com/expressjs/express/pull/7534) | docs(res.sendFile): use res.status() in the example | Roadmap | Fix JSDoc and README errors |
-| [#7539](https://github.com/expressjs/express/pull/7539) | docs: capitalize Express.js project name | Won't do | Cosmetic README wording with no user impact. |
 | [#7541](https://github.com/expressjs/express/pull/7541) | fix(res.render): do not mutate the options object | Cherry-pick | `res.render` mutates the caller's options |
 | [#7542](https://github.com/expressjs/express/pull/7542) | fix(response): send raw bytes of non-Uint8Array typed arrays in res.send() | Duplicate | of #7574 |
 | [#7546](https://github.com/expressjs/express/pull/7546) | test: cover zero maxAge cookie expiry | Roadmap | Port upstream test-coverage PRs |
@@ -683,7 +692,21 @@ Already fixed 2, Cherry-pick 40, Duplicate 9, Roadmap 47, Upstream process 10, W
 | [#7572](https://github.com/expressjs/express/pull/7572) | test: cover unsatisfiable and invalid ranges in req.range | Roadmap | Port upstream test-coverage PRs |
 | [#7573](https://github.com/expressjs/express/pull/7573) | ci: build with node v27 | Upstream process |  |
 | [#7574](https://github.com/expressjs/express/pull/7574) | fix(res.send): preserve raw bytes of ArrayBuffer views | Cherry-pick | `res.send` corrupts ArrayBuffer, DataView and typed-array bodies |
-| [#7578](https://github.com/expressjs/express/pull/7578) | fix(res.links): ignore empty object to prevent header corruption | Cherry-pick | `res.links` with empty values |
+| [#7578](https://github.com/expressjs/express/pull/7578) | fix(res.links): ignore empty object to prevent header corruption | Cherry-pick | `res.links` with empty values: `res.links({})` sent an empty `Link` header, and a relation given an empty array (or a later call that added nothing) left a trailing `, ` |
 | [#7593](https://github.com/expressjs/express/pull/7593) | docs: use a cross-platform directory in the Quick Start example | Roadmap | Fix JSDoc and README errors |
 | [#7600](https://github.com/expressjs/express/pull/7600) | build(deps-dev): bump supertest to ^7.3.2 | Cherry-pick | Update mocha and supertest |
 | [#7603](https://github.com/expressjs/express/pull/7603) | Support request-aware JSON replacers | Roadmap | `json serializer` setting, so plugins can use fast-json-stringify |
+| [#7605](https://github.com/expressjs/express/pull/7605) | docs: clarify custom trust proxy callback arguments | Roadmap | Numeric `trust proxy` throws at startup; X-Forwarded-Host/Proto use the trusted hop |
+| [#7610](https://github.com/expressjs/express/pull/7610) | fix(res.links): skip nullish rel values instead of emitting <undefined> and <null> | Roadmap | `res.links` writes `<undefined>` and `<null>` for a relation whose URL is missing |
+| [#7612](https://github.com/expressjs/express/pull/7612) | build(deps): bump the github-actions group with 4 updates | Upstream process |  |
+| [#7626](https://github.com/expressjs/express/pull/7626) | fix: refresh cached views when render settings change | Roadmap | With `view cache` on, a cached view keeps its old engine after `app.engine()` replaces it, and its old file after `views` changes |
+| [#7636](https://github.com/expressjs/express/pull/7636) | fix(request): lowercase X-Forwarded-Proto in req.protocol | Roadmap | Uppercase `X-Forwarded-Proto: HTTPS` is not secure |
+| [#7637](https://github.com/expressjs/express/pull/7637) | fix(res.send): send raw bytes for typed arrays and DataView | Roadmap | `res.send` corrupts ArrayBuffer, DataView and typed-array bodies |
+| [#7638](https://github.com/expressjs/express/pull/7638) | fix(res.format): preserve media type parameters in Content-Type | Roadmap | `res.format` drops the parameters of the type it picked, such as a multipart `boundary` |
+| [#7639](https://github.com/expressjs/express/pull/7639) | fix(res.clearCookie): ignore signed option | Roadmap | `res.clearCookie` with `signed: true` signs the cleared cookie, or throws without a cookie secret |
+| [#7640](https://github.com/expressjs/express/pull/7640) | fix(res.send): skip ETag generation for 204, 205, and 304 responses | Roadmap | `res.send` puts an ETag made from the body it drops on a 204, 205 or 304, so a conditional GET turns a 204 or 205 into a 304 |
+| [#7641](https://github.com/expressjs/express/pull/7641) | deps: router@^2.3.0 | Roadmap | Re-sync the vendored router to 2.3.0 once it is 7 days old (from 2026-11-24) |
+| [#7642](https://github.com/expressjs/express/pull/7642) | fix(router): preserve req.url rewritten inside a mounted layer | Roadmap | A `req.url` rewrite in a mounted router loses a slash |
+| [#7644](https://github.com/expressjs/express/pull/7644) | Fixes: Hard‑coded session secret | Won't do | The fallback is the same hard-coded secret, so nothing changes unless SESSION_SECRET is set; the examples are demos, and every session example has a literal secret. |
+| [#7645](https://github.com/expressjs/express/pull/7645) | fix(app.set): compile special settings before mutating app.settings | Roadmap | A value `app.set` rejects for `etag`, `query parser` or `trust proxy` is stored anyway |
+| [#7646](https://github.com/expressjs/express/pull/7646) | fix(res.download): guard empty path and null options argument | Roadmap | `res.download` with an empty path falls through to the next handler, and `res.download(path, options, null)` answers 500 |

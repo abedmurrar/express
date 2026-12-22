@@ -3,7 +3,7 @@
 // docs/api/diagnostics.md uses them.
 
 import dc from 'node:diagnostics_channel'
-import express, { type Express, type Request, type Response } from 'express'
+import express, { type Express, type Request, type Response } from '@abedmurrar/express'
 
 const channel = dc.tracingChannel<unknown, express.RouterTraceContext>('express.router.request')
 

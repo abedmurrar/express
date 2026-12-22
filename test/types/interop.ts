@@ -2,7 +2,7 @@
 // @types packages depend on it) mix its types with ours. Handlers, routers,
 // requests, responses and options typed with either must fit the other.
 
-import express from 'express'
+import express from '@abedmurrar/express'
 import type * as core from '../../typings/core.js'
 import type * as dt from '../../node_modules/@types/express-serve-static-core/index.js'
 import type dtExpress = require('../../node_modules/@types/express/index.js')

@@ -9,7 +9,7 @@ import express, {
   type Request,
   type RequestHandler,
   type Response
-} from 'express'
+} from '@abedmurrar/express'
 
 const app = express()
 

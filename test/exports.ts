@@ -16,21 +16,23 @@ function shape(obj) {
 }
 
 // Imports the package in a separate Node process, so Node itself (not the test
-// runner) resolves `express` through the `exports` map. Inside this repository
-// `express` is the package's own name, so it resolves to this package.
+// runner) resolves the package through the `exports` map. Inside this
+// repository `@abedmurrar/express` is the package's own name, so it resolves
+// to this package. (`express` in node_modules is npm's Express 5.3.0, which a
+// dev dependency brings in as a peer.)
 function esmExports() {
   const script = [
     "import { createRequire } from 'node:module'",
     "const require = createRequire(process.cwd() + '/')",
-    "const ours = await import('express')",
+    "const ours = await import('@abedmurrar/express')",
     "const base = await import('express-baseline')",
-    "const cjs = require('express')",
+    "const cjs = require('@abedmurrar/express')",
     'const keys = Object.keys(ours)',
     'console.log(JSON.stringify({',
     '  keys,',
     '  baseKeys: Object.keys(base),',
     "  same: keys.filter((k) => (k === 'default' || k === 'module.exports' ? ours[k] === cjs : ours[k] === cjs[k])),",
-    "  entry: import.meta.resolve('express')",
+    "  entry: import.meta.resolve('@abedmurrar/express')",
     '}))'
   ].join('\n')
   const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
@@ -43,8 +45,8 @@ function esmExports() {
 describe('export shape', function () {
   const baseline = require('express-baseline')
 
-  it('require("express") resolves to this package', function () {
-    assert.strictEqual(require('express'), express)
+  it('require("@abedmurrar/express") resolves to this package', function () {
+    assert.strictEqual(require('@abedmurrar/express'), express)
   })
 
   it('has the own properties of Express 5.3.0, with the same types, function names and lengths', function () {
@@ -58,9 +60,9 @@ describe('export shape', function () {
   })
 
   it('keeps deep requires into lib/ working', function () {
-    assert.strictEqual(require('express/lib/express'), require('../lib/express'))
-    assert.strictEqual(require('express/lib/express.js'), require('../lib/express'))
-    assert.strictEqual(require('express/package.json').name, 'express')
+    assert.strictEqual(require('@abedmurrar/express/lib/express'), require('../lib/express'))
+    assert.strictEqual(require('@abedmurrar/express/lib/express.js'), require('../lib/express'))
+    assert.strictEqual(require('@abedmurrar/express/package.json').name, '@abedmurrar/express')
   })
 
   it('import gives the named exports Node gives Express 5.3.0, each the CommonJS value', function () {

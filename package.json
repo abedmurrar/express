@@ -1,5 +1,5 @@
 {
-  "name": "express",
+  "name": "@abedmurrar/express",
   "description": "Fast, unopinionated, minimalist web framework",
   "version": "5.3.0",
   "author": "TJ Holowaychuk <tj@vision-media.ca>",

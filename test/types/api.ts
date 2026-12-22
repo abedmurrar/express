@@ -3,7 +3,7 @@
 // typings/index.d.ts and the default import goes through esModuleInterop.
 
 import { createServer, type Server } from 'node:http'
-import express, { type Application, type Express, type Request, type Response, type Router } from 'express'
+import express, { type Application, type Express, type Request, type Response, type Router } from '@abedmurrar/express'
 
 const app: Express = express()
 const asApplication: Application = app

@@ -197,17 +197,17 @@ router.error(1)
 // method through method() (6.x, MIGRATING-6.md)
 app.all('/x', handler).get('/x', handler).post('/x', handler).put('/x', handler).delete('/x', handler)
 app.patch('/x', handler).options('/x', handler).head('/x', handler).trace('/x', handler)
-exactly<core.Express>()(app.query('/x', handler))
+exactly<core.Express | undefined>()(app.query?.('/x', handler))
 exactly<core.Express>()(app.method('PROPFIND', '/x', handler).method('m-search', '/x', handler, [handler], onError))
 app.method('REPORT', '/users/:id', (req, res) => void [exactly<string>()(req.params.id), res])
 router.all('/x', handler).get('/x', handler).post('/x', handler).put('/x', handler).delete('/x', handler)
 router.patch('/x', handler).options('/x', handler).head('/x', handler).trace('/x', handler)
-exactly<core.RouterWithErrorHandlers>()(router.query('/x', handler))
+exactly<core.RouterWithErrorHandlers | undefined>()(router.query?.('/x', handler))
 exactly<core.RouterWithErrorHandlers>()(router.method('mkcol', '/x', handler))
-// @ts-expect-error: no helper for PROPFIND in 6.x
-app.propfind('/x', handler)
-// @ts-expect-error: no helper for COPY in 6.x
-router.copy('/x', handler)
+// no helper for these at runtime in 6.x; still declared, deprecated, for
+// @types/express (test/types/interop.ts)
+void app.propfind
+void router.copy
 // @ts-expect-error: not a method Node supports
 app.method('GTE', '/x', handler)
 
@@ -219,11 +219,12 @@ exactly<core.IRoute>()(router.route(['/a', /b/]))
 exactly<string>()(route.path)
 exactly<core.ILayer[]>()(route.stack)
 route.all(handler).get(handler).post(handler).put(handler).delete(handler).patch(handler).options(handler)
-route.head(handler).trace(handler).query(handler)
-exactly<core.IRoute<'/:id'>>()(route.method('LOCK', handler).method('unlock', handler, onError))
-route.method('copy', (req, res) => void [exactly<string>()(req.params.id), res])
-// @ts-expect-error: no helper for LOCK in 6.x
-route.lock(handler)
+route.head(handler).trace(handler).query?.(handler)
+exactly<core.IRoute<'/:id'> | undefined>()(route.method?.('LOCK', handler).method?.('unlock', handler, onError))
+route.method?.('copy', (req, res) => void [exactly<string>()(req.params.id), res])
+// @ts-expect-error: not a method Node supports
+route.method?.('GTE', handler)
+void route.lock
 route.get((req, res) => void [exactly<string>()(req.params.id), res])
 route.get(handler, onError)
 route.get([handler], onError)

@@ -269,5 +269,5 @@ router.method('M-SEARCH', '/', handler)
 app.route('/lock').method('LOCK', handler)
 ```
 
-`app.bind` and `router.bind` are `Function.prototype.bind` again; Express 5 replaced them with the `BIND` helper. `app.all()` still adds every method Node supports. `method()` throws a `TypeError` with the code `EXPRESS_ERR_UNKNOWN_METHOD` for a method that isn't in `http.METHODS`. In TypeScript, the removed helpers are gone from `IRouter` and `IRoute`, and `method()` is typed as the helpers are.
+`app.bind` and `router.bind` are `Function.prototype.bind` again; Express 5 replaced them with the `BIND` helper. `app.all()` still adds every method Node supports. `method()` throws a `TypeError` with the code `EXPRESS_ERR_UNKNOWN_METHOD` for a method that isn't in `http.METHODS`. In TypeScript, `method()` is typed as the helpers are. The removed helpers are still declared, marked `@deprecated` (editors strike them through), because types without them no longer fit `@types/express`'s, which middleware packages are typed with; calling one still throws `TypeError: app.propfind is not a function`. `query` and `route.method` are optional in the types for the same reason, though every app, router and route has them.
 

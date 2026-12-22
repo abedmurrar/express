@@ -10,6 +10,7 @@ Fork: https://github.com/abedmurrar/express. The plan built from this research i
 | `6x-state.md` | What exists for Express 6: branches, PRs, the backlog, gaps, and how a 6.x change lands |
 | `forks.md` | 10,326 forks scanned, and what the Express-compatible rewrites do |
 | `fastify.md` | What Fastify does better, area by area, with file:line references on both sides |
+| `speed-plan.md`, `speed/` | Instructions per request for this fork, Express 5.3.0, Fastify and `node:http` on the same requests (2026-12-22), where the fork's go, and the plan to close the gap |
 | `bench/` | Benchmark harness (`run.js`, `server.js`) and `results.json` |
 | `repro/` | Bug repro scripts. Run with `node repro/<issue>.js`; each prints a `VERDICT` line |
 | `raw/` | The GitHub data as dumped (not committed). Re-dump with `./dump.sh` |

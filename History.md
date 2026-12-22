@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🚀 Improvements
+
+* Sync `qs` from our fork, https://github.com/abedmurrar/qs (its `6.x` line: qs 6.17.1 in strict TypeScript, ported from our `src/qs`, abedmurrar/qs#1). The code is the same; each file now has one `export =` and loads the others with `import x = require()`, so the compiled `lib/qs/*.js` files have no `__esModule` marker and `import` lists the names it lists in qs 6.17.1, and the shared types moved to `src/qs/types.d.ts`. Its results are 6.17.1's for every input except `utils.markOverflow()` given a primitive, which throws a `TypeError` as our copy already did; the fork's property test (22 properties against the npm package, comparing results, errors, option reads, callback calls and the input afterwards) now runs here as `test/qs/property.ts`.
+
 5.4.1 / 2026-12-22
 ==================
 

@@ -428,7 +428,7 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
     // determine if ETag should be generated (const, so that TypeScript narrows
     // etagFn through generateETag below)
     const etagFn = app.get('etag fn') as ETagFunction | undefined
-    const generateETag = !this.get('ETag') && typeof etagFn === 'function' && !noStore(this.get('Cache-Control'))
+    const generateETag = !this.get('ETag') && typeof etagFn === 'function' && !noStore(this.getHeader('cache-control'))
 
     // chunk is a string or an ArrayBufferView here, or any other value that
     // passed the switch untouched (a function, symbol or bigint), which Buffer

@@ -5,6 +5,7 @@ import http from 'node:http'
 
 import express from '..'
 import request from 'supertest'
+import type { AddressInfo } from 'node:net'
 
 describe('express.json()', function () {
   it('should parse JSON', function (done) {
@@ -130,7 +131,7 @@ describe('express.json()', function () {
 
       const server = app.listen(0, function () {
         const req = http.request({
-          port: server.address().port,
+          port: (server.address() as AddressInfo).port,
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Content-Length': '2048' }
         })
@@ -755,7 +756,7 @@ describe('express.json()', function () {
   })
 })
 
-function createApp(options) {
+function createApp(options?) {
   const app = express()
 
   app.use(express.json(options))

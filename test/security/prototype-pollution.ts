@@ -28,7 +28,7 @@ function prototypeName(value) {
 
 function assertClean() {
   assert.deepStrictEqual(Object.getOwnPropertyNames(Object.prototype).sort(), ORIGINAL, 'Object.prototype changed')
-  assert.strictEqual({}.polluted, undefined, 'Object.prototype was polluted')
+  assert.strictEqual(({} as any).polluted, undefined, 'Object.prototype was polluted')
 }
 
 // [query string, JSON of req.query, prototype of req.query]
@@ -123,7 +123,7 @@ const PARSERS = {
 describe('security: prototype pollution', function () {
   afterEach(function () {
     // keep a polluting (broken) build from breaking every later test
-    delete Object.prototype.polluted
+    delete (Object.prototype as any).polluted
   })
 
   function queryCases(parser, cases) {

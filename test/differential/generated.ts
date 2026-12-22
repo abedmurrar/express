@@ -338,7 +338,7 @@ function valueCalls(method) {
 }
 
 // Calls that only set something, followed by res.send so the result shows.
-function then(label, fn, body) {
+function then(label, fn, body?) {
   return [
     label,
     function (req, res) {
@@ -383,7 +383,7 @@ function fileCallback(res) {
   }
 }
 
-const CALLS = {
+const CALLS: Record<string, any> = {
   send: valueCalls('send').concat([
     [
       'string after res.type("text")',
@@ -708,7 +708,7 @@ const CALLS = {
     ['null byte', [file('name.txt\0')]],
     ['empty file', [file('empty.txt')]]
   ]
-    .map(function (d) {
+    .map(function (d: [string, any[]]) {
       return [
         d[0],
         function (req, res) {
@@ -936,7 +936,7 @@ const READS = [
   ]
 ]
 
-CALLS.req = READS.map(function (r) {
+CALLS.req = READS.map(function (r: [string, (req, res) => unknown]) {
   return [
     r[0],
     function (req, res) {

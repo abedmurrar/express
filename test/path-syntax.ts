@@ -35,7 +35,7 @@ const throwing = [
 ]
 
 // [path, url, params or null for no match]
-const matching = [
+const matching: any[][] = [
   ['/*splat', '/', null],
   ['/*splat', '/a/b', { splat: ['a', 'b'] }],
   ['/{*splat}', '/', {}],

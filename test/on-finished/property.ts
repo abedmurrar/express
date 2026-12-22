@@ -38,6 +38,7 @@ import reference from 'on-finished-2.4.2'
 
 // Express's shared property settings (PROPERTY_RUNS, PROPERTY_SEED)
 import { PROPERTY } from '../property/support'
+import type { AddressInfo } from 'node:net'
 
 const SEED = PROPERTY.seed
 const RUNS = PROPERTY.numRuns
@@ -47,7 +48,7 @@ function check(property, numRuns) {
   return fc.assert(property, { numRuns: numRuns, seed: SEED })
 }
 
-const tick = () => new Promise((resolve) => setImmediate(resolve))
+const tick = () => new Promise<any>((resolve) => setImmediate(resolve))
 
 async function flush() {
   for (let i = 0; i < 3; i++) await tick()
@@ -55,7 +56,7 @@ async function flush() {
 
 // --- describing values -------------------------------------------------------
 
-function describeValue(value, labels) {
+function describeValue(value, labels?) {
   if (value === null) return 'null'
   if (labels && labels.has(value)) return labels.get(value)
   switch (typeof value) {
@@ -132,7 +133,7 @@ const plainMessage = fc.record(
 )
 
 function observeIsFinished(lib, spec) {
-  const log = []
+  const log: any = []
   const labels = new Map()
   let value = spec
   if (spec !== null && typeof spec === 'object') {
@@ -276,7 +277,7 @@ function emitter(name, fields, log, labels) {
 }
 
 async function runScript(lib, spec) {
-  const log = []
+  const log: any = []
   const labels = new Map()
   const A = emitter('A', spec.A, log, labels)
   const B = emitter('B', spec.B, log, labels)
@@ -400,7 +401,7 @@ async function runScript(lib, spec) {
     log,
     left,
     attached: describeAttached(msg.target),
-    assignSocket: describeValue(msg.target.assignSocket),
+    assignSocket: describeValue((msg.target as any).assignSocket),
     keys: Reflect.ownKeys(msg.target).map(String)
   }
 }
@@ -542,7 +543,7 @@ function realContext(lib, sc) {
 }
 
 function once(emitter, event) {
-  return new Promise((resolve) => emitter.once(event, (...args) => resolve(args)))
+  return new Promise<any>((resolve) => emitter.once(event, (...args) => resolve(args)))
 }
 
 function closed(socket) {
@@ -648,7 +649,7 @@ const SCENARIOS = {
   // two requests written at once: the second response waits for the socket
   async pipelined(server, port, ctx) {
     const requests = []
-    const both = new Promise((resolve) => {
+    const both = new Promise<void>((resolve) => {
       server.on('request', function onRequest(req, res) {
         requests.push([req, res])
         if (requests.length === 2) {
@@ -783,13 +784,13 @@ const SCENARIOS = {
 async function realRun(lib, sc) {
   const ctx = realContext(lib, sc)
   const server = http.createServer()
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   try {
-    await SCENARIOS[sc.kind](server, server.address().port, ctx)
+    await SCENARIOS[sc.kind](server, (server.address() as AddressInfo).port, ctx)
   } finally {
     for (const socket of ctx.clients) socket.destroy()
     server.closeAllConnections()
-    await new Promise((resolve) => server.close(resolve))
+    await new Promise<any>((resolve) => server.close(resolve))
   }
   // the module's listeners left on each message and socket, by event
   const left = ctx.watched.map(({ emitter, name }) => [

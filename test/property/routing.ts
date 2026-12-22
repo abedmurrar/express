@@ -18,7 +18,7 @@ const enc = encodeURIComponent
 // Start an app with one route and record what the handler sees.
 async function recorder(build) {
   const app = express()
-  const state = { seen: null }
+  const state: Record<string, any> = { seen: null }
   build(app, function (req, res) {
     state.seen = { params: { ...req.params }, baseUrl: req.baseUrl, url: req.url, path: req.path }
     res.end()
@@ -241,7 +241,7 @@ describe('property: route matching', function () {
       .record({ pieces: fc.array(piece, { minLength: 1, maxLength: 3 }), slash: fc.boolean() })
       .map(function (r) {
         let out = ''
-        r.pieces.forEach(function (p, i) {
+        r.pieces.forEach(function (p: any, i) {
           if (p.text) out += p.text
           else if (p.param) out += '/:p' + i
           else if (p.wildcard) out += '/*w' + i
@@ -268,7 +268,7 @@ describe('property: route matching', function () {
     })
 
     function stackOf(depth) {
-      const entry = [
+      const entry: { weight: number; arbitrary: fc.Arbitrary<unknown> }[] = [
         { weight: 3, arbitrary: fc.record({ use: usePath, action: action }) },
         { weight: 6, arbitrary: fc.record({ route: routePath, methods: routeMethods, action: action }) },
         { weight: 1, arbitrary: fc.record({ error: usePath }) },

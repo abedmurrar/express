@@ -209,6 +209,7 @@ describe('app', function () {
         res.end()
       }
 
+      // @ts-expect-error nested arrays, which the types don't declare, to test that they are flattened
       app.use([[fn1], fn2], [fn3])
 
       request(app).get('/').expect('x-fn-1', 'hit').expect('x-fn-2', 'hit').expect('x-fn-3', 'hit').expect(200, done)
@@ -226,6 +227,7 @@ describe('app', function () {
     it('should reject string as middleware', function () {
       const app = express()
       assert.throws(function () {
+        // @ts-expect-error a string, to test the runtime check
         app.use('/', 'foo')
       }, /argument handler must be a function/)
     })
@@ -233,6 +235,7 @@ describe('app', function () {
     it('should reject number as middleware', function () {
       const app = express()
       assert.throws(function () {
+        // @ts-expect-error a number, to test the runtime check
         app.use('/', 42)
       }, /argument handler must be a function/)
     })
@@ -247,6 +250,7 @@ describe('app', function () {
     it('should reject Date as middleware', function () {
       const app = express()
       assert.throws(function () {
+        // @ts-expect-error a Date, to test the runtime check
         app.use('/', new Date())
       }, /argument handler must be a function/)
     })
@@ -376,6 +380,7 @@ describe('app', function () {
         res.end()
       }
 
+      // @ts-expect-error nested arrays, which the types don't declare, to test that they are flattened
       app.use('/foo', [fn1, [fn2]], [fn3])
 
       request(app).get('/foo').expect('x-fn-1', 'hit').expect('x-fn-2', 'hit').expect('x-fn-3', 'hit').expect(200, done)
@@ -415,6 +420,7 @@ describe('app', function () {
         res.send('saw ' + req.method + ' ' + req.url + ' through ' + req.originalUrl)
       }
 
+      // @ts-expect-error nested arrays, which the types don't declare, to test that they are flattened
       app.use(['/foo/', '/bar'], [[fn1], fn2], [fn3])
 
       request(app)

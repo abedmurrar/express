@@ -23,16 +23,16 @@ function normalise(name, value) {
   const maxAge = /Max-Age=(-?\d+)/.exec(value)
   const expires = /Expires=([^;]+)/.exec(value)
   if (!maxAge || !expires) return value
-  const drift = Date.parse(expires[1]) - (Date.now() + maxAge[1] * 1000)
+  const drift = Date.parse(expires[1]) - (Date.now() + (maxAge[1] as any) * 1000)
   return Math.abs(drift) <= 2000 ? value.replace(expires[0], 'Expires=<now + Max-Age>') : value
 }
 
 function listen() {
-  const side = { app: null }
+  const side: Record<string, any> = { app: null }
   side.server = http.createServer(function (req, res) {
     side.app(req, res)
   })
-  return new Promise(function (resolve) {
+  return new Promise<any>(function (resolve) {
     side.server.listen(0, '127.0.0.1', function () {
       resolve(side)
     })
@@ -64,7 +64,7 @@ async function respond(side, express, scenario) {
     side.app = express()
     scenario.setup(side.app, express)
     response = (await sequence(side.server, [scenario.req], normalise))[0]
-    await new Promise(setImmediate)
+    await new Promise<any>(setImmediate)
   } finally {
     console.error = log
     Error.stackTraceLimit = limit

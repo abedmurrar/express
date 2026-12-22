@@ -10,10 +10,10 @@ const VOLATILE = new Set(['date'])
 
 // `listen` true starts the app with app.listen() instead of
 // http.createServer(app); the fork skips the prototype swap there.
-function serve(express, setup, listen) {
+function serve(express, setup, listen?) {
   const app = express()
   setup(app, express)
-  return new Promise(function (resolve) {
+  return new Promise<any>(function (resolve) {
     const server = (listen ? app : http.createServer(app)).listen(0, '127.0.0.1', function () {
       resolve(server)
     })
@@ -29,8 +29,8 @@ function normaliseBody(text) {
 
 // Send one request. `normalise(name, value)` may rewrite a header value that
 // legitimately differs between runs (a random session id, a timestamp).
-function request(server, req, normalise) {
-  return new Promise(function (resolve) {
+function request(server, req, normalise?) {
+  return new Promise<any>(function (resolve) {
     const headers = Object.assign({ host: 'localhost', connection: 'close' }, req.headers)
     const body = req.body === undefined ? null : Buffer.from(req.body)
     if (body) headers['content-length'] = String(body.length)
@@ -76,14 +76,14 @@ function request(server, req, normalise) {
 }
 
 function close(server) {
-  return new Promise(function (resolve) {
+  return new Promise<any>(function (resolve) {
     server.close(resolve)
   })
 }
 
 // Run a list of requests against one server in order. A request may be a
 // function of the previous response (to carry a cookie forward).
-async function sequence(server, steps, normalise) {
+async function sequence(server, steps, normalise?) {
   const results = []
   let previous
   for (const step of steps) {

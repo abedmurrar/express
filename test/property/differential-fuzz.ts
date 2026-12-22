@@ -346,11 +346,11 @@ function droppingFragments(app) {
   }
 }
 
-async function run(express, c, wrap) {
+async function run(express, c, wrap?) {
   let errors
   const app = express()
   errors = build(app, express, c)
-  const server = await new Promise(function (resolve) {
+  const server = await new Promise<any>(function (resolve) {
     const s = http.createServer(wrap ? wrap(app) : app).listen(0, '127.0.0.1', function () {
       resolve(s)
     })

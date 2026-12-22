@@ -6,7 +6,7 @@ import assert from 'node:assert'
 import express from '../'
 import http from 'node:http'
 
-const examples = [
+const examples: [http.OutgoingHttpHeaders, string, unknown[], unknown][] = [
   // [headers, method, arguments, result]
   [{ Accept: 'text/html' }, 'accepts', ['html'], 'html'],
   [{ Accept: 'text/html' }, 'accepts', [], ['text/html']],

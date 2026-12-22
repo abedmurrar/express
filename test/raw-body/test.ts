@@ -16,6 +16,7 @@ import http2 from 'node:http2'
 import net from 'node:net'
 import { Readable, Stream, Writable } from 'node:stream'
 import getRawBody from '../../lib/raw-body'
+import type { AddressInfo } from 'node:net'
 
 const file = __filename
 const length = fs.statSync(file).size
@@ -23,9 +24,9 @@ const string = fs.readFileSync(file, 'utf8')
 
 const defaultLimit = 1024 * 1024
 
-const servers = new Set()
-const sockets = new Set()
-const infinite = new Set()
+const servers = new Set<any>()
+const sockets = new Set<net.Socket>()
+const infinite = new Set<Readable>()
 
 afterEach(function () {
   for (const socket of sockets) socket.destroy()
@@ -367,7 +368,7 @@ describe('Raw Body', function () {
 
   describe('with async local storage', function () {
     it('should presist store in callback', function (done) {
-      const asyncLocalStorage = new asyncHooks.AsyncLocalStorage()
+      const asyncLocalStorage = new asyncHooks.AsyncLocalStorage<{ foo: string }>()
       const store = { foo: 'bar' }
       const stream = createStream()
 
@@ -382,7 +383,7 @@ describe('Raw Body', function () {
     })
 
     it('should presist store in promise', function (done) {
-      const asyncLocalStorage = new asyncHooks.AsyncLocalStorage()
+      const asyncLocalStorage = new asyncHooks.AsyncLocalStorage<{ foo: string }>()
       const store = { foo: 'bar' }
       const stream = createStream()
 
@@ -693,7 +694,7 @@ describe('using http streams', function () {
     })
 
     server.listen(function onListen() {
-      const addr = server.address()
+      const addr = server.address() as AddressInfo
       const client = http.request({ method: 'POST', port: addr.port })
 
       client.end('hello, world!')
@@ -725,7 +726,7 @@ describe('using http streams', function () {
     })
 
     server.listen(function onListen() {
-      const addr = server.address()
+      const addr = server.address() as AddressInfo
       const client = http.request({ method: 'POST', port: addr.port })
 
       client.end('hello, world!')
@@ -765,7 +766,7 @@ describe('using http streams', function () {
     })
 
     server.listen(function onListen() {
-      const addr = server.address()
+      const addr = server.address() as AddressInfo
       const client = http.request({ method: 'POST', port: addr.port })
 
       client.end('hello, world!')
@@ -801,7 +802,7 @@ describe('using http streams', function () {
     })
 
     server.listen(function onListen() {
-      socket = connect(server.address().port, function () {
+      socket = connect((server.address() as AddressInfo).port, function () {
         socket.write('POST / HTTP/1.0\r\n')
         socket.write('Connection: keep-alive\r\n')
         socket.write('Content-Length: 50\r\n')
@@ -827,7 +828,7 @@ describe('using http2 streams', function () {
     })
 
     server.listen(function onListen() {
-      const addr = server.address()
+      const addr = server.address() as AddressInfo
       const session = http2.connect(`http://localhost:${addr.port}`)
       const request = session.request({ ':method': 'POST', ':path': '/' })
 
@@ -863,7 +864,7 @@ describe('using http2 streams', function () {
     })
 
     server.listen(function onListen() {
-      const addr = server.address()
+      const addr = server.address() as AddressInfo
       const session = http2.connect(`http://localhost:${addr.port}`)
       const request = session.request({ ':method': 'POST', ':path': '/' })
 
@@ -897,7 +898,7 @@ describe('using http2 streams', function () {
     })
 
     server.listen(function onListen() {
-      const addr = server.address()
+      const addr = server.address() as AddressInfo
       const session = http2.connect(`http://localhost:${addr.port}`)
       const request = session.request({ ':method': 'POST', ':path': '/' })
 
@@ -935,7 +936,7 @@ describe('using http2 streams', function () {
     })
 
     server.listen(function onListen() {
-      const addr = server.address()
+      const addr = server.address() as AddressInfo
       const session = http2.connect(`http://localhost:${addr.port}`, {
         createConnection: function (authority) {
           socket = connect(authority.port, authority.hostname)
@@ -1022,7 +1023,7 @@ describe("cases 3.0.2's tests leave out", function () {
   })
 
   it('should call back after returning, for an error found before reading', function (done) {
-    const stream = new EventEmitter()
+    const stream: any = new EventEmitter()
     stream.readable = false
     let returned = false
 
@@ -1151,7 +1152,7 @@ describe('unpiping a stream without unpipe()', function () {
   })
 
   it('should call unpipe() where there is one', function (done) {
-    const stream = new EventEmitter()
+    const stream: any = new EventEmitter()
     const calls = []
     stream.on('data', function ondata() {})
     stream.on('close', function cleanup() {
@@ -1182,7 +1183,7 @@ function checkString(str) {
   assert.strictEqual(str, string)
 }
 
-function createStream(buf) {
+function createStream(buf?) {
   if (!buf) return fs.createReadStream(file)
 
   const stream = new Readable()
@@ -1226,7 +1227,7 @@ function createBlackholeStream() {
   return stream
 }
 
-function createInfiniteStream(paused) {
+function createInfiniteStream(paused?) {
   const stream = new Readable()
   infinite.add(stream)
   stream._read = function () {
@@ -1240,7 +1241,7 @@ function createInfiniteStream(paused) {
   }
 
   // track paused state for tests
-  stream.isPaused = false
+  ;(stream as any).isPaused = false
   stream.on('pause', function () {
     this.isPaused = true
   })
@@ -1262,13 +1263,13 @@ function createServer(listener) {
   return server
 }
 
-function createHttp2Server(listener) {
+function createHttp2Server(listener?) {
   const server = http2.createServer(listener)
   servers.add(server)
   return server
 }
 
-function connect(...args) {
+function connect(...args: [any, any?]) {
   const socket = net.connect(...args)
   sockets.add(socket)
   return socket

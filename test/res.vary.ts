@@ -8,6 +8,7 @@ describe('res.vary()', function () {
       const app = express()
 
       app.use(function (req, res) {
+        // @ts-expect-error no field, to test the runtime check
         res.vary()
         res.end()
       })

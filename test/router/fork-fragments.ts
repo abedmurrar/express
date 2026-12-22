@@ -10,7 +10,7 @@ import Router from '../../lib/router'
 import * as utils from './support/utils'
 
 const createServer = utils.createServer
-const rawrequest = utils.rawrequest
+const rawrequest: (server) => any = utils.rawrequest
 
 function show(tag) {
   return function (req, res) {

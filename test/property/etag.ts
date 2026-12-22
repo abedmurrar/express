@@ -27,8 +27,8 @@ function reference(b, weak) {
 describe('property: ETag', function () {
   this.timeout(timeout(PROPERTY.numRuns, 8))
 
-  const clients = {}
-  const bodies = {}
+  const clients: Record<string, any> = {}
+  const bodies: Record<string, any> = {}
 
   before(async function () {
     for (const setting of ['weak', 'strong', false]) {
@@ -37,7 +37,7 @@ describe('property: ETag', function () {
       app.get('/:slot', function (req, res) {
         res.send(bodies[req.params.slot])
       })
-      clients[setting] = await listen(app)
+      clients[setting as any] = await listen(app)
     }
   })
 
@@ -45,7 +45,7 @@ describe('property: ETag', function () {
     for (const c of Object.values(clients)) await c.close()
   })
 
-  function get(setting, slot, headers) {
+  function get(setting, slot, headers?) {
     return clients[setting].request({ path: '/' + slot, headers: headers })
   }
 

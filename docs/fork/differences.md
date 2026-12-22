@@ -58,7 +58,7 @@ The full list is the "Unreleased (fork)" section of [History.md](https://github.
 - **Fewer dependencies.** The `merge-descriptors`, `once` and `wrappy` packages are gone, replaced by short built-in equivalents with the same behaviour. With `body-parser` and `qs` vendored, `qs` and the 18 packages it brought (`side-channel` and its chain) are gone too: a production install has 38 packages instead of 58.
 - **Content negotiation remembers parsed headers.** Our `negotiator` keeps each parsed `Accept`, `Accept-Charset`, `Accept-Encoding` and `Accept-Language` header (at most 100 of each), so `req.accepts*` and `res.format` don't parse a header they have seen again. The answers are the same as negotiator 1.1.0's for any header and any list of offered values (a property test checks that).
 - **Project links** in `package.json` point to the fork, and upstream's `funding` entry is removed.
-- **Built-in TypeScript types.** The package ships types ported from `@types/express` 5.0.6 and `@types/express-serve-static-core` 5.1.3, so `@types/express` is no longer needed and code written for it compiles unchanged. See [Install the fork](./install#typescript).
+- **Built-in TypeScript types.** The package ships types ported from `@types/express` 5.0.6 and `@types/express-serve-static-core` 5.1.3, so `@types/express` is no longer needed and code written for it compiles unchanged. They also accept calls Express takes that `@types/express` rejects: `new express.Router()`, `res.download(path, options)` without a filename, `res.vary()` with an array of fields and `res.location()` with a `URL`. See [Install the fork](./install#typescript).
 - **An ES module entry.** `import` loads `index.mjs`, a thin wrapper over the CommonJS build with the same named exports Node gives Express 5.3.0, so `import` and `require` share one copy of Express. `package.json` now has an `exports` map; it keeps `require('express')`, `require('express/lib/...')` and `require('express/package.json')` working, and other paths inside the package can no longer be required.
 
 ## Additions
@@ -104,7 +104,7 @@ The ones that can fire on every request print once per process, at the first cal
 
 ## Tooling
 
-- **Tests in TypeScript.** Every test file under `test/` is a TypeScript module, run by Vitest.
+- **Tests in TypeScript.** Every test file under `test/` is a TypeScript module, run by Vitest, and CI type-checks them against the published types (`npm run test:typecheck`).
 - **Biome** is the only linter and formatter (no ESLint, no Prettier).
 - **No `var`:** Biome's `noVar` rule rejects it. The code, the vendored packages, the tests, the examples and the scripts use `const`, or `let` where a variable is assigned again.
 - **A benchmark on every PR** that changes code, against Express 5.3.0, Fastify, Koa, Hono, polka and plain `node:http`. See [Benchmarks](./benchmarks).

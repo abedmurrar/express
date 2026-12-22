@@ -50,6 +50,7 @@ describe('res', function () {
     it('should consistently handle non-string input: boolean', function (done) {
       const app = express()
       app.use(function (req, res) {
+        // @ts-expect-error a boolean, to test non-string input
         res.location(true).end()
       })
 
@@ -59,6 +60,7 @@ describe('res', function () {
     it('should consistently handle non-string inputs: object', function (done) {
       const app = express()
       app.use(function (req, res) {
+        // @ts-expect-error an object, to test non-string input
         res.location({}).end()
       })
 
@@ -68,6 +70,7 @@ describe('res', function () {
     it('should consistently handle non-string inputs: array', function (done) {
       const app = express()
       app.use(function (req, res) {
+        // @ts-expect-error an array, to test non-string input
         res.location([]).end()
       })
 
@@ -100,13 +103,13 @@ describe('res', function () {
     function createRedirectServerForDomain(domain) {
       const app = express()
       app.use(function (req, res) {
-        const host = url.parse(req.query.q, false, true).host
+        const host = url.parse(req.query.q as string, false, true).host
         // This is here to show a basic check one might do which
         // would pass but then the location header would still be bad
         if (host !== domain) {
           res.status(400).end('Bad host: ' + host + ' !== ' + domain)
         }
-        res.location(req.query.q).end()
+        res.location(req.query.q as string).end()
       })
       return app
     }

@@ -322,7 +322,9 @@ describe('security: authorization bypass', function () {
     let send
     before(function () {
       const app = express()
+      // @ts-expect-error nested path arrays, which Express flattens
       app.use(['/admin', ['/root']], auth)
+      // @ts-expect-error nested path arrays, which Express flattens
       app.get(['/root/secret', ['/admin/secret']], secret)
       send = serve(app)
     })

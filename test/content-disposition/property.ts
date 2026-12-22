@@ -304,7 +304,7 @@ describe('module', () => {
       assert.strictEqual(fork[name].name, reference[name].name, name)
       assert.strictEqual(fork[name].length, reference[name].length, name)
     }
-    assert.strictEqual(fork.__esModule, reference.__esModule)
+    assert.strictEqual((fork as any).__esModule, (reference as any).__esModule)
   })
 
   // Node.js 22's import lists no `module.exports` name, so the two are

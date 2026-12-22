@@ -16,7 +16,7 @@ function outcome(fn) {
   }
 }
 
-const cases = [
+const cases: [string, object, (p, v) => any, string][] = [
   ['a filter that turns a string into an object', { a: 'x' }, (p, v) => (p === 'a' ? { b: 1 } : v), 'a%5Bb%5D=1'],
   [
     'a filter whose object repeats the string',
@@ -52,6 +52,7 @@ describe('qs fork additions: stringify filters that turn primitives into objects
 
   it('with a depth, a filter that expands forever throws the same RangeError', function () {
     const filter = (p, v) => (v === 'x' ? { b: 'x' } : v)
+    // @ts-expect-error depth, which qs's stringify reads though @types/qs leaves it out
     const expected = outcome(() => upstream.stringify({ a: 'x' }, { filter: filter, depth: 10 }))
     assert.strictEqual(expected, 'RangeError: Cyclic object value')
     assert.strictEqual(

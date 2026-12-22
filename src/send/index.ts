@@ -28,7 +28,7 @@ const ms = require('ms') as typeof import('ms')
 const onFinished = require('../on-finished') as OnFinished
 const parseRange = require('../range-parser') as typeof import('../range-parser')
 const path = require('path') as typeof import('path')
-const statuses = require('statuses') as typeof import('statuses')
+const { STATUS_CODES } = require('node:http') as typeof import('node:http')
 const Stream = require('stream') as typeof import('stream')
 const util = require('util') as typeof import('util')
 const withCode = (require('../error-code') as typeof import('../error-code')).withCode
@@ -290,7 +290,7 @@ proto.error = function error(status, err, code): boolean | void {
 
   const res = this.res
   // every caller passes a standard status (400, 403, 404, 412, 416 or 500)
-  const msg = statuses.message[status]
+  const msg = STATUS_CODES[status]
   const doc = createHtmlDocument('Error', escapeHtml(msg))
 
   // clear existing headers

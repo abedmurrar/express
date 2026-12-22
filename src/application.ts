@@ -686,7 +686,7 @@ app.all = function all(this: Application, path: PathParams, ...args: HandlerList
 }
 
 /**
- * Render the given view `name` name with `options`
+ * Render the given view `name` with `options`
  * and a callback accepting an error and the
  * rendered template string.
  *

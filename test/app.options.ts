@@ -1,13 +1,6 @@
 import express from '../'
 import request from 'supertest'
 
-// `new Router()` works, as in Express 5.3.0; the types (as @types/express's)
-// declare express.Router as a function only
-const Router = express.Router as typeof express.Router &
-  (new (
-    options?: express.RouterOptions
-  ) => express.RouterWithErrorHandlers)
-
 describe('OPTIONS', function () {
   it('should default to the routes defined', function (done) {
     const app = express()
@@ -58,7 +51,7 @@ describe('OPTIONS', function () {
 
   it('should forward requests down the middleware chain', function (done) {
     const app = express()
-    const router = new Router()
+    const router = new express.Router()
 
     router.get('/users', function (req, res) {})
     app.use(router)

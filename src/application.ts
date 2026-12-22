@@ -42,7 +42,7 @@ const debug = (require('node:util') as typeof import('node:util')).debuglog('exp
 
 const View = require('./view') as ViewConstructor
 const http = require('node:http') as typeof import('node:http')
-const methods = (require('./utils') as typeof import('./utils')).methods as HttpMethod[]
+const { helperMethods, methods } = require('./router/lib/methods') as typeof import('./router/lib/methods')
 const compileETag = (require('./utils') as typeof import('./utils')).compileETag
 const compileQueryParser = (require('./utils') as typeof import('./utils')).compileQueryParser
 const compileTrust = (require('./utils') as typeof import('./utils')).compileTrust
@@ -127,6 +127,8 @@ export interface Application extends EventEmitter, Omit<HttpMethods<ApplicationM
   get(setting: string): unknown
   get(path: PathParams, ...handlers: HandlerList[]): this
   all: ApplicationMethod
+  /** Not in Express 5.3.0: a route for any method Node supports, in any case (`'PROPFIND'`). */
+  method(method: HttpMethod | Uppercase<HttpMethod>, path: PathParams, ...handlers: HandlerList[]): Application
   render(name: string, callback: RenderCallback): void
   render(name: string, options: RenderOptions | undefined, callback: RenderCallback): void
   /** The arguments of `server.listen()`; a trailing callback also gets the server's first error. */
@@ -712,7 +714,7 @@ app.disable = function disable(this: Application, setting: string) {
  * Delegate `.VERB(...)` calls to `router.VERB(...)`.
  */
 
-methods.forEach(function (method) {
+helperMethods.forEach(function (method) {
   // assigned through a plain map of methods: `get` is also the setting reader
   ;(app as HttpMethods<unknown>)[method] = function (this: Application, path: PathParams, ...handlers: HandlerList[]) {
     // arguments.length, not handlers.length: app.get() with no arguments is a route, as in Express
@@ -728,6 +730,26 @@ methods.forEach(function (method) {
 })
 
 /**
+ * Not in Express 5.3.0 (pillarjs/router#129): a route for `path` with
+ * handlers for `method`, any method Node supports, in any case:
+ * `app.method('PROPFIND', '/files', handler)`. The helpers (app.get(),
+ * app.post(), ...) cover the common methods (src/router/lib/methods).
+ * 6.x (MIGRATING-6.md).
+ *
+ * @param {string} method
+ * @param {string} path
+ * @param {...function} handlers
+ * @return {app} for chaining
+ * @public
+ */
+
+app.method = function method(this: Application, name, path, ...handlers) {
+  const route = this.route(path)
+  route.method(name, ...handlers)
+  return this
+}
+
+/**
  * Special-cased "all" method, applying the given route `path`,
  * middleware, and callback to _every_ HTTP method.
  *
@@ -741,7 +763,7 @@ app.all = function all(this: Application, path: PathParams, ...args: HandlerList
   const route = this.route(path)
 
   for (let i = 0; i < methods.length; i++) {
-    route[methods[i] as HttpMethod].apply(route, args)
+    route.method(methods[i] as HttpMethod, ...args)
   }
 
   return this

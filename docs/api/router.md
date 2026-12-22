@@ -294,7 +294,9 @@ method is on what `express.Router()` returns, not on the `express.Router` type.
 The `router.METHOD()` methods provide the routing functionality in Express,
 where METHOD is one of the HTTP methods, such as GET, PUT, POST, and so on,
 in lowercase. Thus, the actual methods are `router.get()`, `router.post()`,
-`router.put()`, and so on.
+`router.put()`, and so on. They exist for the methods listed in [Routing methods](/api/application#routing-methods): `delete`, `get`, `head`, `options`, `patch`, `post`, `put`, `query` and `trace`.
+
+Any other method Node supports goes through `router.method(method, path, callback [, callback ...])`, with the method in either case: `router.method('PROPFIND', '/files', handler)`. A route has the same: `router.route('/files').method('PROPFIND', handler)`. Express 5 had a routing method for every method Node supports (6.x, [pillarjs/router#129](https://github.com/pillarjs/router/issues/129)).
 
 ::: info
 
@@ -305,7 +307,7 @@ The `router.get()` function is automatically called for the HTTP `HEAD` method i
 
 ::: info
 
-`router.query()` routes HTTP `QUERY` requests, mirroring [`app.query()`](/api/application#appquery). The `QUERY` method is gated by the runtime and requires Node.js `>=20.19.3 <21 || >=22.2.0`.
+`router.query()` routes HTTP `QUERY` requests, mirroring [`app.query()`](/api/application#appquery). `QUERY` requests reach Node.js `>=22.2.0`.
 
 :::
 

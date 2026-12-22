@@ -264,7 +264,14 @@ const CASES = [
     (lib) => thrown(() => lib.Router().handle({}, {}))
   ],
   ['EXPRESS_ERR_HANDLER_REQUIRED', 'router.use() without a handler', (lib) => thrown(() => lib.Router().use('/'))],
-  ['EXPRESS_ERR_HANDLER_REQUIRED', 'route.all() without a handler', (lib) => thrown(() => lib().all('/'))],
+  [
+    'EXPRESS_ERR_HANDLER_REQUIRED',
+    'route.all() without a handler',
+    (lib) => thrown(() => lib().all('/')),
+    // 6.x: app.all() adds the methods without a helper (acl, ...) through
+    // route.method() (MIGRATING-6.md)
+    { addedFrame: 'method', addedFrameAt: 1 }
+  ],
   ['EXPRESS_ERR_HANDLER_REQUIRED', 'route.METHOD() without a handler', (lib) => thrown(() => lib().post('/'))],
   [
     'EXPRESS_ERR_HANDLER_NOT_FUNCTION',
@@ -274,12 +281,25 @@ const CASES = [
   [
     'EXPRESS_ERR_HANDLER_NOT_FUNCTION',
     'route.all() with a handler that is not a function',
-    (lib) => thrown(() => lib().all('/', 42))
+    (lib) => thrown(() => lib().all('/', 42)),
+    { addedFrame: 'method', addedFrameAt: 1 }
   ],
   [
     'EXPRESS_ERR_HANDLER_NOT_FUNCTION',
     'route.METHOD() with a handler that is not a function',
     (lib) => thrown(() => lib().post('/', 42))
+  ],
+  [
+    'EXPRESS_ERR_UNKNOWN_METHOD',
+    'route.method(), router.method() or app.method() with a method Node does not support (6.x)',
+    (lib) =>
+      thrown(() =>
+        lib
+          .Router()
+          .route('/')
+          .method('GTE', () => {})
+      ),
+    { forkOnly: true }
   ],
   [
     'EXPRESS_ERR_ROUTER_MOUNTS_ITSELF',
@@ -470,6 +490,7 @@ describe('error codes (fork)', function () {
     const get = c[2]
     const forkOnly = c[3] && c[3].forkOnly
     const addedFrame = c[3] && c[3].addedFrame
+    const addedFrameAt = (c[3] && c[3].addedFrameAt) || 0
     const added = (c[3] && c[3].added) || {}
 
     describe(code + ': ' + when, function () {
@@ -513,7 +534,7 @@ describe('error codes (fork)', function () {
             )
           }
           const ourFrames = frames(ours)
-          if (addedFrame) assert.strictEqual(ourFrames.shift(), addedFrame)
+          if (addedFrame) assert.strictEqual(ourFrames.splice(addedFrameAt, 1)[0], addedFrame)
           assert.deepStrictEqual(ourFrames.slice(0, 2), frames(theirs).slice(0, 2))
         })
       })

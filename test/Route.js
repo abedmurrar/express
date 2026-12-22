@@ -4,7 +4,7 @@ const after = require('after')
 const assert = require('node:assert')
 const express = require('../'),
   Route = express.Route,
-  methods = require('../lib/utils').methods
+  methods = require('node:http').METHODS.map((m) => m.toLowerCase())
 
 describe('Route', function () {
   it('should work without handlers', function (done) {

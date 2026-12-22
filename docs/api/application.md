@@ -981,42 +981,27 @@ Use `^` and `$` for a full match: `app.get(/^\/apple$/, ...)` matches only `/app
 
 #### Routing methods
 
-Express supports the following routing methods corresponding to the HTTP methods of the same names:
+Express has a routing method for each of these HTTP methods: the methods HTTP itself defines that reach a request handler (RFC 9110; Node handles `CONNECT` itself), `PATCH` and `QUERY`:
 
 <div class="columns-2">
 
-- `checkout`
-- `copy`
 - [`delete`](#appdelete)
 - [`get`](#appget)
 - `head`
-- `lock`
-- `merge`
-- `mkactivity`
-- `mkcol`
-- `move`
-- `m-search`
-- `notify`
 - `options`
 - `patch`
 - [`post`](#apppost)
-- `purge`
 - [`put`](#appput)
 - [`query`](#appquery)
-- `report`
-- `search`
-- `subscribe`
 - `trace`
-- `unlock`
-- `unsubscribe`
 
 </div>
+
+Any other method Node supports (`http.METHODS`: `PROPFIND`, `MKCOL`, `M-SEARCH`, `LOCK`, ...) goes through `app.method(method, path, callback [, callback ...])`, which takes the method in either case and otherwise works as the routing methods do. A method Node doesn't support throws a `TypeError` with the code `EXPRESS_ERR_UNKNOWN_METHOD`. Express 5 had a routing method for every method Node supports, and `app.bind()` for `BIND` replaced `Function.prototype.bind` on the app (6.x, [pillarjs/router#129](https://github.com/pillarjs/router/issues/129)).
 
 The API documentation has explicit entries only for the most popular HTTP methods `app.get()`,
 `app.post()`, `app.put()`, `app.delete()`, and `app.query()`.
 However, the other methods listed above work in exactly the same way.
-
-To route methods that translate to invalid JavaScript variable names, use the bracket notation. For example, `app['m-search']('/', function ...`.
 
 ::: code-group
 
@@ -1029,8 +1014,8 @@ app.post('/', (req, res) => {
   res.send('POST request to homepage');
 });
 
-// methods that are invalid JavaScript variable names use bracket notation
-app['m-search']('/', (req, res) => { // [!code ++]
+// any other method Node supports
+app.method('M-SEARCH', '/', (req, res) => { // [!code ++]
   res.send('M-SEARCH request to homepage');
 });
 ```
@@ -1046,8 +1031,8 @@ app.post('/', (req: Request, res: Response) => {
   res.send('POST request to homepage');
 });
 
-// methods that are invalid JavaScript variable names use bracket notation
-app['m-search']('/', (req: Request, res: Response) => {
+// any other method Node supports
+app.method('M-SEARCH', '/', (req: Request, res: Response) => {
   res.send('M-SEARCH request to homepage');
 });
 ```
@@ -1334,7 +1319,7 @@ app.put('/', (req: Request, res: Response) => {
 
 ### app.query()
 
-**Requires:** Node.js >=20.19.3 <21 || >=22.2.0
+**Requires:** Node.js >=22.2.0 for QUERY requests to arrive; `app.query()` itself always exists (6.x)
 
 **Parameters**
 

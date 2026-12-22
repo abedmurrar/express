@@ -12,6 +12,7 @@ const shouldHitHandle = utils.shouldHitHandle
 const shouldNotHaveBody = utils.shouldNotHaveBody
 const shouldNotHitHandle = utils.shouldNotHitHandle
 const methods = utils.methods
+const verb = utils.verb
 
 describe('Router', function () {
   describe('.route(path)', function () {
@@ -248,7 +249,7 @@ describe('Router', function () {
             const route = router.route('/')
             const server = createServer(router)
 
-            route[method](helloWorld)
+            verb(route, method)(helloWorld)
 
             request(server)[method]('/').expect(200).expect(body).end(done)
           })
@@ -256,19 +257,19 @@ describe('Router', function () {
           it('should reject no arguments', function () {
             const router = new Router()
             const route = router.route('/')
-            assert.throws(route[method].bind(route), /argument handler is required/)
+            assert.throws(verb(route, method), /argument handler is required/)
           })
 
           it('should reject empty array', function () {
             const router = new Router()
             const route = router.route('/')
-            assert.throws(route[method].bind(route, []), /argument handler is required/)
+            assert.throws(verb(route, method).bind(null, []), /argument handler is required/)
           })
 
           it('should reject invalid fn', function () {
             const router = new Router()
             const route = router.route('/')
-            assert.throws(route[method].bind(route, 2), /argument handler must be a function/)
+            assert.throws(verb(route, method).bind(null, 2), /argument handler must be a function/)
           })
 
           it('should accept multiple arguments', function (done) {
@@ -276,7 +277,7 @@ describe('Router', function () {
             const route = router.route('/foo')
             const server = createServer(router)
 
-            route[method](createHitHandle(1), createHitHandle(2), helloWorld)
+            verb(route, method)(createHitHandle(1), createHitHandle(2), helloWorld)
 
             request(server)
               [method]('/foo')
@@ -292,7 +293,7 @@ describe('Router', function () {
             const route = router.route('/foo')
             const server = createServer(router)
 
-            route[method]([createHitHandle(1), createHitHandle(2), helloWorld])
+            verb(route, method)([createHitHandle(1), createHitHandle(2), helloWorld])
 
             request(server)
               [method]('/foo')
@@ -308,7 +309,7 @@ describe('Router', function () {
             const route = router.route('/foo')
             const server = createServer(router)
 
-            route[method]([[createHitHandle(1), createHitHandle(2)], createHitHandle(3)], helloWorld)
+            verb(route, method)([[createHitHandle(1), createHitHandle(2)], createHitHandle(3)], helloWorld)
 
             request(server)
               [method]('/foo')

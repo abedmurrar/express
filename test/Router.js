@@ -3,7 +3,7 @@
 const after = require('after')
 const express = require('../'),
   Router = express.Router,
-  methods = require('../lib/utils').methods,
+  methods = require('node:http').METHODS.map((m) => m.toLowerCase()),
   assert = require('node:assert')
 
 describe('Router', function () {

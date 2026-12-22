@@ -63,6 +63,33 @@ const PACKAGES = {
     args: ['test/**/*.spec.js']
   },
   'express-mongo-sanitize': { repo: 'fiznool/express-mongo-sanitize', runner: 'mocha', args: ['test.js'] },
+  // Two of its tests proxy to https://github.com; they are left out so a
+  // network error can't fail the job. The test of the same name that proxies
+  // to a local server still runs.
+  'express-http-proxy': {
+    repo: 'villadora/express-http-proxy',
+    runner: 'mocha',
+    args: [
+      '--recursive',
+      '--exit',
+      '--grep',
+      '(returns a Promise|from github) is able to read and manipulate the response',
+      '--invert',
+      'test'
+    ]
+  },
+  'express-slow-down': { repo: 'express-rate-limit/express-slow-down', runner: 'jest', args: [] },
+  'express-list-endpoints': { repo: 'AlbertoFdzM/express-list-endpoints', runner: 'mocha', args: ['test'] },
+  // Mocha 5 reads the option after an unknown one (`--no-config`) as its
+  // value unless it starts with a dash, so the file list comes after `--exit`.
+  'express-static-gzip': { repo: 'tkoenig89/express-static-gzip', runner: 'mocha', args: ['--exit', 'test/*.spec.js'] },
+  'express-xss-sanitizer': { repo: 'AhmedAdelFahim/express-xss-sanitizer', runner: 'mocha', args: ['test'] },
+  'express-mung': { repo: 'richardschneider/express-mung', runner: 'mocha', args: ['--exit', 'test'] },
+  // Its tests open the docs pages in headless Chrome through puppeteer, which
+  // `--ignore-scripts` keeps from downloading a browser: set
+  // PUPPETEER_EXECUTABLE_PATH to an installed Chrome (CI uses the runner's).
+  // Without one, every test fails on 5.3.0 as well, so none is counted.
+  'swagger-ui-express': { repo: 'scottie1984/swagger-ui-express', runner: 'mocha', args: ['test/*.spec.js'] },
   // Its gulpfile sets `global.expect` before running mocha on test/spec.
   hpp: {
     repo: 'analog-nico/hpp',

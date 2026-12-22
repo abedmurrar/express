@@ -8,11 +8,12 @@ import net from 'node:net'
 import Router from '../../lib/router'
 import { originalRoute } from '../../lib/router/lib/original-route'
 import * as utils from './support/utils'
+import type { AddressInfo } from 'node:net'
 
 // Send `target` through `router` and resolve with what its callback sees.
-function dispatch(router, target, method) {
-  const req = { method: method || 'GET', url: target, headers: {} }
-  return new Promise(function (resolve) {
+function dispatch(router, target, method?) {
+  const req: Record<string, any> = { method: method || 'GET', url: target, headers: {} }
+  return new Promise<any>(function (resolve) {
     router(req, {}, function (err) {
       resolve({ err: err && err !== 'router' ? err.message : undefined, url: req.url, baseUrl: req.baseUrl, req })
     })
@@ -386,10 +387,10 @@ describe('req.url rewritten inside a mounted layer', function () {
       res.end(req.url)
     })
     const server = utils.createServer(outer).listen(0, '127.0.0.1')
-    await new Promise((resolve) => server.once('listening', resolve))
-    const text = await new Promise(function (resolve, reject) {
+    await new Promise<any>((resolve) => server.once('listening', resolve))
+    const text = await new Promise<any>(function (resolve, reject) {
       let out = ''
-      const socket = net.connect(server.address().port, '127.0.0.1')
+      const socket = net.connect((server.address() as AddressInfo).port, '127.0.0.1')
       socket.setEncoding('utf8')
       socket.on('data', (chunk) => (out += chunk))
       socket.on('end', () => resolve(out))

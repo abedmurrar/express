@@ -130,7 +130,7 @@ describe('res.render options object (fork)', function () {
   it('keeps the precedence: options, then res.locals, then app.locals', function (done) {
     const app = express()
     let seen
-    app.engine('echo', function (file, options, callback) {
+    app.engine('echo', function (file, options: any, callback) {
       seen = { a: options.a, b: options.b, c: options.c, locals: { ...options._locals } }
       callback(null, 'ok')
     })

@@ -70,7 +70,7 @@ describe('body-parser fork additions', function () {
 })
 
 function createServer(parser) {
-  return http.createServer(function (req, res) {
+  return http.createServer(function (req: http.IncomingMessage & { body?: unknown }, res) {
     parser(req, res, function (err) {
       if (err) {
         res.statusCode = err.status

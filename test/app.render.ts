@@ -508,7 +508,7 @@ describe('app', function () {
       fs.stat = function countingStat() {
         counter.n++
         return realStat.apply(fs, arguments)
-      }
+      } as any
 
       return counter
     }

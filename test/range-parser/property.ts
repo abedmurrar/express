@@ -134,7 +134,7 @@ function describeResult(result) {
   if (!Array.isArray(result)) return { value: result }
   return {
     names: Object.getOwnPropertyNames(result),
-    type: result.type,
+    type: (result as any).type,
     ranges: result.map((range) => Object.entries(range))
   }
 }

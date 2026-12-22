@@ -13,7 +13,7 @@ function send(req, res) {
   res.send(String(req.originalRoute))
 }
 
-function router(options) {
+function router(options?) {
   return express.Router(options)
 }
 
@@ -115,7 +115,9 @@ describe('req', function () {
       it('should use the entry of a nested array that matched', function (done) {
         const app = express()
         const inner = router()
+        // @ts-expect-error nested path arrays, which the router flattens
         inner.get(['/a', ['/n1', ['/n2/:z']]], send)
+        // @ts-expect-error a nested path array, which the router flattens
         app.use([['/m'], '/o'], inner)
         request(app).get('/m/n2/5').expect(200, '/m/n2/:z', done)
       })
@@ -128,6 +130,7 @@ describe('req', function () {
 
       it('should not match with only an empty nested array (6.x)', function (done) {
         const app = express()
+        // @ts-expect-error a nested path array, which the router flattens
         app.get(['/a', []], send)
         request(app).get('/').expect(404, done)
       })

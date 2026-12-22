@@ -31,8 +31,8 @@ const cacheControl = fc.constantFrom('no-cache', 'max-age=0', 'public, no-cache'
 const opt = (a) => fc.option(a, { nil: undefined })
 
 const exchange = fc.record({
-  method: fc.constantFrom.apply(fc, METHODS),
-  status: fc.constantFrom.apply(fc, STATUSES),
+  method: fc.constantFrom.apply(fc, METHODS) as fc.Arbitrary<string>,
+  status: fc.constantFrom.apply(fc, STATUSES) as fc.Arbitrary<number>,
   etag: opt(fc.constantFrom.apply(fc, TAGS)),
   lastModified: opt(httpDate),
   ifNoneMatch: opt(ifNoneMatch),

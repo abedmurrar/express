@@ -291,7 +291,7 @@ describe('routing settings of mounted sub-apps (fork)', function () {
     const stack = loose.router.stack.length
     assert.throws(
       () => loose.use('/blog', blog),
-      (err) =>
+      (err: any) =>
         err.code === 'EXPRESS_ERR_CONFLICTING_ROUTING_SETTING' &&
         err.message ===
           "app.use(): the sub-app is mounted under parents with conflicting 'case sensitive routing' settings; set 'case sensitive routing' on the sub-app itself"

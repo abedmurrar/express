@@ -6,6 +6,7 @@ import http2 from 'node:http2'
 import https from 'node:https'
 import stream from 'node:stream'
 import request from 'supertest'
+import type { AddressInfo } from 'node:net'
 
 describe('app.listen()', function () {
   it('should wrap with an HTTP server', function (done) {
@@ -21,7 +22,7 @@ describe('app.listen()', function () {
 
     const server1 = app1.listen(0, function (err) {
       assert(!err)
-      app2.listen(server1.address().port, function (err) {
+      app2.listen((server1.address() as AddressInfo).port, function (err) {
         assert(err.code === 'EADDRINUSE')
         server1.close()
         done()
@@ -31,7 +32,7 @@ describe('app.listen()', function () {
   it('accepts port + hostname + backlog + callback', function (done) {
     const app = express()
     const server = app.listen(0, '127.0.0.1', 5, function () {
-      const { address, port } = server.address()
+      const { address, port } = server.address() as AddressInfo
       assert.strictEqual(address, '127.0.0.1')
       assert(Number.isInteger(port) && port > 0)
       // backlog isn’t directly inspectable, but if no error was thrown
@@ -141,7 +142,7 @@ describe('app.listen()', function () {
                 done()
               })
             })
-            server.listen(blocker.address().port, '127.0.0.1')
+            server.listen((blocker.address() as AddressInfo).port, '127.0.0.1')
           })
         })
       })
@@ -150,7 +151,7 @@ describe('app.listen()', function () {
     it('should pass a failed start to the callback and remove both listeners', function (done) {
       const app = express()
       const blocker = app.listen(0, '127.0.0.1', function () {
-        const server = app.listen(blocker.address().port, '127.0.0.1', function (err) {
+        const server = app.listen((blocker.address() as AddressInfo).port, '127.0.0.1', function (err) {
           const errors = server.listenerCount('error')
           const listening = server.listenerCount('listening')
           blocker.close(function () {
@@ -167,7 +168,7 @@ describe('app.listen()', function () {
   it('server.address() gives a { address, port, family } object', function (done) {
     const app = express()
     const server = app.listen(0, () => {
-      const addr = server.address()
+      const addr = server.address() as AddressInfo
       assert(addr && typeof addr === 'object')
       assert.strictEqual(typeof addr.address, 'string')
       assert(Number.isInteger(addr.port) && addr.port > 0)
@@ -356,7 +357,9 @@ describe('app.listen()', function () {
       const response0 = app.response
       let made
 
+      // @ts-expect-error not an http request, to test the swap
       app.request = {}
+      // @ts-expect-error not an http response, to test the swap
       app.response = {}
 
       app.use(function (req, res) {
@@ -393,7 +396,7 @@ describe('app.listen()', function () {
       // The "Prototype" section of the overriding guide: stand-ins for
       // http.IncomingMessage and http.ServerResponse that work the same but
       // are other classes. Here they're set on this app's chains only.
-      function copy(sources, base, extra) {
+      function copy(sources, base, extra?) {
         const obj = Object.create(base)
         sources.forEach(function (source) {
           Reflect.ownKeys(source).forEach(function (key) {
@@ -452,7 +455,7 @@ describe('app.listen()', function () {
 
         http
           .request({
-            port: server.address().port,
+            port: (server.address() as AddressInfo).port,
             host: '127.0.0.1',
             headers: { connection: 'upgrade', upgrade: 'test' }
           })
@@ -525,7 +528,7 @@ describe('app.listen()', function () {
 
       // TLS with a pre-shared key needs no certificate
       const psk = crypto.randomBytes(32)
-      const tls = { ciphers: 'PSK-AES128-GCM-SHA256', maxVersion: 'TLSv1.2' }
+      const tls = { ciphers: 'PSK-AES128-GCM-SHA256', maxVersion: 'TLSv1.2' as const }
       const server = https.createServer(
         Object.assign(
           {
@@ -549,11 +552,11 @@ describe('app.listen()', function () {
             Object.assign(
               {
                 host: '127.0.0.1',
-                port: server.address().port,
+                port: (server.address() as AddressInfo).port,
                 pskCallback: function () {
                   return { psk: psk, identity: 'test' }
                 },
-                checkServerIdentity: function () {}
+                checkServerIdentity: function (): undefined {}
               },
               tls
             ),
@@ -599,7 +602,7 @@ describe('app.listen()', function () {
       })
 
       server.listen(0, '127.0.0.1', function () {
-        const client = http2.connect('http://127.0.0.1:' + server.address().port)
+        const client = http2.connect('http://127.0.0.1:' + (server.address() as AddressInfo).port)
         const stream = client.request({ ':path': '/' })
         let body = ''
         stream.setEncoding('utf8')

@@ -246,7 +246,7 @@ describe('falsy options', () => {
         }
       }
       for (const options of [0, '', false]) {
-        const seen = {}
+        const seen: Record<string, any> = {}
         for (const [label, module] of [
           ['fork', fork],
           ['3.1.2', reference]

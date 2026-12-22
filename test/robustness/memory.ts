@@ -22,7 +22,7 @@ function run(args) {
   // counters, and every line of lib/ is covered by the other tests anyway
   const env = Object.assign({}, process.env)
   delete env.NODE_V8_COVERAGE
-  return new Promise(function (resolve) {
+  return new Promise<any>(function (resolve) {
     execFile(
       process.execPath,
       ['--expose-gc', SCRIPT].concat(args),

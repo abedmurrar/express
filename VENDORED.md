@@ -689,7 +689,8 @@ None of the copies, or their tests, uses `var` (Biome's `noVar` rule, as in the 
 The tests are TypeScript modules, here as in the rest of `test/` (since [#173](https://github.com/abedmurrar/express/pull/173)). Each copied test file is the upstream or fork file renamed to `.ts`, with:
 - its `'use strict'` line gone;
 - each top-level `require` turned into an `import`: `const x = require('m')` is `import x from 'm'`, `const { a } = require('m')` is `import { a } from 'm'`, and `const x = require('m').y` is `import { y as x } from 'm'`;
-- in support files, `module.exports` and `exports.x` turned into `export`.
+- in support files, `module.exports` and `exports.x` turned into `export`;
+- since [#175](https://github.com/abedmurrar/express/pull/175), types where `tsc` needs them (`npm run test:typecheck`): an optional `?` on a helper's parameter, a type argument, an `as` cast or an annotation, and a `// @ts-expect-error` with its reason where a test calls an API outside its types on purpose. None of them changes the JavaScript a file compiles to.
 
 A `require` inside a function stays a `require`. Vitest loads `lib/` and `index.js` with Node itself (`vitest.config.js`), so an `import` and a `require` of the same file give the same module. Where the sections above say a test file has `require('..')` changed to our path, that path is now in an `import`. When re-syncing, write upstream's new test lines the same way.
 

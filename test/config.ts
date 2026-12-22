@@ -28,11 +28,13 @@ describe('config', function () {
     it('should return set value', function () {
       const app = express()
       app.set('foo', 'bar')
+      // @ts-expect-error app.set(name) with one argument reads a setting, which the types don't declare
       assert.strictEqual(app.set('foo'), 'bar')
     })
 
     it('should return undefined for prototype values', function () {
       const app = express()
+      // @ts-expect-error app.set(name) with one argument reads a setting, which the types don't declare
       assert.strictEqual(app.set('hasOwnProperty'), undefined)
     })
 

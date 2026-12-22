@@ -29,7 +29,7 @@ const shapes = {
     }
   },
   'an arrow with rest parameters (length 0)': function () {
-    return (...args) => answer(...args)
+    return (...args: Parameters<typeof answer>) => answer(...args)
   },
   'a rest parameter after err (length 1)': function () {
     return function (err, ...rest) {
@@ -175,6 +175,7 @@ describe('app.error()', function () {
       }
     }
     app.get('/', fail)
+    // @ts-expect-error nested handler arrays, which error() flattens
     app.error(step('a'), [step('b'), [step('c')]], function (err, req, res) {
       res.send(seen.join(','))
     })
@@ -448,11 +449,13 @@ describe('app.error()', function () {
     })
 
     it('throws EXPRESS_ERR_HANDLER_NOT_FUNCTION for a handler that is not a function, as use() does', function () {
+      // @ts-expect-error a number, to test the runtime check
       assert.throws(() => express().error('/x', 42), {
         name: 'TypeError',
         message: 'argument handler must be a function',
         code: 'EXPRESS_ERR_HANDLER_NOT_FUNCTION'
       })
+      // @ts-expect-error an object, to test the runtime check
       assert.throws(() => express.Router().error(answer, [{}]), { code: 'EXPRESS_ERR_HANDLER_NOT_FUNCTION' })
     })
 
@@ -466,9 +469,12 @@ describe('app.error()', function () {
       }
       app.use(ok)
       const before = app.router.stack.length
+      // @ts-expect-error a router, to test the runtime check
       assert.throws(() => app.error(answer, express.Router()), expected)
+      // @ts-expect-error an app, to test the runtime check
       assert.throws(() => app.error('/sub', express()), expected)
       assert.strictEqual(app.router.stack.length, before)
+      // @ts-expect-error a router, to test the runtime check
       assert.throws(() => router.error(express.Router()), expected)
       assert.strictEqual(router.stack.length, 0)
     })
@@ -507,6 +513,7 @@ describe('app.error()', function () {
     it('keeps its own app.error, and error handlers of length 4 still work', function (done) {
       const app = express()
       const logged = []
+      // @ts-expect-error an app's own error(), unlike the one the types declare
       app.error = function (message) {
         logged.push(message)
       }
@@ -534,6 +541,7 @@ describe('app.error()', function () {
       const patched = function () {
         return 'patched'
       }
+      // @ts-expect-error an error() unlike the one the types declare
       express.application.error = patched
       try {
         assert.strictEqual(express().error(), 'patched')

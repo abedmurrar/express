@@ -355,7 +355,7 @@ describe('serialize(name, value, options)', () => {
 
   it('writes what parse() reads back, and parse() reads it as 0.7.2 does', () => {
     check(
-      fc.property(pieces, serializeOptions, (v, o) => {
+      fc.property(pieces, serializeOptions, (v, o: any) => {
         let h
         try {
           h = fork.serialize('foo', v, makeOptions(o, []))
@@ -403,7 +403,7 @@ describe('falsy options', () => {
         }
       }
       for (const options of [0, '', false]) {
-        const seen = {}
+        const seen: Record<string, any> = {}
         for (const [label, module] of [
           ['fork', fork],
           ['0.7.2', { parse: reference.parse, serialize: reference2.serialize }]

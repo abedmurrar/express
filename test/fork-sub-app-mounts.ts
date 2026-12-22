@@ -149,7 +149,7 @@ describe('router.use(subApp)', function () {
       res.send('still ' + req.app.get('name'))
     })
     const server = http.createServer(function (req, res) {
-      router(req, res, function (err) {
+      router(req as any, res as any, function (err) {
         res.statusCode = err ? 500 : 404
         res.end()
       })

@@ -5,6 +5,7 @@ import request from 'supertest'
 describe('app', function () {
   it('should inherit from event emitter', function (done) {
     const app = express()
+    // @ts-expect-error the types declare only the 'mount' event; this tests any event
     app.on('foo', done)
     app.emit('foo')
   })

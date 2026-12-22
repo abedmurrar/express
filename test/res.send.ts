@@ -6,6 +6,8 @@ const methods = METHODS.map((m) => m.toLowerCase())
 import request from 'supertest'
 import * as utils from './support/utils'
 
+import type { HttpMethodName } from '../typings/core'
+
 describe('res', function () {
   describe('.send()', function () {
     it('should set body to ""', function (done) {
@@ -343,7 +345,7 @@ describe('res', function () {
           const app = express()
 
           // 6.x: app.method() for the methods without a helper (MIGRATING-6.md)
-          app.method(method, '/', function (req, res) {
+          app.method(method as HttpMethodName, '/', function (req, res) {
             res.send('kajdslfkasdf')
           })
 
@@ -404,7 +406,7 @@ describe('res', function () {
 
     // 6.x (upstream PR #6994; MIGRATING-6.md)
     describe('with Cache-Control: no-store', function () {
-      function sendWith(cacheControl, body) {
+      function sendWith(cacheControl, body?) {
         const app = express()
         app.use(function (req, res) {
           res.set('Cache-Control', cacheControl).send(body === undefined ? 'hello, world!' : body)

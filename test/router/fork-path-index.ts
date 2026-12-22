@@ -24,8 +24,8 @@ const RUNS = PROPERTY_RUNS ? Number(PROPERTY_RUNS) : 300
  * many RegExp#exec calls it made (the router finishes with setImmediate once
  * a handler has run, and a mounted router resumes its parent that way).
  */
-function run(router, url, method) {
-  return new Promise(function (resolve) {
+function run(router, url, method?) {
+  return new Promise<any>(function (resolve) {
     const trace = []
     let execs = 0
     const exec = RegExp.prototype.exec

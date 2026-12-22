@@ -60,7 +60,7 @@ const bytes = fc.uint8Array({ maxLength: 64 })
 
 // cut points: the body in that many chunks, split at those offsets
 function chunks(buf, cuts) {
-  const points = [...new Set(cuts.map((c) => c % (buf.length + 1)))].sort((a, b) => a - b)
+  const points = [...new Set<number>(cuts.map((c) => c % (buf.length + 1)))].sort((a, b) => a - b)
   const out = []
   let start = 0
   for (const p of points) {

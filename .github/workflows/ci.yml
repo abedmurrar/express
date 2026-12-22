@@ -51,6 +51,10 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      # tsc over test/ against the published types, test/tsconfig.json
+      - name: Type check the tests
+        run: npm run test:typecheck
+
   types:
     name: Public types
     runs-on: ubuntu-latest

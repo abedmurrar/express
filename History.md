@@ -5,6 +5,7 @@ Unreleased (fork)
 
 See MIGRATING-6.md for what to change in an app.
 
+* Reading `req.query` with the `simple` or `extended` parser throws a 400 error (`EXPRESS_ERR_QUERY_TOO_MANY_PARAMETERS`) for a query string with more than 1,000 parameters, where Express 5 silently dropped the rest (#5878). The master line's warning about it is gone.
 * `res.links()` also takes an array of link objects, each with an `href` and any other link parameters (`title`, `type`, `hreflang`, RFC 8187 `title*`), with values quoted and escaped (upstream PR #2738 by leaves4j, #2575).
 * The default error handler doesn't log an error whose own status is 4xx (`err.status`, or `err.statusCode`, as finalhandler reads them), where Express 5 logged every error outside the test env (#2263). Errors with a 5xx status, or none, are still logged.
 * `res.send()` (and so `res.json()`, `res.jsonp()` and `res.format()`) sends no `ETag` when the response's `Cache-Control` has `no-store`, where Express 5 hashed the body for one anyway (upstream PR #6994 by Murat Kirazkaya). `res.sendFile()` and `express.static()` still send theirs.

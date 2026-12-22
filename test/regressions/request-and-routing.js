@@ -285,7 +285,8 @@ describe('regressions: request, app and routing', function () {
       assert.strictEqual(r.body.toString(), 'handled')
     })
 
-    it('#5878 query parsers keep the first 1000 parameters without an error (6.x changes this)', async function () {
+    // 6.x (MIGRATING-6.md, "More than 1,000 query parameters is a 400")
+    it('#5878 query parsers answer 400 for more than 1000 parameters instead of dropping the rest', async function () {
       const many = Array.from({ length: 1200 }, function (_, i) {
         return 'k' + i + '=' + i
       }).join('&')
@@ -295,9 +296,12 @@ describe('regressions: request, app and routing', function () {
         app.get('/', function (req, res) {
           res.json(Object.keys(req.query).length)
         })
+        app.use(function (err, req, res, next) {
+          res.status(err.status).send(err.code)
+        })
         const r = await request(app, { path: '/?' + many })
-        assert.strictEqual(r.status, 200, parser)
-        assert.strictEqual(JSON.parse(r.body), 1000, parser)
+        assert.strictEqual(r.status, 400, parser)
+        assert.strictEqual(r.body.toString(), 'EXPRESS_ERR_QUERY_TOO_MANY_PARAMETERS', parser)
       }
     })
 

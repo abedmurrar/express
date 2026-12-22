@@ -189,64 +189,6 @@ describe('deprecations', function () {
     })
   })
 
-  describe('req.query over the parameter limit', function () {
-    // n "&"-separated parts: k0=0&k1=1&...
-    const parts =
-      'function parts(n) { return Array.from({ length: n }, function (_, i) { return "k" + i + "=" + i }).join("&") }'
-
-    it('warns once per process when a built-in parser drops parameters, which it still does', function () {
-      const lines = run(
-        [
-          parts,
-          'for (const setting of ["simple", "extended", true]) {',
-          '  const app = express()',
-          "  app.set('query parser', setting)",
-          "  app.get('/', function (req, res) { res.send(String(Object.keys(req.query).length)) })",
-          "  await request(app).get('/?' + parts(1001)).expect(200, '1000')",
-          "  await request(app).get('/?' + parts(1001) + '&k1001=1').expect(200, '1000')",
-          '}'
-        ].join('\n')
-      )
-      assert.deepStrictEqual(messages(lines), [
-        'req.query: the query string has more than 1000 parameters and the rest were dropped; 6.x answers 400 instead'
-      ])
-    })
-
-    it('counts empty parts, as the parsers do', function () {
-      const lines = run(
-        [
-          'const app = express()',
-          "app.get('/', function (req, res) { res.send(String(Object.keys(req.query).length)) })",
-          "await request(app).get('/?' + '&'.repeat(999) + 'a=1').expect(200, '1')",
-          "await request(app).get('/?' + '&'.repeat(1000) + 'a=1').expect(200, '0')"
-        ].join('\n')
-      )
-      assert.strictEqual(lines.length, 1)
-    })
-
-    it('does not warn at the limit, for long values, without a query, or for a custom or disabled parser', function () {
-      const lines = run(
-        [
-          parts,
-          'const app = express()',
-          "app.get('/', function (req, res) { res.send(String(Object.keys(req.query).length)) })",
-          "await request(app).get('/?' + parts(1000)).expect(200, '1000')",
-          "await request(app).get('/?a=' + 'x'.repeat(3000)).expect(200, '1')",
-          "await request(app).get('/').expect(200, '0')",
-          'const custom = express()',
-          "custom.set('query parser', function (str) { return { length: str.length } })",
-          "custom.get('/', function (req, res) { res.send(String(req.query.length > 0)) })",
-          "await request(custom).get('/?' + parts(1001)).expect(200, 'true')",
-          'const off = express()',
-          "off.set('query parser', false)",
-          "off.get('/', function (req, res) { res.send(String(Object.keys(req.query).length)) })",
-          "await request(off).get('/?' + parts(1001)).expect(200, '0')"
-        ].join('\n')
-      )
-      assert.deepStrictEqual(lines, [])
-    })
-  })
-
   describe('a render callback that throws on a missing view', function () {
     it('warns once per call site, and the error still reaches the error handler', function () {
       const lines = run(

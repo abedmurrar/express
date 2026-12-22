@@ -155,6 +155,13 @@ const CASES = [
   // request
   ['EXPRESS_ERR_HEADER_NAME_REQUIRED', 'req.get() without a name', (lib) => handled(lib, (req) => req.get())],
   ['EXPRESS_ERR_HEADER_NAME_NOT_STRING', 'req.get() with a number', (lib) => handled(lib, (req) => req.get(42))],
+  // 6.x: 5.3.0 drops the parts after the first 1,000
+  [
+    'EXPRESS_ERR_QUERY_TOO_MANY_PARAMETERS',
+    'req.query with more than 1000 parameters',
+    (lib) => handled(lib, (req) => req.query, '/?' + '&'.repeat(1000)),
+    { forkOnly: true }
+  ],
   // response
   [
     'EXPRESS_ERR_INVALID_STATUS_CODE',

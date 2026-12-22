@@ -96,6 +96,7 @@ with no error, so the request can reach the routes after it.
 | --- | --- | --- |
 | `EXPRESS_ERR_HEADER_NAME_REQUIRED` | `TypeError` | `req.get()` without a header name |
 | `EXPRESS_ERR_HEADER_NAME_NOT_STRING` | `TypeError` | `req.get()` with a header name that isn't a string |
+| `EXPRESS_ERR_QUERY_TOO_MANY_PARAMETERS` | `BadRequestError` (status 400) | `req.query`, with the `simple` or `extended` parser, for a query string with more than 1,000 `&`-separated parts (empty ones count) |
 | `EXPRESS_ERR_INVALID_STATUS_CODE` | `TypeError` | `res.status()` with a value that isn't an integer |
 | `EXPRESS_ERR_STATUS_CODE_OUT_OF_RANGE` | `RangeError` | `res.status()` with an integer below 100 or above 999 |
 | `EXPRESS_ERR_SENDFILE_PATH_REQUIRED` | `TypeError` | `res.sendFile()` without a path |

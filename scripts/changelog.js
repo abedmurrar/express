@@ -25,8 +25,10 @@ const path = require('node:path')
 const historyPath = path.join(__dirname, '..', 'History.md')
 const UNRELEASED = 'Unreleased (fork)'
 
+// With \n line ends: a Windows checkout has \r\n (the repository sets no
+// eol), and "=====\r" wouldn't read as a heading's underline.
 function read() {
-  return fs.readFileSync(historyPath, 'utf8')
+  return fs.readFileSync(historyPath, 'utf8').replace(/\r\n/g, '\n')
 }
 
 // Indexes of setext headings: a non-empty line followed by a line of `=`.

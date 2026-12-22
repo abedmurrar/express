@@ -220,7 +220,8 @@ describe('res.send with binary bodies (fork)', function () {
         res.set('Content-Type', 'text/plain').send(shared([104, 101, 121]))
       })
 
-      request(app).get('/').expect('Content-Type', 'text/plain; charset=utf-8').expect(200, 'hey', done)
+      // 6.x: res.set adds no charset, and a binary body gets none (MIGRATING-6.md)
+      request(app).get('/').expect('Content-Type', 'text/plain').expect(200, 'hey', done)
     })
 
     it('sends a detached ArrayBuffer as an empty body', function (done) {
@@ -317,14 +318,15 @@ describe('res.set with an unknown Content-Type (fork)', function () {
       .expect(200, '{"a":1}', done)
   })
 
-  it('still expands a known shorthand', function (done) {
+  // 6.x: res.set doesn't look a shorthand up (MIGRATING-6.md); res.type does
+  it('sets a known shorthand as given', function (done) {
     request(
       appWith(function (req, res) {
         res.set('Content-Type', 'html').end()
       })
     )
       .get('/')
-      .expect('Content-Type', 'text/html; charset=utf-8')
+      .expect('Content-Type', 'html')
       .expect(200, done)
   })
 

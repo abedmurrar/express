@@ -122,7 +122,8 @@ describe('res', function () {
         res.end()
       })
 
-      request(app).get('/').expect('Content-Type', 'text/plain; charset=utf-8').end(done)
+      // 6.x: set as given, with no charset added (MIGRATING-6.md)
+      request(app).get('/').expect('Content-Type', 'text/plain').end(done)
     })
 
     it('should overwrite an existing header value', function (done) {
@@ -135,6 +136,95 @@ describe('res', function () {
       })
 
       request(app).get('/').expect('X-Test', 'b').end(done)
+    })
+  })
+
+  // 6.x (#7145, upstream PRs #7146 and #7283; MIGRATING-6.md)
+  describe('Content-Type, set as given', function () {
+    function sending(handler) {
+      const app = express()
+      app.use(handler)
+      return request(app).get('/')
+    }
+
+    for (const value of ['text/html', 'html', 'application/json', 'text/plain; charset=lol', 'definitely-unknown']) {
+      it('should set ' + JSON.stringify(value) + ' as it is', function (done) {
+        sending(function (req, res) {
+          res.set('Content-Type', value).end()
+        })
+          .expect('Content-Type', value)
+          .expect(200, done)
+      })
+    }
+
+    it('should set it as given from an object', function (done) {
+      sending(function (req, res) {
+        res.set({ 'Content-Type': 'json' }).end()
+      })
+        .expect('Content-Type', 'json')
+        .expect(200, done)
+    })
+
+    it('should still get a charset from res.send with a string body', function (done) {
+      sending(function (req, res) {
+        res.set('Content-Type', 'text/plain').send('hey')
+      })
+        .expect('Content-Type', 'text/plain; charset=utf-8')
+        .expect(200, 'hey', done)
+    })
+
+    it('should leave res.type() looking the type up and adding a charset', function (done) {
+      sending(function (req, res) {
+        res.type('html')
+        const fromExtension = res.get('Content-Type')
+        res.type('text/html')
+        const fromType = res.get('Content-Type')
+        res.type('foo/bar')
+        const unknown = res.get('Content-Type')
+        res.removeHeader('Content-Type')
+        res.json([fromExtension, fromType, unknown])
+      }).expect(200, ['text/html; charset=utf-8', 'text/html; charset=utf-8', 'foo/bar'], done)
+    })
+
+    it('should leave res.format() adding a charset, even without res.send', function (done) {
+      sending(function (req, res) {
+        res.format({
+          'text/html': function () {
+            res.end('<p>hey</p>')
+          }
+        })
+      })
+        .set('Accept', 'text/html')
+        .expect('Content-Type', 'text/html; charset=utf-8')
+        .expect(200, '<p>hey</p>', done)
+    })
+
+    it('should leave res.json() and res.jsonp() adding a charset with no body', function (done) {
+      const app = express()
+      app.get('/json', function (req, res) {
+        res.json(undefined)
+      })
+      app.get('/jsonp', function (req, res) {
+        res.jsonp(undefined)
+      })
+      request(app)
+        .get('/json')
+        .expect('Content-Type', 'application/json; charset=utf-8')
+        .expect(200, function (err) {
+          if (err) return done(err)
+          request(app).get('/jsonp').expect('Content-Type', 'application/json; charset=utf-8').expect(200, done)
+        })
+    })
+
+    it('should still throw for an array', function (done) {
+      const app = express()
+      app.use(function (req, res) {
+        res.set('Content-Type', ['text/html'])
+      })
+      app.use(function (err, req, res, next) {
+        res.status(500).send(err.code)
+      })
+      request(app).get('/').expect(500, 'EXPRESS_ERR_CONTENT_TYPE_ARRAY', done)
     })
   })
 })

@@ -109,3 +109,15 @@ Express's internal logs go through Node's built-in `util.debuglog()` instead of 
 
 The section names are the same (`express:application`, `express:router`, `express:view`, `router`, `router:layer`, `router:route`, `send`, `finalhandler`, `body-parser:json` and so on), and `*` still matches any text. Each line looks like `EXPRESS:APPLICATION 12345: set "etag" to 'weak'`: the section in capitals and the process id, without colors or the `+3ms` timings, and the `DEBUG_*` options have no effect. `NODE_DEBUG` is read once, when the process starts. The `debug` package itself still works for your own code.
 
+## res.set('Content-Type') sets the value as given
+
+`res.set('Content-Type', value)`, `res.set({ 'Content-Type': value })` and `res.header()` set the header exactly as given. Express 5 looked a file extension up (`'json'` became `application/json; charset=utf-8`) and added a charset to a type that has one (`'text/html'` became `text/html; charset=utf-8`).
+
+| Call | Express 5 | Express 6 |
+|---|---|---|
+| `res.set('Content-Type', 'json')` | `application/json; charset=utf-8` | `json` |
+| `res.set('Content-Type', 'text/html')`, then `res.end()` or a stream | `text/html; charset=utf-8` | `text/html` |
+| `res.set('Content-Type', 'text/plain')`, then `res.send(buffer)` | `text/plain; charset=utf-8` | `text/plain` |
+| `res.set('Content-Type', 'text/plain')`, then `res.send('a string')` | `text/plain; charset=utf-8` | `text/plain; charset=utf-8` (res.send adds it) |
+
+To get the old result, use `res.type()`, which still looks the value up and adds the charset: `res.type('json')`, `res.type('text/html')`. `res.format()`, `res.json()` and `res.jsonp()` send the same `Content-Type` as before. From upstream PRs #7146 by Pandey-Krishnaa and #7283 by luvsharma6342.

@@ -164,7 +164,8 @@ describe('res', function () {
         res.set('Content-Type', 'text/plain').send(Buffer.from('hey'))
       })
 
-      request(app).get('/').expect('Content-Type', 'text/plain; charset=utf-8').expect(200, 'hey', done)
+      // 6.x: res.set adds no charset, and a binary body gets none (MIGRATING-6.md)
+      request(app).get('/').expect('Content-Type', 'text/plain').expect(200, 'hey', done)
     })
 
     it('should accept Uint8Array', function (done) {
@@ -174,7 +175,8 @@ describe('res', function () {
         res.set('Content-Type', 'text/plain').send(encodedHey)
       })
 
-      request(app).get('/').expect('Content-Type', 'text/plain; charset=utf-8').expect(200, 'hey', done)
+      // 6.x: res.set adds no charset, and a binary body gets none (MIGRATING-6.md)
+      request(app).get('/').expect('Content-Type', 'text/plain').expect(200, 'hey', done)
     })
 
     it('should not override ETag', function (done) {

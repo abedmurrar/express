@@ -5,6 +5,7 @@ Unreleased (fork)
 
 See MIGRATING-6.md for what to change in an app.
 
+* `res.set('Content-Type', value)` (and `res.header()`) sets the value as given, where Express 5 looked a file extension up and added the type's charset, so `res.set('Content-Type', 'text/html')` sent `text/html; charset=utf-8` (#7145, upstream PRs #7146 by Pandey-Krishnaa and #7283 by luvsharma6342). `res.type()`, `res.format()`, `res.json()` and `res.jsonp()` still send what they did, and `res.send()` still adds `charset=utf-8` to a string body. The master line's warning about the shorthand is gone.
 * Express's debug logs use Node's `util.debuglog()`, enabled with `NODE_DEBUG=express:*,router,router:*`, where Express 5 used the `debug` package and `DEBUG` (discussions#459). `DEBUG` no longer turns them on, and lines look like `EXPRESS:APPLICATION 12345: set "etag" to 'weak'`, without colors or timings. The production install drops to 8 packages.
 * Reading `req.query` with the `simple` or `extended` parser throws a 400 error (`EXPRESS_ERR_QUERY_TOO_MANY_PARAMETERS`) for a query string with more than 1,000 parameters, where Express 5 silently dropped the rest (#5878). The master line's warning about it is gone.
 * `res.links()` also takes an array of link objects, each with an `href` and any other link parameters (`title`, `type`, `hreflang`, RFC 8187 `title*`), with values quoted and escaped (upstream PR #2738 by leaves4j, #2575).

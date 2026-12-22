@@ -1204,11 +1204,7 @@ res.set({
 
 Aliased as `res.header(field [, value])`.
 
-::: warning Deprecated in the fork
-
-`res.set('Content-Type', 'json')`, a file extension instead of a type, still sets `application/json; charset=utf-8`, but prints a deprecation warning once per process: the fork's 6.x sets the value as given. Use [res.type('json')](#restype), or the full type. See [Deprecations](/fork/differences#deprecations).
-
-:::
+A `Content-Type` value is set exactly as given: `res.set('Content-Type', 'text/html')` sends `text/html`, and `res.set('Content-Type', 'json')` sends `json`. To look up a file extension and add the type's charset, use [res.type()](#restype). `res.send()` still adds `charset=utf-8` when the body is a string. Express 5 did the lookup and added the charset in `res.set` too ([#7145](https://github.com/expressjs/express/issues/7145)).
 
 ### res.status()
 

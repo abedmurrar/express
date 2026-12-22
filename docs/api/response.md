@@ -925,6 +925,8 @@ This method performs many useful tasks for simple non-streaming responses:
 For example, it automatically assigns the `Content-Length` HTTP response header field
 and provides automatic HEAD and HTTP cache freshness support.
 
+When the response has a `Cache-Control` header with the `no-store` directive, `res.send()` sends no `ETag`: caches don't keep the response, so there is nothing to revalidate. An `ETag` you set yourself is kept. Express 5 sent one anyway.
+
 When the parameter is a `Buffer` object, the method sets the `Content-Type`
 response header field to "application/octet-stream", unless previously defined as shown below:
 

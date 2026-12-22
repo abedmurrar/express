@@ -2797,6 +2797,40 @@ const allowed = {
     'fixed in the fork: app.listen() removes its startup error listener once the server listens, so a later error is not swallowed (upstream PR #7501)'
 }
 
+// 6.x: res.send() makes no ETag for a response whose Cache-Control has
+// no-store (MIGRATING-6.md). res.end(), res.sendFile() (send makes its own
+// ETag), a preset ETag, `etag` false and no-store in the request still match.
+const NO_STORE = '6.x: res.send() makes no ETag when Cache-Control has no-store (MIGRATING-6.md)'
+;[
+  'res.send string',
+  'res.send long string',
+  'res.send Buffer',
+  'res.send empty string',
+  'res.send null',
+  'res.json',
+  'res.jsonp',
+  'res.format'
+].forEach(function (responder) {
+  Object.keys(ETAG_REQUESTS).forEach(function (kind) {
+    allowed['ETag: Cache-Control: no-store, ' + responder + ', ' + kind] = NO_STORE
+  })
+})
+;[
+  'etag strong, Cache-Control: no-store',
+  'Cache-Control: private, no-store',
+  'Cache-Control: NO-STORE',
+  'Cache-Control: no-store, max-age=0',
+  '201 with Cache-Control: no-store',
+  '205 with Cache-Control: no-store',
+  '404 with Cache-Control: no-store',
+  '500 with Cache-Control: no-store'
+].forEach(function (name) {
+  allowed['ETag: ' + name] = NO_STORE
+})
+;['GET', 'HEAD', 'If-None-Match hit', 'If-None-Match miss'].forEach(function (kind) {
+  allowed['custom etag calls: Cache-Control: no-store, ' + kind] = NO_STORE
+})
+
 if (HAS_PROC) {
   allowed['res.sendFile /proc file (size 0 with content)'] =
     'fixed in the fork: a file that stats as 0 bytes but has content is streamed to EOF instead of sent empty (#4944)'

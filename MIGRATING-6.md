@@ -53,3 +53,8 @@ Pass `res.redirect(url)` or `res.redirect(status, url)`, with the status first a
 ## req.get('referer') returns Referer first
 
 When a request has both a `Referer` and a `Referrer` header, `req.get('referer')` (and `req.get('referrer')`) returns `Referer`, the header's standard name; Express 5 returned `Referrer` and, in this fork, warned when the two differed. With only one of them, nothing changes. To read a particular one, use `req.headers.referer` or `req.headers.referrer`. From upstream PR #6993 by Sebastian Beltran.
+
+## No ETag for Cache-Control: no-store
+
+`res.send()`, `res.json()`, `res.jsonp()` and `res.format()` don't make an `ETag` for a response whose `Cache-Control` header has `no-store` (in any case, among other directives). A cache doesn't keep such a response, so it has nothing to revalidate, and the server skips hashing the body. Such a response can't get a `304` from an `If-None-Match` either. An `ETag` the app sets itself is kept, and `res.sendFile()` and `express.static()` are unchanged. From upstream PR #6994 by Murat Kirazkaya.
+

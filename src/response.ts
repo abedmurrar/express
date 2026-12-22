@@ -321,6 +321,22 @@ res.links = function (this: ExpressResponse, links: Record<string, string | stri
 }
 
 /**
+ * 6.x: whether a Cache-Control response header has the `no-store` directive,
+ * which tells caches not to keep the response, so res.send() doesn't spend a
+ * hash on an ETag for it (upstream PR #6994 by Murat Kirazkaya). Directive
+ * names compare case-insensitively (RFC 9111 section 5.2); the pattern is
+ * fresh's for `no-cache`, so `no-store` inside another directive's value, as
+ * in `private="x-no-store"`, doesn't count.
+ * @private
+ */
+
+const NO_STORE_REGEXP = /(?:^|,)\s*?no-store\s*?(?:,|$)/i
+
+function noStore(cacheControl: string | number | string[] | undefined): boolean {
+  return cacheControl !== undefined && NO_STORE_REGEXP.test(String(cacheControl))
+}
+
+/**
  * Send a response.
  *
  * Examples:
@@ -396,7 +412,7 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
     // determine if ETag should be generated (const, so that TypeScript narrows
     // etagFn through generateETag below)
     const etagFn = app.get('etag fn') as ETagFunction | undefined
-    const generateETag = !this.get('ETag') && typeof etagFn === 'function'
+    const generateETag = !this.get('ETag') && typeof etagFn === 'function' && !noStore(this.get('Cache-Control'))
 
     // chunk is a string or an ArrayBufferView here, or any other value that
     // passed the switch untouched (a function, symbol or bigint), which Buffer

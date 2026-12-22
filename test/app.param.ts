@@ -18,7 +18,7 @@ describe('app', function () {
         res.send(typeof id + ':' + id)
       })
 
-      app.get('/user/:uid', function (req, res) {
+      app.get('/user/:uid', function (req: express.Request, res) {
         const id = req.params.id
         res.send(typeof id + ':' + id)
       })

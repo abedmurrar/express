@@ -32,7 +32,7 @@ describe('req', function () {
         app.enable('trust proxy')
 
         app.use(function (req, res) {
-          req.socket.encrypted = true
+          ;(req.socket as any).encrypted = true
           res.end(req.protocol)
         })
 

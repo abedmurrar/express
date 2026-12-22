@@ -66,7 +66,7 @@ describe('accepts.encodings()', function () {
   })
 })
 
-function createRequest(encoding) {
+function createRequest(encoding?) {
   return {
     headers: {
       'accept-encoding': encoding

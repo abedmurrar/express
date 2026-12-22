@@ -875,7 +875,7 @@ describe('res', function () {
   })
 })
 
-function createApp(path, options, fn) {
+function createApp(path?, options?, fn?) {
   const app = express()
 
   app.use(function (req, res) {

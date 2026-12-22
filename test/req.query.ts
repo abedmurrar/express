@@ -74,7 +74,7 @@ describe('req', function () {
   })
 })
 
-function createApp(setting) {
+function createApp(setting?) {
   const app = express()
 
   if (setting !== undefined) {

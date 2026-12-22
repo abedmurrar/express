@@ -35,7 +35,7 @@ describe('path-to-regexp', () => {
         error.message,
         'Unexpected end at index 7, expected }: /{:foo,; visit https://git.new/pathToRegexpError for info'
       )
-      assert.strictEqual(error.originalPath, '/{:foo,')
+      assert.strictEqual((error as any).originalPath, '/{:foo,')
     })
 
     it('should omit original url when undefined', () => {
@@ -46,7 +46,7 @@ describe('path-to-regexp', () => {
         error.message,
         'Unexpected end at index 7, expected }; visit https://git.new/pathToRegexpError for info'
       )
-      assert.strictEqual(error.originalPath, undefined)
+      assert.strictEqual((error as any).originalPath, undefined)
     })
   })
 
@@ -199,7 +199,7 @@ describe('path-to-regexp', () => {
     })
   })
 
-  for (const { path, options, expected } of PARSER_TESTS) {
+  for (const { path, options, expected } of PARSER_TESTS as any[]) {
     describe(`parse ${path} with ${JSON.stringify(options)}`, () => {
       it('should parse the path', () => {
         const data = parse(path, options)

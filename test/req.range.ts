@@ -40,7 +40,7 @@ describe('req', function () {
       const app = express()
 
       app.use(function (req, res) {
-        res.json(req.range(120).type)
+        res.json((req.range(120) as any).type)
       })
 
       request(app).get('/').set('Range', 'bytes=0-100').expect(200, '"bytes"', done)
@@ -50,7 +50,7 @@ describe('req', function () {
       const app = express()
 
       app.use(function (req, res) {
-        res.json(req.range(120).type)
+        res.json((req.range(120) as any).type)
       })
 
       request(app).get('/').set('Range', 'users=0-2').expect(200, '"users"', done)

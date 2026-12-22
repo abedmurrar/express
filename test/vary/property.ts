@@ -280,7 +280,7 @@ function makeRes(spec, labels, log, state) {
       return true
   }
 
-  const target = {}
+  const target: Record<string, any> = {}
   const methods = {
     getHeader(...args) {
       log.push({
@@ -340,7 +340,7 @@ function makeRes(spec, labels, log, state) {
 function runScript(vary, spec) {
   const labels = new Map()
   const log = []
-  const state = {}
+  const state: Record<string, any> = {}
   if (spec.header !== null) state.header = makeValue(spec.header, labels, log, 'header')
   const res = makeRes(spec.res, labels, log, state)
 

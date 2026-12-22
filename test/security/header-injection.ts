@@ -17,7 +17,7 @@ const FILE = path.join(__dirname, '..', 'fixtures', 'name.txt')
 // Run `handler` and return the raw response, after checking that nothing
 // injected reached the client. `handler` answers GET / unless `mount` is set,
 // in which case it is mounted with app.use and sees every path.
-async function respond(handler, reqPath, mount) {
+async function respond(handler, reqPath?, mount?) {
   const app = express()
   if (mount) app.use(handler)
   else app.get('/', handler)

@@ -16,8 +16,8 @@ describe('examples: lookups by a value from the request', function () {
 
   afterEach(function () {
     // so that a failing test doesn't break the ones after it
-    delete Array.prototype.name
-    delete Array.prototype.email
+    delete (Array.prototype as any).name
+    delete (Array.prototype as any).email
   })
 
   keys.forEach(function (key) {
@@ -77,8 +77,8 @@ describe('examples: lookups by a value from the request', function () {
       .type('urlencoded')
       .send({ user: { name: 'pwned', email: 'pwned' } })
       .expect(404)
-    assert.strictEqual([].name, undefined)
-    assert.strictEqual([].email, undefined)
+    assert.strictEqual(([] as any).name, undefined)
+    assert.strictEqual(([] as any).email, undefined)
   })
 
   it('mvc should not change Array.prototype', async function () {
@@ -98,7 +98,7 @@ describe('examples: lookups by a value from the request', function () {
       .type('urlencoded')
       .send({ pet: { name: 'pwned' } })
       .expect(404)
-    assert.strictEqual([].name, undefined)
+    assert.strictEqual(([] as any).name, undefined)
   })
 })
 

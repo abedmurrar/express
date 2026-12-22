@@ -14,7 +14,7 @@ const ROOT = path.join(__dirname, '..')
 
 // Runs `body` with `express`, `request` (supertest) and `assert` in scope,
 // inside an async function, and returns the deprecation lines it printed.
-function run(body, options) {
+function run(body, options?) {
   const opts = options || {}
   const env = Object.assign({}, process.env, opts.env)
   if (!opts.env || !('NO_DEPRECATION' in opts.env)) delete env.NO_DEPRECATION

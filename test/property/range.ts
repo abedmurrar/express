@@ -30,7 +30,7 @@ const size = fc.oneof(fc.nat({ max: 50 }), fc.nat({ max: 3000 }))
 
 // The bytes a list of ranges covers, as a sorted list of offsets.
 function covered(ranges) {
-  const set = new Set()
+  const set = new Set<number>()
   for (const r of ranges) for (let i = r.start; i <= r.end; i++) set.add(i)
   return Array.from(set).sort((a, b) => a - b)
 }
@@ -55,7 +55,7 @@ describe('property: ranges', function () {
     return client.close()
   })
 
-  async function range(header, n, options) {
+  async function range(header, n, options?) {
     args = [n, options]
     result = null
     await client.request({ headers: header === undefined ? {} : { range: header } })
@@ -71,7 +71,7 @@ describe('property: ranges', function () {
         if (!sent) return assert.strictEqual(r, undefined)
         if (r === -1 || r === -2) return
         assert.ok(Array.isArray(r) && r.length > 0, String(r))
-        assert.strictEqual(r.type, sent.slice(0, sent.indexOf('=')))
+        assert.strictEqual((r as any).type, sent.slice(0, sent.indexOf('=')))
         for (const x of r) {
           assert.ok(Number.isSafeInteger(x.start) && Number.isSafeInteger(x.end), JSON.stringify(x))
           assert.ok(x.start >= 0 && x.start <= x.end && x.end <= n - 1, JSON.stringify({ n: n, x: x }))
@@ -87,7 +87,7 @@ describe('property: ranges', function () {
       fc.nat({ max: 4000 }).map((n) => ({ suffix: n }))
     )
     await check(
-      fc.asyncProperty(one, size, async function (s, n) {
+      fc.asyncProperty(one, size, async function (s: { start?: number; end?: number; suffix?: number }, n) {
         const header =
           'bytes=' + (s.suffix !== undefined ? '-' + s.suffix : s.start + '-' + (s.end === undefined ? '' : s.end))
         const start = s.suffix !== undefined ? n - s.suffix : s.start
@@ -105,7 +105,7 @@ describe('property: ranges', function () {
         const plain = await range(header, n)
         const combined = await range(header, n, { combine: true })
         if (!Array.isArray(plain)) return assert.strictEqual(combined, plain)
-        assert.strictEqual(combined.type, plain.type)
+        assert.strictEqual(combined.type, (plain as any).type)
         const sorted = combined.slice().sort((a, b) => a.start - b.start)
         for (let i = 1; i < sorted.length; i++) {
           assert.ok(sorted[i].start > sorted[i - 1].end + 1, JSON.stringify(combined))
@@ -117,7 +117,7 @@ describe('property: ranges', function () {
 
   describe('res.sendFile', function () {
     let dir
-    const files = {}
+    const files: Record<string, any> = {}
     let fileClient
     let seen
 

@@ -109,7 +109,7 @@ function makeHeader(spec, log) {
 function makeAddressHolder(name, spec, log) {
   if (Object.hasOwn(spec, 'falsy')) return spec.falsy
   if (spec.none) return undefined
-  const holder = {}
+  const holder: Record<string, any> = {}
   if (spec.address !== undefined) holder.remoteAddress = spec.address
   return logged(name, holder, log)
 }
@@ -121,7 +121,7 @@ function makeRequest(spec, log) {
   if (typeof spec.header === 'string' || !spec.header.missing) {
     headers['x-forwarded-for'] = makeHeader(spec.header, log)
   }
-  const req = { headers: logged('headers', headers, log) }
+  const req: Record<string, any> = { headers: logged('headers', headers, log) }
   const s = makeAddressHolder('socket', spec.socket, log)
   if (s !== undefined || !spec.socket.none) req.socket = s
   const c = makeAddressHolder('connection', spec.connection, log)

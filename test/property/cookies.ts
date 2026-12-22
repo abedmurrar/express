@@ -28,7 +28,7 @@ const jsonObject = fc.oneof(
   fc.array(fc.jsonValue({ maxDepth: 3 }), { maxLength: 5 })
 )
 
-function cookiesWith(values, names) {
+function cookiesWith(values, names?) {
   return fc.uniqueArray(fc.tuple(names || name, values), {
     minLength: 1,
     maxLength: 5,
@@ -76,7 +76,7 @@ describe('property: cookies', function () {
   })
 
   // Run `fn(res)` on the server, then send every cookie it set back.
-  async function roundTrip(fn, edit) {
+  async function roundTrip(fn, edit?) {
     plan = fn
     const res = await client.request({ path: '/set' })
     let pairs = setCookies(res).map(function (c) {
@@ -101,7 +101,7 @@ describe('property: cookies', function () {
             return c.split('; ')[0]
           }),
           list.map(function (c) {
-            return c[0] + '=' + encodeURIComponent(c[1])
+            return c[0] + '=' + encodeURIComponent(c[1] as string)
           })
         )
       })
@@ -199,7 +199,7 @@ describe('property: cookies', function () {
     const maxAge = fc.option(fc.integer({ min: 0, max: 1e9 }), { nil: undefined })
     await check(
       fc.asyncProperty(name, path, maxAge, async function (n, p, age) {
-        const options = {}
+        const options: Record<string, any> = {}
         if (p !== undefined) options.path = p
         if (age !== undefined) options.maxAge = age
         const r = await roundTrip(function (res) {

@@ -37,6 +37,7 @@ The full list is the "Unreleased (fork)" section of [History.md](https://github.
 - **The "headers already sent" error names the method.** A second `res.send()`, `res.json()`, `res.redirect()` (or any other method that sets a header) after the headers were sent throws Node's `ERR_HTTP_HEADERS_SENT` as before, with `: res.json() was called after the response headers were sent` added to Node's message. The error object, its class, `code` and stack frames, and where it is thrown or passed to `next(err)`, are unchanged; only code that compares the whole message with Node's text sees a difference.
 - **`res.render` leaves its options object alone.** `res.locals` is merged into a copy, so a frozen options object works and a shared one isn't changed.
 - **A view name ending in `.` gets the usual lookup error** through the callback, where Express 5.3.0 threw a `require('')` error synchronously.
+- **Cached views follow `app.engine()` and the view settings.** With `view cache` on, a view is looked up again when `app.engine()` replaces its engine or the `views`, `view engine`, `view engines` or `view` setting changes. Express 5.3.0 kept rendering with the old engine and file (expressjs/express#7625). Views that nothing changed for stay cached.
 - **View extensions match engines whatever their case.** An engine registered as `HTML` renders `user.html`; Express 5.3.0 missed it and tried `require('html')`. An engine registered in the same case still wins, `app.engines` keeps the keys as registered, and file names keep their case.
 - **A tab in `If-None-Match` is whitespace.** `req.fresh`, and the 304s of `res.sendFile`, `res.download` and `express.static`, read `If-None-Match: "bar",\t"foo"` as two ETags, as RFC 9110 says, so a matching `"foo"` gets a 304. Express 5.3.0 (fresh 2.0.0) kept the tab as part of the ETag and sent the full response. A tab inside an ETag is still part of it.
 - **`res.links` with nothing to add leaves the `Link` header alone.** `res.links({})` sends no `Link` header, and a relation given an empty array adds no entry. Express 5.3.0 sent an empty `Link` header, or one ending in `, `.
@@ -58,7 +59,7 @@ The full list is the "Unreleased (fork)" section of [History.md](https://github.
 - **Fewer dependencies.** The `merge-descriptors`, `once` and `wrappy` packages are gone, replaced by short built-in equivalents with the same behaviour. With `body-parser` and `qs` vendored, `qs` and the 18 packages it brought (`side-channel` and its chain) are gone too: a production install has 38 packages instead of 58.
 - **Content negotiation remembers parsed headers.** Our `negotiator` keeps each parsed `Accept`, `Accept-Charset`, `Accept-Encoding` and `Accept-Language` header (at most 100 of each), so `req.accepts*` and `res.format` don't parse a header they have seen again. The answers are the same as negotiator 1.1.0's for any header and any list of offered values (a property test checks that).
 - **Project links** in `package.json` point to the fork, and upstream's `funding` entry is removed.
-- **Built-in TypeScript types.** The package ships types ported from `@types/express` 5.0.6 and `@types/express-serve-static-core` 5.1.3, so `@types/express` is no longer needed and code written for it compiles unchanged. See [Install the fork](./install#typescript).
+- **Built-in TypeScript types.** The package ships types ported from `@types/express` 5.0.6 and `@types/express-serve-static-core` 5.1.3, so `@types/express` is no longer needed and code written for it compiles unchanged. They also accept calls Express takes that `@types/express` rejects: `new express.Router()`, `res.download(path, options)` without a filename, `res.vary()` with an array of fields and `res.location()` with a `URL`. See [Install the fork](./install#typescript).
 - **An ES module entry.** `import` loads `index.mjs`, a thin wrapper over the CommonJS build with the same named exports Node gives Express 5.3.0, so `import` and `require` share one copy of Express. `package.json` now has an `exports` map; it keeps `require('express')`, `require('express/lib/...')` and `require('express/package.json')` working, and other paths inside the package can no longer be required.
 
 ## Additions
@@ -104,7 +105,7 @@ The ones that can fire on every request print once per process, at the first cal
 
 ## Tooling
 
-- **Tests in TypeScript.** Every test file under `test/` is a TypeScript module, run by Vitest.
+- **Tests in TypeScript.** Every test file under `test/` is a TypeScript module, run by Vitest, and CI type-checks them against the published types (`npm run test:typecheck`).
 - **Biome** is the only linter and formatter (no ESLint, no Prettier).
 - **No `var`:** Biome's `noVar` rule rejects it. The code, the vendored packages, the tests, the examples and the scripts use `const`, or `let` where a variable is assigned again.
 - **A benchmark on every PR** that changes code, against Express 5.3.0, Fastify, Koa, Hono, polka and plain `node:http`. See [Benchmarks](./benchmarks).

@@ -21,7 +21,7 @@ import { rateLimit } from 'express-rate-limit'
 import session from 'express-session'
 import signature from 'cookie-signature-1.2.2'
 
-const get = function (path, headers) {
+const get = function (path, headers?) {
   return { method: 'GET', path: path, headers: headers || {} }
 }
 

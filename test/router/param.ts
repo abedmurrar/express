@@ -2,7 +2,7 @@ import series from 'run-series'
 import Router from '../../lib/router'
 import * as utils from './support/utils'
 
-const assert = utils.assert
+const assert: typeof utils.assert = utils.assert
 const createHitHandle = utils.createHitHandle
 const shouldHitHandle = utils.shouldHitHandle
 const shouldNotHitHandle = utils.shouldNotHitHandle
@@ -315,14 +315,14 @@ describe('Router', function () {
           next()
         })
 
-        const completed = new Promise(function (resolve, reject) {
+        const completed = new Promise<void>(function (resolve, reject) {
           router({ method: 'GET', url: '/user/bob' }, {}, function (err) {
             if (err) return reject(err)
             resolve()
           })
         })
 
-        await new Promise(function (resolve) {
+        await new Promise<any>(function (resolve) {
           setImmediate(resolve)
         })
         assert.strictEqual(reached, false)

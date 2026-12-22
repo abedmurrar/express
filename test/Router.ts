@@ -201,6 +201,7 @@ describe('Router', function () {
     it('should throw if a callback is not a function', function () {
       assert.throws(function () {
         const router = new Router()
+        // @ts-expect-error a string, to test the runtime check
         router.route('/foo').all('not a function')
       })
     })
@@ -452,6 +453,7 @@ describe('Router', function () {
     it('should reject string as middleware', function () {
       const router = new Router()
       assert.throws(function () {
+        // @ts-expect-error a string, to test the runtime check
         router.use('/', 'foo')
       }, /argument handler must be a function/)
     })
@@ -459,6 +461,7 @@ describe('Router', function () {
     it('should reject number as middleware', function () {
       const router = new Router()
       assert.throws(function () {
+        // @ts-expect-error a number, to test the runtime check
         router.use('/', 42)
       }, /argument handler must be a function/)
     })
@@ -473,6 +476,7 @@ describe('Router', function () {
     it('should reject Date as middleware', function () {
       const router = new Router()
       assert.throws(function () {
+        // @ts-expect-error a Date, to test the runtime check
         router.use('/', new Date())
       }, /argument handler must be a function/)
     })
@@ -564,7 +568,7 @@ describe('Router', function () {
 
     it('should only call once per request', function (done) {
       let count = 0
-      const req = { url: '/foo/bob/bar', method: 'get' }
+      const req: Record<string, any> = { url: '/foo/bob/bar', method: 'get' }
       const router = new Router()
       const sub = new Router()
 
@@ -591,7 +595,7 @@ describe('Router', function () {
 
     it('should call when values differ', function (done) {
       let count = 0
-      const req = { url: '/foo/bob/bar', method: 'get' }
+      const req: Record<string, any> = { url: '/foo/bob/bar', method: 'get' }
       const router = new Router()
       const sub = new Router()
 
@@ -619,8 +623,8 @@ describe('Router', function () {
 
   describe('parallel requests', function () {
     it('should not mix requests', function (done) {
-      const req1 = { url: '/foo/50/bar', method: 'get' }
-      const req2 = { url: '/foo/10/bar', method: 'get' }
+      const req1: Record<string, any> = { url: '/foo/50/bar', method: 'get' }
+      const req2: Record<string, any> = { url: '/foo/10/bar', method: 'get' }
       const router = new Router()
       const sub = new Router()
       const cb = after(2, done)

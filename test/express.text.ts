@@ -517,7 +517,7 @@ describe('express.text()', function () {
   })
 })
 
-function createApp(options) {
+function createApp(options?) {
   const app = express()
 
   app.use(express.text(options))

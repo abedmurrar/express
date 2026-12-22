@@ -305,7 +305,7 @@
     },
     "4750": {
       "decision": "roadmap",
-      "item": "`sendFile` ignores a per-call `etag: false`",
+      "item": "`sendFile` ignores a per-call `etag: false` (it also wrote the app setting onto the caller's options object)",
       "note": "Custom ETag ignored by sendFile; per-call etag:false ignored, reproduced."
     },
     "4755": {
@@ -341,11 +341,6 @@
       "decision": "support",
       "note": "ERR_EMPTY_RESPONSE from other devices; a network or firewall problem."
     },
-    "5150": {
-      "decision": "roadmap",
-      "item": "`res.cookie` adds Expires despite `expires: 0`",
-      "note": "res.cookie adds Expires despite expires: 0; reproduced."
-    },
     "5249": {
       "decision": "wont-do",
       "reason": "A final error-handling middleware already is the global handler; response envelopes are app code.",
@@ -376,8 +371,8 @@
       "note": "Query params past 1000 silently dropped; reproduced."
     },
     "5906": {
-      "decision": "roadmap",
-      "item": "Cache the `accepts` instance per request",
+      "decision": "wont-do",
+      "reason": "Measured: an accepts instance costs about 200 ns to build and a per-request cache adds about 200 ns to the first call, while req.accepts() takes about 4.4 µs that a cached instance does not save (Performance section).",
       "note": "Cache the accepts instance per request."
     },
     "5986": {
@@ -477,7 +472,7 @@
     },
     "7034": {
       "decision": "roadmap",
-      "item": "`res.set` sends `Content-Type: false` for unknown types",
+      "item": "`res.set` sends `Content-Type: false` for unknown types. `res.send` then keeps that value too (it has no `/`, so no charset), where 5.3.0 swapped in its default type",
       "note": "res.set Content-Type becomes literal 'false'; reproduced."
     },
     "7140": {
@@ -538,11 +533,6 @@
       "milestone": "Docs",
       "note": "req.query getter JSDoc has the wrong return type."
     },
-    "7527": {
-      "decision": "wont-do",
-      "reason": "Cosmetic README wording with no user impact.",
-      "note": "README capitalisation of Express.js."
-    },
     "7532": {
       "decision": "roadmap",
       "item": "`req.subdomains` splits IPv6 literals",
@@ -581,6 +571,21 @@
       "line": "master",
       "milestone": "Docs",
       "note": "README quick start uses a non-portable directory."
+    },
+    "7606": {
+      "decision": "wont-do",
+      "reason": "App code already does it: call listen() once the readiness promises resolve, and a small wrapper holds requests until a middleware promise resolves (Express 5 passes the rejection to next(err)). waitFor() and an async listen() add core API for that.",
+      "note": "Promised middleware, router.waitFor() and an async listen(). The wrapper and listen-after-ready from its thread work on the fork: a held request answers 200 after the validator resolves, a rejected one reaches the error handler (500)."
+    },
+    "7607": {
+      "decision": "wont-do",
+      "reason": "Fastify-style hooks in core (Won't do table). Router and handler entry are already observable through the express.router.request tracing channel (`diagnostics_channel` events row).",
+      "note": "Enter and exit hooks for app, router and route. On the fork the tracing channel reports the global middleware, the mounted router and the route handler as each starts."
+    },
+    "7625": {
+      "decision": "roadmap",
+      "item": "With `view cache` on, a cached view keeps its old engine after `app.engine()` replaces it, and its old file after `views` changes",
+      "note": "Cached view keeps its old engine. The issue's script prints first, second, second on the fork (first, first, second on 5.3.0)."
     }
   },
   "prs": {
@@ -590,8 +595,8 @@
       "note": "Per-response JSON replacer and spaces."
     },
     "2653": {
-      "decision": "cherry-pick",
-      "item": "Async view lookup (no sync file I/O after startup)",
+      "decision": "roadmap",
+      "item": "Async view lookup (no sync file I/O after startup), moved from the compatible line",
       "note": "Resolve view paths asynchronously; approved, needs rebase."
     },
     "2738": {
@@ -685,11 +690,6 @@
       "decision": "wont-do",
       "reason": "A global mergeParams setting is more config; pass mergeParams to each router.",
       "note": "Adds an app-level 'merge params' setting."
-    },
-    "5151": {
-      "decision": "cherry-pick",
-      "item": "`res.cookie` adds Expires despite `expires: 0`",
-      "note": "Skip auto Expires when expires is 0; needs a test."
     },
     "5225": {
       "decision": "new-item",
@@ -941,13 +941,13 @@
       "note": "Skip ETag when Cache-Control: no-store."
     },
     "7008": {
-      "decision": "cherry-pick",
-      "item": "Cache the `accepts` instance per request",
+      "decision": "wont-do",
+      "reason": "Measured: an accepts instance costs about 200 ns to build and a per-request cache adds about 200 ns to the first call, while req.accepts() takes about 4.4 µs that a cached instance does not save (Performance section).",
       "note": "Caches the accepts instance on req."
     },
     "7035": {
       "decision": "cherry-pick",
-      "item": "`res.set` sends `Content-Type: false` for unknown types",
+      "item": "`res.set` sends `Content-Type: false` for unknown types. `res.send` then keeps that value too (it has no `/`, so no charset), where 5.3.0 swapped in its default type",
       "note": "Stops Content-Type being set to 'false'."
     },
     "7038": {
@@ -1058,12 +1058,12 @@
     },
     "7317": {
       "decision": "cherry-pick",
-      "item": "Userinfo in the Host header becomes `req.hostname`",
+      "item": "Userinfo in the Host header becomes `req.hostname` (a host-guard bypass: `Host: admin.example:x@public.example` gave `admin.example`)",
       "note": "Strips userinfo from the Host header."
     },
     "7320": {
       "decision": "cherry-pick",
-      "item": "`res.links` with empty values",
+      "item": "`res.links` with empty values: `res.links({})` sent an empty `Link` header, and a relation given an empty array (or a later call that added nothing) left a trailing `, `",
       "note": "res.links skips empty-array rel values."
     },
     "7330": {
@@ -1172,7 +1172,7 @@
     },
     "7467": {
       "decision": "cherry-pick",
-      "item": "`sendFile` ignores a per-call `etag: false`",
+      "item": "`sendFile` ignores a per-call `etag: false` (it also wrote the app setting onto the caller's options object)",
       "note": "Treats the app etag setting as a sendFile default."
     },
     "7470": {
@@ -1184,12 +1184,12 @@
     },
     "7479": {
       "decision": "cherry-pick",
-      "item": "Quoted `;` in `acceptParams`",
+      "item": "Quoted `;` in `acceptParams`: `text/plain; foo=\"a;q=0\"` cut `foo` at the quoted `;` and read the quoted `q=0` as the quality",
       "note": "acceptParams keeps quoted values containing ';'."
     },
     "7481": {
       "decision": "cherry-pick",
-      "item": "Memoise content-type lookups",
+      "item": "Memoise content-type lookups: `mime.contentType` in `res.set` and `res.type`, and `setCharset` in `res.send`, in maps capped at 100 entries (emptied when full)",
       "note": "Memoises Content-Type resolution in res.set, type, setCharset."
     },
     "7485": {
@@ -1232,8 +1232,8 @@
       "note": "Skips content-type re-parse in setCharset for utf-8."
     },
     "7516": {
-      "decision": "cherry-pick",
-      "item": "Write the default HTML and JSON content types directly",
+      "decision": "wont-do",
+      "reason": "It skips res.type and res.set, so an app or middleware that overrides them would no longer see those calls; the memoised content-type lookups already remove the cost (Performance section).",
       "note": "Sets default HTML and JSON content types directly."
     },
     "7517": {
@@ -1242,9 +1242,9 @@
       "note": "Caches parsed req.query per request."
     },
     "7519": {
-      "decision": "cherry-pick",
-      "item": "Cache the trust-proxy getters (`req.ip`, `protocol`, `host`, `hostname`), keyed on their inputs",
-      "note": "Caches trust proxy lookups in req.ip, protocol and host."
+      "decision": "roadmap",
+      "item": "Trust-proxy cost: remember each address's trust decision for a trust list (`'loopback, 10.0.0.0/8'` and the like), in a map of at most 1,000 entries per compiled setting, instead of caching each getter per request (which only helps apps that read `req.ip` twice). proxy-addr's compiled function parses the address and matches every subnet on each call, and its result depends only on the address",
+      "note": "Caches trust proxy lookups in req.ip, protocol and host. Our row remembers each address's trust decision instead of caching the getters, so its code is not taken."
     },
     "7526": {
       "decision": "new-item",
@@ -1269,11 +1269,6 @@
       "line": "master",
       "milestone": "Docs",
       "note": "sendFile JSDoc example uses res.status()."
-    },
-    "7539": {
-      "decision": "wont-do",
-      "reason": "Cosmetic README wording with no user impact.",
-      "note": "Capitalises Express.js in the README."
     },
     "7541": {
       "decision": "cherry-pick",
@@ -1365,7 +1360,7 @@
     },
     "7578": {
       "decision": "cherry-pick",
-      "item": "`res.links` with empty values",
+      "item": "`res.links` with empty values: `res.links({})` sent an empty `Link` header, and a relation given an empty array (or a later call that added nothing) left a trailing `, `",
       "note": "res.links ignores an empty object."
     },
     "7593": {
@@ -1384,6 +1379,87 @@
       "decision": "roadmap",
       "item": "`json serializer` setting, so plugins can use fast-json-stringify",
       "note": "Request-aware JSON replacers."
+    },
+    "7605": {
+      "decision": "roadmap",
+      "item": "Numeric `trust proxy` throws at startup; X-Forwarded-Host/Proto use the trusted hop",
+      "note": "JSDoc for a trust function's (address, index) arguments on the private compileTrust; related to #6541, whose row rewrites the trust-proxy handling and docs."
+    },
+    "7610": {
+      "decision": "new-item",
+      "proposed_item": "`res.links` writes `<undefined>` and `<null>` for a relation whose URL is missing",
+      "line": "master",
+      "milestone": "Bug fixes on the compatible line",
+      "note": "res.links skips null and undefined URLs. Reproduced on the fork: <undefined> and <null> links in the header."
+    },
+    "7612": {
+      "decision": "upstream-process",
+      "note": "Dependabot bump of upstream's CodeQL and Scorecard action pins (4.39.1 to 4.39.5, 2.5.0 to 2.6.0). The fork has the same pins and its own Dependabot config for them (.github/dependabot.yml)."
+    },
+    "7626": {
+      "decision": "roadmap",
+      "item": "With `view cache` on, a cached view keeps its old engine after `app.engine()` replaces it, and its old file after `views` changes",
+      "note": "Fix for #7625; #182 is our own (checks at render time instead of clearing the cache in app.set and app.engine). This PR also catches a views array reordered in place and set again, and custom View instances after app.engine(), which #182 does not."
+    },
+    "7636": {
+      "decision": "roadmap",
+      "item": "Uppercase `X-Forwarded-Proto: HTTPS` is not secure",
+      "note": "Same fix as PR #7330. Already on the fork: HTTPS gives req.protocol https and req.secure true."
+    },
+    "7637": {
+      "decision": "roadmap",
+      "item": "`res.send` corrupts ArrayBuffer, DataView and typed-array bodies",
+      "note": "Raw bytes for typed arrays and DataView, as PR #7574. Already on the fork: a Uint16Array sends 4 bytes, a DataView 3 (5.3.0: 2 and 0)."
+    },
+    "7638": {
+      "decision": "new-item",
+      "proposed_item": "`res.format` drops the parameters of the type it picked, such as a multipart `boundary`",
+      "line": "master",
+      "milestone": "Bug fixes on the compatible line",
+      "note": "Keeps the selected type's parameters in Content-Type. Reproduced on the fork: multipart/mixed loses its boundary."
+    },
+    "7639": {
+      "decision": "new-item",
+      "proposed_item": "`res.clearCookie` with `signed: true` signs the cleared cookie, or throws without a cookie secret",
+      "line": "master",
+      "milestone": "Bug fixes on the compatible line",
+      "note": "clearCookie ignores the signed option. Reproduced on the fork: a 500 without a secret, a signed empty value with one."
+    },
+    "7640": {
+      "decision": "new-item",
+      "proposed_item": "`res.send` puts an ETag made from the body it drops on a 204, 205 or 304, so a conditional GET turns a 204 or 205 into a 304",
+      "line": "master",
+      "milestone": "Bug fixes on the compatible line",
+      "note": "No generated ETag on 204, 205 and 304. Reproduced on the fork: a conditional GET with the generated tag turns 204 and 205 into 304."
+    },
+    "7641": {
+      "decision": "roadmap",
+      "item": "Re-sync the vendored router to 2.3.0 once it is 7 days old (from 2026-11-24)",
+      "note": "router ^2.3.0 for router#206 (#4059). The fork vendors router 2.3.0 already."
+    },
+    "7642": {
+      "decision": "roadmap",
+      "item": "A `req.url` rewrite in a mounted router loses a slash",
+      "note": "4.x backport of router#206. On the fork GET /app, /app?a=1 and /app/ rewritten to /index.html give /app/index.html (5.3.0: /appindex.html), and query-only rewrites stay as they were."
+    },
+    "7644": {
+      "decision": "wont-do",
+      "reason": "The fallback is the same hard-coded secret, so nothing changes unless SESSION_SECRET is set; the examples are demos, and every session example has a literal secret.",
+      "note": "AI-generated change to examples/auth."
+    },
+    "7645": {
+      "decision": "new-item",
+      "proposed_item": "A value `app.set` rejects for `etag`, `query parser` or `trust proxy` is stored anyway",
+      "line": "master",
+      "milestone": "Bug fixes on the compatible line",
+      "note": "Compile special settings before storing them. Reproduced on the fork: a rejected etag value makes res.sendFile send ETags, and a rejected trust proxy shadows the parent's."
+    },
+    "7646": {
+      "decision": "new-item",
+      "proposed_item": "`res.download` with an empty path falls through to the next handler, and `res.download(path, options, null)` answers 500",
+      "line": "master",
+      "milestone": "Bug fixes on the compatible line",
+      "note": "Guards an empty path and null options in res.download. Reproduced on the fork: an empty path falls through to the next handler, null as the third argument answers 500."
     }
   }
 }

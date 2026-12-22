@@ -80,6 +80,7 @@ describe('regressions: response', function () {
   it('#5150 res.cookie leaves out Expires when expires is 0', async function () {
     const app = express()
     app.get('/', function (req, res) {
+      // @ts-expect-error expires as 0, which the issue reported
       res.cookie('a', 'b', { maxAge: 60000, expires: 0 })
       res.end()
     })
@@ -132,7 +133,7 @@ describe('regressions: response', function () {
     })
     try {
       const r = await request(app)
-      await new Promise(function (resolve) {
+      await new Promise<any>(function (resolve) {
         setTimeout(resolve, 50)
       })
       assert.strictEqual(r.body.toString(), 'already sent')

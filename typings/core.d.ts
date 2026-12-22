@@ -84,6 +84,13 @@ declare global {
        * Express 5.3.0; declared here as `error` is.
        */
       listRoutes(): RouteInfo[]
+      /**
+       * A route for any method Node supports (`http.METHODS`), in either
+       * case: `app.method('PROPFIND', '/files', handler)`. The helpers cover
+       * the common methods; 6.x has no helper for the others. Not in Express
+       * 5.3.0; declared here as `error` is.
+       */
+      method: IRouterMethodMatcher<this>
     }
   }
 }
@@ -595,17 +602,58 @@ export interface IRouter extends RequestHandler {
   head: IRouterMatcher<this, 'head'>
   trace: IRouterMatcher<this>
   /**
-   * QUERY requests reach Node.js >=22.2.0 (the method this fork's 6.x
-   * supports from the start: package.json's engines).
+   * Every app and router has it on 6.x. Optional in the types, as in
+   * Express 5's, so a router typed with `@types/express-serve-static-core`
+   * (which has no `query`) still fits.
    * @see https://abedmurrar.github.io/express/api/application#appquery
    */
-  query: IRouterMatcher<this, 'query'>
-  /**
-   * A route for any method Node supports (`http.METHODS`), in either case:
-   * `app.method('PROPFIND', '/files', handler)`. The helpers above cover the
-   * common methods; 6.x has no helper for the others (a fork addition).
-   */
-  method: IRouterMethodMatcher<this>
+  query?: IRouterMatcher<this, 'query'>
+
+  // 6.x has no helper for the methods below: `app.method()` and
+  // `router.method()` route them (declared on Express.Application and
+  // RouterWithErrorHandlers, as `error()` is). The types keep them, deprecated,
+  // because a type without them no longer fits `@types/express`'s, and
+  // `req.app` makes every handler typed with one depend on it.
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('CHECKOUT', ...)`. Declared so types from `@types/express` still fit. */
+  checkout: IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('CONNECT', ...)`. Declared so types from `@types/express` still fit. */
+  connect: IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('COPY', ...)`. Declared so types from `@types/express` still fit. */
+  copy: IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('LOCK', ...)`. Declared so types from `@types/express` still fit. */
+  lock: IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('MERGE', ...)`. Declared so types from `@types/express` still fit. */
+  merge: IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('MKACTIVITY', ...)`. Declared so types from `@types/express` still fit. */
+  mkactivity: IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('MKCOL', ...)`. Declared so types from `@types/express` still fit. */
+  mkcol: IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('MOVE', ...)`. Declared so types from `@types/express` still fit. */
+  move: IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('M-SEARCH', ...)`. Declared so types from `@types/express` still fit. */
+  'm-search': IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('NOTIFY', ...)`. Declared so types from `@types/express` still fit. */
+  notify: IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('PROPFIND', ...)`. Declared so types from `@types/express` still fit. */
+  propfind: IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('PROPPATCH', ...)`. Declared so types from `@types/express` still fit. */
+  proppatch: IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('PURGE', ...)`. Declared so types from `@types/express` still fit. */
+  purge: IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('REPORT', ...)`. Declared so types from `@types/express` still fit. */
+  report: IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('SEARCH', ...)`. Declared so types from `@types/express` still fit. */
+  search: IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('SUBSCRIBE', ...)`. Declared so types from `@types/express` still fit. */
+  subscribe: IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('UNLOCK', ...)`. Declared so types from `@types/express` still fit. */
+  unlock: IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('UNSUBSCRIBE', ...)`. Declared so types from `@types/express` still fit. */
+  unsubscribe: IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('LINK', ...)`. Declared so types from `@types/express` still fit. */
+  link: IRouterMatcher<this>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('UNLINK', ...)`. Declared so types from `@types/express` still fit. */
+  unlink: IRouterMatcher<this>
 
   use: IRouterHandler<this> & IRouterMatcher<this>
 
@@ -643,9 +691,48 @@ export interface IRoute<Route extends string | RegExp = string> {
   options: IRouterHandler<this, Route>
   head: IRouterHandler<this, Route>
   trace: IRouterHandler<this, Route>
-  query: IRouterHandler<this, Route>
-  /** Handlers for any method Node supports, in either case: `route.method('PROPFIND', handler)` (a fork addition, 6.x). */
-  method: IRouteMethodHandler<this, Route>
+  /** Every route has it on 6.x; optional in the types, as `IRouter`'s `query` is. */
+  query?: IRouterHandler<this, Route>
+  /**
+   * Handlers for any method Node supports, in either case:
+   * `route.method('PROPFIND', handler)` (a fork addition, 6.x). Every route
+   * has it; optional in the types, so a route typed with
+   * `@types/express-serve-static-core` (which has none) still fits.
+   */
+  method?: IRouteMethodHandler<this, Route>
+
+  // 6.x has no helper for these: `route.method()` adds them. Kept, deprecated,
+  // for `@types/express`, as in `IRouter`.
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('CHECKOUT', ...)`. Declared so types from `@types/express` still fit. */
+  checkout: IRouterHandler<this, Route>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('COPY', ...)`. Declared so types from `@types/express` still fit. */
+  copy: IRouterHandler<this, Route>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('LOCK', ...)`. Declared so types from `@types/express` still fit. */
+  lock: IRouterHandler<this, Route>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('MERGE', ...)`. Declared so types from `@types/express` still fit. */
+  merge: IRouterHandler<this, Route>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('MKACTIVITY', ...)`. Declared so types from `@types/express` still fit. */
+  mkactivity: IRouterHandler<this, Route>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('MKCOL', ...)`. Declared so types from `@types/express` still fit. */
+  mkcol: IRouterHandler<this, Route>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('MOVE', ...)`. Declared so types from `@types/express` still fit. */
+  move: IRouterHandler<this, Route>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('M-SEARCH', ...)`. Declared so types from `@types/express` still fit. */
+  'm-search': IRouterHandler<this, Route>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('NOTIFY', ...)`. Declared so types from `@types/express` still fit. */
+  notify: IRouterHandler<this, Route>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('PURGE', ...)`. Declared so types from `@types/express` still fit. */
+  purge: IRouterHandler<this, Route>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('REPORT', ...)`. Declared so types from `@types/express` still fit. */
+  report: IRouterHandler<this, Route>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('SEARCH', ...)`. Declared so types from `@types/express` still fit. */
+  search: IRouterHandler<this, Route>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('SUBSCRIBE', ...)`. Declared so types from `@types/express` still fit. */
+  subscribe: IRouterHandler<this, Route>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('UNLOCK', ...)`. Declared so types from `@types/express` still fit. */
+  unlock: IRouterHandler<this, Route>
+  /** @deprecated Not on 6.x's apps, routers and routes (calling it throws a TypeError): use `method('UNSUBSCRIBE', ...)`. Declared so types from `@types/express` still fit. */
+  unsubscribe: IRouterHandler<this, Route>
 }
 
 export interface Router extends IRouter {}
@@ -668,8 +755,8 @@ export type RouteInfo = { path: string | RegExp } & (
 )
 
 /**
- * What `express.Router()` returns: a `Router` with the fork's `error()` and
- * `listRoutes()`. Not in Express 5.3.0. `Router` itself has neither, so a
+ * What `express.Router()` returns: a `Router` with the fork's `error()`,
+ * `listRoutes()` and `method()`. Not in Express 5.3.0. `Router` itself has neither, so a
  * router typed with `@types/express-serve-static-core` stays assignable to it;
  * a variable annotated `Router` therefore doesn't show them (annotate it with
  * this type, or let it be inferred).
@@ -688,6 +775,11 @@ export interface RouterWithErrorHandlers extends Router {
    * entry's `router`.
    */
   listRoutes(): RouteInfo[]
+  /**
+   * A route for any method Node supports (`http.METHODS`), in either case:
+   * `router.method('PROPFIND', '/files', handler)` (6.x).
+   */
+  method: IRouterMethodMatcher<this>
 }
 
 /**

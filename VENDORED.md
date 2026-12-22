@@ -90,7 +90,7 @@ Six of the copies are the same versions Express 5.3.0 installs here, and match t
 
 | Upstream change | Here | Why |
 |---|---|---|
-| [#206](https://github.com/pillarjs/router/pull/206), a rewritten `req.url` keeps its slash (expressjs/express#4059) | Taken, upstream's lines and comment | It reads `slashAdded` and `removed`, and `addedSlashUrl` (our #3798 and #2281 edits) is only compared with and forgotten, so the two don't touch; `test/router/fork-url-rewrites.js` runs them together |
+| [#206](https://github.com/pillarjs/router/pull/206), a rewritten `req.url` keeps its slash (expressjs/express#4059) | Taken, upstream's lines and comment | It reads `slashAdded` and `removed`, and `addedSlashUrl` (our #3798 and #2281 edits) is only compared with and forgotten, so the two don't touch; `test/router/fork-url-rewrites.ts` runs them together |
 | [#171](https://github.com/pillarjs/router/pull/171), `err.statusCode = 400` on a parameter that can't be decoded | Taken, before our `withCode` call | The value is set through one typed `const httpError`, where upstream chains two assignments on `err` |
 | [#188](https://github.com/pillarjs/router/pull/188), no decoding without a `%` | Taken, upstream's line | The `params` instruction count goes down (see the pull request) |
 | [#196](https://github.com/pillarjs/router/pull/196), [#207](https://github.com/pillarjs/router/pull/207), [#215](https://github.com/pillarjs/router/pull/215), [#223](https://github.com/pillarjs/router/pull/223), request tracing (`lib/tracing.js`, `lib/symbols.js`, `lib/param.js`) | Already in (abedmurrar/express#84) | See the tracing edit below for what differs on purpose. Re-checked against 2.3.0 line by line: and by running 15,000 random routers on both, whose handlers saw the same and whose events were the same. One difference was not on purpose, and is fixed here. A parameter callback's pattern came from `req.url` as it read by then, so after an earlier callback rewrote it, the context's `route` was `undefined` for a path array (2.3.0: the pattern that matched) |
@@ -194,15 +194,15 @@ Six of the copies are the same versions Express 5.3.0 installs here, and match t
 
 ### serve-static tests
 
-- `test/serve-static/test.js` is upstream's `test/test.js`. `require('..')` changed to `require('../../lib/serve-static')`, and `const { Buffer } = require('node:buffer')` is added, for the same lint rule.
+- `test/serve-static/test.ts` is upstream's `test/test.js`. `require('..')` changed to `require('../../lib/serve-static')`, and `const { Buffer } = require('node:buffer')` is added, for the same lint rule.
 - The fixtures are copied unchanged into `test/serve-static/fixtures/`, including `.hidden` and `snow ☃/.gitkeep`. Upstream's `test/.eslintrc` (which only sets mocha's environment) is not copied.
 - The same 92 tests pass against the vendored copy and against the npm `serve-static` 2.2.1.
 
 ### send tests
 
 - `require('..')` changed to `require('../../lib/send')`.
-- `test/send/fork-additions.js` is ours, not upstream's: it covers a trailing-separator path that stats as a file (possible on Windows).
-- `test/send/fork-zero-size.js` is ours too: files that stat as 0 bytes, with and without content (a fixture whose `fs.stat` answer says size 0, and `/proc` files where they exist).
+- `test/send/fork-additions.ts` is ours, not upstream's: it covers a trailing-separator path that stats as a file (possible on Windows).
+- `test/send/fork-zero-size.ts` is ours too: files that stat as 0 bytes, with and without content (a fixture whose `fs.stat` answer says size 0, and `/proc` files where they exist).
 
 ### qs
 
@@ -213,7 +213,7 @@ Dependencies replaced with what Node 22 has:
 - `side-channel` (and its chain), everywhere qs made a channel:
   - `src/qs/utils.ts`: `overflowChannel` and `conflictChannel` (module-level, so they must not keep parsed objects alive), the `ancestors` map in `toCoercible` and `refs` in `compact` are `new WeakMap()`. Every key they are given to store is an object or an array. `isOverflow` is also called with strings and numbers, for which `WeakMap.prototype.has` returns `false`, as `side-channel` did (it never stored them).
   - `src/qs/parse.ts`: `copies` in `copyInput` is `new WeakMap()` (keyed by arrays and plain objects only).
-  - `src/qs/stringify.ts`: the cycle-detection channels (`sideChannel` and `valueSideChannel`) are `new Map()`, not `WeakMap`. Each level's channel maps the value being stringified to its step, and `sentinel` to the parent level's channel. The lookups (`tmpSc.get(sentinel)`, `tmpSc.get(object)`, `sideChannel.set(object, step)`) are upstream's, so the same `RangeError('Cyclic object value')` is thrown at the same point. The key is the value before `filter` runs, so it is a primitive when a `filter` turns a primitive into an object. `side-channel` kept such keys in a `Map`; a `WeakMap` throws `TypeError: Invalid value used as weak map key` there. For example, `qs.stringify({ a: 'x' }, { filter: (p, v) => p === 'a' ? { b: 1 } : v })` gives `a%5Bb%5D=1` with upstream and with a `Map`, and throws with a `WeakMap`. A `Map` compares keys the same way `side-channel` did (`SameValueZero`), and these channels only live for one `stringify()` call. `test/qs/fork-additions.js` and the property test cover it.
+  - `src/qs/stringify.ts`: the cycle-detection channels (`sideChannel` and `valueSideChannel`) are `new Map()`, not `WeakMap`. Each level's channel maps the value being stringified to its step, and `sentinel` to the parent level's channel. The lookups (`tmpSc.get(sentinel)`, `tmpSc.get(object)`, `sideChannel.set(object, step)`) are upstream's, so the same `RangeError('Cyclic object value')` is thrown at the same point. The key is the value before `filter` runs, so it is a primitive when a `filter` turns a primitive into an object. `side-channel` kept such keys in a `Map`; a `WeakMap` throws `TypeError: Invalid value used as weak map key` there. For example, `qs.stringify({ a: 'x' }, { filter: (p, v) => p === 'a' ? { b: 1 } : v })` gives `a%5Bb%5D=1` with upstream and with a `Map`, and throws with a `WeakMap`. A `Map` compares keys the same way `side-channel` did (`SameValueZero`), and these channels only live for one `stringify()` call. `test/qs/fork-additions.ts` and the property test cover it.
 - `es-define-property` is `Object.defineProperty` (`const defineProperty = Object.defineProperty`). `setProperty` keeps upstream's `key === '__proto__' && defineProperty` check, which is now always true.
 
 The files are strict TypeScript with no `any`: `src/qs/index.ts`, `formats.ts`, `parse.ts`, `stringify.ts` and `utils.ts`. Only types were added: the statements, their order, the declarations (upstream's `var`, as `const` or `let`: see Formatting), the function names and the comments are upstream's (with the edits above). When re-syncing, apply upstream's JavaScript changes to these files and type the new lines the same way. Each file loads the others with `require`, typed by the type each one exports for its `module.exports` (`Formats`, `Utils`, `ParseFunction`, `StringifyFunction` and `Qs`), and checks its own `module.exports` object with `satisfies`, which compiles away. The other exported types are `FormatName`, `Formatter`, `ParseOptions`, `ParsedQs`, `Decoder`, `StringifyOptions`, `Encoder`, `QsRecord` (an object read by key), `MergeOptions`, `EncodeFunction` and `DecodeFunction`. Values qs reads dynamically are `unknown`, and are narrowed or cast where they're used. The lines that read differently from upstream:
@@ -230,12 +230,12 @@ The files are strict TypeScript with no `any`: `src/qs/index.ts`, `formats.ts`, 
 
 ### qs tests
 
-- `test/qs/parse.js`, `stringify.js` and `utils.js` are upstream's `test/` files (tape 5). `empty-keys-cases.js` moved to `test/qs/support/`, so Vitest doesn't run it as a test file.
-- They run under Vitest through a small tape adapter, `test/qs/support/tape.js` (ours): `require('tape')` changed to `require('./support/tape')`. Each top-level `test()` becomes a `describe` block, each first-level subtest a Vitest test (deeper subtests run inside it), and the top-level test's own assertions one more test, `(assertions)`. It keeps tape 5's assertion semantics: `Object.is` for `equal`, strict deep equality for `deepEqual`, tape's matching rules for `throws`, assertion-level `{ skip }`, `plan`, `end`, `intercept` and `teardown`. The same 1,699 assertions run as under tape (224 in `utils.js`, 826 in `stringify.js` and 649 in `parse.js`), including the 2 upstream skips ("brackets => brackets" and "array, comma", marked TODO), and they pass against both the vendored copy and the npm `qs` 6.17.1. `QS_TAPE_STATS=1` prints the counts.
+- `test/qs/parse.ts`, `stringify.js` and `utils.js` are upstream's `test/` files (tape 5). `empty-keys-cases.js` moved to `test/qs/support/`, so Vitest doesn't run it as a test file.
+- They run under Vitest through a small tape adapter, `test/qs/support/tape.ts` (ours): `require('tape')` changed to `require('./support/tape')`. Each top-level `test()` becomes a `describe` block, each first-level subtest a Vitest test (deeper subtests run inside it), and the top-level test's own assertions one more test, `(assertions)`. It keeps tape 5's assertion semantics: `Object.is` for `equal`, strict deep equality for `deepEqual`, tape's matching rules for `throws`, assertion-level `{ skip }`, `plan`, `end`, `intercept` and `teardown`. The same 1,699 assertions run as under tape (224 in `utils.js`, 826 in `stringify.js` and 649 in `parse.js`), including the 2 upstream skips ("brackets => brackets" and "array, comma", marked TODO), and they pass against both the vendored copy and the npm `qs` 6.17.1. `QS_TAPE_STATS=1` prints the counts.
 - `require('../')` and `require('../lib/utils')` changed to `require('../../lib/qs')` and `require('../../lib/qs/utils')`.
-- The small helper packages the tests used are replaced: `safer-buffer` by `node:buffer`, `object-inspect` by `util.inspect` (it only builds assertion messages), and `for-each`, `es-value-fixtures` (the `nullPrimitives`, `primitives`, `nonStrings` and `hasSymbols` values), `has-symbols`, `has-bigints`, `has-proto`, `has-property-descriptors` and `has-override-mistake` by `test/qs/support/shims.js`, which keeps each package's check or values. `mock-property` is the small `mockProperty` in the tape adapter (delete a property, or define a data property or an accessor, and get a restore function). `iconv-lite` is a dev dependency. `const Buffer = require('node:buffer').Buffer` is added to the three files, for the lint rule against the global `Buffer`.
+- The small helper packages the tests used are replaced: `safer-buffer` by `node:buffer`, `object-inspect` by `util.inspect` (it only builds assertion messages), and `for-each`, `es-value-fixtures` (the `nullPrimitives`, `primitives`, `nonStrings` and `hasSymbols` values), `has-symbols`, `has-bigints`, `has-proto`, `has-property-descriptors` and `has-override-mistake` by `test/qs/support/shims.ts`, which keeps each package's check or values. `mock-property` is the small `mockProperty` in the tape adapter (delete a property, or define a data property or an accessor, and get a restore function). `iconv-lite` is a dev dependency. `const Buffer = require('node:buffer').Buffer` is added to the three files, for the lint rule against the global `Buffer`.
 - No test was dropped: upstream's suite has no packaging-only tests.
-- `test/qs/fork-additions.js` is ours: `filter` functions that turn a primitive into an object, which need the `Map` channels.
+- `test/qs/fork-additions.ts` is ours: `filter` functions that turn a primitive into an object, which need the `Map` channels.
 
 ### body-parser
 
@@ -259,10 +259,10 @@ The files are strict TypeScript with no `any`. Only types were added: the statem
 
 ### body-parser tests
 
-- `test/body-parser/body-parser.js`, `json.js`, `raw.js`, `text.js`, `urlencoded.js` and `utils.js` are upstream's `test/` files. `require('..')` changed to `require('../../lib/body-parser')`, `require('body-parser/json')` to `require('../../lib/body-parser/lib/types/json')` and `require('../lib/utils.js')` to `require('../../lib/body-parser/lib/utils.js')`. The first-line `const { describe, it, ... } = require('mocha')` is removed, so they use Vitest's globals, and `const { Buffer } = require('node:buffer')` is added to the five files that use `Buffer`, for the lint rule.
+- `test/body-parser/body-parser.ts`, `json.js`, `raw.js`, `text.js`, `urlencoded.js` and `utils.js` are upstream's `test/` files. `require('..')` changed to `require('../../lib/body-parser')`, `require('body-parser/json')` to `require('../../lib/body-parser/lib/types/json')` and `require('../lib/utils.js')` to `require('../../lib/body-parser/lib/utils.js')`. The first-line `const { describe, it, ... } = require('mocha')` is removed, so they use Vitest's globals, and `const { Buffer } = require('node:buffer')` is added to the five files that use `Buffer`, for the lint rule.
 - `json.js`'s "should parse utf-32" is "should 415 on utf-32" since #135: Node.js's `TextDecoder` has no `utf-32` (see `read.ts` above). That one test fails against the npm `body-parser` 2.4.0.
 - No test was dropped. The same 277 tests pass, and the same 4 are skipped, against the vendored copy and (until #135) against the npm `body-parser` 2.4.0: the 4 are upstream's "should throw 415 if there's no zstandard support", which upstream itself skips on a Node with zstd (22.15 and later, so every Node we support).
-- `test/body-parser/fork-additions.js` is ours: the non-strict JSON parser's empty and malformed bodies, a `reviver` that throws an error with extra own properties (which the parser deletes), and a `qs.parse` that throws something other than a `RangeError` (passed on as a 400). Upstream's suite doesn't reach those lines, and the coverage gate needs them. They pass against the npm `body-parser` too.
+- `test/body-parser/fork-additions.ts` is ours: the non-strict JSON parser's empty and malformed bodies, a `reviver` that throws an error with extra own properties (which the parser deletes), and a `qs.parse` that throws something other than a `RangeError` (passed on as a 400). Upstream's suite doesn't reach those lines, and the coverage gate needs them. They pass against the npm `body-parser` too.
 
 ### negotiator
 
@@ -270,7 +270,7 @@ The source is upstream's tag `v1.1.0` (commit `14b0a7b88e7e7bb1cae38681195951bff
 
 - **The cache (not in upstream).** Each of the four parsers, `parseAccept` (`mediaType.ts`), `parseAcceptCharset`, `parseAcceptEncoding` and `parseAcceptLanguage`, looks the header string up in its own `Map` first and returns the list it parsed before; on a miss it parses as upstream does and stores the result through `remember(key, value)`. Each map holds at most `CACHE_LIMIT` (100) entries, the constant style of `remember()` in `src/utils.ts`. Unlike there, a full map is replaced with `new Map()` instead of emptied with `clear()`: a long-lived map is in V8's old generation, `clear()` allocates its new table there too, and the tables it leaves behind keep every list put in them alive through the minor collections until the next full one. With a different header on every request, that made each parse about 3 µs slower (scavenges took 2.4 s instead of 0.12 s over 800,000 calls). The map variables are therefore `let`, not `const`.
   - Only the parsed specs are cached, never an answer for a list of provided values: `preferredMediaTypes` and the other three still match every provided value against the specs on each call.
-  - The cached list is frozen (`Object.freeze`), so an in-place sort or edit fails loudly instead of changing what the next caller gets. The specs in it are not frozen. After parsing, negotiator only reads them (`specify`, `compareSpecs`, `getFull*` and `isQuality`; `filter` makes the copy that `sort` sorts), and they never leave the file: callers get new arrays of strings or of their own provided values. Freezing each spec cost about 1 µs per new header. The property test in `test/property/negotiation.js` compares every answer with the npm negotiator 1.1.0, so a later edit that wrote to a cached spec and changed an answer would fail it.
+  - The cached list is frozen (`Object.freeze`), so an in-place sort or edit fails loudly instead of changing what the next caller gets. The specs in it are not frozen. After parsing, negotiator only reads them (`specify`, `compareSpecs`, `getFull*` and `isQuality`; `filter` makes the copy that `sort` sorts), and they never leave the file: callers get new arrays of strings or of their own provided values. Freezing each spec cost about 1 µs per new header. The property test in `test/property/negotiation.ts` compares every answer with the npm negotiator 1.1.0, so a later edit that wrote to a cached spec and changed an answer would fail it.
   - A header that isn't a string (only possible when code sets `req.headers` itself) is not stored, so it is parsed every time, as before. An `undefined` header still takes upstream's defaults (`*/*` for `Accept`, `*` for `Accept-Charset` and `Accept-Language`, `''` for `Accept-Encoding`), which are cached like any other string.
 - `mediaType.ts`: upstream's `==` and `!=` in `specify` are `===` and `!==`, for the repo's lint rule. Every operand is a string or `undefined` (the type and subtype, and parameter values or `'*'`), so the comparisons give the same results.
 - `charset.ts`, `language.ts` and `mediaType.ts`: `compareSpecs` ends in upstream's `|| 0`, which can't be reached (two specs or priorities always differ in `i`, their position in the header or in the provided list), so its line carries `/* c8 ignore next */`.
@@ -287,9 +287,9 @@ The source is upstream's tag `v1.1.0` (commit `14b0a7b88e7e7bb1cae38681195951bff
 
 ### negotiator tests
 
-- `test/negotiator/charset.js`, `encoding.js`, `language.js` and `mediaType.js` are upstream's `test/` files, with `require('..')` changed to `require('../../lib/negotiator')`.
+- `test/negotiator/charset.ts`, `encoding.js`, `language.js` and `mediaType.js` are upstream's `test/` files, with `require('..')` changed to `require('../../lib/negotiator')`.
 - No test was dropped. The same 253 tests pass against the vendored copy and the npm `negotiator` 1.1.0, with the same 3 skipped (upstream's own `it.skip`s for duplicate charsets and languages).
-- `test/negotiator/fork-additions.js` is ours. It compares our copy with the npm `negotiator` 1.1.0 across 250 distinct headers of each kind (the maps are replaced twice) with a repeated header in between, for headers that aren't strings (a number, parsed like upstream; an array, which throws a `TypeError` in both), and for the `preferred` encodings comparator's equal-quality branches, which upstream's tests don't reach. It also checks that every caller gets a new result array.
+- `test/negotiator/fork-additions.ts` is ours. It compares our copy with the npm `negotiator` 1.1.0 across 250 distinct headers of each kind (the maps are replaced twice) with a repeated header in between, for headers that aren't strings (a number, parsed like upstream; an array, which throws a `TypeError` in both), and for the `preferred` encodings comparator's equal-quality branches, which upstream's tests don't reach. It also checks that every caller gets a new result array.
 
 ### accepts
 
@@ -321,9 +321,9 @@ Where Express uses it:
 
 ### etag tests
 
-- `test/etag/test.js` is the fork's `test/test.js`: 1.8.1's tests, with the 5 KB body made by `'beep boop\n'.repeat(512)` instead of `seedrandom` (as upstream did in jshttp/etag#68), and the expected tags 1.8.1 gives for it. Here, `require('..')` becomes `require('../../lib/etag')`, and the `node:test` import goes, because Vitest provides `describe` and `it`.
-- `test/etag/property.js` is the fork's `test/property.js`: the output, or the error, must equal npm `etag@1.8.1`'s (installed as the dev dependency `etag-1.8.1`) for random strings, Buffers, stats-shaped objects and anything else, and for fixed cases. Here it uses `test/property/support`'s `check`, so `PROPERTY_RUNS` and `PROPERTY_SEED` apply. Its last test runs Node's own `import` of `lib/etag` and of `etag-1.8.1` in a child process (Vitest's `import()` adds `default` to files it transforms) and checks they list the same names.
-- `test/property/etag.js`'s generator test compares `utils.etag` and `utils.wetag` (`res.send`'s copy) with `etag-1.8.1`, where it used the npm `etag`.
+- `test/etag/test.ts` is the fork's `test/test.js`: 1.8.1's tests, with the 5 KB body made by `'beep boop\n'.repeat(512)` instead of `seedrandom` (as upstream did in jshttp/etag#68), and the expected tags 1.8.1 gives for it. Here, `require('..')` becomes `require('../../lib/etag')`, and the `node:test` import goes, because Vitest provides `describe` and `it`.
+- `test/etag/property.ts` is the fork's `test/property.js`: the output, or the error, must equal npm `etag@1.8.1`'s (installed as the dev dependency `etag-1.8.1`) for random strings, Buffers, stats-shaped objects and anything else, and for fixed cases. Here it uses `test/property/support`'s `check`, so `PROPERTY_RUNS` and `PROPERTY_SEED` apply. Its last test runs Node's own `import` of `lib/etag` and of `etag-1.8.1` in a child process (Vitest's `import()` adds `default` to files it transforms) and checks they list the same names.
+- `test/property/etag.ts`'s generator test compares `utils.etag` and `utils.wetag` (`res.send`'s copy) with `etag-1.8.1`, where it used the npm `etag`.
 
 ### fresh
 
@@ -339,9 +339,9 @@ Where Express uses it:
 
 ### fresh tests
 
-- `test/fresh/test.js` is the fork's `test/test.js`: 2.0.0's tests, with `require('..')` changed to `require('../../lib/fresh')` and the `node:test` import gone, because Vitest provides `describe` and `it`.
-- `test/fresh/property.js` is the fork's `test/property.js`: the result, or the error, must equal npm `fresh@2.0.0`'s (on the same headers with the tabs that are whitespace turned into spaces, where `If-None-Match` has a tab) (installed as the dev dependency `fresh-2.0.0`). Here it uses `test/property/support`'s `check`, so `PROPERTY_RUNS` and `PROPERTY_SEED` apply. Its last test runs Node's own `import` of `lib/fresh` and of `fresh-2.0.0` in a child process and checks they list the same names.
-- `test/property/fresh.js` compares `req.fresh` with `fresh-2.0.0`, where it used the npm `fresh`.
+- `test/fresh/test.ts` is the fork's `test/test.js`: 2.0.0's tests, with `require('..')` changed to `require('../../lib/fresh')` and the `node:test` import gone, because Vitest provides `describe` and `it`.
+- `test/fresh/property.ts` is the fork's `test/property.js`: the result, or the error, must equal npm `fresh@2.0.0`'s (on the same headers with the tabs that are whitespace turned into spaces, where `If-None-Match` has a tab) (installed as the dev dependency `fresh-2.0.0`). Here it uses `test/property/support`'s `check`, so `PROPERTY_RUNS` and `PROPERTY_SEED` apply. Its last test runs Node's own `import` of `lib/fresh` and of `fresh-2.0.0` in a child process and checks they list the same names.
+- `test/property/fresh.ts` compares `req.fresh` with `fresh-2.0.0`, where it used the npm `fresh`.
 
 ### content-type
 
@@ -357,9 +357,9 @@ Where Express uses it:
 
 ### content-type tests
 
-- `test/content-type/test.js` is the fork's `test/test.js`: 2.1.0's vitest suite on `node:test`, plus the `start` tests, with `require('..')` changed to `require('../../lib/content-type')` and the `node:test` import gone, because Vitest provides `describe` and `it`.
-- `test/content-type/property.js` is the fork's `test/property.js`: `parse` and `format` must give npm `content-type@2.1.0`'s results (installed as the dev dependency `content-type-2.1.0`) for random headers, options and odd values, and bad starts must throw. Here it uses `test/property/support`'s `check`, so `PROPERTY_RUNS` and `PROPERTY_SEED` apply, and its export-object test runs Node's own `import` in a child process (Vitest's `import()` adds `default` to files it transforms).
-- `test/property/negotiation.js` uses `content-type-2.1.0` as its reference parser, where it used the npm `content-type`.
+- `test/content-type/test.ts` is the fork's `test/test.js`: 2.1.0's vitest suite on `node:test`, plus the `start` tests, with `require('..')` changed to `require('../../lib/content-type')` and the `node:test` import gone, because Vitest provides `describe` and `it`.
+- `test/content-type/property.ts` is the fork's `test/property.js`: `parse` and `format` must give npm `content-type@2.1.0`'s results (installed as the dev dependency `content-type-2.1.0`) for random headers, options and odd values, and bad starts must throw. Here it uses `test/property/support`'s `check`, so `PROPERTY_RUNS` and `PROPERTY_SEED` apply, and its export-object test runs Node's own `import` in a child process (Vitest's `import()` adds `default` to files it transforms).
+- `test/property/negotiation.ts` uses `content-type-2.1.0` as its reference parser, where it used the npm `content-type`.
 
 ### on-finished
 
@@ -374,9 +374,9 @@ Where Express uses it:
 
 ### on-finished tests
 
-- `test/on-finished/test.js` is the fork's `test/test.js`: 2.4.2's tests on `node:test`. Here, `require('..')` becomes `require('../../lib/on-finished')`, the `node:test` import goes, `function (t, done)` becomes mocha's `function (done)`, and the `afterEach` that cleans up after a failed test reads mocha's `this.currentTest.state` where the fork reads `t.passed`. `test/support/vitest-setup.js` now gives `beforeEach` and `afterEach` that `this.currentTest` (its `title`, and `state` once the test has run), from Vitest's own test result; `test/fork-vitest-current-test.js` tests it.
-- `test/on-finished/property.js` is the fork's `test/property.js`: a differential test against npm `on-finished@2.4.2` (installed as the dev dependency `on-finished-2.4.2`) on EventEmitters, every listener added and removed, and on real HTTP servers and sockets, plus Node's own `import` in a child process. Here it uses `test/property/support`'s `PROPERTY` for its seed and number of runs.
-- `test/res.sendFile.js` and `test/body-parser/json.js` use `lib/on-finished` as a test helper, where they used the npm `on-finished`.
+- `test/on-finished/test.ts` is the fork's `test/test.js`: 2.4.2's tests on `node:test`. Here, `require('..')` becomes `require('../../lib/on-finished')`, the `node:test` import goes, `function (t, done)` becomes mocha's `function (done)`, and the `afterEach` that cleans up after a failed test reads mocha's `this.currentTest.state` where the fork reads `t.passed`. `test/support/vitest-setup.ts` now gives `beforeEach` and `afterEach` that `this.currentTest` (its `title`, and `state` once the test has run), from Vitest's own test result; `test/fork-vitest-current-test.ts` tests it.
+- `test/on-finished/property.ts` is the fork's `test/property.js`: a differential test against npm `on-finished@2.4.2` (installed as the dev dependency `on-finished-2.4.2`) on EventEmitters, every listener added and removed, and on real HTTP servers and sockets, plus Node's own `import` in a child process. Here it uses `test/property/support`'s `PROPERTY` for its seed and number of runs.
+- `test/res.sendFile.ts` and `test/body-parser/json.ts` use `lib/on-finished` as a test helper, where they used the npm `on-finished`.
 
 ### type-is
 
@@ -390,8 +390,8 @@ Where Express uses it:
 
 ### type-is tests
 
-- `test/type-is/test.js` is the fork's `test/test.js`: 2.1.0's tests, with `require('..')` changed to `require('../../lib/type-is')` and the `node:test` import gone.
-- `test/type-is/property.js` is the fork's `test/property.js`: every result (or error) must equal npm `type-is@2.1.0`'s (installed as the dev dependency `type-is-2.1.0`), and so must every property read on the request, its headers and the type list, through Proxies. Here our copy parses with the vendored `content-type` and the reference with the npm `content-type` 2.1.0, so it also checks that the two give `type-is` the same answers. It uses `test/property/support`'s `check`, and runs Node's own `import` in a child process for the export check.
+- `test/type-is/test.ts` is the fork's `test/test.js`: 2.1.0's tests, with `require('..')` changed to `require('../../lib/type-is')` and the `node:test` import gone.
+- `test/type-is/property.ts` is the fork's `test/property.js`: every result (or error) must equal npm `type-is@2.1.0`'s (installed as the dev dependency `type-is-2.1.0`), and so must every property read on the request, its headers and the type list, through Proxies. Here our copy parses with the vendored `content-type` and the reference with the npm `content-type` 2.1.0, so it also checks that the two give `type-is` the same answers. It uses `test/property/support`'s `check`, and runs Node's own `import` in a child process for the export check.
 
 ### raw-body
 
@@ -410,8 +410,8 @@ Where Express uses it:
 
 ### raw-body tests
 
-- `test/raw-body/test.js` is the fork's `test/test.js`: 3.0.2's tests on `node:test` with Node's own streams, plus tests for gaps and for the ported unpipe. Here, `require('..')` becomes `require('../../lib/raw-body')`, the `node:test` import goes, and `function (t, done)` becomes mocha's `function (done)`. The three tests without a global `Promise` remove it only around each `getRawBody()` call, which is when raw-body reads it: Vitest itself needs `Promise` between tests, where the fork removes it for the whole block. The two `UTF-32` tests expect the 415 `encoding.unsupported` error, where 3.0.2 decodes (#135).
-- `test/raw-body/property.js` is the fork's `test/property.js`: a differential test against npm `raw-body@3.0.2` (installed as the dev dependency `raw-body-3.0.2`) on Readables, EventEmitters and legacy Streams (through Proxies that log every read and write) and on real HTTP requests, plus Node's own `import` in a child process. Here it uses `test/property/support`'s `PROPERTY`, and Vitest's `it(name, fn, timeout)` where the fork passes `{ timeout }` as `it()`'s second argument. Since #135 the reference is raw-body 3.0.2 loaded with `iconv-lite` replaced, for that load only, by a stand-in over `src/charset.ts`, so both sides decode alike and the test covers everything raw-body does around the decoder; `test/charset.js` checks the decoding.
+- `test/raw-body/test.ts` is the fork's `test/test.js`: 3.0.2's tests on `node:test` with Node's own streams, plus tests for gaps and for the ported unpipe. Here, `require('..')` becomes `require('../../lib/raw-body')`, the `node:test` import goes, and `function (t, done)` becomes mocha's `function (done)`. The three tests without a global `Promise` remove it only around each `getRawBody()` call, which is when raw-body reads it: Vitest itself needs `Promise` between tests, where the fork removes it for the whole block. The two `UTF-32` tests expect the 415 `encoding.unsupported` error, where 3.0.2 decodes (#135).
+- `test/raw-body/property.ts` is the fork's `test/property.js`: a differential test against npm `raw-body@3.0.2` (installed as the dev dependency `raw-body-3.0.2`) on Readables, EventEmitters and legacy Streams (through Proxies that log every read and write) and on real HTTP requests, plus Node's own `import` in a child process. Here it uses `test/property/support`'s `PROPERTY`, and Vitest's `it(name, fn, timeout)` where the fork passes `{ timeout }` as `it()`'s second argument. Since #135 the reference is raw-body 3.0.2 loaded with `iconv-lite` replaced, for that load only, by a stand-in over `src/charset.ts`, so both sides decode alike and the test covers everything raw-body does around the decoder; `test/charset.ts` checks the decoding.
 
 ### parseurl
 
@@ -423,8 +423,8 @@ Where Express uses it:
 
 ### parseurl tests
 
-- `test/parseurl/test.js` is the fork's `test/test.js`: 1.3.3's tests, with `require('..')` changed to `require('../../lib/parseurl')` and the `node:test` import gone.
-- `test/parseurl/property.js` is the fork's `test/property.js`: a differential test against npm `parseurl@1.3.3` (installed as the dev dependency `parseurl-1.3.3`), on scripts of calls against request objects (Proxies that log every operation) whose `url` and `originalUrl` change, comparing every result, error, object identity and request operation, plus Node's own `import` in a child process. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/parseurl`.
+- `test/parseurl/test.ts` is the fork's `test/test.js`: 1.3.3's tests, with `require('..')` changed to `require('../../lib/parseurl')` and the `node:test` import gone.
+- `test/parseurl/property.ts` is the fork's `test/property.js`: a differential test against npm `parseurl@1.3.3` (installed as the dev dependency `parseurl-1.3.3`), on scripts of calls against request objects (Proxies that log every operation) whose `url` and `originalUrl` change, comparing every result, error, object identity and request operation, plus Node's own `import` in a child process. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/parseurl`.
 
 ### encodeurl
 
@@ -436,8 +436,8 @@ Where Express uses it:
 
 ### encodeurl tests
 
-- `test/encodeurl/test.js` is the fork's `test/test.js`: 2.0.3's tests, with `require('..')` changed to `require('../../lib/encodeurl')`, the `node:test` import gone, and the large-input block's 30-second timeout set with mocha's `this.timeout(30000)` where the fork passes `{ timeout }` to `describe()`.
-- `test/encodeurl/property.js` is the fork's `test/property.js`: a differential test against npm `encodeurl@2.0.3` (installed as the dev dependency `encodeurl-2.0.3`) on every UTF-16 code unit in context, fast-check strings of URL pieces, already-encoded strings and values that aren't strings, comparing the string returned or the error thrown, plus Node's own `import` in a child process. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/encodeurl`.
+- `test/encodeurl/test.ts` is the fork's `test/test.js`: 2.0.3's tests, with `require('..')` changed to `require('../../lib/encodeurl')`, the `node:test` import gone, and the large-input block's 30-second timeout set with mocha's `this.timeout(30000)` where the fork passes `{ timeout }` to `describe()`.
+- `test/encodeurl/property.ts` is the fork's `test/property.js`: a differential test against npm `encodeurl@2.0.3` (installed as the dev dependency `encodeurl-2.0.3`) on every UTF-16 code unit in context, fast-check strings of URL pieces, already-encoded strings and values that aren't strings, comparing the string returned or the error thrown, plus Node's own `import` in a child process. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/encodeurl`.
 
 ### escape-html
 
@@ -450,8 +450,8 @@ Where Express uses it:
 
 ### escape-html tests
 
-- `test/escape-html/test.js` is the fork's `test/test.js`: 1.0.3's tests (upstream's `test/index.js`), plus tests of what 1.0.3 does beyond them (which characters it escapes, and how it turns values that aren't strings into strings), with `require('..')` changed to `require('../../lib/escape-html')` and the `node:test` import gone.
-- `test/escape-html/property.js` is the fork's `test/property.js`: a differential test against npm `escape-html@1.0.3` (installed as the dev dependency `escape-html-1.0.3`) on every UTF-16 code unit alone and in context, strings mixing the five escaped characters with others, long strings, and values that aren't strings (objects through Proxies that log every operation, with `Symbol.toPrimitive`, `valueOf` and `toString` methods that log their calls), comparing the string returned or the error thrown and the log, plus the function's own properties and Node's own `import` in a child process. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/escape-html`.
+- `test/escape-html/test.ts` is the fork's `test/test.js`: 1.0.3's tests (upstream's `test/index.js`), plus tests of what 1.0.3 does beyond them (which characters it escapes, and how it turns values that aren't strings into strings), with `require('..')` changed to `require('../../lib/escape-html')` and the `node:test` import gone.
+- `test/escape-html/property.ts` is the fork's `test/property.js`: a differential test against npm `escape-html@1.0.3` (installed as the dev dependency `escape-html-1.0.3`) on every UTF-16 code unit alone and in context, strings mixing the five escaped characters with others, long strings, and values that aren't strings (objects through Proxies that log every operation, with `Symbol.toPrimitive`, `valueOf` and `toString` methods that log their calls), comparing the string returned or the error thrown and the log, plus the function's own properties and Node's own `import` in a child process. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/escape-html`.
 
 ### vary
 
@@ -463,8 +463,8 @@ Where Express uses it:
 
 ### vary tests
 
-- `test/vary/test.js` is the fork's `test/test.js`: 1.1.2's tests, run on a `ServerResponse` made without a server or a socket instead of through supertest, plus tests for gaps, with `require('..')` changed to `require('../../lib/vary')` and the `node:test` import gone.
-- `test/vary/property.js` is the fork's `test/property.js`: a differential test against npm `vary@1.1.2` (installed as the dev dependency `vary-1.1.2`) on scripts of `vary()` calls against response-like objects (Proxies that log every operation, with `getHeader` and `setHeader` that log each call) with random existing headers and fields, and on `vary.append()`, comparing every result, error, operation on the response and header, plus the export's own properties and Node's own `import` in a child process. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/vary`.
+- `test/vary/test.ts` is the fork's `test/test.js`: 1.1.2's tests, run on a `ServerResponse` made without a server or a socket instead of through supertest, plus tests for gaps, with `require('..')` changed to `require('../../lib/vary')` and the `node:test` import gone.
+- `test/vary/property.ts` is the fork's `test/property.js`: a differential test against npm `vary@1.1.2` (installed as the dev dependency `vary-1.1.2`) on scripts of `vary()` calls against response-like objects (Proxies that log every operation, with `getHeader` and `setHeader` that log each call) with random existing headers and fields, and on `vary.append()`, comparing every result, error, operation on the response and header, plus the export's own properties and Node's own `import` in a child process. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/vary`.
 
 ### finalhandler
 
@@ -477,12 +477,12 @@ Changes from the fork's `src/index.ts`:
 Where Express uses it:
 
 - `src/application.ts` (`app.handle`, when no callback is given) loads it with `require('./finalhandler')`, where it used `require('finalhandler')`. `@types/finalhandler` was removed: the types come from our copy, in the same shape.
-- The router tests' helper (`test/router/support/utils.js`) loads `lib/finalhandler`, where it loaded the npm package.
+- The router tests' helper (`test/router/support/utils.ts`) loads `lib/finalhandler`, where it loaded the npm package.
 
 ### finalhandler tests
 
-- `test/finalhandler/test.js` (with `test/finalhandler/support/`) is the fork's `test/test.js`: 2.1.1's tests, unchanged, against HTTP/1.1 and HTTP/2 servers with supertest, with `require('..')` changed to `require('../../lib/finalhandler')`, the `node:test` import gone, and `done` as the callback's first argument again (mocha's way). Vitest runs it as strict code, so the one test that assigns `req.socket` (which an HTTP/2 request has only a getter for) uses `Reflect.set()`, which does nothing there, as the fork's sloppy-mode assignment does.
-- `test/finalhandler/property.js` is the fork's `test/property.js`: a differential test against npm `finalhandler@2.1.1` (installed as the dev dependency `finalhandler-2.1.1`) on random requests to a real HTTP server (random errors, options, `NODE_ENV`, methods, bodies, rewritten URLs and response state), comparing the raw bytes the client receives, every call on the response and every `onerror` call, plus the function's own properties and Node's own `import` in a child process. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/finalhandler`.
+- `test/finalhandler/test.ts` (with `test/finalhandler/support/`) is the fork's `test/test.js`: 2.1.1's tests, unchanged, against HTTP/1.1 and HTTP/2 servers with supertest, with `require('..')` changed to `require('../../lib/finalhandler')`, the `node:test` import gone, and `done` as the callback's first argument again (mocha's way). Vitest runs it as strict code, so the one test that assigns `req.socket` (which an HTTP/2 request has only a getter for) uses `Reflect.set()`, which does nothing there, as the fork's sloppy-mode assignment does.
+- `test/finalhandler/property.ts` is the fork's `test/property.js`: a differential test against npm `finalhandler@2.1.1` (installed as the dev dependency `finalhandler-2.1.1`) on random requests to a real HTTP server (random errors, options, `NODE_ENV`, methods, bodies, rewritten URLs and response state), comparing the raw bytes the client receives, every call on the response and every `onerror` call, plus the function's own properties and Node's own `import` in a child process. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/finalhandler`.
 
 ### range-parser
 
@@ -494,8 +494,8 @@ Where Express uses it:
 
 ### range-parser tests
 
-- `test/range-parser/test.js` is the fork's `test/test.js`: the tests at `eba9c7a`, with `require('..')` changed to `require('../../lib/range-parser')` and the `node:test` import gone. Upstream called `deep-equal` without asserting its result, so its 21 range checks checked nothing; in the fork they are `assert.deepStrictEqual` calls, and they pass.
-- `test/range-parser/property.js` is the fork's `test/property.js`: a differential test against npm `range-parser@1.3.0` (installed as the dev dependency `range-parser-1.3.0`) on headers built from the pieces the parser reads and random strings over them, sizes of every kind (logging objects included) and options (logging Proxies included), comparing each result, error, conversion of `size` and read of `options`, plus the function's own properties and Node's own `import` in a child process. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/range-parser`.
+- `test/range-parser/test.ts` is the fork's `test/test.js`: the tests at `eba9c7a`, with `require('..')` changed to `require('../../lib/range-parser')` and the `node:test` import gone. Upstream called `deep-equal` without asserting its result, so its 21 range checks checked nothing; in the fork they are `assert.deepStrictEqual` calls, and they pass.
+- `test/range-parser/property.ts` is the fork's `test/property.js`: a differential test against npm `range-parser@1.3.0` (installed as the dev dependency `range-parser-1.3.0`) on headers built from the pieces the parser reads and random strings over them, sizes of every kind (logging objects included) and options (logging Proxies included), comparing each result, error, conversion of `size` and read of `options`, plus the function's own properties and Node's own `import` in a child process. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/range-parser`.
 
 ### content-disposition
 
@@ -511,8 +511,8 @@ Where Express uses it:
 
 ### content-disposition tests
 
-- `test/content-disposition/test.js` is the fork's `test/test.js`: 2.0.1's vitest specs (`src/parse.spec.ts`, `create.spec.ts` and `format.spec.ts`), with `require('..')` changed to `require('../../lib/content-disposition')` and the `node:test` import gone. They used chai's `assert.deepEqual`, which ignores prototypes, and `parse()` returns `parameters` with none, so its `deepEqual` copies results into plain objects before `assert.deepStrictEqual`.
-- `test/content-disposition/property.js` is the fork's `test/property.js`: a differential test against npm `content-disposition@2.0.1` (installed as the dev dependency `content-disposition-2.0.1`) of all five functions, on random file names, headers built from what the parser reads, round trips through `create`, `parse` and `format`, multipart quoting, raw UTF-8 values and options of every kind. Results (with `parameters`' prototype and key order) and errors must match, as must the exports and Node's own `import` in a child process. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/content-disposition`.
+- `test/content-disposition/test.ts` is the fork's `test/test.js`: 2.0.1's vitest specs (`src/parse.spec.ts`, `create.spec.ts` and `format.spec.ts`), with `require('..')` changed to `require('../../lib/content-disposition')` and the `node:test` import gone. They used chai's `assert.deepEqual`, which ignores prototypes, and `parse()` returns `parameters` with none, so its `deepEqual` copies results into plain objects before `assert.deepStrictEqual`.
+- `test/content-disposition/property.ts` is the fork's `test/property.js`: a differential test against npm `content-disposition@2.0.1` (installed as the dev dependency `content-disposition-2.0.1`) of all five functions, on random file names, headers built from what the parser reads, round trips through `create`, `parse` and `format`, multipart quoting, raw UTF-8 values and options of every kind. Results (with `parameters`' prototype and key order) and errors must match, as must the exports and Node's own `import` in a child process. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/content-disposition`.
 
 ### cookie
 
@@ -528,8 +528,8 @@ Where Express uses it:
 
 ### cookie tests
 
-- `test/cookie/parse.js` and `test/cookie/serialize.js` are the fork's: 0.7.2's mocha tests, with `Buffer` from `node:buffer` in place of `safe-buffer`, `require('..')` changed to `require('../../lib/cookie')` and the `node:test` import gone.
-- `test/cookie/property.js` is the fork's `test/property.js`: a differential test against npm `cookie@0.7.2` (installed as the dev dependency `cookie-0.7.2`) of `parse` and `serialize`, comparing results, errors, every option read (the options are logging Proxies) and every call of `encode`, `decode`, `valueOf` and `toUTCString`, on headers built from what the parser reads, names and values of every kind, every listed value of every attribute on its own, round trips, and falsy options with getters added to the built-in prototypes. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/cookie`.
+- `test/cookie/parse.ts` and `test/cookie/serialize.ts` are the fork's: 0.7.2's mocha tests, with `Buffer` from `node:buffer` in place of `safe-buffer`, `require('..')` changed to `require('../../lib/cookie')` and the `node:test` import gone.
+- `test/cookie/property.ts` is the fork's `test/property.js`: a differential test against npm `cookie@0.7.2` (installed as the dev dependency `cookie-0.7.2`) of `parse` and `serialize`, comparing results, errors, every option read (the options are logging Proxies) and every call of `encode`, `decode`, `valueOf` and `toUTCString`, on headers built from what the parser reads, names and values of every kind, every listed value of every attribute on its own, round trips, and falsy options with getters added to the built-in prototypes. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/cookie`.
 
 ### cookie-signature
 
@@ -544,9 +544,9 @@ Where Express uses it:
 
 ### cookie-signature tests
 
-- `test/cookie-signature/test.js` is the fork's `test/index.js`: 1.2.2's tests, with `node:assert` in place of should, `require('..')` changed to `require('../../lib/cookie-signature')` and the `node:test` import gone.
-- `test/cookie-signature/property.js` is the fork's `test/property.js`: a differential test against npm `cookie-signature@1.2.2` (installed as the dev dependency `cookie-signature-1.2.2`), comparing results, errors (class, message and code) and every call to `crypto.createHmac` and `crypto.timingSafeEqual`, on values of every kind, secrets as strings, Buffers, typed arrays, DataViews, KeyObjects and non-keys, and signed values tampered with in several ways. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/cookie-signature`.
-- `test/ecosystem/middleware.js` signs its cookie-parser test cookie with `cookie-signature-1.2.2`, where it used the npm `cookie-signature` that Express installed.
+- `test/cookie-signature/test.ts` is the fork's `test/index.js`: 1.2.2's tests, with `node:assert` in place of should, `require('..')` changed to `require('../../lib/cookie-signature')` and the `node:test` import gone.
+- `test/cookie-signature/property.ts` is the fork's `test/property.js`: a differential test against npm `cookie-signature@1.2.2` (installed as the dev dependency `cookie-signature-1.2.2`), comparing results, errors (class, message and code) and every call to `crypto.createHmac` and `crypto.timingSafeEqual`, on values of every kind, secrets as strings, Buffers, typed arrays, DataViews, KeyObjects and non-keys, and signed values tampered with in several ways. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/cookie-signature`.
+- `test/ecosystem/middleware.ts` signs its cookie-parser test cookie with `cookie-signature-1.2.2`, where it used the npm `cookie-signature` that Express installed.
 
 ### bytes
 
@@ -562,8 +562,8 @@ Where Express uses it:
 
 ### bytes tests
 
-- `test/bytes/byte-format.js`, `byte-parse.js` and `bytes.js` are the fork's: 3.1.2's mocha tests, with `require('..')` changed to `require('../../lib/bytes')` and the `node:test` import gone.
-- `test/bytes/property.js` is the fork's `test/property.js`: a differential test against npm `bytes@3.1.2` (installed as the dev dependency `bytes-3.1.2`) of `bytes`, `format` and `parse`, comparing results, errors, every option read (logging Proxies) and every call of a replacer or `toString`, on numbers of every kind, strings built from signs, digits, decimals, spaces and units, every listed value of every option alone, every listed sign, number and unit together, and falsy options with getters added to the built-in prototypes. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/bytes`.
+- `test/bytes/byte-format.ts`, `byte-parse.js` and `bytes.js` are the fork's: 3.1.2's mocha tests, with `require('..')` changed to `require('../../lib/bytes')` and the `node:test` import gone.
+- `test/bytes/property.ts` is the fork's `test/property.js`: a differential test against npm `bytes@3.1.2` (installed as the dev dependency `bytes-3.1.2`) of `bytes`, `format` and `parse`, comparing results, errors, every option read (logging Proxies) and every call of a replacer or `toString`, on numbers of every kind, strings built from signs, digits, decimals, spaces and units, every listed value of every option alone, every listed sign, number and unit together, and falsy options with getters added to the built-in prototypes. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/bytes`.
 
 ### proxy-addr
 
@@ -581,12 +581,12 @@ Changes from the fork's `src/index.ts`:
 Where Express uses it:
 
 - `src/utils.ts` (compiling `trust proxy`) and `src/request.ts` (`req.ip`, `req.ips`) load it with `require('./proxy-addr')`, where they used `require('proxy-addr')`. `@types/proxy-addr` was removed: the types come from our copy, in the same shape.
-- `test/property/negotiation.js` checks Express's remembered trust decisions against npm `proxy-addr@2.0.8` (`proxy-addr-2.0.8`), where it loaded `proxy-addr`.
+- `test/property/negotiation.ts` checks Express's remembered trust decisions against npm `proxy-addr@2.0.8` (`proxy-addr-2.0.8`), where it loaded `proxy-addr`.
 
 ### proxy-addr tests
 
-- `test/proxy-addr/test.js` is the fork's: 2.0.8's mocha tests, with `require('..')` changed to `require('../../lib/proxy-addr')` and the `node:test` import gone.
-- `test/proxy-addr/property.js` is the fork's `test/property.js`: a differential test against npm `proxy-addr@2.0.8` (the dev dependency `proxy-addr-2.0.8`, on the npm `forwarded` and `ipaddr.js`) of `compile()` (the trust function's results for every candidate address, its name and length, errors, and the array it is given), and of `proxyaddr()` and `all()` with compiled settings and with trust functions, comparing every request read and trust call, with every listed entry, range and netmask alone and with others. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/proxy-addr`.
+- `test/proxy-addr/test.ts` is the fork's: 2.0.8's mocha tests, with `require('..')` changed to `require('../../lib/proxy-addr')` and the `node:test` import gone.
+- `test/proxy-addr/property.ts` is the fork's `test/property.js`: a differential test against npm `proxy-addr@2.0.8` (the dev dependency `proxy-addr-2.0.8`, on the npm `forwarded` and `ipaddr.js`) of `compile()` (the trust function's results for every candidate address, its name and length, errors, and the array it is given), and of `proxyaddr()` and `all()` with compiled settings and with trust functions, comparing every request read and trust call, with every listed entry, range and netmask alone and with others. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/proxy-addr`.
 
 ### forwarded
 
@@ -594,8 +594,8 @@ The source is our fork's `0.x` at `47d565e0` (see above), copied unchanged. It n
 
 ### forwarded tests
 
-- `test/forwarded/test.js` is the fork's: 0.2.0's mocha tests, with `assert.deepStrictEqual` in place of `deep-equal`, loading `lib/forwarded`.
-- `test/forwarded/property.js` is the fork's `test/property.js`: a differential test against npm `forwarded@0.2.0` (`forwarded-0.2.0`), comparing results, errors and every read from the request, its headers, socket and connection, with every header, socket and connection kind together. Here it uses `PROPERTY`, and loads `lib/forwarded`.
+- `test/forwarded/test.ts` is the fork's: 0.2.0's mocha tests, with `assert.deepStrictEqual` in place of `deep-equal`, loading `lib/forwarded`.
+- `test/forwarded/property.ts` is the fork's `test/property.js`: a differential test against npm `forwarded@0.2.0` (`forwarded-0.2.0`), comparing results, errors and every read from the request, its headers, socket and connection, with every header, socket and connection kind together. Here it uses `PROPERTY`, and loads `lib/forwarded`.
 
 ### ipaddr
 
@@ -609,8 +609,8 @@ Where Express uses it: only through `proxy-addr` (above).
 
 ### ipaddr tests
 
-- `test/ipaddr/test.js` is the fork's: 1.9.1's 53 nodeunit tests, compiled once from CoffeeScript, run through a small shim with nodeunit's loose `equal` and `deepEqual`, loading `lib/ipaddr`.
-- `test/ipaddr/property.js` is the fork's `test/property.js`: a differential test against npm `ipaddr.js@1.9.1` (`ipaddr.js-1.9.1`) of every module function, static method and instance method, comparing results (addresses by class, prototype and own properties), errors, and every read from the arrays and range lists passed in; with every listed part in every place, every prefix length, changed octets, range lists from another realm, static methods called with another `this`, the module's shape (keys, order, enumerability, names, lengths, special ranges) and the strict-mode differences above. Here it uses `PROPERTY`, and loads `lib/ipaddr`.
+- `test/ipaddr/test.ts` is the fork's: 1.9.1's 53 nodeunit tests, compiled once from CoffeeScript, run through a small shim with nodeunit's loose `equal` and `deepEqual`, loading `lib/ipaddr`.
+- `test/ipaddr/property.ts` is the fork's `test/property.js`: a differential test against npm `ipaddr.js@1.9.1` (`ipaddr.js-1.9.1`) of every module function, static method and instance method, comparing results (addresses by class, prototype and own properties), errors, and every read from the arrays and range lists passed in; with every listed part in every place, every prefix length, changed octets, range lists from another realm, static methods called with another `this`, the module's shape (keys, order, enumerability, names, lengths, special ranges) and the strict-mode differences above. Here it uses `PROPERTY`, and loads `lib/ipaddr`.
 
 ### mime-types
 
@@ -625,12 +625,12 @@ The source is our fork's `3.x` at `1465dbbc` (see above), copied unchanged: `src
 Where Express uses it:
 
 - `src/utils.ts` (`res.type()`, `res.format()` and the remembered `contentType` lookups), `src/type-is/index.ts`, `src/accepts/index.ts` and `src/send/index.ts` load it with `require('./mime-types')` or `require('../mime-types')`, where they used `require('mime-types')`. `@types/mime-types` was removed: the types come from our copy, in the same shape, and `@types/mime-db` was added for its `import db = require('mime-db')`.
-- `test/type-is/property.js` and `test/property/negotiation.js` compare with npm `mime-types@3.0.2` (`mime-types-3.0.2`), where they loaded `mime-types`.
+- `test/type-is/property.ts` and `test/property/negotiation.ts` compare with npm `mime-types@3.0.2` (`mime-types-3.0.2`), where they loaded `mime-types`.
 
 ### mime-types tests
 
-- `test/mime-types/test.js` is the fork's: 3.0.2's mocha tests, loading `lib/mime-types`, with the `node:test` import gone. Its `extension conflicts` block, which only prints the changed mappings, is an `it` here, where 3.0.2 has a `describe`: Vitest fails a describe with no test in it.
-- `test/mime-types/property.js` is the fork's `test/property.js`: a differential test against npm `mime-types@3.0.2` (`mime-types-3.0.2`), on the same mime-db. It compares the three maps (from mime-db, and from generated databases put in the module cache as mime-db for one load, with empty extension lists, an empty type, conflicts and ties), every function on every mime-db type and extension and on generated types and paths, `contentType()` after `lookup` or `charset` is replaced, `mimeScore` on every type and source, and the module's shape and `import` names. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/mime-types`.
+- `test/mime-types/test.ts` is the fork's: 3.0.2's mocha tests, loading `lib/mime-types`, with the `node:test` import gone. Its `extension conflicts` block, which only prints the changed mappings, is an `it` here, where 3.0.2 has a `describe`: Vitest fails a describe with no test in it.
+- `test/mime-types/property.ts` is the fork's `test/property.js`: a differential test against npm `mime-types@3.0.2` (`mime-types-3.0.2`), on the same mime-db. It compares the three maps (from mime-db, and from generated databases put in the module cache as mime-db for one load, with empty extension lists, an empty type, conflicts and ties), every function on every mime-db type and extension and on generated types and paths, `contentType()` after `lookup` or `charset` is replaced, `mimeScore` on every type and source, and the module's shape and `import` names. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/mime-types`.
 
 ### media-typer
 
@@ -646,8 +646,8 @@ Where Express uses it:
 
 ### media-typer tests
 
-- `test/media-typer/test.js` is the fork's: 1.1.1's mocha tests, loading `lib/media-typer`, with the `node:test` import gone.
-- `test/media-typer/property.js` is the fork's `test/property.js`: a differential test against npm `media-typer@1.1.1` (`media-typer-1.1.1`) on generated and hand-picked strings (including the Kelvin sign U+212A, which lowercases to an ASCII `k`) and objects, comparing results, errors and the module's shape and `import` names, with the property from abedmurrar/media-typer#2 (merge commit `f70994d2`) that calls `format()` with valid-looking names. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/media-typer`.
+- `test/media-typer/test.ts` is the fork's: 1.1.1's mocha tests, loading `lib/media-typer`, with the `node:test` import gone.
+- `test/media-typer/property.ts` is the fork's `test/property.js`: a differential test against npm `media-typer@1.1.1` (`media-typer-1.1.1`) on generated and hand-picked strings (including the Kelvin sign U+212A, which lowercases to an ASCII `k`) and objects, comparing results, errors and the module's shape and `import` names, with the property from abedmurrar/media-typer#2 (merge commit `f70994d2`) that calls `format()` with valid-looking names. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/media-typer`.
 
 ### path-to-regexp
 
@@ -660,16 +660,16 @@ The source is our fork's `8.x` at `40229bdc` (see above), copied unchanged: `src
 Where Express uses it:
 
 - `src/router/lib/layer.ts` and `src/router/lib/warnings.ts` load it with `require('../../path-to-regexp')`, and they and `src/router/lib/original-route.ts` import its types from there, where they used `'path-to-regexp'`.
-- `test/router/fork-fast-paths.js` predicts which routes match with npm `path-to-regexp@8.4.2` (`path-to-regexp-8.4.2`), independent of the copy under test, where it loaded `path-to-regexp`.
+- `test/router/fork-fast-paths.ts` predicts which routes match with npm `path-to-regexp@8.4.2` (`path-to-regexp-8.4.2`), independent of the copy under test, where it loaded `path-to-regexp`.
 
 ### path-to-regexp tests
 
-- `test/path-to-regexp/test.js`, `support/cases.js` and `redos.js` are the fork's (`cases.js` in `support/` so Vitest doesn't run it as a test file): 8.4.2's specs (its cases, error tests and ReDoS check with `recheck`, now a dev dependency) with `node:assert`'s strict assertions, loading `lib/path-to-regexp`, with the `node:test` import gone.
-- `test/path-to-regexp/property.js` is the fork's `test/property.js`: a differential test against npm `path-to-regexp@8.4.2` (`path-to-regexp-8.4.2`) of `parse`, `stringify`, `pathToRegexp`, `match` and `compile` on generated paths, inputs, parameters, token lists and options (through a Proxy that logs each read, with logging `encode` and `decode` functions), the classes, the exports and the names `import` sees. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/path-to-regexp`.
+- `test/path-to-regexp/test.ts`, `support/cases.js` and `redos.js` are the fork's (`cases.js` in `support/` so Vitest doesn't run it as a test file): 8.4.2's specs (its cases, error tests and ReDoS check with `recheck`, now a dev dependency) with `node:assert`'s strict assertions, loading `lib/path-to-regexp`, with the `node:test` import gone.
+- `test/path-to-regexp/property.ts` is the fork's `test/property.js`: a differential test against npm `path-to-regexp@8.4.2` (`path-to-regexp-8.4.2`) of `parse`, `stringify`, `pathToRegexp`, `match` and `compile` on generated paths, inputs, parameters, token lists and options (through a Proxy that logs each read, with logging `encode` and `decode` functions), the classes, the exports and the names `import` sees. Here it uses `test/property/support`'s `PROPERTY`, and loads `lib/path-to-regexp`.
 
 ### accepts tests
 
-- `test/accepts/charset.js`, `encoding.js`, `language.js` and `type.js` are upstream's `test/` files, with `require('..')` changed to `require('../../lib/accepts')` and `require('deep-equal')` to Node's `require('node:util').isDeepStrictEqual` (each test compares arrays of strings, for which both give the same answer), so `deep-equal` isn't a dev dependency.
+- `test/accepts/charset.ts`, `encoding.js`, `language.js` and `type.js` are upstream's `test/` files, with `require('..')` changed to `require('../../lib/accepts')` and `require('deep-equal')` to Node's `require('node:util').isDeepStrictEqual` (each test compares arrays of strings, for which both give the same answer), so `deep-equal` isn't a dev dependency.
 - No test was dropped. The same 32 tests pass against the vendored copy and the npm `accepts` 2.0.0.
 
 ## Formatting
@@ -678,15 +678,22 @@ Our copies of `router`, `send`, `serve-static`, `qs`, `body-parser`, `negotiator
 
 None of the copies, or their tests, uses `var` (Biome's `noVar` rule, as in the rest of the repo). Each upstream `var` is a `const`, or a `let` where it is assigned again. Where a `var` was read after the block or loop that declared it, the `let` is declared before that block: the loop counters in negotiator's `parseAccept*` functions, and `i` in `collapseLeadingSlashes` in `send` and `serve-static`. When re-syncing, write upstream's new `var` lines the same way.
 
+The tests are TypeScript modules, here as in the rest of `test/` (since [#173](https://github.com/abedmurrar/express/pull/173)). Each copied test file is the upstream or fork file renamed to `.ts`, with:
+- its `'use strict'` line gone;
+- each top-level `require` turned into an `import`: `const x = require('m')` is `import x from 'm'`, `const { a } = require('m')` is `import { a } from 'm'`, and `const x = require('m').y` is `import { y as x } from 'm'`;
+- in support files, `module.exports` and `exports.x` turned into `export`.
+
+A `require` inside a function stays a `require`. Vitest loads `lib/` and `index.js` with Node itself (`vitest.config.js`), so an `import` and a `require` of the same file give the same module. Where the sections above say a test file has `require('..')` changed to our path, that path is now in an `import`. When re-syncing, write upstream's new test lines the same way.
+
 ## Dependencies
 
 These were moved from the vendored packages to Express's own `dependencies`: `is-promise` and `path-to-regexp` (router; `path-to-regexp` is vendored since [#137](https://github.com/abedmurrar/express/pull/137)), and `ms` (send). `run-series` was added to `devDependencies` for the router tests. `serve-static`'s own dependencies (`encodeurl`, `escape-html`, `parseurl` and `send`) were already Express dependencies or are vendored, so it needed nothing new; `serve-static` itself and `@types/serve-static` (used only by the old `require('serve-static')` in `src/express.ts`) were removed.
 
-`qs` needs nothing at runtime. It moved from `dependencies` to `devDependencies`, pinned at 6.17.1, for the property test and `test/qs/fork-additions.js`, which compare our copy with it. `iconv-lite` was added to `devDependencies` for the qs tests (it was already installed through `body-parser`), and `@types/qs` (used only by the old `require('qs')` in `src/utils.ts`) was removed.
+`qs` needs nothing at runtime. It moved from `dependencies` to `devDependencies`, pinned at 6.17.1, for the property test and `test/qs/fork-additions.ts`, which compare our copy with it. `iconv-lite` was added to `devDependencies` for the qs tests (it was already installed through `body-parser`), and `@types/qs` (used only by the old `require('qs')` in `src/utils.ts`) was removed.
 
 `body-parser`'s dependencies that Express didn't already have, `bytes`, `raw-body` and `iconv-lite` (until now a dev dependency, for the qs tests), are Express `dependencies` now, with body-parser's ranges. `@types/bytes` was added to `devDependencies` (`raw-body` and `iconv-lite` ship their own types). `body-parser` moved from `dependencies` to `devDependencies`, pinned at 2.4.0, for `test/ecosystem`, which runs the npm `body-parser` on Express (and for comparing our copy with it), and `@types/body-parser` (used only by the old `require('body-parser')` in `src/express.ts`) was removed. The `express-baseline` pins in `overrides` are unchanged.
 
-`accepts` and `negotiator` need nothing at runtime that Express didn't already depend on (`mime-types` and `content-type`, whose range is now `^2.1.0`), and are no longer production dependencies. `negotiator` is a dev dependency, pinned at 1.1.0, for the property test and `test/negotiator/fork-additions.js`, which compare our copy with it. `@types/accepts` (used only by the old `import type { Accepts } from 'accepts'` in `src/request.ts`) was removed. The production package count (`npm ls --omit=dev --all --parseable | wc -l`) went from 39 to 37.
+`accepts` and `negotiator` need nothing at runtime that Express didn't already depend on (`mime-types` and `content-type`, whose range is now `^2.1.0`), and are no longer production dependencies. `negotiator` is a dev dependency, pinned at 1.1.0, for the property test and `test/negotiator/fork-additions.ts`, which compare our copy with it. `@types/accepts` (used only by the old `import type { Accepts } from 'accepts'` in `src/request.ts`) was removed. The production package count (`npm ls --omit=dev --all --parseable | wc -l`) went from 39 to 37.
 
 `etag` needs nothing at runtime. It is no longer a production dependency. `etag-1.8.1` (`npm:etag@1.8.1`) is a dev dependency, for the property tests that compare our copy with it, and `@types/etag` (used only by the old `require('etag')` in `src/send/index.ts`) was removed. The `express-baseline` pins in `overrides` are unchanged, because Express 5.3.0 still installs the npm `etag`. The production package count went from 37 to 36.
 
@@ -720,7 +727,7 @@ These were moved from the vendored packages to Express's own `dependencies`: `is
 
 `mime-types` needs `mime-db`, which becomes a direct dependency (`^1.54.0`, the range 3.0.2 has). `mime-types` is no longer a production dependency, and nothing else in a production install depends on it, so it leaves the install: the production package count went from 15 to 14. `mime-types-3.0.2` (`npm:mime-types@3.0.2`) is a dev dependency, for the differential tests, `@types/mime-types` was removed, and `@types/mime-db` was added. The `express-baseline` pins in `overrides` are unchanged.
 
-`iconv-lite` is no longer used at runtime (#135): our `body-parser` and `raw-body` decode with `src/charset.ts`, over Node.js's `TextDecoder`. With it, `safer-buffer`, which only `iconv-lite` installed, leaves the install: the production package count went from 14 to 12. `iconv-lite` moved to `devDependencies` (same `^0.7.3` range) for qs's own tests, which decode Shift_JIS with it. `test/charset.js` checks `src/charset.ts` against `TextDecoder`; `docs/fork/differences.md` lists how the decoding differs from iconv-lite's.
+`iconv-lite` is no longer used at runtime (#135): our `body-parser` and `raw-body` decode with `src/charset.ts`, over Node.js's `TextDecoder`. With it, `safer-buffer`, which only `iconv-lite` installed, leaves the install: the production package count went from 14 to 12. `iconv-lite` moved to `devDependencies` (same `^0.7.3` range) for qs's own tests, which decode Shift_JIS with it. `test/charset.ts` checks `src/charset.ts` against `TextDecoder`; `docs/fork/differences.md` lists how the decoding differs from iconv-lite's.
 
 `media-typer` needs nothing at runtime, and is no longer a direct dependency ([#136](https://github.com/abedmurrar/express/pull/136)). Nothing else in a production install depends on it, so it leaves the install: the production package count went from 12 to 11. `media-typer-1.1.1` (`npm:media-typer@1.1.1`) is a dev dependency, for the differential test, and `@types/media-typer` was removed.
 

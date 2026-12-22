@@ -32,34 +32,31 @@ export = cookie
  * @private
  */
 
-const __toString = Object.prototype.toString
 const __hasOwnProperty = Object.prototype.hasOwnProperty
 
 /**
- * RegExp to match cookie-name in RFC 6265 sec 4.1.1
- * This refers out to the obsoleted definition of token in RFC 2616 sec 2.2
- * which has been replaced by the token definition in RFC 7230 appendix B.
- *
- * cookie-name       = token
- * token             = 1*tchar
- * tchar             = "!" / "#" / "$" / "%" / "&" / "'" /
- *                     "*" / "+" / "-" / "." / "^" / "_" /
- *                     "`" / "|" / "~" / DIGIT / ALPHA
+ * RegExp to match cookie-name in RFC 6265 sec 4.1.1, widened as cookie 2.0.2
+ * widens it (jshttp/cookie#191): any visible ASCII character but `;` and
+ * `=`, which ends the name. 6.x: 0.7.2 took a token (RFC 7230 tchar) only.
  */
 
-const cookieNameRegExp = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
+const cookieNameRegExp = /^[\u0021-\u003A\u003C\u003E-\u007E]+$/
 
 /**
- * RegExp to match cookie-value in RFC 6265 sec 4.1.1
- *
- * cookie-value      = *cookie-octet / ( DQUOTE *cookie-octet DQUOTE )
- * cookie-octet      = %x21 / %x23-2B / %x2D-3A / %x3C-5B / %x5D-7E
- *                     ; US-ASCII characters excluding CTLs,
- *                     ; whitespace DQUOTE, comma, semicolon,
- *                     ; and backslash
+ * RegExp to match a cookie-value that a custom `encode` returned, as cookie
+ * 2.0.2 does (jshttp/cookie#191): any visible ASCII character but `;`.
+ * Comma, backslash and DQUOTE are not part of the parsing algorithm. 6.x:
+ * 0.7.2 took RFC 6265's cookie-octets, optionally in DQUOTEs.
  */
 
-const cookieValueRegExp = /^("?)[\u0021\u0023-\u002B\u002D-\u003A\u003C-\u005B\u005D-\u007E]*\1$/
+const cookieValueRegExp = /^[\u0021-\u003A\u003C-\u007E]*$/
+
+/**
+ * The characters the default encoding escapes: anything that isn't a
+ * cookie-octet, and `%` so the value reads back the same (cookie 2.0.2).
+ */
+
+const cookieOctetInvalidRegExp = /[\u0000-\u0020\u007F-\uFFFF",;\\%]/
 
 /**
  * RegExp to match domain-value in RFC 6265 sec 4.1.1
@@ -185,47 +182,47 @@ function endIndex(str: string, index: number, min: number): number {
  * http headers. An optional options object specifies cookie parameters.
  *
  * serialize('foo', 'bar', { httpOnly: true })
- *   => "foo=bar; httpOnly"
+ *   => "foo=bar; HttpOnly"
+ *
+ * 6.x (MIGRATING-6.md): cookie 2.0.2's stringifySetCookie, with 0.7.2's
+ * arguments (the name, the value, then the attributes and `encode` in one
+ * options object). The value is encoded only when it has a character that
+ * isn't a cookie-octet, or `%`; a value from a custom `encode` is checked
+ * against the wider cookieValueRegExp; maxAge must be a safe integer; and
+ * an expires year must be 1601 to 9999. The messages are 2.0.2's.
+ * Ported from cookie 2.0.2 (jshttp/cookie, MIT).
  *
  * @public
  */
 
 function serialize(name: string, val: string, opt?: cookie.CookieSerializeOptions): string {
-  // `&&` as in parse()
-  const enc = (opt && opt.encode) || encodeURIComponent
-
-  if (typeof enc !== 'function') {
-    throw new TypeError('option encode is invalid')
-  }
+  const enc = opt?.encode ?? defaultEncode
 
   if (!cookieNameRegExp.test(name)) {
-    throw new TypeError('argument name is invalid')
+    throw new TypeError(`cookie name is invalid: ${name}`)
   }
 
-  const value = enc(val)
+  const value = val == null ? '' : enc(val)
 
-  if (!cookieValueRegExp.test(value)) {
-    throw new TypeError('argument val is invalid')
+  if (enc !== defaultEncode && !cookieValueRegExp.test(value)) {
+    throw new TypeError(`cookie value is invalid: ${val}`)
   }
 
   let str = name + '=' + value
 
   if (!opt) return str
 
-  if (opt.maxAge != null) {
-    const maxAge = Math.floor(opt.maxAge)
-
-    // Math.floor always gives a number, so this is 0.7.2's global isFinite
-    if (!Number.isFinite(maxAge)) {
-      throw new TypeError('option maxAge is invalid')
+  if (opt.maxAge !== undefined) {
+    if (!Number.isSafeInteger(opt.maxAge)) {
+      throw new TypeError(`cookie maxAge is invalid: ${opt.maxAge}`)
     }
 
-    str += '; Max-Age=' + maxAge
+    str += '; Max-Age=' + opt.maxAge
   }
 
   if (opt.domain) {
     if (!domainValueRegExp.test(opt.domain)) {
-      throw new TypeError('option domain is invalid')
+      throw new TypeError(`cookie domain is invalid: ${opt.domain}`)
     }
 
     str += '; Domain=' + opt.domain
@@ -233,22 +230,20 @@ function serialize(name: string, val: string, opt?: cookie.CookieSerializeOption
 
   if (opt.path) {
     if (!pathValueRegExp.test(opt.path)) {
-      throw new TypeError('option path is invalid')
+      throw new TypeError(`cookie path is invalid: ${opt.path}`)
     }
 
     str += '; Path=' + opt.path
   }
 
   if (opt.expires) {
-    const expires = opt.expires
+    const year = opt.expires.getUTCFullYear()
 
-    // `+` converts as 0.7.2's global isNaN does, for an object that only
-    // claims to be a Date (Symbol.toStringTag) too
-    if (!isDate(expires) || Number.isNaN(+expires.valueOf())) {
-      throw new TypeError('option expires is invalid')
+    if (!(year >= 1601 && year <= 9999)) {
+      throw new TypeError(`cookie expires is invalid: ${opt.expires}`)
     }
 
-    str += '; Expires=' + expires.toUTCString()
+    str += '; Expires=' + opt.expires.toUTCString()
   }
 
   if (opt.httpOnly) {
@@ -264,7 +259,7 @@ function serialize(name: string, val: string, opt?: cookie.CookieSerializeOption
   }
 
   if (opt.priority) {
-    const priority: unknown = typeof opt.priority === 'string' ? opt.priority.toLowerCase() : opt.priority
+    const priority: unknown = typeof opt.priority === 'string' ? opt.priority.toLowerCase() : undefined
 
     switch (priority) {
       case 'low':
@@ -277,7 +272,7 @@ function serialize(name: string, val: string, opt?: cookie.CookieSerializeOption
         str += '; Priority=High'
         break
       default:
-        throw new TypeError('option priority is invalid')
+        throw new TypeError(`cookie priority is invalid: ${opt.priority}`)
     }
   }
 
@@ -286,23 +281,31 @@ function serialize(name: string, val: string, opt?: cookie.CookieSerializeOption
 
     switch (sameSite) {
       case true:
+      case 'strict':
         str += '; SameSite=Strict'
         break
       case 'lax':
         str += '; SameSite=Lax'
         break
-      case 'strict':
-        str += '; SameSite=Strict'
-        break
       case 'none':
         str += '; SameSite=None'
         break
       default:
-        throw new TypeError('option sameSite is invalid')
+        throw new TypeError(`cookie sameSite is invalid: ${opt.sameSite}`)
     }
   }
 
   return str
+}
+
+/**
+ * URL-encode a value when it has a character that isn't a cookie-octet, or
+ * `%`, so a value that is already safe skips encodeURIComponent (cookie 2.0.2).
+ * @private
+ */
+
+function defaultEncode(str: string): string {
+  return cookieOctetInvalidRegExp.test(str) ? encodeURIComponent(str) : str
 }
 
 /**
@@ -312,15 +315,6 @@ function serialize(name: string, val: string, opt?: cookie.CookieSerializeOption
 
 function decode(str: string): string {
   return str.indexOf('%') !== -1 ? decodeURIComponent(str) : str
-}
-
-/**
- * Determine if value is a Date.
- * @private
- */
-
-function isDate(val: unknown): val is Date {
-  return __toString.call(val) === '[object Date]'
 }
 
 /**
@@ -348,13 +342,13 @@ declare namespace cookie {
   export interface CookieSerializeOptions {
     /** The `Domain` attribute. */
     domain?: string | undefined
-    /** Encodes the value; `encodeURIComponent` by default. */
+    /** Encodes the value; by default `encodeURIComponent`, only for a value that has a character that isn't a cookie-octet, or `%`. */
     encode?(value: string): string
     /** The `Expires` attribute. */
     expires?: Date | undefined
     /** The `HttpOnly` attribute. */
     httpOnly?: boolean | undefined
-    /** The `Max-Age` attribute, in seconds (rounded down). */
+    /** The `Max-Age` attribute, in seconds: a safe integer. */
     maxAge?: number | undefined
     /** The `Partitioned` attribute. */
     partitioned?: boolean | undefined

@@ -1,7 +1,15 @@
 'use strict'
 
-// The fork must behave exactly as cookie 0.7.2 does. `reference` is the npm
-// package itself, installed as cookie-0.7.2.
+// The fork's parse() must behave exactly as cookie 0.7.2's does. `reference`
+// is the npm package itself, installed as cookie-0.7.2.
+//
+// 6.x: its serialize() is cookie 2.0.2's stringifySetCookie (MIGRATING-6.md),
+// so serialize() is compared with 2.0.2, installed as cookie-2.0.2, through
+// `reference2`, which passes 0.7.2's arguments the way 2.0.2 takes them. Only
+// the result or the error is compared there: 2.0.2 reads its options in its
+// own order, and where it fails on a JavaScript TypeError (encode that isn't
+// a function, an expires without getUTCFullYear) the message names its own
+// variables, so those compare by class.
 //
 // Each case builds the arguments afresh from one spec for each module, calls
 // both, and compares:
@@ -34,6 +42,15 @@ const { execFileSync } = require('node:child_process')
 const fc = require('fast-check')
 const fork = require('../../lib/cookie')
 const reference = require('cookie-0.7.2')
+const { stringifySetCookie } = require('cookie-2.0.2')
+
+// 0.7.2's serialize(name, value, options) as cookie 2.0.2 takes it: the
+// attributes with the name and value, and encode apart
+const reference2 = {
+  serialize: function serialize(name, value, options) {
+    return stringifySetCookie({ ...options, name: name, value: value }, { encode: options?.encode })
+  }
+}
 
 // Express's shared property settings (PROPERTY_RUNS, PROPERTY_SEED)
 const { PROPERTY } = require('../property/support')
@@ -288,6 +305,18 @@ function same(build) {
   assert.deepStrictEqual(run(fork, build), run(reference, build))
 }
 
+// the result, or the error's class and (for 2.0.2's own errors) message
+function outcome(module, build) {
+  const r = run(module, build)
+  delete r.log
+  if (r.threw && !/^cookie \w+ is invalid: /.test(r.message)) delete r.message
+  return r
+}
+
+function sameAs2(build) {
+  assert.deepStrictEqual(outcome(fork, build), outcome(reference2, build))
+}
+
 // --- the properties ----------------------------------------------------------
 
 describe('parse(str, options)', () => {
@@ -308,43 +337,47 @@ describe('parse(str, options)', () => {
 })
 
 describe('serialize(name, value, options)', () => {
-  it('gives 0.7.2 results, reads and calls', () => {
+  it('gives 2.0.2 results and errors', () => {
     check(
       fc.property(name, value, serializeOptions, (n, v, o) => {
-        same((log) => ({ fn: 'serialize', args: [makeValue(n, log), makeValue(v, log), makeOptions(o, log)] }))
+        sameAs2((log) => ({ fn: 'serialize', args: [makeValue(n, log), makeValue(v, log), makeOptions(o, log)] }))
       })
     )
   })
 
   // every listed value of every attribute, on its own, so none is left to
   // chance whatever PROPERTY_RUNS is
-  it('writes each attribute alone as 0.7.2 does', () => {
+  it('writes each attribute alone as 2.0.2 does', () => {
     for (const [key, specs] of Object.entries(ATTRIBUTES)) {
       for (const spec of specs) {
-        same((log) => ({ fn: 'serialize', args: ['foo', 'bar', makeOptions({ options: { [key]: spec } }, log)] }))
+        sameAs2((log) => ({ fn: 'serialize', args: ['foo', 'bar', makeOptions({ options: { [key]: spec } }, log)] }))
       }
     }
   })
 
-  it('writes what parse() reads back as 0.7.2 does', () => {
+  it('writes what parse() reads back, and parse() reads it as 0.7.2 does', () => {
     check(
       fc.property(pieces, serializeOptions, (v, o) => {
         let h
         try {
-          h = reference.serialize('foo', v, makeOptions(o, []))
+          h = fork.serialize('foo', v, makeOptions(o, []))
         } catch {
           return
         }
         same(() => ({ fn: 'parse', args: [h] }))
+        if (o.value === undefined && !(o.options && 'encode' in o.options)) {
+          assert.strictEqual(fork.parse(h).foo, v)
+        }
       })
     )
   })
 })
 
 // Some libraries add properties to built-in prototypes. With options that
-// are falsy but not null (0, '', false), 0.7.2 reads nothing from them.
+// are falsy but not null (0, '', false), 0.7.2's parse reads nothing from
+// them; serialize, as 2.0.2's, reads encode (`options?.encode`).
 describe('falsy options', () => {
-  it('read nothing from the prototypes, as in 0.7.2', () => {
+  it('read from the prototypes what 0.7.2 (parse) and 2.0.2 (serialize) read', () => {
     const protos = [Number.prototype, String.prototype, Boolean.prototype]
     const keys = [
       'decode',
@@ -375,7 +408,7 @@ describe('falsy options', () => {
         const seen = {}
         for (const [label, module] of [
           ['fork', fork],
-          ['0.7.2', reference]
+          ['0.7.2', { parse: reference.parse, serialize: reference2.serialize }]
         ]) {
           log = []
           const parsed = module.parse('a=%20b', options)

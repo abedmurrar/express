@@ -334,11 +334,11 @@ res.clearCookie('name', { path: '/admin' });
 
   - **`encode`** · `Function`
 
-    A synchronous function used for cookie value encoding. Defaults to `encodeURIComponent`.
+    A synchronous function used for cookie value encoding. By default, a value is passed through `encodeURIComponent` only when it has a character a cookie value can't hold, or `%`, so `x@y.com` and a signed `s:tobi.<signature>` are sent as they are (Express 5 always encoded them, as `x%40y.com` and `s%3Atobi...`). A custom function's result may hold any visible ASCII character but `;`.
 
   - **`expires`** · `Date`
 
-    Expiry date of the cookie in GMT. If not specified or set to `0`, creates a session cookie. With `maxAge` as well, `0` sends `Max-Age` and no `Expires` (Express 5.3.0 sends both).
+    Expiry date of the cookie in GMT. If not specified or set to `0`, creates a session cookie. With `maxAge` as well, `0` sends `Max-Age` and no `Expires` (Express 5.3.0 sends both). A year before 1601 or after 9999 throws.
 
   - **`httpOnly`** · `Boolean`
 
@@ -346,7 +346,7 @@ res.clearCookie('name', { path: '/admin' });
 
   - **`maxAge`** · `Number`
 
-    Convenient option for setting the expiry time relative to the current time in milliseconds.
+    Convenient option for setting the expiry time relative to the current time in milliseconds. `Max-Age` is sent in whole seconds, rounded down; `null` sends neither `Max-Age` nor `Expires`.
 
   - **`path`** · `String` · default: `"/"`
 
@@ -410,16 +410,15 @@ Example use case: You need to set a domain-wide cookie for another site in your 
 This other site (not under your administrative control) does not use URI-encoded cookie values.
 
 ```js
-// Default encoding
+// Default encoding: a URL holds only characters a cookie value can, so it is
+// sent as it is (Express 5 sent http%3A%2F%2Fmysubdomain.example.com)
 res.cookie('some_cross_domain_cookie', 'http://mysubdomain.example.com', { domain: 'example.com' });
-// Result: 'some_cross_domain_cookie=http%3A%2F%2Fmysubdomain.example.com; Domain=example.com; Path=/'
+// Result: 'some_cross_domain_cookie=http://mysubdomain.example.com; Domain=example.com; Path=/'
 
-// Custom encoding
-res.cookie('some_cross_domain_cookie', 'http://mysubdomain.example.com', {
-  domain: 'example.com',
-  encode: String,
-});
-// Result: 'some_cross_domain_cookie=http://mysubdomain.example.com; Domain=example.com; Path=/;'
+// Custom encoding: the default escapes "%", so the value reads back the same;
+// encode: String sends it as it is
+res.cookie('discount', '100%', { encode: String });
+// Result: 'discount=100%; Path=/' (the default sends 'discount=100%25; Path=/')
 ```
 
 The `maxAge` option is a convenience option for setting "expires" relative to the current time in milliseconds.

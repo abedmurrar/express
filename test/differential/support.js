@@ -8,6 +8,8 @@ const http = require('node:http')
 const { Buffer } = require('node:buffer')
 const qs = require('qs')
 const proxyaddr = require('proxy-addr')
+const { stringifySetCookie } = require('cookie-2.0.2')
+const { sign } = require('cookie-signature-1.2.2')
 const baseline = require('express-baseline')
 
 // The 6.x line changes some of Express 5.3.0's behaviour on purpose
@@ -19,6 +21,9 @@ function asOnSixX(app) {
   app.disable('x-powered-by')
 
   forwardedGettersOnSixX(app.request)
+
+  // "Cookies are written as cookie 2.0.2 writes them"
+  app.response.cookie = cookieOnSixX
 
   // "Repeated query keys stay arrays": the extended parser passes qs
   // arrayLimit 1000 where 5.3.0 passed nothing (qs's default is 20).
@@ -51,6 +56,35 @@ function forwardedOnSixX(req, trust, header) {
   const values = header.split(',')
   const proxies = Math.max(1, proxyaddr.all(req, trust).length - 1)
   return values[Math.max(0, values.length - proxies)].trim()
+}
+
+// 5.3.0's res.cookie, with cookie 2.0.2's serializer (taking 0.7.2's
+// arguments) and a null maxAge left out, as 6.x does
+function cookieOnSixX(name, value, options) {
+  const opts = { ...options }
+  const secret = this.req.secret
+  const signed = opts.signed
+  if (signed && !secret) {
+    throw new Error('cookieParser("secret") required for signed cookies')
+  }
+  let val = typeof value === 'object' ? 'j:' + JSON.stringify(value) : String(value)
+  if (signed) {
+    val = 's:' + sign(val, secret)
+  }
+  if (opts.maxAge != null) {
+    const maxAge = opts.maxAge - 0
+    if (!isNaN(maxAge)) {
+      opts.expires = new Date(Date.now() + maxAge)
+      opts.maxAge = Math.floor(maxAge / 1000)
+    }
+  } else {
+    delete opts.maxAge
+  }
+  if (opts.path == null) {
+    opts.path = '/'
+  }
+  this.append('Set-Cookie', stringifySetCookie({ ...opts, name: name, value: String(val) }, { encode: opts.encode }))
+  return this
 }
 
 function forwardedGettersOnSixX(request) {

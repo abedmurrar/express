@@ -80,6 +80,63 @@ function json(options?: JsonOptions | null): BodyParserHandler {
 }
 
 /**
+ * A `"__proto__":` or `"constructor":` key in JSON text, with any of its
+ * letters written as a `\\u` escape, which JSON.parse reads as the same key.
+ * From secure-json-parse 4.1.1 (fastify/secure-json-parse, BSD-3-Clause).
+ * @private
+ */
+
+const SUSPECT_PROTO_REGEXP =
+  /"(?:_|\\u005[Ff])(?:_|\\u005[Ff])(?:p|\\u0070)(?:r|\\u0072)(?:o|\\u006[Ff])(?:t|\\u0074)(?:o|\\u006[Ff])(?:_|\\u005[Ff])(?:_|\\u005[Ff])"\s*:/
+const SUSPECT_CONSTRUCTOR_REGEXP =
+  /"(?:c|\\u0063)(?:o|\\u006[Ff])(?:n|\\u006[Ee])(?:s|\\u0073)(?:t|\\u0074)(?:r|\\u0072)(?:u|\\u0075)(?:c|\\u0063)(?:t|\\u0074)(?:o|\\u006[Ff])(?:r|\\u0072)"\s*:/
+
+/**
+ * Refuse a parsed body with a `__proto__` key, or a `constructor` key whose
+ * object has a `prototype` key, at any depth: JSON.parse makes them own
+ * properties, which pollute Object.prototype once an app deep-merges the body
+ * into another object. secure-json-parse 4.1.1's default (`protoAction` and
+ * `constructorAction` 'error'), ported: the text is only walked when it could
+ * hold such a key, and the SyntaxError becomes a 400 (`entity.parse.failed`).
+ *
+ * 6.x (MIGRATING-6.md): Express 5 passed them through.
+ *
+ * @param {*} obj the parsed body
+ * @param {string} text the body it was parsed from
+ * @returns {*} obj
+ * @private
+ */
+function rejectPrototypeKeys(obj: unknown, text: string): unknown {
+  if (obj === null || typeof obj !== 'object') return obj
+  if (!SUSPECT_PROTO_REGEXP.test(text) && !SUSPECT_CONSTRUCTOR_REGEXP.test(text)) return obj
+
+  let next: object[] = [obj]
+
+  while (next.length !== 0) {
+    const nodes = next
+    next = []
+
+    for (const node of nodes) {
+      const ctor = Object.hasOwn(node, 'constructor') ? (node as { constructor: unknown }).constructor : undefined
+
+      if (
+        Object.hasOwn(node, '__proto__') ||
+        (ctor !== null && typeof ctor === 'object' && Object.hasOwn(ctor, 'prototype'))
+      ) {
+        throw new SyntaxError('Object contains forbidden prototype property')
+      }
+
+      for (const key in node) {
+        const value = (node as Record<string, unknown>)[key]
+        if (value && typeof value === 'object') next.push(value)
+      }
+    }
+  }
+
+  return obj
+}
+
+/**
  * Create a JSON parse function
  *
  * @param {object} [options]
@@ -106,15 +163,17 @@ function createJsonParser(options?: JsonOptions | null): (body: string) => unkno
         }
       }
 
+      let obj: unknown
       try {
         debug('parse json')
-        return JSON.parse(body, reviver)
+        obj = JSON.parse(body, reviver)
       } catch (e) {
         throw normalizeJsonSyntaxError(e as SyntaxError, {
           message: (e as SyntaxError).message,
           stack: (e as SyntaxError).stack
         })
       }
+      return rejectPrototypeKeys(obj, body)
     }
   }
 
@@ -125,15 +184,17 @@ function createJsonParser(options?: JsonOptions | null): (body: string) => unkno
       return {}
     }
 
+    let obj: unknown
     try {
       debug('parse json')
-      return JSON.parse(body, reviver)
+      obj = JSON.parse(body, reviver)
     } catch (e) {
       throw normalizeJsonSyntaxError(e as SyntaxError, {
         message: (e as SyntaxError).message,
         stack: (e as SyntaxError).stack
       })
     }
+    return rejectPrototypeKeys(obj, body)
   }
 }
 

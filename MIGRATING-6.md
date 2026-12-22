@@ -222,3 +222,15 @@ Also:
 - Error messages read `cookie <option> is invalid: <value>`, such as `cookie maxAge is invalid: foobar`, where Express 5's read `option maxAge is invalid`.
 - `maxAge` still takes milliseconds and is sent in whole seconds; `maxAge: null` still sends no `Max-Age`.
 
+## JSON bodies with `__proto__` get a 400
+
+`express.json()` refuses a body that holds a `__proto__` key, or a `constructor` key whose object has a `prototype` key, at any depth, with a 400:
+
+```
+POST /  {"user": {"__proto__": {"isAdmin": true}}}
+Express 5   req.body.user has an own "__proto__" property; Object.assign or a deep merge copies it onto a prototype
+Express 6   400, err.type 'entity.parse.failed', err.message 'Object contains forbidden prototype property'
+```
+
+The keys count however their letters are written (`"\u005f_proto__"` is the same key). `{"constructor": "x"}` and `{"constructor": {"name": "x"}}` are parsed as before. This is what [secure-json-parse](https://www.npmjs.com/package/secure-json-parse) does by default; an app that needs such a key has to read the raw body itself (`express.text({ type: 'application/json' })`, then its own `JSON.parse`).
+

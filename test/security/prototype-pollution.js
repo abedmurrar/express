@@ -10,9 +10,14 @@
 //   urlencoded parser keep keys such as hasOwnProperty, toString and
 //   constructor as own properties, so `req.query.hasOwnProperty('a')`
 //   throws when a client sends `?hasOwnProperty=1`.
-// - express.json keeps a "__proto__" key as an own property (that is what
-//   JSON.parse does). It does not pollute anything by itself, but an app that
-//   deep-merges req.body into another object can be polluted by it.
+// - The extended urlencoded parser keeps constructor[prototype][...] as
+//   nested own properties, which an app that deep-merges req.body into
+//   another object can be polluted by.
+//
+// 6.x: express.json answers 400 for a "__proto__" key, or a "constructor"
+// key whose object has a "prototype" key, at any depth and however its
+// letters are escaped (secure-json-parse's check; MIGRATING-6.md). Express 5
+// kept them as own properties, as JSON.parse does.
 
 const assert = require('node:assert')
 const express = require('../../')
@@ -25,6 +30,7 @@ function prototypeName(value) {
   if (proto === null) return 'null'
   if (proto === Object.prototype) return 'Object'
   if (proto === Array.prototype) return 'Array'
+  if (proto === String.prototype) return 'String'
   return 'other'
 }
 
@@ -63,25 +69,18 @@ const SIMPLE_QUERY = [
   ['toString=yes', '{"toString":"yes"}', 'null']
 ]
 
-// [body parser, content type, body, JSON of req.body, prototype of req.body]
+// [body parser, content type, body, JSON of req.body, prototype of req.body],
+// or [body parser, content type, body, 400] for a body that is refused
 const BODIES = [
-  ['json', 'application/json', '{"__proto__":{"polluted":"yes"}}', '{"__proto__":{"polluted":"yes"}}', 'Object'],
-  ['json', 'application/json', '{"\\u005f_proto__":{"polluted":"yes"}}', '{"__proto__":{"polluted":"yes"}}', 'Object'],
-  [
-    'json',
-    'application/json',
-    '{"a":{"__proto__":{"polluted":"yes"}}}',
-    '{"a":{"__proto__":{"polluted":"yes"}}}',
-    'Object'
-  ],
-  ['json', 'application/json', '[{"__proto__":{"polluted":"yes"}}]', '[{"__proto__":{"polluted":"yes"}}]', 'Array'],
-  [
-    'json',
-    'application/json',
-    '{"constructor":{"prototype":{"polluted":"yes"}}}',
-    '{"constructor":{"prototype":{"polluted":"yes"}}}',
-    'Object'
-  ],
+  ['json', 'application/json', '{"__proto__":{"polluted":"yes"}}', 400],
+  ['json', 'application/json', '{"\\u005f_proto__":{"polluted":"yes"}}', 400],
+  ['json', 'application/json', '{"a":{"__proto__":{"polluted":"yes"}}}', 400],
+  ['json', 'application/json', '[{"__proto__":{"polluted":"yes"}}]', 400],
+  ['json', 'application/json', '{"constructor":{"prototype":{"polluted":"yes"}}}', 400],
+  ['json', 'application/json', '{"constructor":{"name":"yes"}}', '{"constructor":{"name":"yes"}}', 'Object'],
+  ['json non-strict', 'application/json', '{"__proto__":{"polluted":"yes"}}', 400],
+  ['json non-strict', 'application/json', '[{"constructor":{"prototype":{"polluted":"yes"}}}]', 400],
+  ['json non-strict', 'application/json', '"__proto__"', '"__proto__"', 'String'],
   ['json', 'application/json', '{"hasOwnProperty":"yes"}', '{"hasOwnProperty":"yes"}', 'Object'],
   ['urlencoded extended', 'application/x-www-form-urlencoded', '__proto__[polluted]=yes', '{}', 'Object'],
   ['urlencoded extended', 'application/x-www-form-urlencoded', 'a[__proto__][polluted]=yes', '{"a":{}}', 'Object'],
@@ -113,6 +112,9 @@ const BODIES = [
 const PARSERS = {
   json: function () {
     return express.json()
+  },
+  'json non-strict': function () {
+    return express.json({ strict: false })
   },
   'urlencoded extended': function () {
     return express.urlencoded({ extended: true })
@@ -163,8 +165,13 @@ describe('security: prototype pollution', function () {
           res.send('ok')
         })
         const r = await request(app, { method: 'POST', path: '/', headers: { 'Content-Type': c[1] }, body: c[2] })
-        assert.strictEqual(r.status, 200)
         assertClean()
+        if (c[3] === 400) {
+          assert.strictEqual(r.status, 400)
+          assert.strictEqual(seen, undefined)
+          return
+        }
+        assert.strictEqual(r.status, 200)
         assert.strictEqual(JSON.stringify(seen), c[3])
         assert.strictEqual(prototypeName(seen), c[4])
       })

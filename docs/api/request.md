@@ -505,7 +505,7 @@ app.use('/admin', (req: Request, res: Response, next: NextFunction) => {
 
 **Type:** `Object`
 
-This property is an object containing properties mapped to the [named route "parameters"](/guide/routing#route-parameters). For example, if you have the route `/user/:name`, then the "name" property is available as `req.params.name`. This object defaults to `Object.create(null)` when using string paths, but remains a standard object with a normal prototype when the path is defined with a regular expression.
+This property is an object containing properties mapped to the [named route "parameters"](/guide/routing#route-parameters). For example, if you have the route `/user/:name`, then the "name" property is available as `req.params.name`. With string paths it has no inherited properties: it is an instance of path-to-regexp's null-object class, whose prototype is an empty object with no prototype (Express 5 used `Object.create(null)`). It remains a standard object with a normal prototype when the path is defined with a regular expression.
 
 ```js
 // GET /user/tj

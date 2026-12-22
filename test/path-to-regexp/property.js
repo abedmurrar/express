@@ -1,7 +1,7 @@
 'use strict'
 
-// The fork must behave exactly as path-to-regexp 8.4.2 does. `reference` is
-// the npm package itself, installed as path-to-regexp-8.4.2.
+// The fork must behave exactly as path-to-regexp 9.0.1 does. `reference` is
+// the npm package itself, installed as path-to-regexp-9.0.1.
 //
 // Each case calls both modules the same way and compares the result, or the
 // error thrown (its class, message and `originalPath`), every property read
@@ -25,7 +25,7 @@ const assert = require('node:assert')
 const { execFileSync } = require('node:child_process')
 const fc = require('fast-check')
 const fork = require('../../lib/path-to-regexp')
-const reference = require('path-to-regexp-8.4.2')
+const reference = require('path-to-regexp-9.0.1')
 
 // Express's shared property settings (PROPERTY_RUNS, PROPERTY_SEED)
 const { PROPERTY } = require('../property/support')
@@ -37,7 +37,7 @@ function check(property) {
   return fc.assert(property, { numRuns: RUNS, seed: SEED })
 }
 
-// a value as plain data: TokenData and errors by their class and own
+// a value as plain data: errors by their class and own
 // properties, objects without a prototype marked as such. Of an error's
 // `stack`, only the first line (name and message): the rest names each
 // module's file
@@ -214,7 +214,7 @@ const params = fc.oneof(
   { weight: 1, arbitrary: fc.constantFrom(undefined, null, {}) }
 )
 
-// a token list given to the functions as TokenData, as tokens never parse()
+// a token list given to the functions as token data, as tokens never parse()
 // gives: unknown types, empty groups, params side by side
 const token = fc.letrec((tie) => ({
   token: fc.oneof(
@@ -235,7 +235,7 @@ function copyTokens(tokens) {
 // --- tests ------------------------------------------------------------------------
 
 describe('parse(path, options)', () => {
-  it('gives 8.4.2 tokens and errors for generated paths', () => {
+  it('gives 9.0.1 tokens and errors for generated paths', () => {
     check(
       fc.property(pathString, optionsSpec, (path, spec) => {
         same((m, log) => m.parse(path, makeOptions(spec, log)))
@@ -244,7 +244,7 @@ describe('parse(path, options)', () => {
     )
   })
 
-  it('throws 8.4.2 errors for values that aren’t strings', () => {
+  it('throws 9.0.1 errors for values that aren’t strings', () => {
     for (const value of [undefined, null, 1, {}, [], ['/a'], Symbol('x')]) {
       same((m) => m.parse(value))
     }
@@ -252,7 +252,7 @@ describe('parse(path, options)', () => {
 })
 
 describe('stringify(data)', () => {
-  it('gives 8.4.2 strings for what parse() gives', () => {
+  it('gives 9.0.1 strings for what parse() gives', () => {
     check(
       fc.property(pathString, (path) => {
         let data
@@ -261,24 +261,24 @@ describe('stringify(data)', () => {
         } catch {
           return
         }
-        same((m) => m.stringify(new m.TokenData(copyTokens(data.tokens), data.originalPath)))
+        same((m) => m.stringify({ tokens: copyTokens(data.tokens), originalPath: data.originalPath }))
         same((m) => m.stringify(m.parse(path)))
       })
     )
   })
 
-  it('gives 8.4.2 results and errors for generated tokens', () => {
+  it('gives 9.0.1 results and errors for generated tokens', () => {
     check(
       fc.property(tokenList, (tokens) => {
-        same((m) => m.stringify(new m.TokenData(copyTokens(tokens))))
         same((m) => m.stringify({ tokens: copyTokens(tokens) }))
+        same((m) => m.stringify({ tokens: copyTokens(tokens), originalPath: '/orig' }))
       })
     )
   })
 })
 
 describe('pathToRegexp(path, options)', () => {
-  it('gives 8.4.2 regular expressions, keys and errors for generated paths', () => {
+  it('gives 9.0.1 regular expressions, keys and errors for generated paths', () => {
     check(
       fc.property(fc.oneof(pathString, fc.array(pathString, { maxLength: 3 })), optionsSpec, (path, spec) => {
         same((m, log) => m.pathToRegexp(path, makeOptions(spec, log)))
@@ -286,16 +286,16 @@ describe('pathToRegexp(path, options)', () => {
     )
   })
 
-  it('gives 8.4.2 results and errors for generated tokens', () => {
+  it('gives 9.0.1 results and errors for generated tokens', () => {
     check(
       fc.property(tokenList, optionsSpec, (tokens, spec) => {
-        same((m, log) => m.pathToRegexp(new m.TokenData(copyTokens(tokens), '/orig'), makeOptions(spec, log)))
+        same((m, log) => m.pathToRegexp({ tokens: copyTokens(tokens), originalPath: '/orig' }, makeOptions(spec, log)))
       })
     )
   })
 
   // The generated paths rarely reach these two edges.
-  it('allows 256 path combinations and no more, as 8.4.2 does', () => {
+  it('allows 256 path combinations and no more, as 9.0.1 does', () => {
     check(
       fc.property(fc.integer({ min: 6, max: 9 }), fc.array(pathString, { maxLength: 2 }), (groups, more) => {
         const path = '{/x}'.repeat(groups)
@@ -306,7 +306,7 @@ describe('pathToRegexp(path, options)', () => {
     )
   })
 
-  it('gives 8.4.2 regular expressions for a delimiter split across groups', () => {
+  it('gives 9.0.1 regular expressions for a delimiter split across groups', () => {
     const half = fc.constantFrom('/', '.', '-')
     check(
       fc.property(half, half, fc.constantFrom(':b', '*b', ':b*c'), optionsSpec, (x, y, last, spec) => {
@@ -317,10 +317,34 @@ describe('pathToRegexp(path, options)', () => {
       })
     )
   })
+
+  // 9.0's lookahead for a parameter reads the text after it up to the next
+  // parameter, and stops at text holding the delimiter. parse() joins
+  // adjacent text, so only token data split by hand reaches the stop with
+  // more text after it, which the generated token lists rarely do.
+  it('gives 9.0.1 regular expressions and matches for the text after a parameter split across tokens', () => {
+    const text = fc.constantFrom('/', 'b', '.', '/b', 'b/', '')
+    check(
+      fc.property(fc.array(text, { minLength: 1, maxLength: 3 }), optionsSpec, (pieces, spec) => {
+        const data = () => ({
+          tokens: [
+            { type: 'text', value: '/' },
+            { type: 'param', name: 'a' },
+            ...pieces.map((value) => ({ type: 'text', value })),
+            { type: 'param', name: 'c' }
+          ]
+        })
+        same((m, log) => m.pathToRegexp(data(), makeOptions(spec, log)))
+        for (const input of ['/x/byz', '/xbyz', '/x.byz', '/x/b/yz']) {
+          same((m) => m.match(data())(input))
+        }
+      })
+    )
+  })
 })
 
 describe('match(path, options)', () => {
-  it('gives 8.4.2 matches, decoder calls and errors for generated paths and inputs', () => {
+  it('gives 9.0.1 matches, decoder calls and errors for generated paths and inputs', () => {
     check(
       fc.property(
         fc.oneof(pathString, fc.array(pathString, { maxLength: 3 })),
@@ -336,7 +360,7 @@ describe('match(path, options)', () => {
     )
   })
 
-  it('matches what compile() builds as 8.4.2 does', () => {
+  it('matches what compile() builds as 9.0.1 does', () => {
     check(
       fc.property(pathString, params, optionsSpec, (path, data, spec) => {
         same((m, log) => {
@@ -350,7 +374,7 @@ describe('match(path, options)', () => {
 })
 
 describe('compile(path, options)', () => {
-  it('gives 8.4.2 paths, encoder calls and errors for generated paths and parameters', () => {
+  it('gives 9.0.1 paths, encoder calls and errors for generated paths and parameters', () => {
     check(
       fc.property(pathString, params, optionsSpec, (path, data, spec) => {
         same((m, log) => m.compile(path, makeOptions(spec, log))(data))
@@ -359,16 +383,16 @@ describe('compile(path, options)', () => {
     )
   })
 
-  it('gives 8.4.2 results and errors for generated tokens', () => {
+  it('gives 9.0.1 results and errors for generated tokens', () => {
     check(
       fc.property(tokenList, params, optionsSpec, (tokens, data, spec) => {
-        same((m, log) => m.compile(new m.TokenData(copyTokens(tokens)), makeOptions(spec, log))(data))
+        same((m, log) => m.compile({ tokens: copyTokens(tokens) }, makeOptions(spec, log))(data))
       })
     )
   })
 
   // The generated parameters rarely give a wildcard several segments.
-  it("joins a wildcard's segments as 8.4.2 does", () => {
+  it("joins a wildcard's segments as 9.0.1 does", () => {
     check(
       fc.property(
         fc.constantFrom('/*path', '*path', '{/*path}', '/a/*path.:ext', '/*path/:ext'),
@@ -382,20 +406,20 @@ describe('compile(path, options)', () => {
   })
 })
 
-describe('TokenData and PathError', () => {
-  it('are built as in 8.4.2', () => {
+// 9.0 removed the TokenData class: token data is a plain { tokens, originalPath }
+describe('PathError', () => {
+  it('is built as in 9.0.1', () => {
     check(
       fc.property(fc.anything(), fc.anything(), fc.anything(), (a, b, c) => {
-        same((m) => new m.TokenData(a, b))
-        same((m) => new m.TokenData(a))
         same((m) => new m.PathError(String(a), b))
         same((m) => new m.PathError(String(a), c === undefined ? undefined : String(c)))
       })
     )
   })
 
-  it('are classes as in 8.4.2', () => {
-    for (const name of ['TokenData', 'PathError']) {
+  it('is a class as in 9.0.1, and TokenData is gone', () => {
+    assert.strictEqual(fork.TokenData, undefined)
+    for (const name of ['PathError']) {
       const ours = fork[name]
       const theirs = reference[name]
       assert.deepStrictEqual(
@@ -410,25 +434,28 @@ describe('TokenData and PathError', () => {
 })
 
 describe('the module', () => {
-  it('has 8.4.2 exports', () => {
-    assert.deepStrictEqual(Reflect.ownKeys(fork), Reflect.ownKeys(reference))
+  // 9.0.1 is ESM only, so `reference` is a module namespace; the copy is
+  // CommonJS, which only the router loads: the same names, each the same
+  // kind of value, with the same name and length.
+  it('has 9.0.1 exports', () => {
+    const names = (m) => Object.keys(m).filter((k) => k !== '__esModule')
+    assert.deepStrictEqual(names(fork).sort(), names(reference).sort())
     assert.deepStrictEqual(
-      Reflect.ownKeys(fork).map((k) => [k, typeof fork[k], Object.getOwnPropertyDescriptor(fork, k).enumerable]),
-      Reflect.ownKeys(reference).map((k) => [
-        k,
-        typeof reference[k],
-        Object.getOwnPropertyDescriptor(reference, k).enumerable
-      ])
+      names(fork)
+        .sort()
+        .map((k) => [k, typeof fork[k]]),
+      names(reference)
+        .sort()
+        .map((k) => [k, typeof reference[k]])
     )
-    assert.strictEqual(fork.__esModule, reference.__esModule)
-    for (const k of Object.keys(fork)) {
+    for (const k of names(fork)) {
       if (typeof fork[k] === 'function') {
         assert.deepStrictEqual([fork[k].name, fork[k].length], [reference[k].name, reference[k].length], k)
       }
     }
   })
 
-  it('import sees the names it sees in 8.4.2', () => {
+  it('import sees every name 9.0.1 exports', () => {
     const script = [
       "import { pathToFileURL } from 'node:url'",
       'const [ours, theirs] = process.argv.slice(1)',
@@ -444,11 +471,15 @@ describe('the module', () => {
           '-e',
           script,
           require.resolve('../../lib/path-to-regexp'),
-          require.resolve('path-to-regexp-8.4.2')
+          require.resolve('path-to-regexp-9.0.1')
         ],
         { encoding: 'utf8' }
       )
     )
-    assert.deepStrictEqual(out.ours, out.theirs)
+    // and CommonJS's own: __esModule, default and module.exports
+    assert.deepStrictEqual(
+      out.ours.filter((k) => !['__esModule', 'default', 'module.exports'].includes(k)).sort(),
+      out.theirs.slice().sort()
+    )
   })
 })

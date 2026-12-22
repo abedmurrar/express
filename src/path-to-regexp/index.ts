@@ -5,6 +5,15 @@ const ID_CONTINUE = /^[$\u200c\u200d\p{ID_Continue}]$/u
 const ID = /^[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u
 
 /**
+ * Null object perf optimization. Faster than `Object.create(null)` and `{ __proto__: null }`.
+ */
+const NullObject = /* @__PURE__ */ (() => {
+  const C = function () {}
+  C.prototype = Object.create(null)
+  return C
+})() as unknown as { new (): any }
+
+/**
  * Encode a string into another string.
  */
 export type Encode = (value: string) => string
@@ -62,14 +71,14 @@ export interface CompileOptions {
  * Escape text for stringify to path.
  */
 function escapeText(str: string) {
-  return str.replace(/[{}()\[\]+?!:*\\]/g, '\\$&')
+  return str.replace(/(?=[{}()\[\]+?!:*\\])/g, '\\')
 }
 
 /**
  * Escape a regular expression string.
  */
 function escape(str: string) {
-  return str.replace(/[.+*?^${}()[\]|/\\]/g, '\\$&')
+  return str.replace(/(?=[.+*?^${}()[\]|/\\])/g, '\\')
 }
 
 /**
@@ -101,18 +110,13 @@ export interface Wildcard {
  */
 export interface Group {
   type: 'group'
-  tokens: Token[]
+  tokens: readonly Token[]
 }
 
 /**
- * A token that corresponds with a regexp capture.
+ * Tokens that corresponds with a regexp capture.
  */
 export type Key = Parameter | Wildcard
-
-/**
- * A sequence of `path-to-regexp` keys that match capturing groups.
- */
-export type Keys = Array<Key>
 
 /**
  * A sequence of path match characters.
@@ -122,16 +126,9 @@ export type Token = Text | Parameter | Wildcard | Group
 /**
  * Tokenized path instance.
  */
-export class TokenData {
-  declare readonly tokens: Token[]
-  declare readonly originalPath?: string | undefined
-
-  // fork: assigned in the constructor, where 8.4.2 has TypeScript parameter
-  // properties (not erasable syntax); the compiled JavaScript is the same
-  constructor(tokens: Token[], originalPath?: string) {
-    this.tokens = tokens
-    this.originalPath = originalPath
-  }
+export interface TokenData {
+  tokens: readonly Token[]
+  originalPath?: string
 }
 
 /**
@@ -140,12 +137,10 @@ export class TokenData {
 export class PathError extends TypeError {
   declare readonly originalPath: string | undefined
 
-  // fork: as TokenData
+  // fork: assigned in the constructor, where upstream has a TypeScript
+  // parameter property (not erasable syntax); the compiled JavaScript is the same
   constructor(message: string, originalPath: string | undefined) {
-    let text = message
-    if (originalPath) text += `: ${originalPath}`
-    text += `; visit https://git.new/pathToRegexpError for info`
-    super(text)
+    super(message + (originalPath ? `: ${originalPath}` : '') + '; visit https://git.new/pathToRegexpError for info')
     this.originalPath = originalPath
   }
 }
@@ -172,14 +167,14 @@ export function parse(str: string, options: ParseOptions = {}): TokenData {
     }
 
     while (index < chars.length) {
-      const value = chars[index++]
+      const char = chars[index++] as string
 
-      if (value === end) {
+      if (char === end) {
         writePath()
         return output
       }
 
-      if (value === '\\') {
+      if (char === '\\') {
         if (index === chars.length) {
           throw new PathError(`Unexpected end after \\ at index ${index}`, str)
         }
@@ -188,8 +183,8 @@ export function parse(str: string, options: ParseOptions = {}): TokenData {
         continue
       }
 
-      if (value === ':' || value === '*') {
-        const type = value === ':' ? 'param' : 'wildcard'
+      if (char === ':' || char === '*') {
+        const type = char === ':' ? 'param' : 'wildcard'
         let name = ''
 
         if (ID_START.test(chars[index] as string)) {
@@ -226,7 +221,7 @@ export function parse(str: string, options: ParseOptions = {}): TokenData {
         continue
       }
 
-      if (value === '{') {
+      if (char === '{') {
         writePath()
         output.push({
           type: 'group',
@@ -235,20 +230,11 @@ export function parse(str: string, options: ParseOptions = {}): TokenData {
         continue
       }
 
-      if (
-        value === '}' ||
-        value === '(' ||
-        value === ')' ||
-        value === '[' ||
-        value === ']' ||
-        value === '+' ||
-        value === '?' ||
-        value === '!'
-      ) {
-        throw new PathError(`Unexpected ${value} at index ${index - 1}`, str)
+      if ('}()[]+?!'.includes(char)) {
+        throw new PathError(`Unexpected ${char} at index ${index - 1}`, str)
       }
 
-      path += value
+      path += char
     }
 
     if (end) {
@@ -259,7 +245,10 @@ export function parse(str: string, options: ParseOptions = {}): TokenData {
     return output
   }
 
-  return new TokenData(consumeUntil(''), str)
+  return {
+    tokens: consumeUntil(''),
+    originalPath: str
+  }
 }
 
 /**
@@ -290,7 +279,7 @@ export type PathFunction<P extends ParamData> = (data?: P) => string
  */
 type TokenEncoder = (data: ParamData, missing: string[]) => string
 
-function tokensToFunction(tokens: Token[], delimiter: string, encode: Encode | false): TokenEncoder {
+function tokensToFunction(tokens: readonly Token[], delimiter: string, encode: Encode | false): TokenEncoder {
   const encoders = tokens.map((token) => tokenToFunction(token, delimiter, encode))
 
   return (data: ParamData, missing: string[]) => {
@@ -348,6 +337,10 @@ function tokenToFunction(token: Token, delimiter: string, encode: Encode | false
         result += encodeValue(value[i] as string)
       }
 
+      if (!result) {
+        throw new TypeError(`Expected "${token.name}" to be a non-empty array`)
+      }
+
       return result
     }
   }
@@ -359,8 +352,8 @@ function tokenToFunction(token: Token, delimiter: string, encode: Encode | false
       return ''
     }
 
-    if (typeof value !== 'string') {
-      throw new TypeError(`Expected "${token.name}" to be a string`)
+    if (typeof value !== 'string' || value.length === 0) {
+      throw new TypeError(`Expected "${token.name}" to be a non-empty string`)
     }
 
     return encodeValue(value)
@@ -386,7 +379,7 @@ export type Match<P extends ParamData> = false | MatchResult<P>
 export type MatchFunction<P extends ParamData> = (path: string) => Match<P>
 
 /**
- * Supported path types.
+ * Supported path inputs.
  */
 export type Path = string | TokenData
 
@@ -411,7 +404,7 @@ export function match<P extends ParamData>(
     if (!m) return false
 
     const path = m[0]
-    const params = Object.create(null)
+    const params = new NullObject()
 
     for (let i = 1; i < m.length; i++) {
       if (m[i] === undefined) continue
@@ -430,7 +423,7 @@ export function match<P extends ParamData>(
  */
 export function pathToRegexp(path: Path | Path[], options: PathToRegexpOptions & ParseOptions = {}) {
   const { delimiter = DEFAULT_DELIMITER, end = true, sensitive = false, trailing = true } = options
-  const keys: Keys = []
+  const keys: Key[] = []
   let source = ''
   let combinations = 0
 
@@ -447,7 +440,7 @@ export function pathToRegexp(path: Path | Path[], options: PathToRegexpOptions &
       }
 
       if (combinations > 0) source += '|'
-      source += toRegExpSource(tokens, delimiter, keys, data.originalPath)
+      source += toRegExpSource(tokens, delimiter, keys, data.originalPath, trailing)
       combinations++
     })
   }
@@ -455,7 +448,6 @@ export function pathToRegexp(path: Path | Path[], options: PathToRegexpOptions &
   process(path)
 
   let pattern = `^(?:${source})`
-  if (trailing) pattern += '(?:' + escape(delimiter) + '$)?'
   pattern += end ? '$' : '(?=' + escape(delimiter) + '|$)'
 
   return { regexp: new RegExp(pattern, sensitive ? '' : 'i'), keys }
@@ -465,7 +457,7 @@ export function pathToRegexp(path: Path | Path[], options: PathToRegexpOptions &
  * Generate a flat list of sequence tokens from the given tokens.
  */
 function flatten(
-  tokens: Token[],
+  tokens: readonly Token[],
   index: number,
   result: Exclude<Token, Group>[],
   callback: (result: Exclude<Token, Group>[]) => void
@@ -492,82 +484,92 @@ function flatten(
 function toRegExpSource(
   tokens: Exclude<Token, Group>[],
   delimiter: string,
-  keys: Keys,
-  originalPath: string | undefined
+  keys: Key[],
+  originalPath: string | undefined,
+  trailing: boolean
 ): string {
   let result = ''
-  let backtrack = ''
+  let prefix = ''
+  let hasWildcardAhead = false
+  let hasSegmentWildcard = false
   let wildcardBacktrack = ''
-  let prevCaptureType: 0 | 1 | 2 = 0
-  let hasSegmentCapture = 0
   let index = 0
 
-  function hasInSegment(index: number, type: Token['type']) {
+  function seekWildcard(index: number) {
     while (index < tokens.length) {
       const token = tokens[index++] as Token
-      if (token.type === type) return true
-      if (token.type === 'text') {
-        if (token.value.includes(delimiter)) break
-      }
+      if (token.type === 'wildcard') return true
     }
     return false
   }
 
-  function peekText(index: number) {
+  function textRemaining(index: number) {
     let result = ''
     while (index < tokens.length) {
       const token = tokens[index++] as Token
-      if (token.type !== 'text') break
+      if (token.type !== 'text') return result
+      if (token.value.includes(delimiter)) break
       result += token.value
     }
-    return result
+    // fork: upstream returns nothing here, implicitly
+    return undefined
   }
 
   while (index < tokens.length) {
     const token = tokens[index++] as Token
 
     if (token.type === 'text') {
-      result += escape(token.value)
-      backtrack += token.value
-      if (prevCaptureType === 2) wildcardBacktrack += token.value
-      if (token.value.includes(delimiter)) hasSegmentCapture = 0
+      const value = escape(token.value)
+      result += value
+      wildcardBacktrack += value
+      prefix += token.value
+      if (token.value.includes(delimiter)) hasSegmentWildcard = false
       continue
     }
 
     if (token.type === 'param' || token.type === 'wildcard') {
-      if (prevCaptureType && !backtrack) {
+      if (result && !prefix) {
         throw new PathError(`Missing text before "${token.name}" ${token.type}`, originalPath)
       }
 
+      keys.push(token)
+
       if (token.type === 'param') {
-        result +=
-          hasSegmentCapture & 2 // Seen wildcard in segment.
-            ? `(${negate(delimiter, backtrack)}+)`
-            : hasInSegment(index, 'wildcard') // See wildcard later in segment.
-              ? `(${negate(delimiter, peekText(index))}+)`
-              : hasSegmentCapture & 1 // Seen parameter in segment.
-                ? `(${negate(delimiter, backtrack)}+|${escape(backtrack)})`
-                : `(${negate(delimiter, '')}+)`
+        if (hasSegmentWildcard) {
+          const value = negate(delimiter, prefix)
+          result += `(${value}+?|${value}*${escape(prefix)})`
+        } else {
+          const text = textRemaining(index)
 
-        hasSegmentCapture |= prevCaptureType = 1
+          if (text) {
+            result += `(?=(${negate(delimiter, '')}+?)${escape(text)})(?:\\${keys.length})`
+          } else {
+            result += `(${negate(delimiter, '')}+)`
+          }
+        }
       } else {
-        result +=
-          hasSegmentCapture & 2 // Seen wildcard in segment.
-            ? `(${negate(backtrack, '')}+)`
-            : wildcardBacktrack // No capture in segment, seen wildcard in path.
-              ? `(${negate(wildcardBacktrack, '')}+|${negate(delimiter, '')}+)`
-              : `([^]+)`
+        // If we had a wildcard, close lookahead and reset.
+        if (hasWildcardAhead) result += `)${wildcardBacktrack}`
 
+        hasWildcardAhead = seekWildcard(index)
+
+        // Lock earlier wildcards; leave the last one greedy.
+        result += hasWildcardAhead ? '(?=([^]+?)' : '([^]+)'
+
+        hasSegmentWildcard = true
         wildcardBacktrack = ''
-        hasSegmentCapture |= prevCaptureType = 2
       }
 
-      keys.push(token)
-      backtrack = ''
+      wildcardBacktrack += `(?:\\${keys.length})`
+      prefix = ''
       continue
     }
 
     throw new TypeError(`Unknown token type: ${(token as { type: string }).type}`)
+  }
+
+  if (trailing && !prefix.endsWith(delimiter)) {
+    result += '(?:' + escape(delimiter) + '$)?'
   }
 
   return result
@@ -586,9 +588,11 @@ function negate(a: string, b: string): string {
 }
 
 /**
- * Stringify an array of tokens into a path string.
+ * Stringify token data into a path string.
  */
-function stringifyTokens(tokens: Token[], index: number): string {
+export function stringify(data: TokenData): string {
+  const { tokens } = data
+  let index = 0
   let value = ''
 
   while (index < tokens.length) {
@@ -600,17 +604,17 @@ function stringifyTokens(tokens: Token[], index: number): string {
     }
 
     if (token.type === 'group') {
-      value += '{' + stringifyTokens(token.tokens, 0) + '}'
+      value += '{' + stringify(token) + '}'
       continue
     }
 
     if (token.type === 'param') {
-      value += ':' + stringifyName(token.name, tokens[index])
+      value += ':' + stringifyName(token.name, tokens, index)
       continue
     }
 
     if (token.type === 'wildcard') {
-      value += '*' + stringifyName(token.name, tokens[index])
+      value += '*' + stringifyName(token.name, tokens, index)
       continue
     }
 
@@ -621,20 +625,36 @@ function stringifyTokens(tokens: Token[], index: number): string {
 }
 
 /**
- * Stringify token data into a path string.
+ * Wrap a parameter name in quotes, escaping only the characters the parser
+ * treats specially inside a quoted name (`"` and `\`). `JSON.stringify` can't
+ * be used here because it emits escapes like `\n` that the parser reads back as
+ * the literal character `n`, so names with control characters wouldn't survive
+ * a `parse` -> `stringify` -> `parse` round trip.
  */
-export function stringify(data: TokenData): string {
-  return stringifyTokens(data.tokens, 0)
+function quoteName(name: string): string {
+  return `"${name.replace(/["\\]/g, '\\$&')}"`
 }
 
 /**
  * Stringify a parameter name, escaping when it cannot be emitted directly.
  */
-function stringifyName(name: string, next: Token | undefined): string {
-  if (!ID.test(name)) return JSON.stringify(name)
+function stringifyName(name: string, tokens: readonly Token[], index: number): string {
+  if (!ID.test(name)) return quoteName(name)
 
-  if (next?.type === 'text' && ID_CONTINUE.test(next.value[0] as string)) {
-    return JSON.stringify(name)
+  while (index < tokens.length) {
+    const token = tokens[index++] as Token
+    if (token.type === 'text') {
+      if (!token.value) continue
+
+      // Destructuring reads the first *code point*, matching `parse`, which
+      // iterates the path with `[...str]`. Indexing with `[0]` would read only the
+      // leading surrogate of an astral character, missing that the parser treats
+      // the whole character as `ID_Continue` and absorbs it into the name.
+      const [first] = token.value
+      if (ID_CONTINUE.test(first as string)) return quoteName(name)
+    }
+
+    break
   }
 
   return name

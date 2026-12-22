@@ -1,6 +1,6 @@
 'use strict'
 
-// path-to-regexp 8.4.2's src/index.spec.ts, from abedmurrar/path-to-regexp's
+// path-to-regexp 9.0.1's src/index.spec.ts, from abedmurrar/path-to-regexp's
 // test/test.js (node:assert in place of vitest's expect), run with Vitest on
 // lib/path-to-regexp. The assertions are stricter than vitest's: errors are
 // compared with assert.throws(fn, expected), which checks the name, the
@@ -14,7 +14,7 @@
 
 const assert = require('node:assert')
 const path = require('node:path')
-const { parse, compile, match, stringify, pathToRegexp, TokenData, PathError } = require('../../lib/path-to-regexp')
+const { parse, compile, match, stringify, pathToRegexp, PathError } = require('../../lib/path-to-regexp')
 const { PARSER_TESTS, COMPILE_TESTS, MATCH_TESTS, STRINGIFY_TESTS } = require('./support/cases.js')
 
 // a match expectation without its `undefined` params
@@ -120,7 +120,15 @@ describe('path-to-regexp', () => {
 
       assert.throws(() => {
         toPath({ foo: [] })
-      }, new TypeError('Expected "foo" to be a string'))
+      }, new TypeError('Expected "foo" to be a non-empty string'))
+    })
+
+    it('should throw when a wildcard array yields an empty path', () => {
+      const toPath = compile('/*foo')
+
+      assert.throws(() => {
+        toPath({ foo: [''] })
+      }, new TypeError('Expected "foo" to be a non-empty array'))
     })
 
     it('should throw when a wildcard is not an array', () => {
@@ -148,12 +156,12 @@ describe('path-to-regexp', () => {
     it('should throw when missing text between params using TokenData', () => {
       assert.throws(
         () =>
-          pathToRegexp(
-            new TokenData([
+          pathToRegexp({
+            tokens: [
               { type: 'param', name: 'a' },
               { type: 'param', name: 'b' }
-            ])
-          ),
+            ]
+          }),
         new PathError('Missing text before "b" param', undefined)
       )
     })
@@ -161,20 +169,18 @@ describe('path-to-regexp', () => {
     it('should throw with `originalPath` when missing text between params using TokenData', () => {
       assert.throws(
         () =>
-          pathToRegexp(
-            new TokenData(
-              [
-                { type: 'param', name: 'a' },
-                { type: 'param', name: 'b' }
-              ],
-              '/[a][b]'
-            )
-          ),
+          pathToRegexp({
+            tokens: [
+              { type: 'param', name: 'a' },
+              { type: 'param', name: 'b' }
+            ],
+            originalPath: '/[a][b]'
+          }),
         new PathError('Missing text before "b" param', '/[a][b]')
       )
     })
 
-    // 8.4.2 looks for "index.spec.ts", its own file name: here, this file's
+    // upstream looks for "index.spec.ts", its own file name: here, this file's
     it('should contain the error line', () => {
       let stack
       try {
@@ -235,6 +241,34 @@ describe('path-to-regexp', () => {
     })
   }
 
+  for (const type of ['param', 'wildcard']) {
+    describe(`stringify ${type} followed by empty text`, () => {
+      for (const [suffix, expected] of [
+        ['bar', '"foo"bar'],
+        ['\u{1D6FC}', '"foo"\u{1D6FC}'],
+        ['/bar', 'foo/bar'],
+        ['', 'foo']
+      ]) {
+        it(`should preserve the name before ${JSON.stringify(suffix)}`, () => {
+          const data = {
+            tokens: [
+              { type: 'text', value: '/' },
+              { type, name: 'foo' },
+              { type: 'text', value: '' },
+              { type: 'text', value: '' },
+              { type: 'text', value: suffix }
+            ]
+          }
+          const path = stringify(data)
+          const params = { foo: type === 'param' ? 'value' : ['value', 'more'] }
+
+          assert.strictEqual(path, `/${type === 'param' ? ':' : '*'}${expected}`)
+          assert.strictEqual(compile(path)(params), compile(data)(params))
+        })
+      }
+    })
+  }
+
   for (const { path, options, tests } of MATCH_TESTS) {
     describe(`match ${String(path)} with ${JSON.stringify(options)}`, () => {
       for (const { input, expected } of tests) {
@@ -245,7 +279,11 @@ describe('path-to-regexp', () => {
             assert.strictEqual(result, expected)
             return
           }
-          assert.strictEqual(Object.getPrototypeOf(result.params), null)
+          // 9.0.1's null object: an instance whose prototype is an empty
+          // object with no prototype, so nothing is inherited
+          const proto = Object.getPrototypeOf(result.params)
+          assert.strictEqual(Object.getPrototypeOf(proto), null)
+          assert.deepStrictEqual(Reflect.ownKeys(proto), [])
           assert.deepStrictEqual({ path: result.path, params: { ...result.params } }, withoutUndefined(expected))
         })
       }

@@ -271,3 +271,24 @@ app.route('/lock').method('LOCK', handler)
 
 `app.bind` and `router.bind` are `Function.prototype.bind` again; Express 5 replaced them with the `BIND` helper. `app.all()` still adds every method Node supports. `method()` throws a `TypeError` with the code `EXPRESS_ERR_UNKNOWN_METHOD` for a method that isn't in `http.METHODS`. In TypeScript, `method()` is typed as the helpers are. The removed helpers are still declared, marked `@deprecated` (editors strike them through), because types without them no longer fit `@types/express`'s, which middleware packages are typed with; calling one still throws `TypeError: app.propfind is not a function`. `query` and `route.method` are optional in the types for the same reason, though every app, router and route has them.
 
+## Routes match with path-to-regexp 9
+
+The router uses path-to-regexp 9.0.1 to match route paths, where Express 5 used 8.x. The syntax is the same. What a path matches changes in a few cases:
+
+```js
+app.get('/:file.:ext', handler)
+// GET /foo.json.html
+// Express 5   req.params is { file: 'foo.json', ext: 'html' }: the first parameter took all it could
+// Express 6   req.params is { file: 'foo', ext: 'json.html' }: the last one does
+
+app.get('/:a-:b', handler)
+// GET /x-y-z
+// Express 5   { a: 'x-y', b: 'z' }
+// Express 6   { a: 'x', b: 'y-z' }
+```
+
+Where two parameters share a segment and the text between them can appear more than once, give the first one only what it should match, or split the value in the handler. Also:
+
+- A path that ends with a `/` no longer gets another optional `/` after it, so `router.get('//', handler)` answers `//` but no longer `///`.
+- An empty array inside a route's array of paths (`app.get(['/a', []], handler)`) matches nothing, where Express 5 matched `/`.
+- `req.params` is an instance of path-to-regexp's null-object class: it still has no `hasOwnProperty`, `toString` or other inherited properties, and `JSON.stringify(req.params)` is the same, but `Object.getPrototypeOf(req.params)` is that class's empty prototype, not `null`, and `util.inspect()` prints `C <[Object: null prototype] {}> { id: '1' }`.

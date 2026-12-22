@@ -13,7 +13,7 @@ const util = require('node:util')
 const baseline = require('express-baseline')
 const ours = require('../..')
 const { scenarios, groups, allowed } = require('./generated')
-const { create, sequence, close, useFixedClock } = require('./support')
+const { onSixX, sequence, close, useFixedClock } = require('./support')
 
 // res.cookie({ maxAge }) sets Expires to "now + maxAge", so the two servers
 // stamp it a few milliseconds apart and it can fall on different seconds.
@@ -63,8 +63,9 @@ async function respond(side, express, scenario) {
   Error.stackTraceLimit = 0
   let response
   try {
-    side.app = create(express)
-    scenario.setup(side.app, express)
+    const ex = onSixX(express)
+    side.app = ex()
+    scenario.setup(side.app, ex)
     response = (await sequence(side.server, [scenario.req], normalise))[0]
     await new Promise(setImmediate)
   } finally {

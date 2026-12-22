@@ -17,7 +17,7 @@
 
 import { isPromise } from './promise'
 const pathRegexp = require('../../path-to-regexp') as typeof import('../../path-to-regexp')
-const debug = (require('debug') as typeof import('debug'))('router:layer')
+const debug = (require('node:util') as typeof import('node:util')).debuglog('router:layer')
 const { withCode } = require('../../error-code') as typeof import('../../error-code')
 const symbols = require('./symbols') as typeof import('./symbols')
 const { publishEnd, recordThrown, requestChannel, traceAsyncEnd, wrapNext } =
@@ -101,7 +101,7 @@ function Layer(this: Layer, path: PathParams, options: LayerOptions | undefined,
     return new (Layer as LayerConstructor)(path, options, fn)
   }
 
-  debug('new %o', path)
+  debug('new %O', path)
   const opts = options || {}
 
   this.handle = fn

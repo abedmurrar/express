@@ -1,21 +1,23 @@
 ---
 title: Debugging Express
-description: Learn how to enable and use debugging logs in Express.js applications by setting the DEBUG environment variable for enhanced troubleshooting.
+description: Learn how to enable and use debugging logs in Express.js applications by setting the NODE_DEBUG environment variable for enhanced troubleshooting.
 ---
 
 # Debugging Express
 
-To see all the internal logs used in Express, set the `DEBUG` environment variable to `express:*,router,router:*` when launching your app. Routing is handled by the separate [router](https://github.com/pillarjs/router) package, so its logs live under the `router` namespace and are not included in `express:*`.
+To see all the internal logs used in Express, set the `NODE_DEBUG` environment variable to `express:*,router,router:*` when launching your app. Express 6 logs through Node's built-in [`util.debuglog()`](https://nodejs.org/api/util.html#utildebuglogsection-callback), which reads `NODE_DEBUG`; Express 5 used the [debug](https://www.npmjs.com/package/debug) package and the `DEBUG` variable, which Express 6 no longer reads. The router keeps its own sections, `router`, `router:layer` and `router:route`, which `express:*` doesn't include.
 
 ```bash
-$ DEBUG=express:*,router,router:* node index.js
+$ NODE_DEBUG=express:*,router,router:* node index.js
 ```
 
 On Windows, use the corresponding command.
 
 ```bash
-> $env:DEBUG = "express:*,router,router:*"; node index.js
+> $env:NODE_DEBUG = "express:*,router,router:*"; node index.js
 ```
+
+`NODE_DEBUG` is read once, when the process starts, so setting it from inside the app has no effect.
 
 Running this command on a small app with a JSON body parser and a mounted router prints the following output:
 
@@ -66,53 +68,54 @@ app.listen(3000);
 :::
 
 ```bash
-$ DEBUG=express:*,router,router:* node index.js
-  express:application set "etag" to 'weak' +3ms
-  express:application set "etag fn" to [Function: generateETag] +0ms
-  express:application set "env" to 'development' +1ms
-  express:application set "query parser" to 'simple' +0ms
-  express:application set "query parser fn" to [Function: parse] +0ms
-  express:application set "subdomain offset" to 2 +1ms
-  express:application set "trust proxy" to false +0ms
-  express:application set "trust proxy fn" to [Function: trustNone] +1ms
-  express:application booting in development mode +0ms
-  express:application set "view" to [Function: View] +0ms
-  express:application set "views" to '/projects/example/views' +1ms
-  express:application set "jsonp callback name" to 'callback' +0ms
-  router use '/' jsonParser +0ms
-  router:layer new '/' +0ms
-  router:route new '/' +0ms
-  router:layer new '/' +3ms
-  router:route get / +0ms
-  router:layer new '/' +1ms
-  router use '/users' router +4ms
-  router:layer new '/users' +0ms
-  router:route new '/' +1ms
-  router:layer new '/' +0ms
-  router:route get / +1ms
-  router:layer new '/' +1ms
+$ NODE_DEBUG=express:*,router,router:* node index.js
+EXPRESS:APPLICATION 12345: set "etag" to 'weak'
+EXPRESS:APPLICATION 12345: set "etag fn" to [Function: generateETag]
+EXPRESS:APPLICATION 12345: set "env" to 'production'
+EXPRESS:APPLICATION 12345: set "query parser" to 'simple'
+EXPRESS:APPLICATION 12345: set "query parser fn" to [Function: parse]
+EXPRESS:APPLICATION 12345: set "subdomain offset" to 2
+EXPRESS:APPLICATION 12345: set "trust proxy" to false
+EXPRESS:APPLICATION 12345: set "trust proxy fn" to [Function: trustNone]
+EXPRESS:APPLICATION 12345: booting in production mode
+EXPRESS:APPLICATION 12345: set "view" to [Function: View]
+EXPRESS:APPLICATION 12345: set "views" to '/projects/example/views'
+EXPRESS:APPLICATION 12345: set "jsonp callback name" to 'callback'
+EXPRESS:APPLICATION 12345: set "view cache" to true
+ROUTER 12345: use '/' jsonParser
+ROUTER:LAYER 12345: new '/'
+ROUTER:ROUTE 12345: new '/'
+ROUTER:LAYER 12345: new '/'
+ROUTER:ROUTE 12345: get /
+ROUTER:LAYER 12345: new '/'
+ROUTER 12345: use '/users' router
+ROUTER:LAYER 12345: new '/users'
+ROUTER:ROUTE 12345: new '/'
+ROUTER:LAYER 12345: new '/'
+ROUTER:ROUTE 12345: get /
+ROUTER:LAYER 12345: new '/'
 ```
 
-When a request is then made to the app, you will see the logs specified in the Express code:
+Each line starts with the section in capitals and the process id. When a request is then made to the app, you will see the logs specified in the Express code:
 
 ```bash
-  router dispatching GET /users +712ms
-  router jsonParser  : /users +1ms
-  router trim prefix (/users) from url /users +2ms
-  router router /users : /users +0ms
-  router dispatching GET / +0ms
+ROUTER 12345: dispatching GET /users
+ROUTER 12345: jsonParser  : /users
+ROUTER 12345: trim prefix (/users) from url /users
+ROUTER 12345: router /users : /users
+ROUTER 12345: dispatching GET /
 ```
 
-To see the logs only from the router implementation, set the value of `DEBUG` to `router,router:*`. Likewise, to see logs only from the application implementation, set the value of `DEBUG` to `express:application`, and so on.
+To see the logs only from the router implementation, set the value of `NODE_DEBUG` to `router,router:*`. Likewise, to see logs only from the application implementation, set the value of `NODE_DEBUG` to `express:application`, and so on. Section names are case-insensitive, and `*` matches any text.
 
 ## Route warnings
 
-This is a fork addition; Express 5.3.0 has no `express:router` namespace.
+This is a fork addition; Express 5.3.0 has no `express:router` section.
 
-With `express:router` enabled (`DEBUG=express:router`, or `DEBUG=express:*`), the router warns when a
-path or route is registered and can't work as written. Nothing is printed otherwise, and the checks
-run only while the namespace is enabled, so they cost nothing per request, or at startup when it is
-off.
+With `express:router` enabled (`NODE_DEBUG=express:router`, or `NODE_DEBUG=express:*`), the router
+warns when a path or route is registered and can't work as written. Nothing is printed otherwise,
+and the checks run only when the section is enabled, so they cost nothing per request, or at
+startup when it is off.
 
 - **A path no request can match** (expressjs/express#2511): the router matches the path of
   `req.url` as Node's HTTP server gives it, still percent-encoded. So a path whose literal text has
@@ -125,27 +128,22 @@ off.
   runs when the first calls `next()`, which may be what you want, so it is a warning.
 
 ```bash
-$ DEBUG=express:router node index.js
-  express:router route path '/foo bar' can never match: " " (U+0020) is never sent unencoded: clients percent-encode it and Node rejects it raw; write "%20" +0ms
-  express:router duplicate route GET '/users/:id': registered at stack index 1 (getUser) and again at stack index 3 (getUserAgain); the second runs only when the first calls next() +1ms
+$ NODE_DEBUG=express:router node index.js
+EXPRESS:ROUTER 12345: route path '/foo bar' can never match: " " (U+0020) is never sent unencoded: clients percent-encode it and Node rejects it raw; write "%20"
+EXPRESS:ROUTER 12345: duplicate route GET '/users/:id': registered at stack index 1 (getUser) and again at stack index 3 (getUserAgain); the second runs only when the first calls next()
 ```
 
-Only routes registered while the namespace is enabled are compared.
+## Debug logs in your own code
 
-## Using `debug` in your own code
-
-The same [debug](https://www.npmjs.com/package/debug) module that Express uses internally is available for your application code. Install it, create one or more loggers scoped to a namespace of your choosing, and call them wherever you would otherwise use `console.log`:
-
-```bash
-npm install debug
-```
+Node's [`util.debuglog()`](https://nodejs.org/api/util.html#utildebuglogsection-callback), which Express uses, is available to your application code too, with nothing to install. Create one or more loggers for a section of your choosing, and call them wherever you would otherwise use `console.log`:
 
 ::: code-group
 
 ```js [index.cjs]
 const express = require('express');
-const debug = require('debug')('myapp:server');
+const { debuglog } = require('node:util');
 
+const debug = debuglog('myapp:server');
 const app = express();
 
 app.get('/', (req, res) => {
@@ -160,9 +158,9 @@ app.listen(3000, () => {
 
 ```js [index.mjs]
 import express from 'express';
-import debugModule from 'debug';
+import { debuglog } from 'node:util';
 
-const debug = debugModule('myapp:server');
+const debug = debuglog('myapp:server');
 const app = express();
 
 app.get('/', (req, res) => {
@@ -177,21 +175,23 @@ app.listen(3000, () => {
 
 :::
 
-These statements print nothing by default. Enable them through the same `DEBUG` environment variable, using your own namespace:
+These statements print nothing by default. Enable them through the same `NODE_DEBUG` environment variable, using your own section:
 
 ```bash
-$ DEBUG=myapp:* node index.js
+$ NODE_DEBUG=myapp:* node index.js
 ```
 
-You can specify more than one debug namespace by assigning a comma-separated list of names:
+You can enable more than one section with a comma-separated list:
 
 ```bash
-$ DEBUG=myapp:*,router node index.js
+$ NODE_DEBUG=myapp:*,router node index.js
 ```
 
-## Setting DEBUG in your IDE
+The [debug](https://www.npmjs.com/package/debug) package still works for your own code, with its `DEBUG` variable, colors and timings; it just no longer shows Express's logs.
 
-The `DEBUG` environment variable can be set by any process launcher that supports environment variables, including the run and debug configurations of your IDE. For example, in VS Code you can set it in the `env` property of a launch configuration:
+## Setting NODE_DEBUG in your IDE
+
+The `NODE_DEBUG` environment variable can be set by any process launcher that supports environment variables, including the run and debug configurations of your IDE. For example, in VS Code you can set it in the `env` property of a launch configuration:
 
 ::: code-group
 
@@ -201,7 +201,7 @@ The `DEBUG` environment variable can be set by any process launcher that support
   "request": "launch",
   "name": "Launch Express app",
   "program": "${workspaceFolder}/index.js",
-  "env": { "DEBUG": "express:*,router,router:*" }
+  "env": { "NODE_DEBUG": "express:*,router,router:*" }
 }
 ```
 
@@ -231,7 +231,7 @@ Setting the `NODE_DEBUG` environment variable to `http` makes Node.js print inte
 $ NODE_DEBUG=http node index.js
 ```
 
-You can combine it with other subsystems, such as `net` or `stream`, in a comma-separated list. Be aware that this output can expose sensitive data such as authentication headers, so use it only in development.
+You can combine it with other subsystems, such as `net` or `stream`, and with Express's own sections (`NODE_DEBUG=http,express:*`), in a comma-separated list. Be aware that this output can expose sensitive data such as authentication headers, so use it only in development.
 
 ## Diagnostics channels
 
@@ -259,23 +259,6 @@ subscribe('http.server.request.start', ({ request }) => {
 
 Other built-in channels cover the rest of the request lifecycle, such as `http.server.response.finish`, and the client side of `http.request` calls. See the [diagnostics_channel documentation](https://nodejs.org/api/diagnostics_channel.html#http) for the full list.
 
-## Advanced options
+## Output format
 
-When running through Node.js, you can set a few environment variables that will change the behavior of the debug logging:
-
-| Name                | Purpose                                           |
-| ------------------- | ------------------------------------------------- |
-| `DEBUG`             | Enables/disables specific debugging namespaces.   |
-| `DEBUG_COLORS`      | Whether or not to use colors in the debug output. |
-| `DEBUG_DEPTH`       | Object inspection depth.                          |
-| `DEBUG_FD`          | File descriptor to write debug output to.         |
-| `DEBUG_SHOW_HIDDEN` | Shows hidden properties on inspected objects.     |
-
-::: info
-
-The environment variables beginning with `DEBUG_` end up being converted into an Options object
-that gets used with `%o`/`%O` formatters. See the Node.js documentation for
-[`util.inspect()`](https://nodejs.org/api/util.html#utilinspectobject-options) for the complete
-list.
-
-:::
+`util.debuglog()` writes each line to standard error as `SECTION PID: message`, with no colors or timings, and formats the message with [`util.format()`](https://nodejs.org/api/util.html#utilformatformat-args). Express 5's `DEBUG_COLORS`, `DEBUG_DEPTH`, `DEBUG_FD` and `DEBUG_SHOW_HIDDEN` variables have no effect.

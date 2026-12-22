@@ -16,7 +16,7 @@
  * @private
  */
 
-const debug = (require('debug') as typeof import('debug'))('body-parser:json')
+const debug = (require('node:util') as typeof import('node:util')).debuglog('body-parser:json')
 const read = require('../read') as ReadFunction
 const { normalizeOptions } = require('../utils') as Utils
 

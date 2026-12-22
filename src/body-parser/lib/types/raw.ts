@@ -14,7 +14,7 @@
  * directly, with no interop helpers in between.
  */
 
-const debug = (require('debug') as typeof import('debug'))('body-parser:raw')
+const debug = (require('node:util') as typeof import('node:util')).debuglog('body-parser:raw')
 const read = require('../read') as ReadFunction
 const { normalizeOptions, passthrough } = require('../utils') as Utils
 

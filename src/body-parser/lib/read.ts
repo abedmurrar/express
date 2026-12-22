@@ -28,7 +28,7 @@ import type { Buffer } from 'node:buffer'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Transform } from 'node:stream'
 import type { Parse } from '../../content-type'
-import type { Debugger } from 'debug'
+import type { DebugLogger } from 'node:util'
 import type { HttpError } from 'http-errors'
 import type { Options as RawBodyOptions, RawBodyError } from '../../raw-body'
 import type { OnFinished } from '../../on-finished'
@@ -89,7 +89,7 @@ function read(
   res: ServerResponse,
   next: BodyParserNext,
   parse: ParseStep,
-  debug: Debugger,
+  debug: DebugLogger,
   options: ReadOptions
 ): void {
   if (onFinished.isFinished(req)) {
@@ -266,7 +266,7 @@ function read(
  * @returns {Object}
  * @private
  */
-function createDecompressionStream(encoding: string, debug: Debugger): Transform {
+function createDecompressionStream(encoding: string, debug: DebugLogger): Transform {
   switch (encoding) {
     case 'deflate':
       debug('inflate body')

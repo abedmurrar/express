@@ -8,10 +8,10 @@
 'use strict'
 
 /**
- * Not in router 2.2.0 or 2.3.0: warnings, on the `express:router` debug
- * namespace, about routes that can't work as written. They are worked out
- * when a path or route is registered, and only while that namespace is
- * enabled (`DEBUG=express:router`), so nothing runs per request.
+ * Not in router 2.2.0 or 2.3.0: warnings, on the `express:router` debuglog
+ * section, about routes that can't work as written. They are worked out
+ * when a path or route is registered, and only while that section is
+ * enabled (`NODE_DEBUG=express:router`), so nothing runs per request.
  * @private
  */
 
@@ -20,7 +20,7 @@ import type { Layer, PathParams } from './layer'
 import type { Route } from './route'
 
 const { parse } = require('../../path-to-regexp') as typeof import('../../path-to-regexp')
-const warn = (require('debug') as typeof import('debug'))('express:router')
+const warn = (require('node:util') as typeof import('node:util')).debuglog('express:router')
 
 /** A registered route, with its router and its place in the router's stack. */
 interface RouteEntry {
@@ -55,7 +55,7 @@ export function checkPath(path: PathParams, kind: string): void {
     const reason = neverMatches(p)
 
     if (reason !== undefined) {
-      warn('%s path %o can never match: %s', kind, p, reason)
+      warn('%s path %O can never match: %s', kind, p, reason)
     }
   }
 }
@@ -98,7 +98,7 @@ export function methodAdded(route: Route, method: string): void {
 
   if (first.route !== route) {
     warn(
-      'duplicate route %s %o: registered at stack index %d (%s) and again at stack index %d (%s); the second runs only when the first calls next()',
+      'duplicate route %s %O: registered at stack index %d (%s) and again at stack index %d (%s); the second runs only when the first calls next()',
       method.toUpperCase(),
       route.path,
       first.index,

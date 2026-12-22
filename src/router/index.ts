@@ -30,7 +30,7 @@ const { withCode } = require('../error-code') as typeof import('../error-code')
 const mountMatch: typeof symbols.mountMatch = symbols.mountMatch
 const routeMatch: typeof symbols.routeMatch = symbols.routeMatch
 const matchedRoute: typeof symbols.matchedRoute = symbols.matchedRoute
-const debug = (require('debug') as typeof import('debug'))('router')
+const debug = (require('node:util') as typeof import('node:util')).debuglog('router')
 
 import type {
   Layer as LayerInstance,
@@ -626,7 +626,7 @@ proto.use = function use(handler, ...rest) {
     }
 
     // add the middleware
-    debug('use %o %s', path, fn.name || '<anonymous>')
+    debug('use %O %s', path, fn.name || '<anonymous>')
 
     const layer = new Layer(
       path,
@@ -644,7 +644,7 @@ proto.use = function use(handler, ...rest) {
   }
 
   // Not in upstream (router 2.2.0, 2.3.0): warn about a path no request can
-  // match (lib/warnings), on the express:router debug namespace
+  // match (lib/warnings), on the express:router debuglog section
   checkPath(path, 'use')
 
   return this

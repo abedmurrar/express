@@ -38,7 +38,7 @@ import type { Engine, View as ViewInstance, ViewConstructor, ViewOptions } from 
  */
 
 const finalhandler = require('./finalhandler') as typeof import('./finalhandler')
-const debug = (require('debug') as typeof import('debug'))('express:application')
+const debug = (require('node:util') as typeof import('node:util')).debuglog('express:application')
 const deprecate = (require('depd') as typeof import('depd'))('express')
 
 /**
@@ -495,7 +495,7 @@ app.set = function set(this: Application, setting: string, val?: unknown) {
     return this.settings[setting]
   }
 
-  debug('set "%s" to %o', setting, val)
+  debug('set "%s" to %O', setting, val)
 
   // set value
   this.settings[setting] = val

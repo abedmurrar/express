@@ -14,7 +14,7 @@ import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:
  */
 
 const { Buffer } = require('node:buffer') as typeof import('node:buffer')
-const debug = (require('debug') as typeof import('debug'))('finalhandler')
+const debug = (require('node:util') as typeof import('node:util')).debuglog('finalhandler')
 const encodeUrl = require('../encodeurl') as typeof import('../encodeurl')
 const escapeHtml = require('../escape-html') as typeof import('../escape-html')
 const onFinished = require('../on-finished') as typeof import('../on-finished')

@@ -13,6 +13,7 @@ const shouldHitHandle = utils.shouldHitHandle
 const shouldNotHaveBody = utils.shouldNotHaveBody
 const shouldNotHitHandle = utils.shouldNotHitHandle
 const methods = utils.methods
+const verb = utils.verb
 
 describe('Router', function () {
   it('should return a function', function () {
@@ -304,28 +305,28 @@ describe('Router', function () {
       describe('.' + method + '(path, ...fn)', function () {
         it('should be chainable', function () {
           const router = new Router()
-          assert.equal(router[method]('/', helloWorld), router)
+          assert.equal(verb(router, method)('/', helloWorld), router)
         })
 
         it('should respond to a ' + method.toUpperCase() + ' request', function (done) {
           const router = new Router()
           const server = createServer(router)
 
-          router[method]('/', helloWorld)
+          verb(router, method)('/', helloWorld)
 
           request(server)[method]('/').expect(200).expect(body).end(done)
         })
 
         it('should reject invalid fn', function () {
           const router = new Router()
-          assert.throws(router[method].bind(router, '/', 2), /argument handler must be a function/)
+          assert.throws(verb(router, method).bind(null, '/', 2), /argument handler must be a function/)
         })
 
         it('should support array of paths', function (done) {
           const router = new Router()
           const server = createServer(router)
 
-          router[method](['/foo', '/bar'], createHitHandle(1), helloWorld)
+          verb(router, method)(['/foo', '/bar'], createHitHandle(1), helloWorld)
 
           series(
             [
@@ -347,7 +348,7 @@ describe('Router', function () {
           const router = new Router()
           const server = createServer(router)
 
-          router[method]('/:thing', createHitHandle(1), helloWorld)
+          verb(router, method)('/:thing', createHitHandle(1), helloWorld)
 
           series(
             [
@@ -372,7 +373,7 @@ describe('Router', function () {
           const router = new Router()
           const server = createServer(router)
 
-          router[method]('/', createHitHandle(1), createHitHandle(2), helloWorld)
+          verb(router, method)('/', createHitHandle(1), createHitHandle(2), helloWorld)
 
           request(server)
             [method]('/')
@@ -388,7 +389,7 @@ describe('Router', function () {
             const router = new Router()
             const server = createServer(router)
 
-            router[method]('/foo', function handle(req, res) {
+            verb(router, method)('/foo', function handle(req, res) {
               res.setHeader('x-url-base', JSON.stringify(req.baseUrl))
               res.end()
             })
@@ -402,7 +403,7 @@ describe('Router', function () {
             const router = new Router()
             const server = createServer(router)
 
-            router[method]('/foo', function handle(req, res) {
+            verb(router, method)('/foo', function handle(req, res) {
               res.setHeader('x-is-route', String(req.route instanceof Router.Route))
               res.end()
             })
@@ -414,7 +415,7 @@ describe('Router', function () {
             const router = new Router()
             const server = createServer(router)
 
-            router[method]('/foo', function handle(req, res) {
+            verb(router, method)('/foo', function handle(req, res) {
               res.setHeader('x-is-route', String(req.route.path === '/foo'))
               res.end()
             })

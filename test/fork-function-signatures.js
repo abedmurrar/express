@@ -41,6 +41,14 @@ const targets = {
   }
 }
 
+// 6.x (MIGRATING-6.md; pillarjs/router#129): apps, routers and routes have a
+// helper only for these methods; route.method() and the others take the rest.
+const HELPERS = ['get', 'head', 'post', 'put', 'delete', 'options', 'trace', 'patch', 'query']
+const removedHelpers = require('node:http')
+  .METHODS.map((m) => m.toLowerCase())
+  .filter((m) => !HELPERS.includes(m))
+const removed = { app: removedHelpers, Router: removedHelpers, Route: removedHelpers }
+
 // Names the fork changed on purpose, before this check existed (VENDORED.md,
 // "router"): the coverage merge rejects a file with two functions of one name.
 const renamed = {
@@ -68,6 +76,10 @@ describe('fork: public function signatures', function () {
 
       assert.ok(keys.length > 0)
       keys.forEach(function (key) {
+        if (removed[label] && removed[label].includes(key)) {
+          assert.strictEqual(Object.hasOwn(targets[label](express), key), false, label + '.' + key + ' is still there')
+          return
+        }
         assert.strictEqual(typeof ours[key], 'function', label + '.' + key + ' is missing')
         assert.deepStrictEqual(
           { name: ours[key].name, length: ours[key].length },
@@ -80,7 +92,7 @@ describe('fork: public function signatures', function () {
 
   // Every function the fork adds to these objects, so that none is added unseen
   it('adds only the functions declared here', function () {
-    const added = { Router: ['error', 'listRoutes'] }
+    const added = { app: ['method'], Router: ['error', 'listRoutes', 'method'], Route: ['method'] }
     Object.keys(targets).forEach(function (label) {
       const theirs = Object.keys(functionsOf(targets[label](baseline)))
       const extra = Object.keys(functionsOf(targets[label](express))).filter(function (key) {
@@ -94,7 +106,7 @@ describe('fork: public function signatures', function () {
     const appExtra = Object.keys(functionsOf(express())).filter(function (key) {
       return !theirApp.includes(key)
     })
-    assert.deepStrictEqual(appExtra.sort(), ['error', 'listRoutes'])
+    assert.deepStrictEqual(appExtra.sort(), ['error', 'listRoutes', 'method'])
   })
 
   it('checks every public function of Express 5.3.0', function () {

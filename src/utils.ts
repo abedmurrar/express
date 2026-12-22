@@ -17,7 +17,6 @@
 
 import { Buffer } from 'node:buffer'
 import { hash } from 'node:crypto'
-import { METHODS } from 'node:http'
 import querystring from 'node:querystring'
 import type { Format, Parse } from './content-type'
 
@@ -42,13 +41,6 @@ export interface NormalizedType {
   quality?: number
   params: Record<string, string>
 }
-
-/**
- * The HTTP methods Node supports, in lower case.
- * @api private
- */
-
-export const methods: string[] = METHODS.map((method) => method.toLowerCase())
 
 /**
  * The deprecation codes that have printed in this process.

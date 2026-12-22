@@ -4,9 +4,10 @@ const after = require('after')
 const express = require('../'),
   request = require('supertest'),
   assert = require('node:assert'),
-  methods = require('../lib/utils').methods
+  methods = require('node:http').METHODS.map((m) => m.toLowerCase())
 
 const shouldSkipQuery = require('./support/utils').shouldSkipQuery
+const HELPERS = ['get', 'head', 'post', 'put', 'delete', 'options', 'trace', 'patch', 'query']
 
 describe('app.router', function () {
   it('should restore req.params after leaving router', function (done) {
@@ -42,7 +43,7 @@ describe('app.router', function () {
         }
         const app = express()
 
-        app[method]('/foo', function (req, res) {
+        addRoute(app, method, '/foo', function (req, res) {
           res.send(method)
         })
 
@@ -51,7 +52,7 @@ describe('app.router', function () {
 
       it('should reject numbers for app.' + method, function () {
         const app = express()
-        assert.throws(app[method].bind(app, '/', 3), /argument handler must be a function/)
+        assert.throws(addRoute.bind(null, app, method, '/', 3), /argument handler must be a function/)
       })
     })
 
@@ -1104,4 +1105,10 @@ function supportsRegexp(source) {
   } catch {
     return false
   }
+}
+
+// 6.x (MIGRATING-6.md): app.METHOD() for the methods with a helper, and
+// app.method() for every other one (pillarjs/router#129)
+function addRoute(app, method, ...args) {
+  return HELPERS.includes(method) ? app[method](...args) : app.method(method, ...args)
 }

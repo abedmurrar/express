@@ -17,7 +17,7 @@
 
 const debug = (require('node:util') as typeof import('node:util')).debuglog('router:route')
 const Layer = require('./layer') as LayerConstructor
-const { METHODS } = require('node:http') as typeof import('node:http')
+const { helperMethods, methods } = require('./methods') as typeof import('./methods')
 const { methodAdded } = require('./warnings') as typeof import('./warnings')
 const { withCode } = require('../../error-code') as typeof import('../../error-code')
 const { requestChannel } = require('./tracing') as typeof import('./tracing')
@@ -70,8 +70,11 @@ export type HttpMethod =
   | 'unlock'
   | 'unsubscribe'
 
-/** One property per HTTP method, each of type `M`. */
-export type HttpMethods<M> = { [method in HttpMethod]: M }
+/** The methods with a helper of their own (./methods): `route.get()`, `router.post()`, `app.put()`, ... */
+export type HelperMethod = 'get' | 'head' | 'post' | 'put' | 'delete' | 'options' | 'trace' | 'patch' | 'query'
+
+/** One property per method with a helper, each of type `M`. */
+export type HttpMethods<M> = { [method in HelperMethod]: M }
 
 /** Handlers, or arrays of them nested to any depth. */
 export type HandlerList = LayerHandler | HandlerList[]
@@ -87,6 +90,8 @@ export interface Route extends HttpMethods<RouteMethod> {
   _methods(includeAll?: boolean): string[]
   dispatch(req: RouterRequest, res: RouterResponse, done: NextFunction): void
   all: RouteMethod
+  /** Not in upstream: add handlers for any method Node supports, in any case (`'PROPFIND'`). */
+  method(method: HttpMethod | Uppercase<HttpMethod>, ...handlers: HandlerList[]): Route
 }
 
 export interface RouteConstructor {
@@ -101,7 +106,6 @@ export interface RouteConstructor {
 
 const slice = Array.prototype.slice
 const flatten = Array.prototype.flat
-const methods = METHODS.map((method) => method.toLowerCase()) as HttpMethod[]
 
 /**
  * Expose `Route`.
@@ -309,33 +313,92 @@ proto.all = function all(handler) {
   return this
 }
 
-methods.forEach(function (method) {
-  proto[method] = function (handler) {
-    const callbacks: unknown[] = flatten.call(slice.call(arguments), Infinity)
+/**
+ * The handler adders made so far (handlerAdder, below), by method.
+ * @private
+ */
 
-    if (callbacks.length === 0) {
-      throw withCode(new TypeError('argument handler is required'), 'EXPRESS_ERR_HANDLER_REQUIRED')
-    }
+const adders = new Map<HttpMethod, (this: Route, ...handlers: HandlerList[]) => Route>()
 
-    for (let i = 0; i < callbacks.length; i++) {
-      const fn = callbacks[i]
+helperMethods.forEach(function (method) {
+  const helper = handlerAdder(method)
 
-      if (typeof fn !== 'function') {
-        throw withCode(new TypeError('argument handler must be a function'), 'EXPRESS_ERR_HANDLER_NOT_FUNCTION')
-      }
-
-      debug('%s %s', method, this.path)
-
-      const layer = Layer('/', {}, fn as LayerHandler)
-      layer.method = method
-
-      this.methods[method] = true
-      this.stack.push(layer)
-    }
-
-    // Not in upstream (router 2.2.0, 2.3.0): the duplicate-route warning
-    methodAdded(this, method)
-
-    return this
-  }
+  // anonymous, as Express 5's helpers (test/fork-function-signatures.js); a
+  // call as route[method]() still starts its stack at a frame with the name
+  Object.defineProperty(helper, 'name', { value: '' })
+  proto[method] = helper
 })
+
+/**
+ * Not in upstream (router 2.2.0, 2.3.0; pillarjs/router#129): add handlers
+ * for `method`, any method Node supports (http.METHODS), in any case. The
+ * helpers cover the common ones; this covers the rest, such as
+ * `route.method('PROPFIND', handler)`. Express 6.x (MIGRATING-6.md).
+ *
+ * @param {string} method
+ * @param {...function} handlers
+ * @return {Route} for chaining
+ * @public
+ */
+
+proto.method = function method(name, ...handlers) {
+  const lower = typeof name === 'string' ? name.toLowerCase() : undefined
+
+  if (lower === undefined || !methods.includes(lower as HttpMethod)) {
+    throw withCode(
+      new TypeError('argument method must be an HTTP method Node supports (http.METHODS): ' + String(name)),
+      'EXPRESS_ERR_UNKNOWN_METHOD'
+    )
+  }
+
+  return handlerAdder(lower as HttpMethod).apply(this, handlers)
+}
+
+/**
+ * The function that adds handlers for `method` (lower case), one per method:
+ * the helper itself for a method that has one. It is named after the method,
+ * so an error from it starts at a frame with the method's name, as in
+ * Express 5, where each method had a helper.
+ * @private
+ */
+
+function handlerAdder(method: HttpMethod): (this: Route, ...handlers: HandlerList[]) => Route {
+  let adder = adders.get(method)
+
+  if (adder === undefined) {
+    adder = {
+      // one declared parameter, as Express 5's helpers
+      [method]: function (this: Route, _handler: HandlerList) {
+        const callbacks: unknown[] = flatten.call(slice.call(arguments), Infinity)
+
+        if (callbacks.length === 0) {
+          throw withCode(new TypeError('argument handler is required'), 'EXPRESS_ERR_HANDLER_REQUIRED')
+        }
+
+        for (let i = 0; i < callbacks.length; i++) {
+          const fn = callbacks[i]
+
+          if (typeof fn !== 'function') {
+            throw withCode(new TypeError('argument handler must be a function'), 'EXPRESS_ERR_HANDLER_NOT_FUNCTION')
+          }
+
+          debug('%s %s', method, this.path)
+
+          const layer = Layer('/', {}, fn as LayerHandler)
+          layer.method = method
+
+          this.methods[method] = true
+          this.stack.push(layer)
+        }
+
+        // Not in upstream (router 2.2.0, 2.3.0): the duplicate-route warning
+        methodAdded(this, method)
+
+        return this
+      }
+    }[method] as (this: Route, ...handlers: HandlerList[]) => Route
+    adders.set(method, adder)
+  }
+
+  return adder
+}

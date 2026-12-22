@@ -17,7 +17,6 @@
 
 import { isPromise } from './lib/promise'
 const Layer = require('./lib/layer') as LayerConstructor
-const { METHODS } = require('node:http') as typeof import('node:http')
 const { Buffer } = require('node:buffer') as typeof import('node:buffer')
 const parseUrl = require('../parseurl') as typeof import('../parseurl')
 const Route = require('./lib/route') as RouteConstructor
@@ -57,7 +56,7 @@ export type {
   RouterResponse
 } from './lib/layer'
 export type { MountedRouter, RouteInfo } from './lib/list-routes'
-export type { HandlerList, HttpMethod, HttpMethods, RouteMethod } from './lib/route'
+export type { HandlerList, HelperMethod, HttpMethod, HttpMethods, RouteMethod } from './lib/route'
 
 export interface RouterOptions {
   caseSensitive?: boolean | undefined
@@ -94,6 +93,8 @@ export interface Router extends HttpMethods<RouterMethod> {
   route(path: PathParams): RouteInstance
   listRoutes(): RouteInfo[]
   all: RouterMethod
+  /** Not in upstream: a route for any method Node supports, in any case (`'PROPFIND'`). */
+  method(method: HttpMethod | Uppercase<HttpMethod>, path: PathParams, ...handlers: HandlerList[]): Router
 }
 
 /** The `Router` constructor, which also works without `new`, with `Route` on it. */
@@ -117,7 +118,7 @@ interface ParamCalled {
  */
 
 const flatten = Array.prototype.flat
-const methods = METHODS.map((method) => method.toLowerCase()) as Array<HttpMethod | 'all'>
+const { helperMethods } = require('./lib/methods') as typeof import('./lib/methods')
 
 /**
  * Not in upstream (router 2.2.0, 2.3.0). When a mount path takes the whole
@@ -748,14 +749,33 @@ proto.listRoutes = function listRoutes() {
   return routeList.listRoutes(this)
 }
 
-// create Router#VERB functions
-methods.concat('all').forEach(function (method) {
+// create Router#VERB functions, for the methods with a helper (lib/methods)
+;[...helperMethods, 'all' as const].forEach(function (method) {
   proto[method] = function (path, ...handlers) {
     const route = this.route(path)
     route[method].apply(route, handlers)
     return this
   }
 })
+
+/**
+ * Not in upstream (router 2.2.0, 2.3.0; pillarjs/router#129): a route for
+ * `path` with handlers for `method`, any method Node supports, in any case:
+ * `router.method('PROPFIND', '/files', handler)`. Express 6.x
+ * (MIGRATING-6.md).
+ *
+ * @param {string} method
+ * @param {string} path
+ * @param {...function} handlers
+ * @return {Router} for chaining
+ * @public
+ */
+
+proto.method = function method(name, path, ...handlers) {
+  const route = this.route(path)
+  route.method(name, ...handlers)
+  return this
+}
 
 /**
  * Generate a callback that will make an OPTIONS response.

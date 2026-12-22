@@ -253,3 +253,21 @@ A sub-app that changed its own routing setting after its router was created, but
 
 Mounting one sub-app under two parents that disagree on a routing setting the sub-app inherits now throws `EXPRESS_ERR_CONFLICTING_ROUTING_SETTING`: its routes can follow only one. Set the setting on the sub-app itself to mount it under both.
 
+## Helpers only for the common methods; `method()` for the rest
+
+Apps, routers and routes have a helper (`app.get()`, `router.post()`, `route.put()`, ...) only for `delete`, `get`, `head`, `options`, `patch`, `post`, `put`, `query` and `trace`. Every other method Node supports goes through `method()`, which takes the method in either case:
+
+```js
+// Express 5
+app.propfind('/files', handler)
+router['m-search']('/', handler)
+app.route('/lock').lock(handler)
+
+// Express 6
+app.method('PROPFIND', '/files', handler)
+router.method('M-SEARCH', '/', handler)
+app.route('/lock').method('LOCK', handler)
+```
+
+`app.bind` and `router.bind` are `Function.prototype.bind` again; Express 5 replaced them with the `BIND` helper. `app.all()` still adds every method Node supports. `method()` throws a `TypeError` with the code `EXPRESS_ERR_UNKNOWN_METHOD` for a method that isn't in `http.METHODS`. In TypeScript, `method()` is typed as the helpers are. The removed helpers are still declared, marked `@deprecated` (editors strike them through), because types without them no longer fit `@types/express`'s, which middleware packages are typed with; calling one still throws `TypeError: app.propfind is not a function`. `query` and `route.method` are optional in the types for the same reason, though every app, router and route has them.
+

@@ -193,23 +193,34 @@ exactly<core.RouterWithErrorHandlers>()(router.error(onError))
 // @ts-expect-error
 router.error(1)
 
-// every HTTP method, on the app, a router and a route
-app.query?.('/x', handler)
-router.query?.('/x', handler)
+// the methods with a helper, on the app, a router and a route; every other
+// method through method() (6.x, MIGRATING-6.md)
 app.all('/x', handler).get('/x', handler).post('/x', handler).put('/x', handler).delete('/x', handler)
-app.patch('/x', handler).options('/x', handler).head('/x', handler).checkout('/x', handler).connect('/x', handler)
-app.copy('/x', handler).lock('/x', handler).merge('/x', handler).mkactivity('/x', handler).mkcol('/x', handler)
-app.move('/x', handler)['m-search']('/x', handler).notify('/x', handler).propfind('/x', handler)
-app.proppatch('/x', handler).purge('/x', handler).report('/x', handler).search('/x', handler).subscribe('/x', handler)
-app.trace('/x', handler).unlock('/x', handler).unsubscribe('/x', handler).link('/x', handler)
-exactly<core.Express>()(app.unlink('/x', handler))
+app.patch('/x', handler).options('/x', handler).head('/x', handler).trace('/x', handler)
+exactly<core.Express | undefined>()(app.query?.('/x', handler))
+exactly<core.Express>()(app.method('PROPFIND', '/x', handler).method('m-search', '/x', handler, [handler], onError))
+app.method('REPORT', '/users/:id', (req, res) => void [exactly<string>()(req.params.id), res])
+// several paths, as with the helpers
+exactly<core.Express>()(app.method('LOCK', ['/a', /b/], handler))
 router.all('/x', handler).get('/x', handler).post('/x', handler).put('/x', handler).delete('/x', handler)
-router.patch('/x', handler).options('/x', handler).head('/x', handler).checkout('/x', handler).connect('/x', handler)
-router.copy('/x', handler).lock('/x', handler).merge('/x', handler).mkactivity('/x', handler).mkcol('/x', handler)
-router.move('/x', handler)['m-search']('/x', handler).notify('/x', handler).propfind('/x', handler)
-router.proppatch('/x', handler).purge('/x', handler).report('/x', handler).search('/x', handler).trace('/x', handler)
-router.subscribe('/x', handler).unlock('/x', handler).unsubscribe('/x', handler).link('/x', handler)
-exactly<core.RouterWithErrorHandlers>()(router.unlink('/x', handler))
+router.patch('/x', handler).options('/x', handler).head('/x', handler).trace('/x', handler)
+exactly<core.RouterWithErrorHandlers | undefined>()(router.query?.('/x', handler))
+exactly<core.RouterWithErrorHandlers>()(router.method('mkcol', '/x', handler))
+// no helper for these at runtime in 6.x; still declared, deprecated, for
+// @types/express (test/types/interop.ts)
+void app.propfind
+void router.copy
+void [app.checkout, app.connect, app.lock, app.merge, app.mkactivity, app.mkcol, app.move, app['m-search']]
+void [app.notify, app.proppatch, app.purge, app.report, app.search, app.subscribe, app.unlock, app.unsubscribe]
+void [app.link, app.unlink]
+// the types method() is declared with
+exactly<core.IRouterMethodMatcher<core.Express>>()(app.method)
+const methodNames: core.HttpMethodName[] = ['PROPFIND', 'm-search']
+// @ts-expect-error: either case, not a mix
+const mixedCase: core.HttpMethodName = 'Propfind'
+void [methodNames, mixedCase]
+// @ts-expect-error: not a method Node supports
+app.method('GTE', '/x', handler)
 
 const route = app.route('/:id')
 exactly<core.IRoute<'/:id'>>()(route)
@@ -219,15 +230,21 @@ exactly<core.IRoute>()(router.route(['/a', /b/]))
 exactly<string>()(route.path)
 exactly<core.ILayer[]>()(route.stack)
 route.all(handler).get(handler).post(handler).put(handler).delete(handler).patch(handler).options(handler)
-route.head(handler).checkout(handler).copy(handler).lock(handler).merge(handler).mkactivity(handler).mkcol(handler)
-route.move(handler)['m-search'](handler).notify(handler).purge(handler).report(handler).search(handler)
-route.subscribe(handler).trace(handler).unlock(handler)
-exactly<core.IRoute<'/:id'>>()(route.unsubscribe(handler))
+route.head(handler).trace(handler).query?.(handler)
+exactly<core.IRoute<'/:id'> | undefined>()(route.method?.('LOCK', handler).method?.('unlock', handler, onError))
+route.method?.('copy', (req, res) => void [exactly<string>()(req.params.id), res])
+// @ts-expect-error: not a method Node supports
+route.method?.('GTE', handler)
+void route.lock
+void [route.checkout, route.copy, route.merge, route.mkactivity, route.mkcol, route.move, route['m-search']]
+void [route.notify, route.purge, route.report, route.search, route.subscribe, route.unlock, route.unsubscribe]
+exactly<core.IRouteMethodHandler<core.IRoute<'/:id'>, '/:id'> | undefined>()(route.method)
 route.get((req, res) => void [exactly<string>()(req.params.id), res])
 route.get(handler, onError)
 route.get([handler], onError)
 exactly<core.IRoute<'/:id'>>()(route.get<UserParams>(userHandler))
 exactly<core.IRoute<'/:id'>>()(route.get<UserParams>(userHandler, [handler], onError))
+exactly<core.IRoute<'/:id'> | undefined>()(route.method?.<UserParams>('LOCK', userHandler, [handler], onError))
 route.get<UserParams, { ok: boolean }>((req, res) => void [req.params.id, res.json({ ok: true })])
 // @ts-expect-error a route's methods take no path
 route.get('/x', handler)

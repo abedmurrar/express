@@ -3,7 +3,7 @@
 const assert = require('node:assert')
 const { Buffer } = require('node:buffer')
 const express = require('..')
-const methods = require('../lib/utils').methods
+const methods = require('node:http').METHODS.map((m) => m.toLowerCase())
 const request = require('supertest')
 const utils = require('./support/utils')
 
@@ -348,7 +348,8 @@ describe('res', function () {
           }
           const app = express()
 
-          app[method]('/', function (req, res) {
+          // 6.x: app.method() for the methods without a helper (MIGRATING-6.md)
+          app.method(method, '/', function (req, res) {
             res.send('kajdslfkasdf')
           })
 

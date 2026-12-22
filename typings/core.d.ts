@@ -84,6 +84,13 @@ declare global {
        * Express 5.3.0; declared here as `error` is.
        */
       listRoutes(): RouteInfo[]
+      /**
+       * A route for any method Node supports (`http.METHODS`), in either
+       * case: `app.method('PROPFIND', '/files', handler)`. The helpers cover
+       * the common methods; 6.x has no helper for the others. Not in Express
+       * 5.3.0; declared here as `error` is.
+       */
+      method: IRouterMethodMatcher<this>
     }
   }
 }
@@ -349,6 +356,108 @@ export interface IRouterMatcher<
   (path: PathParams, subApplication: Application): T
 }
 
+/** The HTTP methods Node supports (`http.METHODS`), in lower case. */
+type LowerCaseHttpMethod =
+  | 'acl'
+  | 'bind'
+  | 'checkout'
+  | 'connect'
+  | 'copy'
+  | 'delete'
+  | 'get'
+  | 'head'
+  | 'link'
+  | 'lock'
+  | 'm-search'
+  | 'merge'
+  | 'mkactivity'
+  | 'mkcalendar'
+  | 'mkcol'
+  | 'move'
+  | 'notify'
+  | 'options'
+  | 'patch'
+  | 'post'
+  | 'propfind'
+  | 'proppatch'
+  | 'purge'
+  | 'put'
+  | 'query'
+  | 'rebind'
+  | 'report'
+  | 'search'
+  | 'source'
+  | 'subscribe'
+  | 'trace'
+  | 'unbind'
+  | 'unlink'
+  | 'unlock'
+  | 'unsubscribe'
+
+/**
+ * A method `method()` takes: one Node supports (`http.METHODS`), in lower or
+ * upper case (a fork addition, 6.x).
+ */
+export type HttpMethodName = LowerCaseHttpMethod | Uppercase<LowerCaseHttpMethod>
+
+/**
+ * `app.method(method, path, ...handlers)` and `router.method()`: a route for
+ * any method Node supports, typed as the helpers are (a fork addition, 6.x).
+ */
+export interface IRouterMethodMatcher<T> {
+  <
+    Route extends string | RegExp,
+    P = RouteParameters<Route>,
+    ResBody = any,
+    ReqBody = any,
+    ReqQuery = ParsedQs,
+    LocalsObj extends Record<string, any> = Record<string, any>
+  >(
+    method: HttpMethodName,
+    path: Route,
+    ...handlers: Array<RequestHandler<P, ResBody, ReqBody, ReqQuery, LocalsObj>>
+  ): T
+  <
+    Path extends string | RegExp,
+    P = RouteParameters<Path>,
+    ResBody = any,
+    ReqBody = any,
+    ReqQuery = ParsedQs,
+    LocalsObj extends Record<string, any> = Record<string, any>
+  >(
+    method: HttpMethodName,
+    path: Path,
+    ...handlers: Array<RequestHandlerParams<P, ResBody, ReqBody, ReqQuery, LocalsObj>>
+  ): T
+  <
+    P = ParamsDictionary,
+    ResBody = any,
+    ReqBody = any,
+    ReqQuery = ParsedQs,
+    LocalsObj extends Record<string, any> = Record<string, any>
+  >(
+    method: HttpMethodName,
+    path: PathParams,
+    ...handlers: Array<RequestHandlerParams<P, ResBody, ReqBody, ReqQuery, LocalsObj>>
+  ): T
+}
+
+/** `route.method(method, ...handlers)`: handlers for any method Node supports (a fork addition, 6.x). */
+export interface IRouteMethodHandler<T, Route extends string | RegExp = string> {
+  (method: HttpMethodName, ...handlers: Array<RequestHandler<RouteParameters<Route>>>): T
+  (method: HttpMethodName, ...handlers: Array<RequestHandlerParams<RouteParameters<Route>>>): T
+  <
+    P = RouteParameters<Route>,
+    ResBody = any,
+    ReqBody = any,
+    ReqQuery = ParsedQs,
+    LocalsObj extends Record<string, any> = Record<string, any>
+  >(
+    method: HttpMethodName,
+    ...handlers: Array<RequestHandlerParams<P, ResBody, ReqBody, ReqQuery, LocalsObj>>
+  ): T
+}
+
 export interface IRouterHandler<T, Route extends string | RegExp = string> {
   (...handlers: Array<RequestHandler<RouteParameters<Route>>>): T
   (...handlers: Array<RequestHandlerParams<RouteParameters<Route>>>): T
@@ -491,32 +600,56 @@ export interface IRouter extends RequestHandler {
   patch: IRouterMatcher<this, 'patch'>
   options: IRouterMatcher<this, 'options'>
   head: IRouterMatcher<this, 'head'>
+  trace: IRouterMatcher<this>
   /**
-   * Requires Node.js >=20.19.3 <21 || >=22.2.0
+   * Every app and router has it on 6.x. Optional in the types, as in
+   * Express 5's, so a router typed with `@types/express-serve-static-core`
+   * (which has no `query`) still fits.
    * @see https://abedmurrar.github.io/express/api/application#appquery
    */
   query?: IRouterMatcher<this, 'query'>
 
+  // Not on 6.x's apps and routers (a TypeError): kept, deprecated, so types
+  // from @types/express still fit ours (req.app carries this type)
+  /** @deprecated No helper in 6.x: use `method()`. */
   checkout: IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   connect: IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   copy: IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   lock: IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   merge: IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   mkactivity: IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   mkcol: IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   move: IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   'm-search': IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   notify: IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   propfind: IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   proppatch: IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   purge: IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   report: IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   search: IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   subscribe: IRouterMatcher<this>
-  trace: IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   unlock: IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   unsubscribe: IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   link: IRouterMatcher<this>
+  /** @deprecated No helper in 6.x: use `method()`. */
   unlink: IRouterMatcher<this>
 
   use: IRouterHandler<this> & IRouterMatcher<this>
@@ -554,22 +687,47 @@ export interface IRoute<Route extends string | RegExp = string> {
   patch: IRouterHandler<this, Route>
   options: IRouterHandler<this, Route>
   head: IRouterHandler<this, Route>
-
-  checkout: IRouterHandler<this, Route>
-  copy: IRouterHandler<this, Route>
-  lock: IRouterHandler<this, Route>
-  merge: IRouterHandler<this, Route>
-  mkactivity: IRouterHandler<this, Route>
-  mkcol: IRouterHandler<this, Route>
-  move: IRouterHandler<this, Route>
-  'm-search': IRouterHandler<this, Route>
-  notify: IRouterHandler<this, Route>
-  purge: IRouterHandler<this, Route>
-  report: IRouterHandler<this, Route>
-  search: IRouterHandler<this, Route>
-  subscribe: IRouterHandler<this, Route>
   trace: IRouterHandler<this, Route>
+  /** Every route has it on 6.x; optional in the types, as `IRouter`'s `query` is. */
+  query?: IRouterHandler<this, Route>
+  /**
+   * Handlers for any method Node supports, in either case:
+   * `route.method('PROPFIND', handler)` (a fork addition, 6.x). Every route
+   * has it; optional in the types, so a route typed with
+   * `@types/express-serve-static-core` (which has none) still fits.
+   */
+  method?: IRouteMethodHandler<this, Route>
+
+  // not on 6.x's routes: kept, deprecated, as in IRouter
+  /** @deprecated No helper in 6.x: use `method()`. */
+  checkout: IRouterHandler<this, Route>
+  /** @deprecated No helper in 6.x: use `method()`. */
+  copy: IRouterHandler<this, Route>
+  /** @deprecated No helper in 6.x: use `method()`. */
+  lock: IRouterHandler<this, Route>
+  /** @deprecated No helper in 6.x: use `method()`. */
+  merge: IRouterHandler<this, Route>
+  /** @deprecated No helper in 6.x: use `method()`. */
+  mkactivity: IRouterHandler<this, Route>
+  /** @deprecated No helper in 6.x: use `method()`. */
+  mkcol: IRouterHandler<this, Route>
+  /** @deprecated No helper in 6.x: use `method()`. */
+  move: IRouterHandler<this, Route>
+  /** @deprecated No helper in 6.x: use `method()`. */
+  'm-search': IRouterHandler<this, Route>
+  /** @deprecated No helper in 6.x: use `method()`. */
+  notify: IRouterHandler<this, Route>
+  /** @deprecated No helper in 6.x: use `method()`. */
+  purge: IRouterHandler<this, Route>
+  /** @deprecated No helper in 6.x: use `method()`. */
+  report: IRouterHandler<this, Route>
+  /** @deprecated No helper in 6.x: use `method()`. */
+  search: IRouterHandler<this, Route>
+  /** @deprecated No helper in 6.x: use `method()`. */
+  subscribe: IRouterHandler<this, Route>
+  /** @deprecated No helper in 6.x: use `method()`. */
   unlock: IRouterHandler<this, Route>
+  /** @deprecated No helper in 6.x: use `method()`. */
   unsubscribe: IRouterHandler<this, Route>
 }
 
@@ -593,8 +751,8 @@ export type RouteInfo = { path: string | RegExp } & (
 )
 
 /**
- * What `express.Router()` returns: a `Router` with the fork's `error()` and
- * `listRoutes()`. Not in Express 5.3.0. `Router` itself has neither, so a
+ * What `express.Router()` returns: a `Router` with the fork's `error()`,
+ * `listRoutes()` and `method()`. Not in Express 5.3.0. `Router` itself has neither, so a
  * router typed with `@types/express-serve-static-core` stays assignable to it;
  * a variable annotated `Router` therefore doesn't show them (annotate it with
  * this type, or let it be inferred).
@@ -613,6 +771,11 @@ export interface RouterWithErrorHandlers extends Router {
    * entry's `router`.
    */
   listRoutes(): RouteInfo[]
+  /**
+   * A route for any method Node supports (`http.METHODS`), in either case:
+   * `router.method('PROPFIND', '/files', handler)` (6.x).
+   */
+  method: IRouterMethodMatcher<this>
 }
 
 /**

@@ -17,6 +17,17 @@ exports.shouldNotHaveBody = shouldNotHaveBody
 exports.shouldHitHandle = shouldHitHandle
 exports.shouldNotHitHandle = shouldNotHitHandle
 exports.methods = methods
+exports.verb = verb
+
+// Express 6.x (MIGRATING-6.md; pillarjs/router#129): routes and routers have
+// a helper only for these methods, and method() for every other one.
+const HELPERS = ['get', 'head', 'post', 'put', 'delete', 'options', 'trace', 'patch', 'query']
+
+// What route[method] or router[method] was before 6.x: the method's helper,
+// or method() with the method filled in.
+function verb(target, method) {
+  return HELPERS.includes(method) ? target[method].bind(target) : target.method.bind(target, method)
+}
 
 function createHitHandle(num) {
   const name = 'x-fn-' + String(num)

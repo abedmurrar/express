@@ -28,6 +28,7 @@ import { execFileSync } from 'node:child_process'
 import vm from 'node:vm'
 import fc from 'fast-check'
 import fork from '../../lib/ipaddr'
+// @ts-expect-error 1.9.1's typings declare an ambient module "ipaddr.js", not a module file
 import reference from 'ipaddr.js-1.9.1'
 
 // Express's shared property settings (PROPERTY_RUNS, PROPERTY_SEED)
@@ -458,7 +459,7 @@ describe('addresses', () => {
       return [addr.octets === octets, addr.toString(), addr.toByteArray()]
     })
     same((m) => {
-      const parts = [1, 2, 3, 4, 5, 6, 7, 8]
+      const parts: (number | string)[] = [1, 2, 3, 4, 5, 6, 7, 8]
       const addr = new m.IPv6(parts)
       parts[7] = 'x'
       return [addr.parts === parts, addr.toNormalizedString()]

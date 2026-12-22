@@ -71,7 +71,7 @@ describe('property: express.json refuses what secure-json-parse refuses', functi
   it('a 400 where secure-json-parse throws, and the same body otherwise', async function () {
     const statuses = { 200: 0, 400: 0 }
     await check(
-      fc.asyncProperty(bodyText, async function (text) {
+      fc.asyncProperty(bodyText, async function (text: any) {
         let expected
         try {
           expected = { status: 200, body: JSON.stringify(sjp.parse(text)) }

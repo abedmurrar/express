@@ -646,7 +646,7 @@ test('parse()', function (t) {
   t.test('cannot access Object prototype', function (st) {
     qs.parse('constructor[prototype][bad]=bad')
     qs.parse('bad[constructor][prototype][bad]=bad')
-    st.equal(typeof Object.prototype.bad, 'undefined')
+    st.equal(typeof (Object.prototype as any).bad, 'undefined')
     st.end()
   })
 
@@ -992,7 +992,7 @@ test('parse()', function (t) {
     const date = new Date(0)
     st.equal(qs.parse({ a: date }).a, date, 'a non-plain object is not copied')
 
-    const cyclic = { b: 'c' }
+    const cyclic: Record<string, any> = { b: 'c' }
     cyclic.self = cyclic
     const result = qs.parse({ a: cyclic })
     st.notEqual(result.a, cyclic, 'a cyclic input object is copied')
@@ -1013,7 +1013,7 @@ test('parse()', function (t) {
   })
 
   t.test('does not crash when parsing circular references', function (st) {
-    const a = {}
+    const a: Record<string, any> = {}
     a.b = a
 
     let parsed
@@ -1031,7 +1031,7 @@ test('parse()', function (t) {
   })
 
   t.test('does not crash on multi-step circular references', function (st) {
-    const a = {}
+    const a: Record<string, any> = {}
     a.b = { c: { d: a } }
 
     let parsed
@@ -1128,7 +1128,7 @@ test('parse()', function (t) {
 
       st['throws'](
         function () {
-          const obj = {}
+          const obj: Record<string, any> = {}
           obj.frozenProp = 'bar'
         },
         // node < 6 has a different error message
@@ -1313,13 +1313,13 @@ test('parse()', function (t) {
     st.equal(out.user.name, 'alice', 'name from bracket key is preserved')
     st.equal(out.user.isAdmin, undefined, 'attacker-controlled inherited property is not exposed')
     st.equal(Object.getPrototypeOf(out.user), Object.prototype, 'sub-object [[Prototype]] is unchanged')
-    st.equal(Object.prototype.isAdmin, undefined, 'Object.prototype is not polluted')
+    st.equal((Object.prototype as any).isAdmin, undefined, 'Object.prototype is not polluted')
 
     st.end()
   })
 
   const withOwnProto = function (value) {
-    const obj = {}
+    const obj: any = {}
     Object.defineProperty(obj, '__proto__', {
       configurable: true,
       enumerable: true,
@@ -1337,7 +1337,7 @@ test('parse()', function (t) {
 
     st.equal(out.user.isAdmin, undefined, 'attacker-controlled inherited property is not exposed')
     st.equal(Object.getPrototypeOf(out.user), Object.prototype, 'sub-object [[Prototype]] is unchanged')
-    st.equal(Object.prototype.isAdmin, undefined, 'Object.prototype is not polluted')
+    st.equal((Object.prototype as any).isAdmin, undefined, 'Object.prototype is not polluted')
 
     const sibling = withOwnProto({ isAdmin: true })
     sibling.name = 'alice'
@@ -2983,7 +2983,7 @@ test('mixed array and object notation', function (t) {
     function (st) {
       const input = {}
       const arr = ['x', 'y']
-      arr.a = ['z', 'w']
+      ;(arr as any).a = ['z', 'w']
       input['a[]'] = arr
       st.deepEqual(
         qs.parse(input),
@@ -2997,7 +2997,7 @@ test('mixed array and object notation', function (t) {
   t.test('throws with singular message when object input bracket key exceeds arrayLimit of 1', function (st) {
     const input = {}
     const arr = ['x']
-    arr.a = ['z', 'w']
+    ;(arr as any).a = ['z', 'w']
     input['a[]'] = arr
     st['throws'](
       function () {

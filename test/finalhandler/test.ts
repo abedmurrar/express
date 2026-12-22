@@ -11,7 +11,7 @@ import http from 'http'
 
 import * as utils from './support/utils'
 
-const assert = utils.assert
+const assert: typeof utils.assert = utils.assert
 const createError = utils.createError
 const createHTTPServer = utils.createHTTPServer
 const createHTTP2Server = utils.createHTTP2Server
@@ -667,7 +667,7 @@ const topDescribe = function (type, createServer) {
       const warned = false
 
       process.once('warning', function (warning) {
-        if (/The http2 module is an experimental API/.test(warning)) return
+        if (/The http2 module is an experimental API/.test(warning as any)) return
         assert.fail(warning)
       })
 
@@ -683,11 +683,11 @@ const topDescribe = function (type, createServer) {
       const warned = false
 
       process.once('warning', function (warning) {
-        if (/The http2 module is an experimental API/.test(warning)) return
+        if (/The http2 module is an experimental API/.test(warning as any)) return
         assert.fail(warning)
       })
 
-      const err = createError()
+      const err = createError() as Error | Function
 
       wrapper(
         request(
@@ -715,7 +715,7 @@ const topDescribe = function (type, createServer) {
 const servers = [
   ['http', createHTTPServer],
   ['http2', createHTTP2Server]
-]
+] as const
 
 for (let i = 0; i < servers.length; i++) {
   const tests = topDescribe.bind(undefined, servers[i][0], servers[i][1])

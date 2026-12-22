@@ -28,7 +28,7 @@ const FIXTURES = path.join(__dirname, 'fixtures')
 const PER_CONNECTION = ['connection', 'keep-alive', 'transfer-encoding', 'date']
 
 function listen(server) {
-  return new Promise(function (resolve) {
+  return new Promise<any>(function (resolve) {
     server.listen(0, '127.0.0.1', function () {
       resolve(server.address().port)
     })
@@ -36,7 +36,7 @@ function listen(server) {
 }
 
 function close(server) {
-  return new Promise(function (resolve) {
+  return new Promise<any>(function (resolve) {
     server.close(resolve)
   })
 }
@@ -50,7 +50,7 @@ function headersOf(raw) {
 }
 
 function overHttp1(port, req) {
-  return new Promise(function (resolve, reject) {
+  return new Promise<any>(function (resolve, reject) {
     const r = http.request(
       {
         host: '127.0.0.1',
@@ -77,7 +77,7 @@ function overHttp1(port, req) {
 }
 
 function overHttp2(client, req) {
-  return new Promise(function (resolve, reject) {
+  return new Promise<any>(function (resolve, reject) {
     // HTTP/2 sends the host as ":authority" (RFC 9113 section 8.3.1)
     const { host, ...headers } = req.headers || {}
     if (host !== undefined) headers[':authority'] = host
@@ -274,7 +274,7 @@ describe('HTTP/2 (fork)', function () {
   })
 
   describe('send', function () {
-    function sendFrom(root, options) {
+    function sendFrom(root, options?) {
       return function (req, res) {
         // the path as sent, so send sees a "/../" in it
         send(req, req.url.split('?')[0], { root, ...options })
@@ -475,13 +475,13 @@ describe('HTTP/2 (fork)', function () {
           url: req.url,
           method: req.method,
           httpVersion: req.httpVersion,
-          authority: req.authority === req.headers[':authority'],
-          stream: req.stream === res.stream && typeof req.stream.respond === 'function',
-          push: typeof res.createPushResponse,
+          authority: (req as any).authority === req.headers[':authority'],
+          stream: (req as any).stream === (res as any).stream && typeof (req as any).stream.respond === 'function',
+          push: typeof (res as any).createPushResponse,
           // the members HTTP/1 has and Http2ServerRequest doesn't are its own
-          dump: req._dump,
+          dump: (req as any)._dump,
           destroy: req._destroy === Object.getPrototypeOf(http2Req)._destroy,
-          storeHeader: res._storeHeader,
+          storeHeader: (res as any)._storeHeader,
           setHeaders: res.setHeaders,
           signal: req.signal instanceof AbortSignal && req.signal.aborted
         }
@@ -551,7 +551,7 @@ describe('HTTP/2 (fork)', function () {
       fs.writeFileSync(big, Buffer.alloc(8 * 1024 * 1024))
       const server = express()
       let signal
-      const done = new Promise(function (resolve) {
+      const done = new Promise<any>(function (resolve) {
         server.get('/big', function (req, res) {
           signal = req.signal
           res.sendFile(big, resolve)
@@ -577,7 +577,7 @@ describe('HTTP/2 (fork)', function () {
     it('answers HTTP/2 and HTTP/1.1 on http2.createSecureServer({ allowHTTP1: true })', async function () {
       // TLS with a pre-shared key needs no certificate (as in test/app.listen.js)
       const psk = crypto.randomBytes(32)
-      const tls = { ciphers: 'PSK-AES128-GCM-SHA256', maxVersion: 'TLSv1.2' }
+      const tls = { ciphers: 'PSK-AES128-GCM-SHA256', maxVersion: 'TLSv1.2' as const }
       const server = express()
       server.get('/', function (req, res) {
         res.json({ version: req.httpVersion, protocol: req.protocol, secure: req.secure, host: req.host })
@@ -592,7 +592,7 @@ describe('HTTP/2 (fork)', function () {
       const session = http2.connect('https://127.0.0.1:' + port, clientTls)
       try {
         const two = await overHttp2(session, { path: '/', headers: { host: 'example.com' } })
-        const one = await new Promise(function (resolve, reject) {
+        const one = await new Promise<any>(function (resolve, reject) {
           const https = require('node:https')
           https
             .get(

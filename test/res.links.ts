@@ -72,7 +72,7 @@ describe('res', function () {
 
   // 6.x (upstream PR #2738; MIGRATING-6.md)
   describe('.links(array)', function () {
-    function linked(calls, preset) {
+    function linked(calls, preset?) {
       const app = express()
       app.use(function (req, res) {
         if (preset) res.set('Link', preset)

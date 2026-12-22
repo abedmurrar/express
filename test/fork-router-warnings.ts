@@ -26,7 +26,7 @@ function noop(req, res) {
 // "EXPRESS:ROUTER <pid>: message" comes back as "express:router message".
 // The child keeps the rest of this process's environment, so its coverage is
 // still collected.
-function logged(fn, enabled, extraEnv) {
+function logged(fn, enabled?, extraEnv?) {
   const env = Object.assign({}, process.env, extraEnv)
   if (enabled === false) delete env.NODE_DEBUG
   else env.NODE_DEBUG = 'express:router'

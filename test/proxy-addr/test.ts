@@ -620,7 +620,7 @@ describe('proxyaddr.compile(trust) IPv4-mapped IPv6 subnets', () => {
   })
 })
 
-function createReq(socketAddr, headers) {
+function createReq(socketAddr, headers?) {
   return {
     connection: {
       remoteAddress: socketAddr
@@ -629,7 +629,7 @@ function createReq(socketAddr, headers) {
   }
 }
 
-function strictDeepEqual(actual, expected, message) {
+function strictDeepEqual(actual, expected, message?) {
   assert.deepStrictEqual(actual, expected, message)
 }
 

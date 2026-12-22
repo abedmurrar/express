@@ -5,6 +5,7 @@
 import assert from 'node:assert'
 import http2 from 'node:http2'
 import typeis from '../../lib/type-is'
+import type { AddressInfo } from 'node:net'
 
 // Sends each request and resolves with what hasBody said on the server.
 async function hasBodyOver(requests) {
@@ -16,11 +17,11 @@ async function hasBodyOver(requests) {
       res.end()
     })
   })
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const session = http2.connect('http://127.0.0.1:' + server.address().port)
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const session = http2.connect('http://127.0.0.1:' + (server.address() as AddressInfo).port)
   try {
     for (const { headers, body } of requests) {
-      await new Promise(function (resolve, reject) {
+      await new Promise<any>(function (resolve, reject) {
         const stream = session.request(headers, { endStream: body === undefined })
         stream.on('response', function () {
           stream.resume()
@@ -32,7 +33,7 @@ async function hasBodyOver(requests) {
     }
   } finally {
     session.close()
-    await new Promise((resolve) => server.close(resolve))
+    await new Promise<any>((resolve) => server.close(resolve))
   }
   return seen
 }
@@ -53,10 +54,10 @@ describe('typeis.hasBody(req) on HTTP/2', function () {
     const server = http2.createServer(function (req, res) {
       res.end(String(typeis(req, ['json'])))
     })
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-    const session = http2.connect('http://127.0.0.1:' + server.address().port)
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const session = http2.connect('http://127.0.0.1:' + (server.address() as AddressInfo).port)
     try {
-      const text = await new Promise(function (resolve, reject) {
+      const text = await new Promise<any>(function (resolve, reject) {
         const stream = session.request({ ':method': 'POST', ':path': '/', 'content-type': 'application/json' })
         let data = ''
         stream.setEncoding('utf8')
@@ -70,7 +71,7 @@ describe('typeis.hasBody(req) on HTTP/2', function () {
       assert.strictEqual(text, 'json')
     } finally {
       session.close()
-      await new Promise((resolve) => server.close(resolve))
+      await new Promise<any>((resolve) => server.close(resolve))
     }
   })
 })

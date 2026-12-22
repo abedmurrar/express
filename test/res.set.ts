@@ -17,6 +17,7 @@ describe('res', function () {
       const app = express()
 
       app.use(function (req, res) {
+        // @ts-expect-error a number, to test the coercion to a string
         res.set('X-Number', 123)
         res.end(typeof res.get('X-Number'))
       })
@@ -41,6 +42,7 @@ describe('res', function () {
       const app = express()
 
       app.use(function (req, res) {
+        // @ts-expect-error numbers, to test the coercion to strings
         res.set('X-Numbers', [123, 456])
         res.end(JSON.stringify(res.get('X-Numbers')))
       })

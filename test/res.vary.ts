@@ -8,6 +8,7 @@ describe('res.vary()', function () {
       const app = express()
 
       app.use(function (req, res) {
+        // @ts-expect-error no field, to test the runtime check
         res.vary()
         res.end()
       })
@@ -23,6 +24,7 @@ describe('res.vary()', function () {
       const app = express()
 
       app.use(function (req, res) {
+        // @ts-expect-error an array, which res.vary() takes though its type says a string
         res.vary([])
         res.end()
       })
@@ -36,6 +38,7 @@ describe('res.vary()', function () {
       const app = express()
 
       app.use(function (req, res) {
+        // @ts-expect-error an array, which res.vary() takes though its type says a string
         res.vary(['Accept', 'Accept-Language', 'Accept-Encoding'])
         res.end()
       })

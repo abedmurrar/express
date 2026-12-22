@@ -110,7 +110,7 @@ describe('accepts.types()', function () {
   })
 })
 
-function createRequest(type) {
+function createRequest(type?) {
   return {
     headers: {
       accept: type

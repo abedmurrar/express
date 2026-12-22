@@ -58,7 +58,7 @@ function send(req, res) {
 }
 
 function listen(server) {
-  return new Promise(function (resolve) {
+  return new Promise<any>(function (resolve) {
     server.listen(0, '127.0.0.1', function () {
       resolve(server.address().port)
     })
@@ -66,13 +66,13 @@ function listen(server) {
 }
 
 function close(server) {
-  return new Promise(function (resolve) {
+  return new Promise<any>(function (resolve) {
     server.close(resolve)
   })
 }
 
 function getHttp2(session, path) {
-  return new Promise(function (resolve, reject) {
+  return new Promise<any>(function (resolve, reject) {
     const stream = session.request({ ':path': path })
     let headers
     let body = ''
@@ -91,7 +91,7 @@ function getHttp2(session, path) {
 }
 
 function getHttp1(port, path) {
-  return new Promise(function (resolve, reject) {
+  return new Promise<any>(function (resolve, reject) {
     http
       .get({ host: '127.0.0.1', port: port, path: path, agent: false }, function (res) {
         let body = ''

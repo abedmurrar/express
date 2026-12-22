@@ -17,7 +17,7 @@ describe('method helpers and method() (fork)', function () {
     const app = express()
     const router = express.Router()
     const route = router.route('/')
-    for (const target of [app, router, route]) {
+    for (const target of [app, router, route] as any[]) {
       for (const m of HELPERS) assert.strictEqual(typeof target[m], 'function', m)
       for (const m of OTHERS) {
         if (m === 'bind') continue
@@ -41,6 +41,7 @@ describe('method helpers and method() (fork)', function () {
     const router = express.Router()
     app.method('PROPFIND', '/app', (req, res) => res.send('app ' + req.method))
     router.method('mkcol', '/router', (req, res) => res.send('router ' + req.method))
+    // @ts-expect-error a mixed-case method, which method() takes though its type lists lower and upper case
     router.route('/route').method('Lock', (req, res) => res.send('route ' + req.method))
     app.use(router)
     await request(app).propfind('/app').expect(200, 'app PROPFIND')
@@ -91,6 +92,7 @@ describe('method helpers and method() (fork)', function () {
     const app = express()
     for (const bad of ['GTE', 'all', '', 42, undefined]) {
       assert.throws(
+        // @ts-expect-error not a method Node supports, to test the runtime check
         () => app.method(bad, '/', () => {}),
         (err) =>
           err instanceof TypeError &&
@@ -103,6 +105,7 @@ describe('method helpers and method() (fork)', function () {
         express
           .Router()
           .route('/')
+          // @ts-expect-error not a method Node supports, to test the runtime check
           .method('GTE', () => {}),
       { code: 'EXPRESS_ERR_UNKNOWN_METHOD' }
     )
@@ -111,6 +114,7 @@ describe('method helpers and method() (fork)', function () {
   it('throws the errors of the helpers for a missing or non-function handler', function () {
     const route = express.Router().route('/')
     assert.throws(() => route.method('propfind'), { code: 'EXPRESS_ERR_HANDLER_REQUIRED' })
+    // @ts-expect-error a number, to test the runtime check
     assert.throws(() => route.method('propfind', 42), { code: 'EXPRESS_ERR_HANDLER_NOT_FUNCTION' })
   })
 

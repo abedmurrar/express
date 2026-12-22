@@ -103,7 +103,7 @@ function describe(err) {
 // Resolves with the log: handler runs, then ['done', error] or, for the
 // automatic OPTIONS response, ['end', headers, body].
 function run(Router, setup, method, url) {
-  return new Promise(function (resolve) {
+  return new Promise<any>(function (resolve) {
     const log = []
     const router = build(Router, setup, log)
     const headers = {}

@@ -130,7 +130,7 @@ const pathString = fc.oneof(
   fc.string()
 )
 
-const FUNCTIONS = [
+const FUNCTIONS: [string, (m, v) => any][] = [
   ['lookup', (m, v) => m.lookup(v)],
   ['extension', (m, v) => m.extension(v)],
   ['charset', (m, v) => m.charset(v)],
@@ -308,7 +308,7 @@ describe('contentType(str)', () => {
   // 3.0.2 calls exports.lookup and exports.charset, so replacing them on the
   // module changes contentType
   it('uses lookup and charset from the module when it is called', () => {
-    const replacements = {
+    const replacements: Record<string, ((...args) => any)[]> = {
       lookup: [() => 'text/x-custom', () => false, () => 'image/png; charset=bin', () => ''],
       charset: [() => 'ISO-8859-1', () => false, () => '', () => 'X']
     }

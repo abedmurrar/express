@@ -314,7 +314,7 @@ describe('vary.append(header, field)', function () {
 
 describe('vary(res, field) beyond the 1.1.2 suite', function () {
   it('should need both getHeader and setHeader, and not call either without the other', function () {
-    for (const res of [null, undefined, 0, '', { getHeader: logged() }, { setHeader: logged() }]) {
+    for (const res of [null, undefined, 0, '', { getHeader: logged() }, { setHeader: logged() }] as any[]) {
       assert.throws(() => vary(res, 'Origin'), { name: 'TypeError', message: 'res argument is required' })
       if (res) assert.strictEqual((res.getHeader || res.setHeader).calls.length, 0)
     }
@@ -435,7 +435,7 @@ function alterVary(header, field) {
   }
 }
 
-function callVary(field) {
+function callVary(field?) {
   return function call() {
     const res = createRes()
     vary(res, field)
@@ -444,6 +444,7 @@ function callVary(field) {
 }
 
 function createRes() {
+  // @ts-expect-error no socket: the response is only used for its headers
   return new http.ServerResponse(new http.IncomingMessage())
 }
 
@@ -453,7 +454,7 @@ function shouldNotHaveHeader(res, header) {
 
 // a method that returns `value` and records each call: `this` and the
 // arguments
-function logged(value) {
+function logged(value?) {
   const fn = function (...args) {
     fn.calls.push({ self: this, args: args })
     return value

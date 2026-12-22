@@ -2710,6 +2710,7 @@ scenarios.push(
 )
 
 const allowed = {
+  'app.locals settings': '6.x: there is no `x-powered-by` setting (MIGRATING-6.md, "X-Powered-By is no longer sent")',
   'res.render with frozen options':
     "fixed in the fork: `res.render` mutates the caller's options (it now merges res.locals into a copy)",
   'res.render view name ending in a dot':

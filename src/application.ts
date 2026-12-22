@@ -221,7 +221,6 @@ app.defaultConfiguration = function defaultConfiguration(this: Application) {
   const env = process.env.NODE_ENV || 'development'
 
   // default settings
-  this.enable('x-powered-by')
   this.set('etag', 'weak')
   this.set('env', env)
   this.set('query parser', 'simple')
@@ -286,11 +285,6 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
       env: this.get('env'),
       onerror: logerror.bind(this)
     })
-
-  // set powered by header
-  if (this.enabled('x-powered-by')) {
-    res.setHeader('X-Powered-By', 'Express')
-  }
 
   // set circular references
   req.res = res

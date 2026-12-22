@@ -118,18 +118,14 @@ reducing the ability to fingerprint an application improves its overall security
 Server software can be fingerprinted by quirks in how it responds to specific requests, for example in
 the HTTP response headers.
 
-By default, Express sends the `X-Powered-By` response header that you can
-disable using the `app.disable()` method:
-
-```js
-app.disable('x-powered-by');
-```
+Express 6 sends no `X-Powered-By` response header (Express 5 sent `X-Powered-By: Express`
+unless you called `app.disable('x-powered-by')`).
 
 ::: info
 
-Disabling the `X-Powered-By header` does not prevent a sophisticated attacker from determining
-that an app is running Express. It may discourage a casual exploit, but there are other ways to
-determine an app is running Express.
+Without the header, a sophisticated attacker can still determine that an app is running
+Express. It may discourage a casual exploit, but there are other ways to determine an app is
+running Express.
 
 :::
 

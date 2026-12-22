@@ -1,6 +1,12 @@
 Unreleased (fork)
 =================
 
+## ⚠️ Breaking changes (6.x)
+
+See MIGRATING-6.md for what to change in an app.
+
+* `X-Powered-By: Express` is no longer sent, and the `x-powered-by` setting is gone (upstream PR #7554 by Ulises Gascón, with tests that the header is gone: on responses, 404 and error pages, mounted apps, and with the old setting enabled). Set the header in a middleware to keep it.
+
 ## ✨ Additions
 
 * Add `app.listRoutes()` and `router.listRoutes()`, which list the routes registered on an app or a router and the routers and apps mounted on it, as one `{ path, methods, router }` object per path. `router.listRoutes()` is ported from router 2.3.0 (pillarjs/router#174 by Sebastian Beltran (bjohansebas)), and `app.listRoutes()` from PR #7531 by the same author, reworked: a mounted app is listed as the app itself, also when it is mounted with `router.use()`, and no app's router is created to list it. In PR #7531 listing creates them, which fixes an app's `strict routing`, `case sensitive routing` and `strict mount routing` settings. Regular expression paths are copies. OPTIONS responses and `route._methods()` without an argument stay as in Express 5.3.0.

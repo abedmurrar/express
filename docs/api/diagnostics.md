@@ -151,7 +151,7 @@ request does. The counterpart of Fastify's `fastify.initialization`.
 const dc = require('node:diagnostics_channel');
 
 dc.subscribe('express.initialization', ({ app }) => {
-  app.disable('x-powered-by');
+  app.set('trust proxy', 'loopback');
 });
 ```
 
@@ -161,7 +161,7 @@ import type { InitializationMessage } from 'express';
 
 dc.subscribe('express.initialization', (message) => {
   const { app } = message as InitializationMessage;
-  app.disable('x-powered-by');
+  app.set('trust proxy', 'loopback');
 });
 ```
 

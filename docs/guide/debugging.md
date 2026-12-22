@@ -67,7 +67,6 @@ app.listen(3000);
 
 ```bash
 $ DEBUG=express:*,router,router:* node index.js
-  express:application set "x-powered-by" to true +0ms
   express:application set "etag" to 'weak' +3ms
   express:application set "etag fn" to [Function: generateETag] +0ms
   express:application set "env" to 'development' +1ms

@@ -309,7 +309,7 @@ These are opt-in, and nothing existing changes.
 | [ ] | Create the `6.x` branch | | 6.x | Small | | |
 | [ ] | `env` defaults to production when `NODE_ENV` is unset, and we keep reading `NODE_ENV` | #3346, PR #7549 | 6.x | Small | tests | |
 | [ ] | Node.js 24 minimum | PR #7552, discussions#236 | 6.x | Small | superseded for now: both lines require Node 22 (Foundation row); 6.x decides later whether to drop 22 | |
-| [ ] | Drop `X-Powered-By` | PR #7554 | 6.x | Small | test that the header is gone | |
+| [x] | Drop `X-Powered-By` | PR #7554 | 6.x | Small | test/app.x-powered-by.js: not sent on responses, the 404 and error pages or by a mounted app, not after `app.enable('x-powered-by')`, no setting left, and a middleware can still send it; the differential harnesses give the 5.3.0 baseline `app.disable('x-powered-by')` (test/differential/support.js), so everything else still compares byte for byte. MIGRATING-6.md started | [#139](https://github.com/abedmurrar/express/pull/139) |
 | [ ] | ETags in etag 2.0.0's format: SHA-256 in base64url, the size in base 32, `~` between them (jshttp/etag#65) | | 6.x | Small | tests; every ETag changes, so caches revalidate once after the upgrade | |
 | [ ] | `res.redirect` throws on a bad url or status | #6391, #6941, PR #6404 | 6.x | Small | tests | |
 | [ ] | `req.get('referer')` prefers `Referer` | #3951, PR #6993 | 6.x | Small | tests | |

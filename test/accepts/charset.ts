@@ -1,6 +1,10 @@
-import accepts from '../../lib/accepts'
-import assert from 'assert'
+// accepts 2.0.0's test/charset.js, as abedmurrar/accepts's test/charset.js has it.
+// deep-equal is Node's own isDeepStrictEqual: every test compares arrays of
+// strings, for which the two give the same answer.
+
+import assert from 'node:assert'
 import { isDeepStrictEqual as deepEqual } from 'node:util'
+import accepts from '../../lib/accepts'
 
 describe('accepts.charsets()', function () {
   describe('with no arguments', function () {

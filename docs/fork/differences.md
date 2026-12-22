@@ -89,7 +89,6 @@ The ones that can fire on every request print once per process, at the first cal
 | `req.get('referer'): this request has different Referer and Referrer headers; ...` | A request has both headers, with different values; `req.get()` returns `Referrer` (#3951). 6.x returns `Referer` | Read the header you mean from `req.headers` | once per process |
 | `req.query: the query string has more than 1000 parameters ...` | The `simple` or `extended` parser dropped parts after the first 1,000 (#5878). 6.x answers `400` | Nothing in code: clients that send this many parameters get a 400 on 6.x | once per process |
 | `render callback threw on a missing view: ...` | A `res.render()` or `app.render()` callback throws on a missing view, which reaches the error handler because the callback runs before `render` returns. 6.x looks views up asynchronously, where the throw ends the process | Pass the error to `next(err)` | once per call site |
-| `Provide a url argument`, `Url must be a string`, `Status must be a number` | `res.redirect()` without a URL, or with arguments of the wrong type (Express 5.3.0 prints these too). 6.x throws | Pass `res.redirect([status,] url)` | once per call site |
 
 ## Tests that guard the drop-in promise
 

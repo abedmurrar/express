@@ -181,6 +181,25 @@ const CASES = [
     'res.sendFile() with a relative path and no root',
     (lib) => handled(lib, (req, res) => res.sendFile('name.txt'))
   ],
+  // 6.x: res.redirect throws where 5.3.0 printed a deprecation
+  [
+    'EXPRESS_ERR_REDIRECT_URL_REQUIRED',
+    'res.redirect() without a url',
+    (lib) => handled(lib, (req, res) => res.redirect()),
+    { forkOnly: true }
+  ],
+  [
+    'EXPRESS_ERR_REDIRECT_URL_NOT_STRING',
+    'res.redirect() with a number',
+    (lib) => handled(lib, (req, res) => res.redirect(42)),
+    { forkOnly: true }
+  ],
+  [
+    'EXPRESS_ERR_REDIRECT_STATUS_NOT_NUMBER',
+    'res.redirect() with a string status',
+    (lib) => handled(lib, (req, res) => res.redirect('302', '/next')),
+    { forkOnly: true }
+  ],
   [
     'EXPRESS_ERR_CONTENT_TYPE_ARRAY',
     'res.set("Content-Type") with an array',

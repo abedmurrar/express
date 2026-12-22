@@ -101,6 +101,9 @@ with no error, so the request can reach the routes after it.
 | `EXPRESS_ERR_SENDFILE_PATH_REQUIRED` | `TypeError` | `res.sendFile()` without a path |
 | `EXPRESS_ERR_SENDFILE_PATH_NOT_STRING` | `TypeError` | `res.sendFile()` with a path that isn't a string |
 | `EXPRESS_ERR_SENDFILE_PATH_NOT_ABSOLUTE` | `TypeError` | `res.sendFile()` with a relative path and no `root` option |
+| `EXPRESS_ERR_REDIRECT_URL_REQUIRED` | `TypeError` | `res.redirect()` without a URL, or with an empty one |
+| `EXPRESS_ERR_REDIRECT_URL_NOT_STRING` | `TypeError` | `res.redirect()` with a URL that isn't a string |
+| `EXPRESS_ERR_REDIRECT_STATUS_NOT_NUMBER` | `TypeError` | `res.redirect(status, url)` with a status that isn't a number |
 | `EXPRESS_ERR_CONTENT_TYPE_ARRAY` | `TypeError` | `res.set('Content-Type', array)` |
 | `EXPRESS_ERR_COOKIE_SECRET_REQUIRED` | `Error` | `res.cookie()` with `signed: true` when no secret was given to `cookie-parser` |
 | `EXPRESS_ERR_NOT_ACCEPTABLE` | `NotAcceptableError` (status 406) | `res.format()` when the client accepts none of the types and there is no `default`; passed to `next()`, with the offered types as `err.types` |

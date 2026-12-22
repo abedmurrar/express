@@ -37,3 +37,15 @@ app.set('view cache', false)
 ```
 
 Upstream PR #7549 by Ulises Gascón makes `production` the default and stops reading `NODE_ENV`; this fork keeps reading it.
+
+## res.redirect throws on a bad url or status
+
+`res.redirect()` throws a `TypeError` where Express 5 printed a deprecation (`Provide a url argument`, `Url must be a string`, `Status must be a number`) and redirected anyway:
+
+| Call | Error code |
+|---|---|
+| `res.redirect()`, `res.redirect('')`, `res.redirect(302, undefined)` | `EXPRESS_ERR_REDIRECT_URL_REQUIRED` |
+| `res.redirect(42)`, `res.redirect(['/a'])`, `res.redirect('/next', 301)` (read as status `'/next'` and url `301`) | `EXPRESS_ERR_REDIRECT_URL_NOT_STRING` |
+| `res.redirect('302', '/next')` | `EXPRESS_ERR_REDIRECT_STATUS_NOT_NUMBER` |
+
+Pass `res.redirect(url)` or `res.redirect(status, url)`, with the status first and as a number. From upstream PR #6404 by Sebastian Beltran.

@@ -200,6 +200,8 @@ app.patch('/x', handler).options('/x', handler).head('/x', handler).trace('/x', 
 exactly<core.Express | undefined>()(app.query?.('/x', handler))
 exactly<core.Express>()(app.method('PROPFIND', '/x', handler).method('m-search', '/x', handler, [handler], onError))
 app.method('REPORT', '/users/:id', (req, res) => void [exactly<string>()(req.params.id), res])
+// several paths, as with the helpers
+exactly<core.Express>()(app.method('LOCK', ['/a', /b/], handler))
 router.all('/x', handler).get('/x', handler).post('/x', handler).put('/x', handler).delete('/x', handler)
 router.patch('/x', handler).options('/x', handler).head('/x', handler).trace('/x', handler)
 exactly<core.RouterWithErrorHandlers | undefined>()(router.query?.('/x', handler))
@@ -230,6 +232,7 @@ route.get(handler, onError)
 route.get([handler], onError)
 exactly<core.IRoute<'/:id'>>()(route.get<UserParams>(userHandler))
 exactly<core.IRoute<'/:id'>>()(route.get<UserParams>(userHandler, [handler], onError))
+exactly<core.IRoute<'/:id'> | undefined>()(route.method?.<UserParams>('LOCK', userHandler, [handler], onError))
 route.get<UserParams, { ok: boolean }>((req, res) => void [req.params.id, res.json({ ok: true })])
 // @ts-expect-error a route's methods take no path
 route.get('/x', handler)

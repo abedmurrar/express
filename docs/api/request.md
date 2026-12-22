@@ -812,17 +812,19 @@ app.get('/report', async (req, res, next) => {
 - **Read late, it is still right:** read after the client has gone it is already aborted, and
   read after the response has finished it never aborts.
 - **It is the same signal in every app** the request goes through, including a mounted sub-app.
-- Assigning `req.signal = mySignal` replaces it for that request (an own property), as it did on
-  Node.js 22 with Express 5.3.0, so a middleware that sets its own signal keeps working.
+- Assigning `req.signal = mySignal` replaces it for that request (an own property), as it did with
+  Express 5.3.0 on a Node.js without its own signal, so a middleware that sets its own signal keeps
+  working.
 
 ::: info
 
 Not in Express 5.3.0. Node.js 24.16 and 26.1 added `IncomingMessage#signal`, but up to Node.js
 24.19 and 26.6 it also aborts after every response that finished normally
-([nodejs/node#64390](https://github.com/nodejs/node/issues/64390)), and Node.js 22 has none. The
-fork defines `req.signal` itself, so it behaves the same on every supported Node.js version. Before
-an Express app has handled the request (in an `upgrade` or `checkContinue` listener, for example)
-`req.signal` is Node's own, or `undefined` on Node.js 22, as with Express 5.3.0.
+([nodejs/node#64390](https://github.com/nodejs/node/issues/64390)), and earlier versions have none.
+The fork defines `req.signal` itself, so it behaves the same on every supported Node.js version.
+Before an Express app has handled the request (in an `upgrade` or `checkContinue` listener, for
+example) `req.signal` is Node's own, or `undefined` before Node.js 24.16 and 26.1, as with Express
+5.3.0.
 
 :::
 

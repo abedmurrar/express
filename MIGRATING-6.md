@@ -2,6 +2,12 @@
 
 The `6.x` line holds the breaking changes planned in ROADMAP.md (Our 6.0). Each section says what changes, why, and what to change in an app. Everything not listed here works as on the fork's 5.x line (`master`).
 
+## Node.js 24 or later is required
+
+The 6.x line runs on Node.js 24 and 26 only: `engines` is `>= 24`, and CI tests those two. Express 5 and the fork's `master` also run on Node.js 22, whose support ends on 2027-04-30; a 6.0.0 that still supported it couldn't drop it before 7.0. npm warns (`EBADENGINE`) when the package is installed on an older Node.js, and fails with `engine-strict=true`.
+
+Move the app to Node.js 24 or 26 first, then to 6.x. Nothing in the app's code changes for this.
+
 ## X-Powered-By is no longer sent
 
 Express 6 sends no `X-Powered-By: Express` header, and the `x-powered-by` setting is gone: `app.enable('x-powered-by')` and `app.disable('x-powered-by')` have no effect, and `app.get('x-powered-by')` is `undefined`. The header only told clients which framework answered (from upstream PR #7554 by Ulises Gascón).

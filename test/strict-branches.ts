@@ -4,9 +4,7 @@
 // too, and runs on both, except the router tracing, which 5.3.0 doesn't have.
 
 import assert from 'node:assert'
-import { execFileSync } from 'node:child_process'
 import http from 'node:http'
-import path from 'node:path'
 import zlib from 'node:zlib'
 import request from 'supertest'
 import Layer from '../lib/router/lib/layer'
@@ -109,23 +107,6 @@ import Layer from '../lib/router/lib/layer'
         })
         .send(zlib.gzipSync('{"a":1}'))
         .expect(200, { a: 1 }, done)
-    })
-
-    it('a zstd body gets a 415 on a Node.js without zstd (before 22.15)', function () {
-      // Whether Node has zstd is read once, when Express loads.
-      const script = [
-        "delete require('node:zlib').createZstdDecompress",
-        'const express = require(' + JSON.stringify(name === '../' ? path.join(__dirname, '..') : name) + ')',
-        "const req = Object.assign(new (require('node:stream').Readable)({ read() {} }), {",
-        "  headers: { 'content-type': 'application/json', 'content-encoding': 'zstd', 'content-length': '2' }",
-        '})',
-        'express.json()(req, {}, (err) => console.log(JSON.stringify([err.status, err.type, err.message])))'
-      ].join('\n')
-      const out = execFileSync(process.execPath, ['-e', script], {
-        cwd: path.join(__dirname, '..'),
-        encoding: 'utf8'
-      })
-      assert.deepStrictEqual(JSON.parse(out), [415, 'encoding.unsupported', 'unsupported content encoding "zstd"'])
     })
 
     it('a RegExp group that took no part in the match is not a param', function (done) {

@@ -77,9 +77,8 @@ describe('export shape', function () {
     esm.baseKeys.forEach(function (key) {
       assert.ok(esm.keys.indexOf(key) !== -1, 'missing named export: ' + key)
     })
-    // Node 22 gives CommonJS modules no 'module.exports' export; Node 24 does.
     esm.keys.forEach(function (key) {
-      assert.ok(esm.baseKeys.indexOf(key) !== -1 || key === 'module.exports', 'extra named export: ' + key)
+      assert.ok(esm.baseKeys.indexOf(key) !== -1, 'extra named export: ' + key)
     })
     assert.deepStrictEqual(esm.same, esm.keys)
   })

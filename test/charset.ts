@@ -79,9 +79,7 @@ function streamed(label, parts, decoder = charset.getDecoder(label)) {
 }
 
 // the charsets where TextDecoder and iconv-lite 0.7 gave the same result on
-// every input measured (docs/fork/differences.md), that this Node.js has:
-// Node.js 22's TextDecoder has no iso-8859-16 (Node.js 24 has), and on
-// Node.js 22 ibm866 maps bytes 0x1A, 0x1C and 0x7F differently
+// every input measured (docs/fork/differences.md), that this Node.js has
 const SAME_AS_ICONV = [
   'utf-8',
   'iso-8859-2',
@@ -98,7 +96,7 @@ const SAME_AS_ICONV = [
   'iso-8859-16',
   'windows-1256',
   'koi8-r',
-  ...(process.versions.node.split('.')[0] === '22' ? [] : ['ibm866'])
+  'ibm866'
 ].filter((label) => charset.encodingExists(label))
 
 // any bytes, and bytes from UTF-8's byte-order mark and its multibyte and

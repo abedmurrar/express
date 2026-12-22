@@ -24,7 +24,7 @@ Every pull request has to pass all of these before it merges:
 | Robustness suite | Talks to a real server over raw sockets: clients that leave in the middle of a body or a response or before the handler runs (no crash, no file or socket left open, `req.signal` aborted), bodies sent one byte at a time, a slow reader of a large file (the server must hold back, not buffer the file), pipelined requests answered in order, nothing carried over between requests on a keep-alive connection, bodies at and over the parser limits, ranges of a large file, and 500 requests at once. |
 | Memory check | Sends batches of requests for each benchmark scenario and checks that the heap, after a full garbage collection, does not grow from one batch to the next. It also checks that it fails when every request is kept on purpose. |
 | Coverage gate | 100% of statements, branches, functions and lines of `lib/`. |
-| Test matrix | The full test suite on Node.js 22, 24 and 26, on Linux and Windows. |
+| Test matrix | The full test suite on Node.js 24 and 26 on the 6.x line (22, 24 and 26 on master), on Linux and Windows. |
 
 Bug fixes are the one intended difference. Each fix comes with a regression test that fails before the change and passes after, and is listed in the changelog.
 

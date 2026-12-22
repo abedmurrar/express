@@ -714,11 +714,17 @@ res.status(500).jsonp({ error: 'message' });
 
 **Parameters**
 
-- **`links`** · `Record<String, String | String[]>`
+- **`links`** · `Record<String, String | String[]> | Object[]`
 
   An object whose properties (such as `next` and `last`) populate the `Link` response header.
   Each value can be a single URL string, or an array of URL strings to emit multiple links for
   the same relation.
+
+  Or an array of link objects, each with an `href` and any other link parameters, such as `rel`,
+  `title`, `type` or `hreflang`. The `href` goes first in angle brackets, then each other property
+  in order as a quoted string, with `"` and `\` escaped. A name ending in `*`, such as `title*`,
+  takes an RFC 8187 extended value, which is sent as it is. A property whose value is `undefined`
+  is left out. The array form is new in Express 6.
 
 **Returns:** `Response`
 
@@ -740,6 +746,22 @@ Yields the following results:
 
 ```
 Link: <http://api.example.com/users?page=2>; rel="next",
+      <http://api.example.com/users?page=5>; rel="last"
+```
+
+With an array of link objects:
+
+```js
+res.links([
+  { href: 'http://api.example.com/users?page=2', rel: 'next', title: 'next chapter' },
+  { href: 'http://api.example.com/users?page=5', rel: 'last' },
+]);
+```
+
+Yields:
+
+```
+Link: <http://api.example.com/users?page=2>; rel="next"; title="next chapter",
       <http://api.example.com/users?page=5>; rel="last"
 ```
 

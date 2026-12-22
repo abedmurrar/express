@@ -316,7 +316,7 @@ These are opt-in, and nothing existing changes.
 | [ ] | `cookie@1` | PR #6875 | 6.x | Small | tests | |
 | [ ] | Remove the `res.set` Content-Type magic | #7145, PRs #7146, #7283 | 6.x | Small | tests and the ecosystem suite; dropped if any middleware breaks | |
 | [ ] | `isAbsolute` default value | PR #5652 | 6.x | Small | tests | |
-| [ ] | `res.links()` accepts arrays | PR #2738 | 6.x | Small | tests | |
+| [x] | `res.links()` accepts arrays | PR #2738 | 6.x | Small | test/res.links.js: link objects with `rel`, `title` and `type` (PR #2738's example); `href` first and the rest in order; `href` alone; `"` and `\` escaped; `title*` sent as it is; an `undefined` value left out; added to an earlier call or a preset header; an empty array leaves the header alone | #146 |
 | [ ] | Too many query parameters gives a 400 instead of dropping them | #5878, PRs #7117, #5901 | 6.x | Small | repro 5878 | |
 | [ ] | Repeated query keys stay arrays up to the parameter limit | PR #7151 | 6.x | Small | repro 5878 | |
 | [ ] | Extended query parser uses `allowPrototypes: false` | | 6.x | Small | tests | |

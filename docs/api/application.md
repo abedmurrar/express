@@ -902,6 +902,49 @@ actually supported.
 
 :::
 
+#### HTTP/2
+
+On 6.x, an app can be given to Node's HTTP/2 servers, which call it with the
+[compatibility API](https://nodejs.org/api/http2.html#compatibility-api)'s
+`Http2ServerRequest` and `Http2ServerResponse`. Browsers speak HTTP/2 only over
+TLS, and `allowHTTP1: true` answers clients that only speak HTTP/1.1 on the same
+port. Express 5.3.0 can't route an HTTP/2 request.
+
+```js
+const http2 = require('node:http2');
+const fs = require('node:fs');
+
+http2
+  .createSecureServer(
+    { key: fs.readFileSync('key.pem'), cert: fs.readFileSync('cert.pem'), allowHTTP1: true },
+    app
+  )
+  .listen(443);
+```
+
+An HTTP/2 request gets a prototype made from `app.request`, with
+`Http2ServerRequest`'s own members (`url`, `method`, `headers`, `stream`,
+`authority` and the rest) on it. Its response gets one made the same way from
+`app.response`, with `Http2ServerResponse`'s own members, such as
+`createPushResponse()`. Members added to `app.request` and `app.response`
+show on both, at any time. The differences from HTTP/1.1:
+
+- `req.host` and `req.hostname` come from the `:authority` pseudo-header when
+  the request has no `X-Forwarded-Host` that `trust proxy` accepts.
+- The body parsers read a body that comes without `Content-Length`, which
+  HTTP/2 doesn't require: a request has one unless the client ended the
+  stream with its headers.
+- `req.httpVersion` is `'2.0'`. The HTTP/1 internals Node's HTTP/2 classes
+  don't have, such as `req._dump` and `res.setHeaders`, are those classes'
+  own (`undefined`, or what they inherit). `req instanceof
+  http.IncomingMessage` and `res instanceof http.ServerResponse` are still true,
+  through `app.request` and `app.response`.
+- HTTP/2 has no connection-specific headers. Express sets none, but an app
+  that sets one with `res.set()` gets what Node gives: `Connection` is dropped
+  with a warning, and `Keep-Alive`, `Proxy-Connection`, `Transfer-Encoding` or
+  `Upgrade` makes the response throw `ERR_HTTP2_INVALID_CONNECTION_HEADERS`
+  when it is sent.
+
 ### app.listRoutes()
 
 **Returns:** `Array`

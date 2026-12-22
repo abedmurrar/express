@@ -122,11 +122,22 @@ function typeis(value: unknown, types_?: unknown, ...rest: unknown[]): string | 
  * The global isNaN, as in 2.1.0: it converts its argument to a number first
  * ('' and ' 12 ' are numbers, 'bogus' and undefined are not), which
  * Number.isNaN does not. The cast only satisfies its `number` parameter.
+ *
+ * Not in 2.1.0, from jshttp/type-is#36 (sogaani, closed unmerged): an
+ * HTTP/2 request (Node's compatibility API) has a body unless the client
+ * ended the stream with its headers (`Http2Stream#endAfterHeaders`, Node
+ * 10.11). HTTP/2 has no `transfer-encoding`, and its `content-length` is
+ * optional (RFC 9113 section 8.1.1).
  * @public
  */
 
 function hasbody(req: IncomingMessage): boolean {
-  return req.headers['transfer-encoding'] !== undefined || !isNaN(req.headers['content-length'] as unknown as number)
+  return (
+    req.headers['transfer-encoding'] !== undefined ||
+    !isNaN(req.headers['content-length'] as unknown as number) ||
+    (req.httpVersionMajor === 2 &&
+      (req as IncomingMessage & { stream?: { endAfterHeaders?: boolean } }).stream?.endAfterHeaders === false)
+  )
 }
 
 /**

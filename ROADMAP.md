@@ -345,7 +345,7 @@ These are opt-in, and nothing existing changes.
 | Status | Item | Upstream | Line | Size | Proof | PR |
 |---|---|---|---|---|---|---|
 | [x] | HTTP/2 tests for the vendored router and send | discussions#407 | 6.x | Medium | `test/fork-http2.js`: router, send, serve-static and finalhandler give the same status, headers and body over Node's HTTP/2 compatibility API (h2c) as over HTTP/1.1, with no HTTP/2 warning; nothing needed fixing | [#164](https://github.com/abedmurrar/express/pull/164) |
-| [ ] | Express on `http2.createSecureServer({ allowHTTP1: true })`, fixing on-finished and the colon headers | #5462, #4959, PR #3730 | 6.x | Large | tests | |
+| [x] | Express on `http2.createSecureServer({ allowHTTP1: true })`, fixing on-finished and the colon headers | #5462, #4959, PR #3730 | 6.x | Large | `test/fork-http2.js`: an app answers over h2c as over HTTP/1.1 (routing, the request, the response, `res.sendFile`, the body parsers, `express.static`, mounted apps), and over `createSecureServer({ allowHTTP1: true })` both HTTP/2 and HTTP/1.1. on-finished needed no change: Node's HTTP/2 layer emits `finish` and `close` on a cancelled stream, so `res.sendFile` ends with `ECONNABORTED` and `req.signal` aborts. The colon header is `:authority`, which `req.host` reads. #4959 (SNI) is `SNICallback` in the TLS options Node's servers already take | [#165](https://github.com/abedmurrar/express/pull/165) |
 
 ## Docs
 

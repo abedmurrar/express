@@ -5,6 +5,7 @@ Unreleased (fork)
 
 See MIGRATING-6.md for what to change in an app.
 
+* `req.get('referer')` and `req.get('referrer')` return the `Referer` header when a request has both it and `Referrer`, where Express 5 returned `Referrer` (#3951, upstream PR #6993 by Sebastian Beltran). Express 5's warning about it is gone.
 * `res.redirect()` throws a `TypeError` for a missing or empty URL, a URL that isn't a string, or a status that isn't a number, where Express 5 printed a deprecation and went on (upstream PR #6404 by Sebastian Beltran, #6391, #6941). The errors have the codes `EXPRESS_ERR_REDIRECT_URL_REQUIRED`, `EXPRESS_ERR_REDIRECT_URL_NOT_STRING` and `EXPRESS_ERR_REDIRECT_STATUS_NOT_NUMBER`.
 * The `env` setting is `production` when `NODE_ENV` is unset or empty, where Express 5 used `development`, so an app started without `NODE_ENV` caches views and keeps stack traces out of error pages. `NODE_ENV` is still read when it is set (upstream PR #7549 by Ulises Gascón stops reading it; this fork keeps it, so deployments that set it behave as before).
 * `X-Powered-By: Express` is no longer sent, and the `x-powered-by` setting is gone (upstream PR #7554 by Ulises Gascón, with tests that the header is gone: on responses, 404 and error pages, mounted apps, and with the old setting enabled). Set the header in a middleware to keep it.

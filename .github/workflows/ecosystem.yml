@@ -3,7 +3,9 @@ name: ecosystem
 # Runs the own test suites of community middleware that test against Express
 # (cors, express-session, multer, express-rate-limit, http-proxy-middleware,
 # express-openapi-validator, express-fileupload, express-basic-auth, hpp,
-# express-mongo-sanitize) on Express 5.3.0 and on
+# express-mongo-sanitize, express-http-proxy, express-slow-down,
+# express-list-endpoints, express-static-gzip, express-xss-sanitizer,
+# express-mung, swagger-ui-express) on Express 5.3.0 and on
 # this repository, and fails if any test that passes on 5.3.0 fails here.
 
 on:
@@ -49,4 +51,6 @@ jobs:
       - name: Run the middleware suites
         env:
           ECOSYSTEM_CACHE: ${{ runner.temp }}/ecosystem
+          # swagger-ui-express's tests drive the Chrome the runner image has.
+          PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
         run: npm run test:ecosystem-suites

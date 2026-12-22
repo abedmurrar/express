@@ -10,7 +10,11 @@
 const { execFileSync } = require('node:child_process')
 const path = require('node:path')
 
-const LIMIT = 75000
+// 6.x raised it from 75,000 to 80,000 (#160): method()'s types, and the
+// helpers 6.x removed, still declared (deprecated) so types from
+// @types/express fit ours. Then to 81,000 (#162): RouteParameters reading
+// all of the path syntax.
+const LIMIT = 81000
 
 const root = path.join(__dirname, '..')
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'

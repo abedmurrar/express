@@ -214,6 +214,15 @@ exactly<core.RouterWithErrorHandlers>()(router.method('mkcol', '/x', handler))
 // @types/express (test/types/interop.ts)
 void app.propfind
 void router.copy
+void [app.checkout, app.connect, app.lock, app.merge, app.mkactivity, app.mkcol, app.move, app['m-search']]
+void [app.notify, app.proppatch, app.purge, app.report, app.search, app.subscribe, app.unlock, app.unsubscribe]
+void [app.link, app.unlink]
+// the types method() is declared with
+exactly<core.IRouterMethodMatcher<core.Express>>()(app.method)
+const methodNames: core.HttpMethodName[] = ['PROPFIND', 'm-search']
+// @ts-expect-error: either case, not a mix
+const mixedCase: core.HttpMethodName = 'Propfind'
+void [methodNames, mixedCase]
 // @ts-expect-error: not a method Node supports
 app.method('GTE', '/x', handler)
 
@@ -231,6 +240,9 @@ route.method?.('copy', (req, res) => void [exactly<string>()(req.params.id), res
 // @ts-expect-error: not a method Node supports
 route.method?.('GTE', handler)
 void route.lock
+void [route.checkout, route.copy, route.merge, route.mkactivity, route.mkcol, route.move, route['m-search']]
+void [route.notify, route.purge, route.report, route.search, route.subscribe, route.unlock, route.unsubscribe]
+exactly<core.IRouteMethodHandler<core.IRoute<'/:id'>, '/:id'> | undefined>()(route.method)
 route.get((req, res) => void [exactly<string>()(req.params.id), res])
 route.get(handler, onError)
 route.get([handler], onError)

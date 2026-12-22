@@ -11,7 +11,7 @@ Development and production environments are usually set up differently and have 
 
 ::: info
 
-If you believe you have discovered a security vulnerability in Express, please see [Security
+If you believe you have discovered a security vulnerability in this fork, please see its [security policy](https://github.com/abedmurrar/express/security/policy). For the official Express project, see [Security
 Policies and Procedures](https://expressjs.com/en/resources/contributing/#security-policies-and-procedures).
 
 :::

@@ -91,6 +91,6 @@ app.use('/static', express.static(path.join(__dirname, 'public')));
 
 ::: tip Read more
 
-For more details about the `serve-static` function and its options, see [serve-static](https://expressjs.com/en/resources/middleware/serve-static/).
+For more details about the `serve-static` function and its options, see [serve-static](https://github.com/abedmurrar/serve-static) (our fork, which Express uses).
 
 :::

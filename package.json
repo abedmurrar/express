@@ -13,8 +13,11 @@
     "Young Jae Sim <hanul@hanul.me>"
   ],
   "license": "MIT",
-  "repository": "abedmurrar/express",
-  "homepage": "https://github.com/abedmurrar/express#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abedmurrar/express.git"
+  },
+  "homepage": "https://abedmurrar.github.io/express/",
   "keywords": [
     "express",
     "framework",

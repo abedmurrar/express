@@ -15,8 +15,8 @@ Routes and other application-specific logic can live in as many files
 as you wish, in any directory structure you prefer. View the following
 examples for inspiration:
 
-- [Route listings](https://github.com/expressjs/express/blob/v5.2.1/examples/route-separation/index.js#L34-L49)
-- [Route map](https://github.com/expressjs/express/blob/v5.2.1/examples/route-map/index.js#L55-L69)
+- [Route listings](https://github.com/abedmurrar/express/blob/v5.4.1/examples/route-separation/index.js#L34-L49)
+- [Route map](https://github.com/abedmurrar/express/blob/v5.4.1/examples/route-map/index.js#L55-L69)
 - [MVC style controllers](https://github.com/abedmurrar/express/tree/master/examples/mvc)
 
 Also, there are third-party extensions for Express, which simplify some of these patterns:

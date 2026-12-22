@@ -8,39 +8,10 @@
  * @private
  */
 
-const formats = require('./formats') as Formats
+import formats = require('./formats')
 const defineProperty = Object.defineProperty
 
-import type { FormatName, Formats } from './formats'
-
-/** An object qs builds or reads by key: a plain object (maybe with a null prototype), or an array read by key. */
-export type QsRecord = Record<PropertyKey, unknown>
-
-/** The options `merge`, `arrayToObject` and `limitedPair` read (parse's normalized options, or a subset). */
-export interface MergeOptions {
-  allowPrototypes?: boolean | undefined
-  arrayLimit?: number | undefined
-  plainObjects?: boolean | undefined
-  strictMerge?: boolean | undefined
-  throwOnLimitExceeded?: boolean | undefined
-}
-
-/** The default encoder's signature, which custom encoders share. */
-export type EncodeFunction = (
-  str: unknown,
-  defaultEncoder?: unknown,
-  charset?: string,
-  kind?: 'key' | 'value',
-  format?: FormatName
-) => unknown
-
-/** The default decoder's signature, which custom decoders share. */
-export type DecodeFunction = (
-  str: string,
-  defaultDecoder?: unknown,
-  charset?: string,
-  kind?: 'key' | 'value'
-) => unknown
+import type { DecodeFunction, EncodeFunction, FormatName, MergeOptions, QsRecord } from './types'
 
 interface QueueItem {
   obj: QsRecord
@@ -621,7 +592,7 @@ const maybeMap = function maybeMap(val: unknown, fn: (value: unknown) => unknown
 }
 
 /** What `require('./utils')` returns. */
-export interface Utils {
+interface Utils {
   arrayToObject: typeof arrayToObject
   assign: typeof assign
   combine: typeof combine
@@ -638,7 +609,7 @@ export interface Utils {
   toCoercible: typeof toCoercible
 }
 
-module.exports = {
+export = {
   arrayToObject: arrayToObject,
   assign: assign,
   combine: combine,

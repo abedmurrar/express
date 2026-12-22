@@ -16,11 +16,11 @@
  * @private
  */
 
-const contentType = require('../../content-type') as { parse: Parse }
-const parseAcceptHeader = require('./accept') as ParseAcceptHeader
+// Express's copy: our vendored content-type (the fork requires the npm one)
+const contentType = require('../../content-type') as { parse: import('../../content-type').Parse }
+const parseAcceptHeader = require('./accept') as typeof import('./accept')
 
-import type { ContentType, Parse } from '../../content-type'
-import type { ParseAcceptHeader } from './accept'
+import type { ContentType } from '../../content-type'
 
 /** A media range from an Accept header, as negotiation compares it. */
 interface MediaTypeSpec {
@@ -40,16 +40,22 @@ interface MediaTypePriority {
   s: number
 }
 
-/** `preferredMediaTypes` itself. */
-export type PreferredMediaTypes = (accept: string | undefined, provided?: string[]) => string[]
-
 /**
  * Module exports.
+ *
+ * `export =` compiles to `module.exports = preferredMediaTypes` alone, which tsc puts at
+ * the end of the file, with no `__esModule` marker, as in 1.1.0. So the
+ * property is set on the function itself, and Node's `import`, which takes
+ * the names it lists from the text of the file (cjs-module-lexer), finds it
+ * in the `module.exports.preferredMediaTypes =` line, as in 1.1.0. At run time that line
+ * writes to the original exports object, which the final assignment
+ * replaces. test/property.js checks the names `import` lists.
  * @public
  */
 
-module.exports = preferredMediaTypes
+preferredMediaTypes.preferredMediaTypes = preferredMediaTypes
 module.exports.preferredMediaTypes = preferredMediaTypes
+export = preferredMediaTypes
 
 /**
  * Module variables.
@@ -196,7 +202,7 @@ function specify(type: string, spec: MediaTypeSpec, index: number): MediaTypePri
  * @public
  */
 
-function preferredMediaTypes(accept: string | undefined, provided?: string[]): string[] {
+function preferredMediaTypes(accept: string | undefined, provided?: readonly string[]): string[] {
   // RFC 2616 sec 14.2: no header = */*
   const accepts = parseAccept(accept === undefined ? '*/*' : accept || '')
 
@@ -229,6 +235,7 @@ function preferredMediaTypes(accept: string | undefined, provided?: string[]): s
 function compareSpecs(a: MediaTypePriority, b: MediaTypePriority): number {
   // upstream's `|| 0` can't be reached: two specs always differ in `i`
   /* c8 ignore next */
+  /* node:coverage ignore next */
   return b.q - a.q || b.s - a.s || a.o - b.o || (a.i as number) - (b.i as number) || 0
 }
 

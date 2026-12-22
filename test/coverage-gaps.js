@@ -108,94 +108,86 @@ describe('coverage gaps', function () {
       request(app).get('/foobar').expect(200, 'fell through', done)
     })
 
-    it('accepts a Promise-like value from a handler, with a deprecation', function (done) {
-      const dep = captureDeprecations()
-      const app = express()
-      app.get('/', function (req, res, next) {
-        return {
+    // 6.x: only native promises are awaited (MIGRATING-6.md); a thenable is
+    // an ordinary return value, so its `then` is never called and nothing
+    // is deprecated.
+    for (const kind of ['handler', 'error handler', 'param callback']) {
+      it('does not wait for a Promise-like value from a ' + kind, function (done) {
+        const dep = captureDeprecations()
+        const app = express()
+        let called = 0
+        const thenable = {
           then: function (resolve, reject) {
+            called++
             reject(new Error('from thenable'))
           }
         }
-      })
-      app.use(function (err, req, res, next) {
-        res.status(500).send(err.message)
-      })
-      request(app)
-        .get('/')
-        .expect(500, 'from thenable', function (err) {
-          dep.stop()
-          if (err) return done(err)
-          assert.ok(
-            dep.seen.some(function (m) {
-              return /Promise-like are deprecated/.test(m)
-            }),
-            dep.seen.join(', ')
-          )
-          done()
+        function subject(req, res, next) {
+          next()
+          return thenable
+        }
+        if (kind === 'param callback') app.param('id', subject)
+        if (kind === 'error handler') {
+          app.get('/u/:id', function (req, res, next) {
+            next(new Error('first'))
+          })
+          app.use(function (err, req, res, next) {
+            next()
+            return thenable
+          })
+        }
+        app.get('/u/:id', function (req, res) {
+          res.send('reached')
         })
-    })
+        if (kind === 'handler') app.use(subject)
+        app.use(function (req, res) {
+          res.send('fell through')
+        })
+        app.use(function (err, req, res, next) {
+          res.status(500).send(err.message)
+        })
+        request(app)
+          .get(kind === 'handler' ? '/other' : '/u/7')
+          .expect(200, kind === 'handler' ? 'fell through' : 'reached', function (err) {
+            dep.stop()
+            if (err) return done(err)
+            assert.strictEqual(called, 0, 'then() was called')
+            assert.deepStrictEqual(
+              dep.seen.filter(function (m) {
+                return /Promise-like/.test(m)
+              }),
+              []
+            )
+            done()
+          })
+      })
+    }
 
-    it('accepts a Promise-like value from an error handler, with a deprecation', function (done) {
-      const dep = captureDeprecations()
+    it('waits for a native promise from another realm', function (done) {
+      const vm = require('node:vm')
       const app = express()
       app.get('/', function () {
-        throw new Error('first')
-      })
-      app.use(function (err, req, res, next) {
-        return {
-          then: function (resolve, reject) {
-            reject(new Error('second: ' + err.message))
-          }
-        }
+        return vm.runInNewContext('Promise.reject(new Error("from another realm"))')
       })
       app.use(function (err, req, res, next) {
         res.status(500).send(err.message)
       })
-      request(app)
-        .get('/')
-        .expect(500, 'second: first', function (err) {
-          dep.stop()
-          if (err) return done(err)
-          assert.ok(
-            dep.seen.some(function (m) {
-              return /Promise-like are deprecated/.test(m)
-            }),
-            dep.seen.join(', ')
-          )
-          done()
-        })
+      request(app).get('/').expect(500, 'from another realm', done)
     })
 
-    it('accepts a Promise-like value from a param callback, with a deprecation', function (done) {
-      const dep = captureDeprecations()
+    it('does not wait for an object that only inherits from Promise.prototype', function (done) {
       const app = express()
-      app.param('id', function (req, res, next, id) {
-        return {
-          then: function (resolve, reject) {
-            reject(new Error('param ' + id))
-          }
-        }
+      app.use(function (req, res, next) {
+        next()
+        return Object.create(Promise.prototype)
       })
-      app.get('/u/:id', function (req, res) {
-        res.send('unreachable')
+      app.use(function (req, res) {
+        res.send('ok')
       })
       app.use(function (err, req, res, next) {
         res.status(500).send(err.message)
       })
-      request(app)
-        .get('/u/7')
-        .expect(500, 'param 7', function (err) {
-          dep.stop()
-          if (err) return done(err)
-          assert.ok(
-            dep.seen.some(function (m) {
-              return /parameters that are Promise-like are deprecated/.test(m)
-            }),
-            dep.seen.join(', ')
-          )
-          done()
-        })
+      request(app).get('/').expect(200, 'ok', done)
     })
 
     it('reports a param callback promise rejected without a reason', function (done) {

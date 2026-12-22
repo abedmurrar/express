@@ -15,6 +15,16 @@ app.use((req, res, next) => {
 })
 ```
 
+## Only native promises are awaited
+
+A handler, error handler or `router.param()` callback that returns a native `Promise` (any `async` function does) still has a rejection passed to `next()`. A value that only has a `then` method, such as a promise from an old library, is now an ordinary return value: its `then` isn't called, and a rejection is not forwarded. Express 5 warned about these (`handlers that are Promise-like are deprecated`). From pillarjs/router#137 by Jon Koops, with `util.types.isPromise` in place of its `instanceof Promise`, so promises from another `vm` realm (Jest runs tests in one) are still awaited.
+
+Wrap such a value in a native promise:
+
+```js
+app.get('/', (req, res) => Promise.resolve(legacyLibrary.fetch()).then((data) => res.json(data)))
+```
+
 ## env is production when NODE_ENV is unset
 
 Without `NODE_ENV` (or with it empty), `app.get('env')` is `'production'`, where Express 5 used `'development'`. In production mode, the default error handler leaves error details and stack traces out of its page, and `view cache` is on. `NODE_ENV` is still read when it is set, so a deployment that sets `NODE_ENV=production` sees no change.
@@ -39,4 +49,3 @@ Upstream PR #7549 by Ulises Gascón makes `production` the default and stops rea
 | `res.redirect('302', '/next')` | `EXPRESS_ERR_REDIRECT_STATUS_NOT_NUMBER` |
 
 Pass `res.redirect(url)` or `res.redirect(status, url)`, with the status first and as a number. From upstream PR #6404 by Sebastian Beltran.
-

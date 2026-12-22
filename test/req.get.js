@@ -27,6 +27,21 @@ describe('req', function () {
       request(app).post('/').set('Referrer', 'http://foobar.com').expect('http://foobar.com', done)
     })
 
+    // 6.x (upstream PR #6993; MIGRATING-6.md)
+    it('should prefer Referer over Referrer', function (done) {
+      const app = express()
+
+      app.use(function (req, res) {
+        res.end(req.get('Referer') + ' ' + req.get('Referrer'))
+      })
+
+      request(app)
+        .post('/')
+        .set('Referrer', 'http://foobar.com')
+        .set('Referer', 'http://example.com')
+        .expect('http://example.com http://example.com', done)
+    })
+
     it('should throw missing header name', function (done) {
       const app = express()
 

@@ -42,14 +42,13 @@ const { withCode } = require('./error-code') as typeof import('./error-code')
 const deprecate = (require('depd') as typeof import('depd'))('express')
 
 /**
- * Not in Express 5.3.0: whether the Referrer and query-limit deprecations
- * have printed. They depend on what a client sends, so they print once per
- * process rather than once per call site, which would make depd read the
- * stack on every such request.
+ * Not in Express 5.3.0: whether the query-limit deprecation has printed. It
+ * depends on what a client sends, so it prints once per process rather than
+ * once per call site, which would make depd read the stack on every such
+ * request.
  * @private
  */
 
-let warnedReferrer = false
 let warnedQueryLimit = false
 
 /**
@@ -173,14 +172,10 @@ function header(this: Request, name: string): string | string[] | undefined {
 
   switch (lc) {
     case 'referer':
-    case 'referrer': {
-      const referrer = this.headers.referrer
-
-      // Not in Express 5.3.0: 6.x prefers Referer (#3951)
-      if (referrer) warnReferrer(name, referrer, this.headers.referer)
-
-      return referrer || this.headers.referer
-    }
+    case 'referrer':
+      // 6.x: Referer, the header's standard name, first (#3951; upstream PR
+      // #6993 by Sebastian Beltran; MIGRATING-6.md)
+      return this.headers.referer || this.headers.referrer
     default:
       return this.headers[lc]
   }
@@ -411,23 +406,6 @@ defineGetter(req, 'query', function query() {
 
   return queryparse(querystring)
 })
-
-/**
- * Not in Express 5.3.0: `req.get('referer')` returns the Referrer header,
- * which 6.x returns only when there is no Referer header (#3951). Warns when
- * the request has both with different values, the only case that changes.
- * @private
- */
-
-function warnReferrer(name: string, referrer: string | string[], referer: string | undefined): void {
-  if (warnedReferrer || !referer || referrer === referer) return
-  warnedReferrer = true
-  deprecate(
-    "req.get('" +
-      name +
-      "'): this request has different Referer and Referrer headers; 6.x returns Referer, not Referrer"
-  )
-}
 
 /**
  * Not in Express 5.3.0: the built-in query parsers read only the first 1,000

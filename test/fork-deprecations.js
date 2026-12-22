@@ -174,31 +174,15 @@ describe('deprecations', function () {
     })
   })
 
+  // 6.x: req.get('referer') returns Referer first, with no warning
   describe("req.get('referer')", function () {
-    it('warns once per process when Referer and Referrer differ, and still returns Referrer', function () {
+    it('does not warn when Referer and Referrer differ', function () {
       const lines = run(
         [
           'const app = express()',
           "app.get('/', function (req, res) { res.send(req.get('Referer') + ' ' + req.header('referrer')) })",
           "await request(app).get('/').set('Referer', 'https://a.example/').set('Referrer', 'https://b.example/')",
-          "  .expect(200, 'https://b.example/ https://b.example/')"
-        ].join('\n')
-      )
-      assert.deepStrictEqual(messages(lines), [
-        "req.get('Referer'): this request has different Referer and Referrer headers; 6.x returns Referer, not Referrer"
-      ])
-    })
-
-    it('does not warn for one of the two headers, or both with the same value', function () {
-      const lines = run(
-        [
-          'const app = express()',
-          "app.get('/', function (req, res) { res.send(String(req.get('referer')) + ' ' + req.get('host').length) })",
-          "await request(app).get('/').expect(200, /^undefined/)",
-          "await request(app).get('/').set('Referer', 'https://a.example/').expect(200, /^https:\\/\\/a/)",
-          "await request(app).get('/').set('Referrer', 'https://b.example/').expect(200, /^https:\\/\\/b/)",
-          "await request(app).get('/').set('Referer', 'https://c.example/').set('Referrer', 'https://c.example/')",
-          '  .expect(200, /^https:\\/\\/c/)'
+          "  .expect(200, 'https://a.example/ https://a.example/')"
         ].join('\n')
       )
       assert.deepStrictEqual(lines, [])

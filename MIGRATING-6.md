@@ -49,3 +49,7 @@ Upstream PR #7549 by Ulises Gascón makes `production` the default and stops rea
 | `res.redirect('302', '/next')` | `EXPRESS_ERR_REDIRECT_STATUS_NOT_NUMBER` |
 
 Pass `res.redirect(url)` or `res.redirect(status, url)`, with the status first and as a number. From upstream PR #6404 by Sebastian Beltran.
+
+## req.get('referer') returns Referer first
+
+When a request has both a `Referer` and a `Referrer` header, `req.get('referer')` (and `req.get('referrer')`) returns `Referer`, the header's standard name; Express 5 returned `Referrer` and, in this fork, warned when the two differed. With only one of them, nothing changes. To read a particular one, use `req.headers.referer` or `req.headers.referrer`. From upstream PR #6993 by Sebastian Beltran.

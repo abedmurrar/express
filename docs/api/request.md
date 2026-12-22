@@ -1062,7 +1062,7 @@ Aliased as `req.header(field)`.
 
 ::: warning Deprecated in the fork
 
-When a request has both a `Referrer` and a `Referer` header with different values, `req.get('referer')` returns `Referrer`, as in Express 5.3.0, and prints a deprecation warning once per process: the fork's 6.x returns `Referer`, the header's standard name ([#3951](https://github.com/expressjs/express/issues/3951)). See [Deprecations](/fork/differences#deprecations).
+When a request has both a `Referer` and a `Referrer` header, `req.get('referer')` and `req.get('referrer')` return `Referer`, the header's standard name. Express 5 returned `Referrer` ([#3951](https://github.com/expressjs/express/issues/3951)).
 
 :::
 

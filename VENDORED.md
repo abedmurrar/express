@@ -474,6 +474,7 @@ The source is our fork's `2.x` at `463395e9` (see above). It needs `debug` and `
 Changes from the fork's `src/index.ts`:
 
 - `require('encodeurl')`, `require('escape-html')`, `require('on-finished')` and `require('parseurl')` are `require('../encodeurl')`, `require('../escape-html')`, `require('../on-finished')` and `require('../parseurl')`, our copies, which give the npm packages' results.
+- On HTTP/2 (`req.httpVersionMajor >= 2`), the error page leaves out the connection-specific headers RFC 9113 section 8.2.2 forbids, which Node throws for when the page is sent: `write()` removes `Keep-Alive`, `Proxy-Connection`, `Transfer-Encoding`, `Upgrade`, `HTTP2-Settings` and `TE` (the module-level `HTTP1_ONLY`) after setting the error's own headers. Without it, an app that set one got Node's error once from its own response, and again from the page, thrown from `onFinished`'s callback where nothing catches it, which ended the process. Not in finalhandler 2.1.1 or our fork's `2.x`.
 
 Where Express uses it:
 

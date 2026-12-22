@@ -1457,6 +1457,10 @@ for the used view engine for additional considerations.
 The local variable `cache` is reserved for enabling view cache. Set it to `true`, if you want to
 cache view during development; view caching is enabled in production by default.
 
+A cached view is looked up again when what it was found with changes: `app.engine()` replacing the
+engine for its extension (in this app or, for a mounted app, its parent), or the `views`,
+`view engine`, `view engines` or `view` setting. Express 5.3.0 kept using the old engine and file.
+
 :::
 
 ```js

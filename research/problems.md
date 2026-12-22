@@ -2,9 +2,11 @@
 
 Snapshot taken 2026-11-21 against `master` at `43fca52d` (Express 5.3.0, router 2.2.0, Node 24.17.0 locally). The 6.x PRs #7549 to #7554 are left out on purpose: another agent is covering them.
 
+The dumps in `research/raw/` were taken again on 2026-12-22 (115 open issues, 161 open PRs, 212 Discussions). The counts and analysis below are of the 2026-11-21 snapshot; each issue and PR that is new in the 2026-12-22 one has its decision in the appendix of [`ROADMAP.md`](../ROADMAP.md).
+
 ## Method and counts
 
-What was read, all from the dumps in `research/raw/`:
+What was read, all from the 2026-11-21 dumps in `research/raw/`:
 
 | Source | Count | How it was used |
 |---|---|---|

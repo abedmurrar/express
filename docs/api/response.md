@@ -656,7 +656,8 @@ res.get('Content-Type');
 **Returns:** `Response`
 
 Sends a JSON response. This method sends a response (with the correct content-type) that is the parameter converted to a
-JSON string using [JSON.stringify()](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify).
+JSON string using [JSON.stringify()](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify),
+or the app's [`json serializer`](/api/application#application-settings) when it is set.
 
 The parameter can be any JSON type, including object, array, string, Boolean, number, or null,
 and you can also use it to convert other values to JSON.

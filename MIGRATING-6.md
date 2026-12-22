@@ -98,3 +98,14 @@ const qs = require('qs')
 app.set('query parser', (str) => qs.parse(str, { parameterLimit: 5000 }))
 ```
 
+## Debug logs use NODE_DEBUG
+
+Express's internal logs go through Node's built-in `util.debuglog()` instead of the `debug` package, so they are turned on with `NODE_DEBUG`, not `DEBUG`:
+
+```diff
+-DEBUG=express:*,router,router:* node index.js
++NODE_DEBUG=express:*,router,router:* node index.js
+```
+
+The section names are the same (`express:application`, `express:router`, `express:view`, `router`, `router:layer`, `router:route`, `send`, `finalhandler`, `body-parser:json` and so on), and `*` still matches any text. Each line looks like `EXPRESS:APPLICATION 12345: set "etag" to 'weak'`: the section in capitals and the process id, without colors or the `+3ms` timings, and the `DEBUG_*` options have no effect. `NODE_DEBUG` is read once, when the process starts. The `debug` package itself still works for your own code.
+

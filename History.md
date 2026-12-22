@@ -5,6 +5,7 @@ Unreleased (fork)
 
 See MIGRATING-6.md for what to change in an app.
 
+* Express's debug logs use Node's `util.debuglog()`, enabled with `NODE_DEBUG=express:*,router,router:*`, where Express 5 used the `debug` package and `DEBUG` (discussions#459). `DEBUG` no longer turns them on, and lines look like `EXPRESS:APPLICATION 12345: set "etag" to 'weak'`, without colors or timings. The production install drops to 8 packages.
 * Reading `req.query` with the `simple` or `extended` parser throws a 400 error (`EXPRESS_ERR_QUERY_TOO_MANY_PARAMETERS`) for a query string with more than 1,000 parameters, where Express 5 silently dropped the rest (#5878). The master line's warning about it is gone.
 * `res.links()` also takes an array of link objects, each with an `href` and any other link parameters (`title`, `type`, `hreflang`, RFC 8187 `title*`), with values quoted and escaped (upstream PR #2738 by leaves4j, #2575).
 * The default error handler doesn't log an error whose own status is 4xx (`err.status`, or `err.statusCode`, as finalhandler reads them), where Express 5 logged every error outside the test env (#2263). Errors with a 5xx status, or none, are still logged.

@@ -16,7 +16,7 @@
  * @private
  */
 
-const debug = (require('debug') as typeof import('debug'))('express:view')
+const debug = (require('node:util') as typeof import('node:util')).debuglog('express:view')
 const path = require('node:path') as typeof import('node:path')
 const fs = require('node:fs') as typeof import('node:fs')
 const { withCode } = require('./error-code') as typeof import('./error-code')

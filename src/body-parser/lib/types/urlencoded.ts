@@ -17,7 +17,7 @@
  */
 
 const createError = require('http-errors') as typeof import('http-errors')
-const debug = (require('debug') as typeof import('debug'))('body-parser:urlencoded')
+const debug = (require('node:util') as typeof import('node:util')).debuglog('body-parser:urlencoded')
 const read = require('../read') as ReadFunction
 const qs = require('../../../qs') as Qs
 const { normalizeOptions } = require('../utils') as Utils

@@ -326,7 +326,7 @@ These are opt-in, and nothing existing changes.
 | [ ] | `req.query` is cached per request, so changes to it stick | PR #7517 | 6.x | Small | tests and bench | |
 | [ ] | Null-prototype objects for `res.locals`, query and params | | 6.x | Small | tests, bench, and the ecosystem suite; dropped if any middleware breaks | |
 | [ ] | `json serializer` setting, so plugins can use fast-json-stringify | #2422 | 6.x | Small | tests | |
-| [ ] | Replace `depd` and `debug` with Node's `util.deprecate` and `util.debuglog` | discussions#459 | 6.x | Small | tests | |
+| [~] | Replace `depd` and `debug` with Node's `util.deprecate` and `util.debuglog` | discussions#459 | 6.x | Small | `debug` done: every copy logs through `util.debuglog` with the same section names (`NODE_DEBUG`), `%o` became `%O`, test/fork-router-warnings.js runs each case in a child process with `NODE_DEBUG=express:router`, and the production install is 8 packages. `depd` next, once the rows that remove 4 of its 5 calls are in (the `res.set` Content-Type magic, numeric `trust proxy`, and async view lookup, which removes two); the `res.send(object)` warning stays (making it throw is won't do), so that one moves to `process.emitWarning` | #148 |
 | [ ] | Separate render `locals` from settings | PR #2648 | 6.x | Medium | tests | |
 | [ ] | Decide and build sub-app settings inheritance | #2564, PR #7561 | 6.x | Medium | PR #7561's tests | |
 | [x] | Ship TypeScript types in the repo, from `@types/express` | #2818, #6370, PR #6382 | master | Large | done by the TypeScript section (public types row) | [#48](https://github.com/abedmurrar/express/pull/48) |

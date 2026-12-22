@@ -17,7 +17,7 @@
 
 const Buffer = (require('node:buffer') as typeof import('node:buffer')).Buffer
 const createError = require('http-errors') as typeof import('http-errors')
-const debug = (require('debug') as typeof import('debug'))('send')
+const debug = (require('node:util') as typeof import('node:util')).debuglog('send')
 const encodeUrl = require('../encodeurl') as typeof import('../encodeurl')
 const escapeHtml = require('../escape-html') as typeof import('../escape-html')
 const etag = require('../etag') as ETag

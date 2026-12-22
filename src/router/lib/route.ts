@@ -15,7 +15,7 @@
  * @private
  */
 
-const debug = (require('debug') as typeof import('debug'))('router:route')
+const debug = (require('node:util') as typeof import('node:util')).debuglog('router:route')
 const Layer = require('./layer') as LayerConstructor
 const { METHODS } = require('node:http') as typeof import('node:http')
 const { methodAdded } = require('./warnings') as typeof import('./warnings')
@@ -117,7 +117,7 @@ module.exports = Route
  */
 
 function Route(this: Route, path: PathParams) {
-  debug('new %o', path)
+  debug('new %O', path)
   this.path = path
   this.stack = []
 

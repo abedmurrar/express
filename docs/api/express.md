@@ -121,6 +121,8 @@ object after the middleware (i.e. `req.body`), or `undefined` if
 there was no body to parse, the `Content-Type` was not matched, or an error
 occurred.
 
+A body with a `__proto__` key, or a `constructor` key whose object has a `prototype` key, at any depth and however its letters are escaped, is refused with a 400 (`type` `'entity.parse.failed'`, message `Object contains forbidden prototype property`), as [secure-json-parse](https://www.npmjs.com/package/secure-json-parse) refuses it. `JSON.parse` keeps such keys as own properties, which pollute `Object.prototype` once an app deep-merges the body into another object. A `constructor` key with any other value, such as `{"constructor": "x"}`, is parsed as usual. Express 5 parsed both.
+
 ::: warning
 
 As `req.body`'s shape is based on user-controlled input, all properties and values in this object

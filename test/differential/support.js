@@ -122,11 +122,36 @@ function parseExtendedOnSixX(str) {
 // The baseline module as 6.x behaves: every app it makes, sub-apps a
 // scenario makes included, gets asOnSixX(). Its other exports are the
 // baseline's own.
-const baselineOnSixX = Object.assign(function createApplication() {
-  const app = baseline()
-  asOnSixX(app)
-  return app
-}, baseline)
+const baselineOnSixX = Object.assign(
+  function createApplication() {
+    const app = baseline()
+    asOnSixX(app)
+    return app
+  },
+  baseline,
+  { json: jsonOnSixX }
+)
+
+// "JSON bodies with __proto__ or constructor.prototype get a 400": 5.3.0's
+// express.json with a reviver that throws, at the same keys, the SyntaxError
+// secure-json-parse throws, which body-parser turns into the same 400
+// (entity.parse.failed). A reviver of the app's own runs first.
+function jsonOnSixX(options) {
+  const reviver = options && options.reviver
+  return baseline.json({
+    ...options,
+    reviver: function (key, value) {
+      const v = reviver ? reviver.call(this, key, value) : value
+      if (
+        key === '__proto__' ||
+        (key === 'constructor' && v !== null && typeof v === 'object' && Object.hasOwn(v, 'prototype'))
+      ) {
+        throw new SyntaxError('Object contains forbidden prototype property')
+      }
+      return v
+    }
+  })
+}
 
 // The Express module a harness uses on either side: ours as it is, the
 // baseline as 6.x behaves.

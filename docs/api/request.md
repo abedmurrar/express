@@ -634,7 +634,7 @@ may not be a function and instead a string or other user-input.
 
 :::
 
-The built-in parsers (`simple` and `extended`) read only the first 1,000 `&`-separated parts of the query string and drop the rest. In the fork, that prints a deprecation warning once per process, because its 6.x answers such a request with `400 Bad Request` ([#5878](https://github.com/expressjs/express/issues/5878)). See [Deprecations](/fork/differences#deprecations).
+The built-in parsers (`simple` and `extended`) read at most 1,000 `&`-separated parts of the query string, counting empty ones. When there are more, reading `req.query` throws a `400 Bad Request` error with the code `EXPRESS_ERR_QUERY_TOO_MANY_PARAMETERS`, which reaches your error handler; Express 5 dropped the rest of the parameters ([#5878](https://github.com/expressjs/express/issues/5878)). A custom `query parser` function gets the whole string.
 
 The value of this property can be configured with the [query parser application setting](/api/application#application-settings) to work how your application needs it. A very popular query string parser is the [`qs` module](https://www.npmjs.com/package/qs), and this is used by default. The `qs` module is very configurable with many settings, and it may be desirable to use different settings than the default to populate `req.query`:
 

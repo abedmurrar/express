@@ -87,3 +87,14 @@ res.links([
 
 Express 5 read an array as an object with the keys `0`, `1` and so on, which gave links like `<[object Object]>; rel="0"`. From upstream PR #2738 by leaves4j.
 
+## More than 1,000 query parameters is a 400
+
+The built-in query parsers (`simple`, the default, and `extended`) read at most 1,000 `&`-separated parts, counting empty ones. Express 5 silently dropped the rest, so a handler could act on part of what the client sent. In Express 6, reading `req.query` for such a request throws a `400 Bad Request` error with the code `EXPRESS_ERR_QUERY_TOO_MANY_PARAMETERS`. It reaches your error handler like any other error, and the default error handler doesn't log it. A route that never reads `req.query` isn't affected.
+
+To accept more parameters, set your own parser, which gets the whole string:
+
+```js
+const qs = require('qs')
+app.set('query parser', (str) => qs.parse(str, { parameterLimit: 5000 }))
+```
+

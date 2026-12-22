@@ -39,17 +39,15 @@ const parseRange = require('./range-parser') as typeof import('./range-parser')
 const parse = require('./parseurl') as typeof import('./parseurl')
 const proxyaddr = require('./proxy-addr') as typeof import('./proxy-addr')
 const { withCode } = require('./error-code') as typeof import('./error-code')
-const deprecate = (require('depd') as typeof import('depd'))('express')
+const createError = require('http-errors') as typeof import('http-errors')
 
 /**
- * Not in Express 5.3.0: whether the query-limit deprecation has printed. It
- * depends on what a client sends, so it prints once per process rather than
- * once per call site, which would make depd read the stack on every such
- * request.
+ * How many "&"-separated parts the built-in query parsers read: qs's
+ * `parameterLimit` and `querystring`'s `maxKeys`, which both drop the rest.
  * @private
  */
 
-let warnedQueryLimit = false
+const QUERY_PARAMETER_LIMIT = 1000
 
 /**
  * The port of a Host header: digits only, possibly none (RFC 3986 section 3.2.3).
@@ -400,36 +398,35 @@ defineGetter(req, 'query', function query() {
   // which the query parsers accept
   const querystring = parse(this)!.query as string
 
-  // Not in Express 5.3.0: a deprecation for more than 1,000 parameters
-  // (#5878). Counting needs at least 1,000 characters, so most requests skip it.
-  if (querystring !== null && querystring.length >= 1000) warnQueryLimit(this, querystring)
+  // 6.x: more than 1,000 parameters is a 400 where the built-in parsers
+  // dropped the rest (#5878; MIGRATING-6.md). Counting needs at least 1,000
+  // characters, so most requests skip it.
+  if (querystring !== null && querystring.length >= QUERY_PARAMETER_LIMIT && overQueryLimit(this, querystring)) {
+    throw withCode(
+      createError(400, 'too many parameters in the query string: more than ' + QUERY_PARAMETER_LIMIT),
+      'EXPRESS_ERR_QUERY_TOO_MANY_PARAMETERS'
+    )
+  }
 
   return queryparse(querystring)
 })
 
 /**
- * Not in Express 5.3.0: the built-in query parsers read only the first 1,000
- * "&"-separated parts (empty ones count, as in qs and `querystring`) and drop
- * the rest, where 6.x answers 400 (#5878). Warns when `str` has more parts and
- * the app uses a built-in parser.
+ * Whether `str` has more "&"-separated parts than the built-in parsers read
+ * (empty parts count, as in qs and `querystring`), when `req.query` uses one
+ * of them. A custom parser gets the whole string, as before.
  * @private
  */
 
-function warnQueryLimit(req: Request, str: string): void {
-  if (warnedQueryLimit) return
+function overQueryLimit(req: Request, str: string): boolean {
   const setting = req.app.get('query parser')
-  if (setting !== 'simple' && setting !== 'extended' && setting !== true) return
+  if (setting !== 'simple' && setting !== 'extended' && setting !== true) return false
 
   let count = 0
   for (let i = str.indexOf('&'); i !== -1; i = str.indexOf('&', i + 1)) {
-    if (++count === 1000) {
-      warnedQueryLimit = true
-      deprecate(
-        'req.query: the query string has more than 1000 parameters and the rest were dropped; 6.x answers 400 instead'
-      )
-      return
-    }
+    if (++count === QUERY_PARAMETER_LIMIT) return true
   }
+  return false
 }
 
 /**

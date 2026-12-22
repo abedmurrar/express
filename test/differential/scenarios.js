@@ -2797,6 +2797,11 @@ const allowed = {
     'fixed in the fork: app.listen() removes its startup error listener once the server listens, so a later error is not swallowed (upstream PR #7501)'
 }
 
+// 6.x: more than 1000 query parameters is a 400 (MIGRATING-6.md)
+allowed['req.query 1200 keys'] =
+  '6.x: more than 1000 query parameters is a 400 instead of dropping the rest (MIGRATING-6.md)'
+allowed['req.query extended: 1200 parameters (parameterLimit 1000)'] = allowed['req.query 1200 keys']
+
 // 6.x: res.send() makes no ETag for a response whose Cache-Control has
 // no-store (MIGRATING-6.md). res.end(), res.sendFile() (send makes its own
 // ETag), a preset ETag, `etag` false and no-store in the request still match.

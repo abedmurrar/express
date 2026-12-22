@@ -315,9 +315,9 @@ These are opt-in, and nothing existing changes.
 | [x] | `req.get('referer')` prefers `Referer` | #3951, PR #6993 | 6.x | Small | test/req.get.js: with both headers, `Referer` and `Referrer` both read `Referer` (PR #6993's test); test/fork-deprecations.js: no warning when they differ. The master warning is gone | #143 |
 | [ ] | `cookie@1` | PR #6875 | 6.x | Small | tests | |
 | [ ] | Remove the `res.set` Content-Type magic | #7145, PRs #7146, #7283 | 6.x | Small | tests and the ecosystem suite; dropped if any middleware breaks | |
-| [ ] | `isAbsolute` default value | PR #5652 | 6.x | Small | tests | |
+| won't do | `isAbsolute` default value | PR #5652 | 6.x | Small | Express 5.0 removed `utils.isAbsolute` for Node's `path.isAbsolute` (History, 5.0.0), which always returns a boolean; PR #5652 changes 4.x code | |
 | [x] | `res.links()` accepts arrays | PR #2738 | 6.x | Small | test/res.links.js: link objects with `rel`, `title` and `type` (PR #2738's example); `href` first and the rest in order; `href` alone; `"` and `\` escaped; `title*` sent as it is; an `undefined` value left out; added to an earlier call or a preset header; an empty array leaves the header alone | #146 |
-| [ ] | Too many query parameters gives a 400 instead of dropping them | #5878, PRs #7117, #5901 | 6.x | Small | repro 5878 | |
+| [x] | Too many query parameters gives a 400 instead of dropping them | #5878, PRs #7117, #5901 | 6.x | Small | test/req.query.js: 1,001 parts is a 400 with `EXPRESS_ERR_QUERY_TOO_MANY_PARAMETERS` and 1,000 parse, with the default, `simple`, `true` and `extended` parsers; empty parts count; a long value with few parts, a custom parser, parsing off and a route that never reads `req.query` are unaffected; the error isn't logged. The master warning is gone. Neither upstream PR answers 400: #7117 raises the limit to 10,000, #5901 re-parses | #147 |
 | [ ] | Repeated query keys stay arrays up to the parameter limit | PR #7151 | 6.x | Small | repro 5878 | |
 | [ ] | Extended query parser uses `allowPrototypes: false` | | 6.x | Small | tests | |
 | [ ] | Numeric `trust proxy` throws at startup; X-Forwarded-Host/Proto use the trusted hop | #6541, PR #7387 | 6.x | Medium | tests | |

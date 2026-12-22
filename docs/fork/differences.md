@@ -90,7 +90,6 @@ The ones that can fire on every request print once per process, at the first cal
 | `req.query: the query string has more than 1000 parameters ...` | The `simple` or `extended` parser dropped parts after the first 1,000 (#5878). 6.x answers `400` | Nothing in code: clients that send this many parameters get a 400 on 6.x | once per process |
 | `render callback threw on a missing view: ...` | A `res.render()` or `app.render()` callback throws on a missing view, which reaches the error handler because the callback runs before `render` returns. 6.x looks views up asynchronously, where the throw ends the process | Pass the error to `next(err)` | once per call site |
 | `Provide a url argument`, `Url must be a string`, `Status must be a number` | `res.redirect()` without a URL, or with arguments of the wrong type (Express 5.3.0 prints these too). 6.x throws | Pass `res.redirect([status,] url)` | once per call site |
-| `router deprecated handlers that are Promise-like are deprecated, ...` | A handler or `router.param()` callback returns a thenable that isn't a `Promise` (router 2.2.0 prints these too). 6.x treats it as a plain value | Return a native `Promise` | once per call site |
 
 ## Tests that guard the drop-in promise
 

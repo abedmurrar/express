@@ -5,6 +5,7 @@ Unreleased (fork)
 
 See MIGRATING-6.md for what to change in an app.
 
+* Only native promises returned by handlers, error handlers and `router.param()` callbacks are waited for (pillarjs/router#136, #137 by Jon Koops, with Node's `util.types.isPromise` instead of `instanceof Promise`, so a promise from another `vm` realm, such as Jest's, still counts). A thenable is an ordinary return value, and the router's "Promise-like are deprecated" warning is gone. The `is-promise` dependency is dropped: a production install has 9 packages.
 * `X-Powered-By: Express` is no longer sent, and the `x-powered-by` setting is gone (upstream PR #7554 by Ulises Gascón, with tests that the header is gone: on responses, 404 and error pages, mounted apps, and with the old setting enabled). Set the header in a middleware to keep it.
 
 ## ✨ Additions

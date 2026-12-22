@@ -14,3 +14,14 @@ app.use((req, res, next) => {
   next()
 })
 ```
+
+## Only native promises are awaited
+
+A handler, error handler or `router.param()` callback that returns a native `Promise` (any `async` function does) still has a rejection passed to `next()`. A value that only has a `then` method, such as a promise from an old library, is now an ordinary return value: its `then` isn't called, and a rejection is not forwarded. Express 5 warned about these (`handlers that are Promise-like are deprecated`). From pillarjs/router#137 by Jon Koops, with `util.types.isPromise` in place of its `instanceof Promise`, so promises from another `vm` realm (Jest runs tests in one) are still awaited.
+
+Wrap such a value in a native promise:
+
+```js
+app.get('/', (req, res) => Promise.resolve(legacyLibrary.fetch()).then((data) => res.json(data)))
+```
+

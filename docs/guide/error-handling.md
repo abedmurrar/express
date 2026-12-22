@@ -43,7 +43,10 @@ app.get('/', (req: Request, res: Response) => {
 The recommended way to write asynchronous handlers is with `async` functions.
 Route handlers and middleware that return a Promise call `next(value)`
 automatically when they reject or throw an error, and `async` functions always
-return a Promise, so their errors reach Express with no extra work. For example:
+return a Promise, so their errors reach Express with no extra work. Only a
+native Promise is waited for: an object that only has a `then` method (from an
+old promise library) is an ordinary return value, so wrap it in
+`Promise.resolve()`. For example:
 
 ::: code-group
 

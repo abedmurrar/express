@@ -430,6 +430,7 @@ describe('req.signal', function () {
     let seen
     app.use(function (req, res, next) {
       // a polyfill middleware, in strict mode code
+      // @ts-expect-error read-only in the types; assigned to test that it can be
       req.signal = mine
       next()
     })

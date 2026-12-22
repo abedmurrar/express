@@ -164,7 +164,7 @@ describe('fork: request getters', function () {
   describe('a trailing root dot', function () {
     // [Host, subdomains, subdomains with "subdomain offset" 0]; req.hostname
     // keeps the dot, as in Express 5.3.0
-    const cases = [
+    const cases: [string, string[], string[]][] = [
       ['tobi.ferrets.example.com.', ['ferrets', 'tobi'], ['com', 'example', 'ferrets', 'tobi']],
       ['tobi.ferrets.example.com.:3000', ['ferrets', 'tobi'], ['com', 'example', 'ferrets', 'tobi']],
       ['user@tobi.ferrets.example.com.:3000', ['ferrets', 'tobi'], ['com', 'example', 'ferrets', 'tobi']],

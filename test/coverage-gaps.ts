@@ -30,6 +30,7 @@ describe('coverage gaps', function () {
       const dep = captureDeprecations()
       const app = express()
       app.get('/', function (req, res) {
+        // @ts-expect-error no url, to test the deprecation
         res.redirect()
       })
       request(app)
@@ -46,6 +47,7 @@ describe('coverage gaps', function () {
       const dep = captureDeprecations()
       const app = express()
       app.get('/', function (req, res) {
+        // @ts-expect-error a number url, to test the deprecation
         res.redirect(302, 42)
       })
       request(app)
@@ -63,6 +65,7 @@ describe('coverage gaps', function () {
       const dep = captureDeprecations()
       const app = express()
       app.get('/', function (req, res) {
+        // @ts-expect-error a string status, to test the deprecation
         res.redirect('302', '/next')
       })
       request(app)
@@ -250,6 +253,7 @@ describe('coverage gaps: routing edge cases', function () {
 
   it('matches nested path arrays, loosening the trailing slash', function (done) {
     const app = express()
+    // @ts-expect-error a nested path array, which Express flattens
     app.get([['/a', '/b'], '/c'], function (req, res) {
       res.send(req.path)
     })

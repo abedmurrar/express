@@ -594,7 +594,7 @@ describe('app.router', function () {
     it('should work inside literal parenthesis', function (done) {
       const app = express()
 
-      app.get('/:user\\(:op\\)', function (req, res) {
+      app.get('/:user\\(:op\\)', function (req: express.Request, res) {
         res.end(req.params.op + 'ing ' + req.params.user)
       })
 

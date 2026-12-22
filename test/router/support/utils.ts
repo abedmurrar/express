@@ -36,7 +36,7 @@ function rawrequest(server) {
   const _headers = {}
   let _method
   let _path
-  const _test = {}
+  const _test: Record<string, any> = {}
 
   methods.forEach(function (method) {
     _test[method] = go.bind(null, method)

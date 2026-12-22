@@ -136,7 +136,7 @@ function rawRequest(method, target, headers?, body?) {
 // filling). Fails after `timeout` ms with `message`.
 function waitFor(check, message, timeout?) {
   const deadline = Date.now() + (timeout || 3000)
-  return new Promise<any>(function (resolve, reject) {
+  return new Promise<void>(function (resolve, reject) {
     ;(function poll() {
       Promise.resolve(check()).then(function (ok) {
         if (ok) return resolve()

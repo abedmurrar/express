@@ -25,7 +25,8 @@ const BIG = 32 * 1024 * 1024
 // An app whose first middleware keeps each request's signal and response, so
 // the tests can wait on them.
 function tracked() {
-  const app = express()
+  // onRequest: set by the tests that wait for a request to arrive
+  const app = express() as express.Express & { onRequest?: (entry) => void }
   const seen = []
   app.use(function (req, res, next) {
     const entry = { url: req.originalUrl, signal: req.signal, res: res, closed: deferred() }

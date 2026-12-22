@@ -15,7 +15,7 @@ function hasBigInts() {
 /* has-proto: an object literal's `__proto__` sets its prototype */
 function hasProto() {
   const test = { __proto__: null, foo: {} }
-  return { __proto__: test }.foo === test.foo && !(test instanceof Object)
+  return ({ __proto__: test } as any).foo === test.foo && !(test instanceof Object)
 }
 
 /* has-property-descriptors: Object.defineProperty works on plain objects */
@@ -100,6 +100,7 @@ const intlFallbackSymbol = Object.getOwnPropertySymbols(
   const str = Symbol.prototype.toString.call(x)
   return str === 'Symbol(IntlLegacyConstructedSymbol)' || str === 'Symbol(IntlFallback)'
 })
+// @ts-expect-error Symbol.for() with no key, as upstream's values have it
 const symbols = [Symbol.iterator, Symbol(), Symbol('foo'), Symbol['for'](), Symbol['for']('registered!')].concat(
   intlFallbackSymbol || []
 )

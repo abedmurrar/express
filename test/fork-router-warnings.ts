@@ -166,6 +166,7 @@ describe('express:router warnings', function () {
 
     it('should check each string of a path array, nested ones included', function () {
       const lines = logged(function () {
+        // @ts-expect-error nested path arrays, which the router flattens
         express().get(['/ok', ['/bad one', ['/fine']], /^\/re gex/, 'two'], noop)
       })
       assert.strictEqual(lines.length, 2)
@@ -263,7 +264,9 @@ describe('express:router warnings', function () {
     it('should compare identical arrays and RegExps', function () {
       const lines = logged(function () {
         const router = express.Router()
+        // @ts-expect-error a nested path array, which the router flattens
         router.get(['/a', ['/b']], noop)
+        // @ts-expect-error a nested path array, which the router flattens
         router.get(['/a', ['/b']], noop)
         router.get(/^\/r$/i, noop)
         router.get(/^\/r$/i, noop)

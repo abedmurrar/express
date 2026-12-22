@@ -27,7 +27,7 @@ function reference(b, weak) {
 describe('property: ETag', function () {
   this.timeout(timeout(PROPERTY.numRuns, 8))
 
-  const clients = {}
+  const clients: Record<string, any> = {}
   const bodies: Record<string, any> = {}
 
   before(async function () {
@@ -37,7 +37,7 @@ describe('property: ETag', function () {
       app.get('/:slot', function (req, res) {
         res.send(bodies[req.params.slot])
       })
-      clients[setting] = await listen(app)
+      clients[setting as any] = await listen(app)
     }
   })
 

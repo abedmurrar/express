@@ -708,7 +708,7 @@ const CALLS: Record<string, any> = {
     ['null byte', [file('name.txt\0')]],
     ['empty file', [file('empty.txt')]]
   ]
-    .map(function (d) {
+    .map(function (d: [string, any[]]) {
       return [
         d[0],
         function (req, res) {
@@ -936,7 +936,7 @@ const READS = [
   ]
 ]
 
-CALLS.req = READS.map(function (r) {
+CALLS.req = READS.map(function (r: [string, (req, res) => unknown]) {
   return [
     r[0],
     function (req, res) {

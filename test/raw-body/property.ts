@@ -91,7 +91,7 @@ function loadReference() {
     for (const [id, module] of [
       [iconvPath, saved[0]],
       [main, saved[1]]
-    ]) {
+    ] as const) {
       if (module) require.cache[id] = module
       else delete require.cache[id]
     }
@@ -109,7 +109,7 @@ const RUNS = PROPERTY.numRuns
 const TIMEOUT = { timeout: 120000 }
 
 const NativePromise = global.Promise
-class SubPromise extends NativePromise {}
+class SubPromise<T> extends NativePromise<T> {}
 
 function check(property, numRuns) {
   return fc.assert(property, { numRuns: numRuns, seed: SEED })
@@ -596,7 +596,7 @@ function makeWritable(log, name, slow) {
 }
 
 function makeLegacyDest(log) {
-  const dest = new Stream()
+  const dest: any = new Stream()
   dest.writable = true
   dest.write = function (chunk) {
     log.push({ 'dest write': describeValue(chunk) })
@@ -612,7 +612,7 @@ function makeLegacyDest(log) {
 }
 
 function buildEmitter(spec, log) {
-  const target = spec.kind === 'legacy' ? new Stream() : new EventEmitter()
+  const target: any = spec.kind === 'legacy' ? new Stream() : new EventEmitter()
   if (spec.readable !== 'absent') target.readable = spec.readable
   if (spec.decoder === 'object') target._decoder = {}
   else if (spec.decoder !== 'absent') target._decoder = spec.decoder
@@ -923,7 +923,7 @@ async function runCase(getRawBody, streamSpec, callSpec) {
       paused: stream.isPaused(),
       destroyed: stream.destroyed,
       ended: stream.readableEnded,
-      pipes: stream._readableState.pipes.length,
+      pipes: (stream as any)._readableState.pipes.length,
       buffered: stream.readableLength,
       dest: built.dest && listenerNames(built.dest),
       written: built.written

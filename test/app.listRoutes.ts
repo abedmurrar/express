@@ -93,7 +93,7 @@ describe('app.listRoutes()', function () {
     const routes = app.listRoutes()
 
     assert.deepStrictEqual(routes, [{ path: '/admin', methods: undefined, router: admin }])
-    assert.deepStrictEqual(app.router.listRoutes(), routes)
+    assert.deepStrictEqual((app.router as express.RouterWithErrorHandlers).listRoutes(), routes)
     assert.deepStrictEqual(routes[0].router.listRoutes(), [
       { path: '/users', methods: ['GET', 'HEAD'], router: undefined }
     ])
@@ -106,6 +106,7 @@ describe('app.listRoutes()', function () {
 
     app.get('/before', noop)
     app.use(admin)
+    // @ts-expect-error a nested path array, which the router flattens
     app.use(['/one', ['/two']], admin)
     app.use(path, admin)
     app.get('/after', noop)
@@ -201,8 +202,8 @@ describe('app.listRoutes()', function () {
     })
 
     assert.strictEqual(app.listRoutes()[0].router, admin)
-    assert.strictEqual(admin.router.caseSensitive, true)
-    assert.strictEqual(admin.router.strict, true)
+    assert.strictEqual((admin.router as any).caseSensitive, true)
+    assert.strictEqual((admin.router as any).strict, true)
 
     request(app).get('/admin/Users').expect(200, 'users', cb)
     request(app).get('/admin/users').expect(404, cb)

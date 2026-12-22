@@ -162,6 +162,7 @@ describe('res', function () {
         const app = express()
 
         app.use(function (req, res) {
+          // @ts-expect-error a string maxAge, to test the runtime check
           res.cookie('name', 'tobi', { maxAge: 'foobar' })
           res.end()
         })
@@ -219,6 +220,7 @@ describe('res', function () {
         const app = express()
 
         app.use(function (req, res) {
+          // @ts-expect-error an unknown priority, to test the runtime check
           res.cookie('name', 'tobi', { priority: 'foobar' })
           res.end()
         })

@@ -29,6 +29,7 @@ describe('req', function () {
       const app = express()
 
       app.use(function (req, res) {
+        // @ts-expect-error no name, to test the runtime check
         res.end(req.get())
       })
 
@@ -41,6 +42,7 @@ describe('req', function () {
       const app = express()
 
       app.use(function (req, res) {
+        // @ts-expect-error a number, to test the runtime check
         res.end(req.get(42))
       })
 

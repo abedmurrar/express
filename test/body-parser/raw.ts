@@ -332,7 +332,7 @@ describe('bodyParser.raw()', function () {
       const store = { foo: 'bar' }
 
       this.server = createServer(function (req, res, next) {
-        const asyncLocalStorage = new AsyncLocalStorage()
+        const asyncLocalStorage = new AsyncLocalStorage<typeof store>()
 
         asyncLocalStorage.run(store, function () {
           rawParser(req, res, function (err) {
@@ -498,7 +498,7 @@ describe('bodyParser.raw()', function () {
 function createServer(opts?) {
   const _bodyParser = typeof opts !== 'function' ? bodyParser.raw(opts) : opts
 
-  return http.createServer(function (req, res) {
+  return http.createServer(function (req: http.IncomingMessage & { body?: unknown }, res) {
     _bodyParser(req, res, function (err) {
       if (err) {
         res.statusCode = err.status || 500

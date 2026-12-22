@@ -195,7 +195,7 @@ describe('res.send with binary bodies (fork)', function () {
       ['ArrayBuffer', (bytes) => new Uint8Array(bytes).buffer],
       ['SharedArrayBuffer', shared],
       ['ArrayBuffer from another realm', (bytes) => vm.runInNewContext('new Uint8Array(b).buffer', { b: bytes })]
-    ].forEach(function (kind) {
+    ].forEach(function (kind: [string, (bytes) => any]) {
       ;[true, false].forEach(function (etag) {
         it('sends the bytes of an ' + kind[0] + ' as octet-stream, with etag ' + etag, function (done) {
           const app = appSending(kind[1]([0, 1, 254, 255]), etag)

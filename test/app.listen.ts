@@ -357,7 +357,9 @@ describe('app.listen()', function () {
       const response0 = app.response
       let made
 
+      // @ts-expect-error not an http request, to test the swap
       app.request = {}
+      // @ts-expect-error not an http response, to test the swap
       app.response = {}
 
       app.use(function (req, res) {
@@ -526,7 +528,7 @@ describe('app.listen()', function () {
 
       // TLS with a pre-shared key needs no certificate
       const psk = crypto.randomBytes(32)
-      const tls = { ciphers: 'PSK-AES128-GCM-SHA256', maxVersion: 'TLSv1.2' }
+      const tls = { ciphers: 'PSK-AES128-GCM-SHA256', maxVersion: 'TLSv1.2' as const }
       const server = https.createServer(
         Object.assign(
           {
@@ -554,7 +556,7 @@ describe('app.listen()', function () {
                 pskCallback: function () {
                   return { psk: psk, identity: 'test' }
                 },
-                checkServerIdentity: function () {}
+                checkServerIdentity: function (): undefined {}
               },
               tls
             ),
@@ -588,6 +590,7 @@ describe('app.listen()', function () {
       const server = http2.createServer(function (req, res) {
         const stream = res.stream
         const made = Object.getPrototypeOf(req) === http2.Http2ServerRequest.prototype
+        // @ts-expect-error an http2 request and response, which the types leave out
         app(req, res, function () {
           seen = {
             made: made,

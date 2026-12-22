@@ -16,6 +16,24 @@ declare module '../../typings/core' {
 }
 
 declare global {
+  // test/support/vitest-setup.ts gives the tests mocha's API on top of
+  // Vitest's, and passes Vitest's own forms through: a timeout as it()'s third
+  // argument, and an options object before the function. Vitest's afterAll is
+  // a global too (vitest.config.js sets `globals`).
+  namespace Mocha {
+    interface TestFunction {
+      (title: string, fn: Func | AsyncFunc, timeout: number): Test
+      (title: string, options: { timeout?: number }, fn: Func | AsyncFunc): Test
+    }
+    interface PendingTestFunction {
+      (title: string, fn: Func | AsyncFunc, timeout: number): Test
+    }
+    interface SuiteFunction {
+      (title: string, options: { concurrency?: boolean }, fn: (this: Suite) => void): Suite
+    }
+  }
+  function afterAll(fn: Mocha.Func | Mocha.AsyncFunc): void
+
   namespace Express {
     // what the tests' middleware stores on the request and response
     interface Request {
@@ -53,6 +71,8 @@ declare global {
       // (the parent app of a mounted app, and the view cache)
       parent?: any
       cache?: any
+      // the registered view engines, by extension
+      engines?: any
       // set by the tests
       foo?: any
       seen?: any

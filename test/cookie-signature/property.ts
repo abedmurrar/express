@@ -144,7 +144,7 @@ function run(module, fn, args) {
     calls.push(['createHmac', algorithm, describeKey(key), rest.length])
     return createHmac.call(this, algorithm, key, ...rest)
   }
-  crypto.timingSafeEqual = function (a, b) {
+  crypto.timingSafeEqual = function (a: Uint8Array, b: Uint8Array) {
     calls.push(['timingSafeEqual', a.length, b.length])
     return timingSafeEqual.call(this, a, b)
   }

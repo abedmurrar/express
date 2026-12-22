@@ -13,7 +13,7 @@ import type { AddressInfo } from 'node:net'
 // to answer several requests (for example a stateful RegExp) must reuse it.
 function serve(app) {
   const server = http.createServer(app)
-  const ready = new Promise<any>(function (resolve) {
+  const ready = new Promise<void>(function (resolve) {
     server.listen(0, '127.0.0.1', resolve)
   })
 

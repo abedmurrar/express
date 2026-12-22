@@ -783,7 +783,7 @@ describe('bodyParser.urlencoded()', function () {
       const store = { foo: 'bar' }
 
       this.server = createServer(function (req, res, next) {
-        const asyncLocalStorage = new AsyncLocalStorage()
+        const asyncLocalStorage = new AsyncLocalStorage<any>()
 
         asyncLocalStorage.run(store, function () {
           urlencodedParser(req, res, function (err) {
@@ -988,7 +988,7 @@ function createManyParams(count) {
 function createServer(opts?) {
   const _bodyParser = typeof opts !== 'function' ? bodyParser.urlencoded(opts) : opts
 
-  return http.createServer(function (req, res) {
+  return http.createServer(function (req: any, res) {
     _bodyParser(req, res, function (err) {
       if (err) {
         res.statusCode = err.status || 500

@@ -28,7 +28,7 @@ describe('send (fork additions)', function () {
         return realStat.call(fs, file, cb)
       }
       return realStat.apply(fs, arguments)
-    }
+    } as typeof fs.stat
     const server = http.createServer(function (req, res) {
       send(req, '/name.txt/', { root: FIXTURES, index: false }).pipe(res)
     })
@@ -56,7 +56,7 @@ describe('send (fork additions)', function () {
           return process.nextTick(cb, err)
         }
         return realStat.apply(fs, arguments)
-      }
+      } as typeof fs.stat
       const server = http.createServer(function (req, res) {
         send(req, '/name.txt', { root: FIXTURES }).pipe(res)
       })

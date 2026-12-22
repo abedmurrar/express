@@ -162,7 +162,7 @@ const MOCHA_STATES = { pass: 'passed', fail: 'failed' }
 function wrapEachHook(original) {
   return function (fn, timeout) {
     if (typeof fn !== 'function') return wrapHook(original)(fn, timeout)
-    const context = currentContext
+    const context: any = currentContext
     const hook = withDone(fn)
     // no declared parameters, as in withDone()
     return original(
@@ -176,15 +176,17 @@ function wrapEachHook(original) {
   }
 }
 
-globalThis.describe = wrapDescribe(globalThis.describe)
-globalThis.it = wrapTest(globalThis.it)
-globalThis.test = wrapTest(globalThis.test)
-globalThis.before = wrapHook(globalThis.beforeAll)
-globalThis.after = wrapHook(globalThis.afterAll)
+// typed as any: @types/mocha types these globals for the test files, and the
+// wrapped Vitest functions don't match its declarations
+globalThis.describe = wrapDescribe(globalThis.describe) as any
+globalThis.it = wrapTest(globalThis.it) as any
+globalThis.test = wrapTest(globalThis.test) as any
+globalThis.before = wrapHook(globalThis.beforeAll) as any
+globalThis.after = wrapHook(globalThis.afterAll) as any
 globalThis.beforeAll = wrapHook(globalThis.beforeAll)
-globalThis.afterAll = wrapHook(globalThis.afterAll)
-globalThis.beforeEach = wrapEachHook(globalThis.beforeEach)
-globalThis.afterEach = wrapEachHook(globalThis.afterEach)
+globalThis.afterAll = wrapHook(globalThis.afterAll) as any
+globalThis.beforeEach = wrapEachHook(globalThis.beforeEach) as any
+globalThis.afterEach = wrapEachHook(globalThis.afterEach) as any
 
 // mocha's --check-leaks, per test file
 const globalsAtStart = new Set(Object.keys(globalThis))

@@ -23,7 +23,7 @@ function normalise(name, value) {
   const maxAge = /Max-Age=(-?\d+)/.exec(value)
   const expires = /Expires=([^;]+)/.exec(value)
   if (!maxAge || !expires) return value
-  const drift = Date.parse(expires[1]) - (Date.now() + maxAge[1] * 1000)
+  const drift = Date.parse(expires[1]) - (Date.now() + (maxAge[1] as any) * 1000)
   return Math.abs(drift) <= 2000 ? value.replace(expires[0], 'Expires=<now + Max-Age>') : value
 }
 

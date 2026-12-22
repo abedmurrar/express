@@ -36,7 +36,7 @@ async function queryOf(state, str) {
 const key = fc.stringMatching(/^[a-zA-Z]{1,6}$/)
 const text = fc.string({ unit: 'grapheme', maxLength: 12 })
 function nestedObject(depth) {
-  const values = [text]
+  const values: fc.Arbitrary<unknown>[] = [text]
   if (depth < 5) values.push(fc.array(text, { minLength: 1, maxLength: 5 }))
   if (depth < 4) values.push(nestedObject(depth + 1))
   return fc.dictionary(key, fc.oneof.apply(fc, values), { minKeys: 1, maxKeys: 4, noNullPrototype: true })

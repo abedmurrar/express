@@ -24,9 +24,9 @@ const string = fs.readFileSync(file, 'utf8')
 
 const defaultLimit = 1024 * 1024
 
-const servers = new Set()
-const sockets = new Set()
-const infinite = new Set()
+const servers = new Set<any>()
+const sockets = new Set<net.Socket>()
+const infinite = new Set<Readable>()
 
 afterEach(function () {
   for (const socket of sockets) socket.destroy()
@@ -368,7 +368,7 @@ describe('Raw Body', function () {
 
   describe('with async local storage', function () {
     it('should presist store in callback', function (done) {
-      const asyncLocalStorage = new asyncHooks.AsyncLocalStorage()
+      const asyncLocalStorage = new asyncHooks.AsyncLocalStorage<{ foo: string }>()
       const store = { foo: 'bar' }
       const stream = createStream()
 
@@ -383,7 +383,7 @@ describe('Raw Body', function () {
     })
 
     it('should presist store in promise', function (done) {
-      const asyncLocalStorage = new asyncHooks.AsyncLocalStorage()
+      const asyncLocalStorage = new asyncHooks.AsyncLocalStorage<{ foo: string }>()
       const store = { foo: 'bar' }
       const stream = createStream()
 
@@ -1023,7 +1023,7 @@ describe("cases 3.0.2's tests leave out", function () {
   })
 
   it('should call back after returning, for an error found before reading', function (done) {
-    const stream = new EventEmitter()
+    const stream: any = new EventEmitter()
     stream.readable = false
     let returned = false
 
@@ -1152,7 +1152,7 @@ describe('unpiping a stream without unpipe()', function () {
   })
 
   it('should call unpipe() where there is one', function (done) {
-    const stream = new EventEmitter()
+    const stream: any = new EventEmitter()
     const calls = []
     stream.on('data', function ondata() {})
     stream.on('close', function cleanup() {
@@ -1241,7 +1241,7 @@ function createInfiniteStream(paused?) {
   }
 
   // track paused state for tests
-  stream.isPaused = false
+  ;(stream as any).isPaused = false
   stream.on('pause', function () {
     this.isPaused = true
   })
@@ -1269,7 +1269,7 @@ function createHttp2Server(listener?) {
   return server
 }
 
-function connect(...args) {
+function connect(...args: [any, any?]) {
   const socket = net.connect(...args)
   sockets.add(socket)
   return socket

@@ -18,6 +18,7 @@ describe('express.static()', function () {
     })
 
     it('should require root path', function () {
+      // @ts-expect-error no root path, to test the runtime check
       assert.throws(express.static.bind(), /root path required/)
     })
 

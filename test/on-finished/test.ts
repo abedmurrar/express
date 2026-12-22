@@ -13,9 +13,9 @@ import http from 'node:http'
 import net from 'node:net'
 import onFinished from '../../lib/on-finished'
 
-const servers = new Set()
-const sockets = new Set()
-const accepted = new Set()
+const servers = new Set<http.Server>()
+const sockets = new Set<net.Socket>()
+const accepted = new Set<net.Socket>()
 
 // Express's copy: mocha's `this.currentTest.state` (test/support/vitest-setup.js)
 // where the fork reads node:test's `t.passed`
@@ -78,7 +78,7 @@ describe('onFinished(res, listener)', function () {
 
       describe('when async local storage', function () {
         it('should presist store in callback', function (done) {
-          const asyncLocalStorage = new asyncHooks.AsyncLocalStorage()
+          const asyncLocalStorage = new asyncHooks.AsyncLocalStorage<any>()
           const store = { foo: 'bar' }
 
           const server = createServer(function (req, res) {
@@ -100,7 +100,7 @@ describe('onFinished(res, listener)', function () {
 
     describe('when async local storage', function () {
       it('should presist store in callback', function (done) {
-        const asyncLocalStorage = new asyncHooks.AsyncLocalStorage()
+        const asyncLocalStorage = new asyncHooks.AsyncLocalStorage<any>()
         const store = { foo: 'bar' }
 
         const server = createServer(function (req, res) {
@@ -486,7 +486,7 @@ describe('onFinished(req, listener)', function () {
 
       describe('when async local storage', function () {
         it('should presist store in callback', function (done) {
-          const asyncLocalStorage = new asyncHooks.AsyncLocalStorage()
+          const asyncLocalStorage = new asyncHooks.AsyncLocalStorage<any>()
           const store = { foo: 'bar' }
 
           const server = createServer(function (req, res) {
@@ -509,7 +509,7 @@ describe('onFinished(req, listener)', function () {
 
     describe('when async local storage', function () {
       it('should presist store in callback', function (done) {
-        const asyncLocalStorage = new asyncHooks.AsyncLocalStorage()
+        const asyncLocalStorage = new asyncHooks.AsyncLocalStorage<any>()
         const store = { foo: 'bar' }
 
         const server = createServer(function (req, res) {
@@ -1167,7 +1167,7 @@ function captureStderr(fn) {
 
   process.stderr.write = function write(chunk, encoding) {
     chunks.push(Buffer.from(chunk, encoding))
-  }
+  } as any
 
   try {
     fn()

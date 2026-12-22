@@ -107,7 +107,12 @@ function frames(err) {
 
 // Each code, what raises it, and how to get the error from an Express:
 // get(lib, sendFn) resolves with the error.
-const CASES = [
+const CASES: [
+  string,
+  string,
+  (lib, sendFn?) => Promise<any>,
+  { forkOnly?: boolean; addedFrame?: string; added?: Record<string, unknown> }?
+][] = [
   // application
   ['EXPRESS_ERR_MIDDLEWARE_REQUIRED', 'app.use() without a function', (lib) => thrown(() => lib().use('/'))],
   [
@@ -377,7 +382,7 @@ const CASES = [
       const realStat = fs.stat
       fs.stat = function (p, cb) {
         return p === file + path.sep ? realStat.call(fs, file, cb) : realStat.apply(fs, arguments)
-      }
+      } as typeof fs.stat
       return emitted(sendFn, '/name.txt/', { root: SEND_FIXTURES, index: false }).finally(function () {
         fs.stat = realStat
       })

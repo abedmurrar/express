@@ -444,7 +444,7 @@ describe('send(file).pipe(res)', function () {
           .expect(200, function (err, res) {
             if (err) return done(err)
             const lmod = new Date(res.headers['last-modified'])
-            const date = new Date(lmod - 60000)
+            const date = new Date((lmod as any) - 60000)
             request(app).get('/name.txt').set('If-Modified-Since', date.toUTCString()).expect(200, 'tobi', done)
           })
       })
@@ -486,7 +486,7 @@ describe('send(file).pipe(res)', function () {
           .expect(200, function (err, res) {
             if (err) return done(err)
             const lmod = new Date(res.headers['last-modified'])
-            const date = new Date(lmod - 60000).toUTCString()
+            const date = new Date((lmod as any) - 60000).toUTCString()
             request(app).get('/name.txt').set('If-Unmodified-Since', date).expect(412, done)
           })
       })
@@ -805,7 +805,7 @@ describe('send(file, options)', function () {
         .expect(500, /dotfiles/, done)
     })
 
-    describe('when "allow"', function (done) {
+    describe('when "allow"', function (done?) {
       it('should send dotfile', function (done) {
         request(createServer({ dotfiles: 'allow', root: fixtures }))
           .get('/.hidden.txt')
@@ -825,7 +825,7 @@ describe('send(file, options)', function () {
       })
     })
 
-    describe('when "deny"', function (done) {
+    describe('when "deny"', function (done?) {
       it('should 403 for dotfile', function (done) {
         request(createServer({ dotfiles: 'deny', root: fixtures }))
           .get('/.hidden.txt')
@@ -889,7 +889,7 @@ describe('send(file, options)', function () {
       })
     })
 
-    describe('when "ignore"', function (done) {
+    describe('when "ignore"', function (done?) {
       it('should 404 for dotfile', function (done) {
         request(createServer({ dotfiles: 'ignore', root: fixtures }))
           .get('/.hidden.txt')

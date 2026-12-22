@@ -45,7 +45,7 @@ describe('cookies-behind-proxy', function () {
     ['express-session, secure: auto', { secure: 'auto' }, 'Secure', ''],
     ['express-session, both auto', { secure: 'auto', sameSite: 'auto' }, 'Secure; SameSite=None', 'SameSite=Lax'],
     ['cookie-session, secure: true', null, 'secure', undefined]
-  ].forEach(function (args) {
+  ].forEach(function (args: any[]) {
     it(args[0] + ', over HTTPS and HTTP', async function () {
       const app = express()
       app.set('trust proxy', 'loopback')
@@ -76,7 +76,7 @@ describe('cookies-behind-proxy', function () {
     [{ sameSite: true }, 'a=1; Path=/; SameSite=Strict'],
     [{ sameSite: 'none', secure: true, partitioned: true }, 'a=1; Path=/; Secure; Partitioned; SameSite=None'],
     [{ domain: 'example.com' }, 'a=1; Domain=example.com; Path=/']
-  ].forEach(function (args) {
+  ].forEach(function (args: any[]) {
     it('res.cookie with ' + JSON.stringify(args[0]), function (done) {
       const app = express()
 

@@ -119,7 +119,7 @@ describe('a match stays with its request', function () {
   for (const traced of [false, true]) {
     it('in a RegExp that handles another request as it runs' + (traced ? ', traced' : ''), async function () {
       const channel = dc.tracingChannel('express.router.request')
-      const subscriber = { start: nothing }
+      const subscriber: any = { start: nothing }
       const router = new Router()
       const seen = []
       const reenter = reenterOnce(router, '/u/inner/q')
@@ -255,7 +255,7 @@ describe('a match stays with its request', function () {
   it('keeps the matched pattern for tracing when a parameter callback rewrites req.url', async function () {
     const channel = dc.tracingChannel('express.router.request')
     const seen = []
-    const subscriber = {
+    const subscriber: any = {
       start(context) {
         seen.push(context.handler.name + ' ' + context.route)
       }
@@ -345,7 +345,7 @@ describe('decoding a parameter', function () {
         }
         await assert.rejects(result, function (err) {
           assert.ok(err instanceof URIError)
-          assert.deepStrictEqual([err.status, err.statusCode], [400, 400])
+          assert.deepStrictEqual([err.status, (err as any).statusCode], [400, 400])
           assert.strictEqual(err.code, 'EXPRESS_ERR_PARAM_DECODE_FAILED')
           assert.strictEqual(err.message, "Failed to decode param '" + value + "'")
           return true

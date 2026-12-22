@@ -101,7 +101,7 @@ describe('property: cookies', function () {
             return c.split('; ')[0]
           }),
           list.map(function (c) {
-            return c[0] + '=' + encodeURIComponent(c[1])
+            return c[0] + '=' + encodeURIComponent(c[1] as string)
           })
         )
       })

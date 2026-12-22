@@ -133,7 +133,7 @@ const plainMessage = fc.record(
 )
 
 function observeIsFinished(lib, spec) {
-  const log = []
+  const log: any = []
   const labels = new Map()
   let value = spec
   if (spec !== null && typeof spec === 'object') {
@@ -277,7 +277,7 @@ function emitter(name, fields, log, labels) {
 }
 
 async function runScript(lib, spec) {
-  const log = []
+  const log: any = []
   const labels = new Map()
   const A = emitter('A', spec.A, log, labels)
   const B = emitter('B', spec.B, log, labels)
@@ -401,7 +401,7 @@ async function runScript(lib, spec) {
     log,
     left,
     attached: describeAttached(msg.target),
-    assignSocket: describeValue(msg.target.assignSocket),
+    assignSocket: describeValue((msg.target as any).assignSocket),
     keys: Reflect.ownKeys(msg.target).map(String)
   }
 }
@@ -784,7 +784,7 @@ const SCENARIOS = {
 async function realRun(lib, sc) {
   const ctx = realContext(lib, sc)
   const server = http.createServer()
-  await new Promise<any>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   try {
     await SCENARIOS[sc.kind](server, (server.address() as AddressInfo).port, ctx)
   } finally {

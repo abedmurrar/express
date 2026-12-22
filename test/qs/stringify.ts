@@ -576,7 +576,7 @@ test('stringify()', function (t) {
       'a genuinely empty array is still emitted as `[]`'
     )
 
-    const withKey = []
+    const withKey: any[] & { extra?: string } = []
     withKey.extra = 'x'
     st.equal(
       qs.stringify({ a: withKey }, { allowEmptyArrays: true }),
@@ -590,7 +590,7 @@ test('stringify()', function (t) {
     )
 
     const container: Record<string, any> = {}
-    const cyclic = []
+    const cyclic: any[] & { back?: object } = []
     cyclic.back = container
     container.a = cyclic
     st['throws'](
@@ -1192,7 +1192,7 @@ test('stringify()', function (t) {
       'nested array is still flattened'
     )
 
-    const cyclic = [{ toString: 'x' }]
+    const cyclic: any[] = [{ toString: 'x' }]
     cyclic[cyclic.length] = cyclic
     st.equal(
       qs.stringify({ a: cyclic }, { arrayFormat: 'comma', encode: false }),
@@ -1474,7 +1474,7 @@ test('stringify()', function (t) {
       'cyclic values throw'
     )
 
-    const circular = {
+    const circular: { a: unknown } = {
       a: 'value'
     }
     circular.a = circular
@@ -2424,7 +2424,7 @@ test('stringifies empty keys', function (t) {
     )
     st.equal(qs.stringify({ a: 'b' }, { depth: 0 }), 'a=b', 'a flat object serializes with a depth of 0')
 
-    const deep = {}
+    const deep: Record<string, any> = {}
     let cursor = deep
     for (let i = 0; i < 250; i++) {
       cursor.a = {}

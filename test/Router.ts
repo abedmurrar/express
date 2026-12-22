@@ -206,6 +206,7 @@ describe('Router', function () {
     it('should throw if a callback is not a function', function () {
       assert.throws(function () {
         const router = new Router()
+        // @ts-expect-error a string, to test the runtime check
         router.route('/foo').all('not a function')
       })
     })
@@ -457,6 +458,7 @@ describe('Router', function () {
     it('should reject string as middleware', function () {
       const router = new Router()
       assert.throws(function () {
+        // @ts-expect-error a string, to test the runtime check
         router.use('/', 'foo')
       }, /argument handler must be a function/)
     })
@@ -464,6 +466,7 @@ describe('Router', function () {
     it('should reject number as middleware', function () {
       const router = new Router()
       assert.throws(function () {
+        // @ts-expect-error a number, to test the runtime check
         router.use('/', 42)
       }, /argument handler must be a function/)
     })
@@ -478,6 +481,7 @@ describe('Router', function () {
     it('should reject Date as middleware', function () {
       const router = new Router()
       assert.throws(function () {
+        // @ts-expect-error a Date, to test the runtime check
         router.use('/', new Date())
       }, /argument handler must be a function/)
     })

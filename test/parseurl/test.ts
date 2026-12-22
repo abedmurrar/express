@@ -228,7 +228,7 @@ describe('parseurl(req) beyond the 1.3.3 suite', function () {
   it('should give url.parse() results on the fast path, plus _raw', function () {
     for (const str of ['/', '/foo/bar', '/foo/bar?', '/foo/bar?a=b', '/a?b?c', '/?', '/%20']) {
       const parsed = parseurl(createReq(str))
-      assert.ok(parsed instanceof url.Url)
+      assert.ok(parsed instanceof (url as any).Url)
       assert.deepStrictEqual({ ...parsed }, { ...url.parse(str), _raw: str })
     }
   })
@@ -280,13 +280,13 @@ describe('parseurl(req) beyond the 1.3.3 suite', function () {
     const value = url.parse('/foo?bar')
     const req = createReq(value)
     assert.strictEqual(parseurl(req), value)
-    assert.strictEqual(value._raw, value)
+    assert.strictEqual((value as any)._raw, value)
     assert.strictEqual(req._parsedUrl, value)
     assert.strictEqual(parseurl(req), value)
   })
 
   it('should use a cached url.Url only with the same _raw', function () {
-    const cached = Object.assign(new url.Url(), { pathname: '/cached', _raw: '/foo' })
+    const cached = Object.assign(new (url as any).Url(), { pathname: '/cached', _raw: '/foo' })
     const req = createReq('/foo')
     req._parsedUrl = cached
     assert.strictEqual(parseurl(req), cached)
@@ -310,7 +310,7 @@ describe('parseurl(req) beyond the 1.3.3 suite', function () {
   })
 
   it('should use a cached object that inherits from url.Url', function () {
-    const cached = Object.create(url.Url.prototype)
+    const cached = Object.create((url as any).Url.prototype)
     cached._raw = '/foo'
     const req = createReq('/foo')
     req._parsedUrl = cached
@@ -336,7 +336,7 @@ describe('parseurl.original(req) beyond the 1.3.3 suite', function () {
   })
 
   it('should use a cached url.Url only with the same _raw', function () {
-    const cached = Object.assign(new url.Url(), { pathname: '/cached', _raw: '/foo' })
+    const cached = Object.assign(new (url as any).Url(), { pathname: '/cached', _raw: '/foo' })
     const req = createReq('/bar', '/foo')
     req._parsedOriginalUrl = cached
     assert.strictEqual(parseurl.original(req), cached)
@@ -352,7 +352,7 @@ describe('parseurl.original(req) beyond the 1.3.3 suite', function () {
     const req = createReq('/bar', '/foo')
     req._parsedOriginalUrl = { _raw: '/foo' }
     const parsed = parseurl.original(req)
-    assert.ok(parsed instanceof url.Url)
+    assert.ok(parsed instanceof (url as any).Url)
     assert.strictEqual(parsed.pathname, '/foo')
   })
 
@@ -362,7 +362,7 @@ describe('parseurl.original(req) beyond the 1.3.3 suite', function () {
   })
 })
 
-function createReq(url?, originalUrl?) {
+function createReq(url?, originalUrl?): any {
   return {
     originalUrl: originalUrl,
     url: url

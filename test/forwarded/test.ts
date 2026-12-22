@@ -62,7 +62,7 @@ describe('forwarded(req)', () => {
   })
 })
 
-function createReq(socketAddr, headers?) {
+function createReq(socketAddr, headers?): { socket: any; connection?: any; headers: any } {
   return {
     socket: {
       remoteAddress: socketAddr

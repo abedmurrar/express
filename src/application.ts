@@ -52,6 +52,7 @@ const Router = require('./router') as RouterConstructor
 const { withCode } = require('./error-code') as typeof import('./error-code')
 const { mountedApps, unusedRouterGetters } =
   require('./router/lib/list-routes') as typeof import('./router/lib/list-routes')
+const { configureRouter } = require('./router/lib/configure') as typeof import('./router/lib/configure')
 
 /**
  * The settings read with a known type: the defaults `defaultConfiguration()`
@@ -172,6 +173,7 @@ const trustProxyDefaultSymbol = '@@symbol:trust_proxy_default'
 
 app.init = function init(this: Application) {
   let router: RouterInstance | null = null
+  const self = this
 
   this.cache = Object.create(null)
   this.engines = Object.create(null)
@@ -192,11 +194,8 @@ app.init = function init(this: Application) {
   function getrouter(this: Application) {
     if (router === null) {
       unusedRouterGetters.delete(getrouter)
-      router = new Router({
-        caseSensitive: this.enabled('case sensitive routing'),
-        strict: this.enabled('strict routing'),
-        strictMount: this.enabled('strict mount routing')
-      })
+      router = new Router(routingOptions(this))
+      createdRouters.set(self, router)
     }
 
     return router
@@ -239,6 +238,10 @@ app.defaultConfiguration = function defaultConfiguration(this: Application) {
     Object.setPrototypeOf(this.response, parent.response)
     Object.setPrototypeOf(this.engines, parent.engines)
     Object.setPrototypeOf(this.settings, parent.settings)
+
+    // 6.x: routes added before the mount follow the inherited routing
+    // settings too (MIGRATING-6.md)
+    reconfigureRouters(this, new Set())
   })
 
   // setup locals
@@ -358,6 +361,13 @@ app.use = function use(this: Application, fn: unknown, ...rest: unknown[]) {
     }
 
     debug('.use app under %s', path)
+
+    // 6.x: a sub-app takes its routing settings from one parent
+    // (MIGRATING-6.md), before anything changes
+    if (fn.parent !== undefined && fn.parent !== this) {
+      checkRoutingSettings(fn as Application, this)
+    }
+
     fn.mountpath = path
     fn.parent = this
 
@@ -513,6 +523,86 @@ app.set = function set(this: Application, setting: string, val?: unknown) {
 
   return this
 } as Application['set']
+
+/**
+ * The router each app created (in `init`), so a mount can reach it without
+ * reading `app.router`, which may be replaced.
+ * @private
+ */
+
+const createdRouters = new WeakMap<Application, RouterInstance>()
+
+/**
+ * The settings that become router options, in the order of their options.
+ * @private
+ */
+
+const ROUTING_SETTINGS = ['case sensitive routing', 'strict routing', 'strict mount routing'] as const
+
+/**
+ * The router options the app's routing settings give.
+ * @private
+ */
+
+function routingOptions(app: Application): import('./router/lib/configure').RoutingOptions {
+  return {
+    caseSensitive: app.enabled(ROUTING_SETTINGS[0]),
+    strict: app.enabled(ROUTING_SETTINGS[1]),
+    strictMount: app.enabled(ROUTING_SETTINGS[2])
+  }
+}
+
+/**
+ * Give the app's router, when it exists, the options its routing settings
+ * give now, and so on down the apps mounted on it, whose settings inherit
+ * from it. 6.x (MIGRATING-6.md): Express 5 built a router's routes with the
+ * settings the app had when each route was added, so routes a sub-app added
+ * before it was mounted ignored the settings it inherits, though app.get()
+ * reported them (#2564, PR #7561).
+ * @private
+ */
+
+function reconfigureRouters(app: Application, seen: Set<Application>): void {
+  const router = createdRouters.get(app)
+
+  if (router === undefined || seen.has(app)) return
+  seen.add(app)
+
+  configureRouter(router, routingOptions(app))
+
+  for (const layer of router.stack) {
+    const mounted = mountedApps.get(layer.handle)
+
+    if (mounted !== undefined && typeof (mounted as Partial<Application>).set === 'function') {
+      reconfigureRouters(mounted as Application, seen)
+    }
+  }
+}
+
+/**
+ * Throw when `sub`, already mounted on another app, would inherit a routing
+ * setting from `parent` that differs from the one it has: its routes can
+ * follow only one (PR #7561). A setting the sub-app sets itself is not
+ * inherited, so it never conflicts.
+ * @private
+ */
+
+function checkRoutingSettings(sub: Application, parent: Application): void {
+  for (const setting of ROUTING_SETTINGS) {
+    if (!Object.hasOwn(sub.settings, setting) && sub.enabled(setting) !== parent.enabled(setting)) {
+      throw withCode(
+        new Error(
+          "app.use(): the sub-app is mounted under parents with conflicting '" +
+            setting +
+            "' settings; set '" +
+            setting +
+            "' on the sub-app itself"
+        ),
+        'EXPRESS_ERR_CONFLICTING_ROUTING_SETTING'
+      )
+    }
+  }
+}
 
 /**
  * compileTrust, rejecting a hop count (#6541; MIGRATING-6.md): `trust proxy`

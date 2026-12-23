@@ -70,6 +70,19 @@ console.log(admin.listRoutes())
 
 See [app.listRoutes()](/api/application#applistroutes) and [router.listRoutes()](/api/router#routerlistroutes).
 
+## app.serverOptions()
+
+`app.listen()` makes its server with classes that create each `req` and `res` with the app's prototypes. A server made with `http.createServer(app)` gets Node.js's own classes, so the app changes the prototypes of every request, which costs V8 more than the rest of a small request. `app.serverOptions()` returns those classes, for a server you make yourself:
+
+```js
+import http from 'node:http'
+
+const server = http.createServer(app.serverOptions(), app)
+server.listen(3000)
+```
+
+With `https.createServer()`, spread them into the TLS options: `https.createServer({ key, cert, ...app.serverOptions() }, app)`. Responses are the same either way. See [app.serverOptions()](/api/application#appserveroptions).
+
 ## req.originalRoute
 
 The full path pattern of the route that matched: the paths of the routers and sub-apps it is mounted under, then the route's own path. It is to `req.route` what `req.originalUrl` is to `req.url`. It suits logs and metrics, where the URL itself would give one entry per user. It is `undefined` until a route matches, and when a RegExp path is involved.

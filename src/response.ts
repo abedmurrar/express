@@ -881,7 +881,14 @@ res.format = function (this: ExpressResponse, obj: Record<string, FormatHandler>
   }
 
   if (key) {
-    this.set('Content-Type', normalizeType(key).value)
+    // Not in Express 5.3.0, which sent the type alone: the key's parameters
+    // too, such as a multipart boundary, as written, without `q`
+    const type = normalizeType(key)
+    let contentType = type.value
+    for (const name of Object.keys(type.params)) {
+      contentType += '; ' + name + '=' + type.params[name]
+    }
+    this.set('Content-Type', contentType)
     // key is one of obj's own keys, picked by req.accepts
     obj[key]!(req, this, next)
   } else if (obj.default) {

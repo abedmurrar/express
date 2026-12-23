@@ -581,8 +581,10 @@ It uses [req.accepts()](/api/request#reqaccepts) to select a handler for the req
 types ordered by their quality values. If the header is not specified, the first callback is invoked.
 When no match is found, the server responds with 406 "Not Acceptable", or invokes the `default` callback.
 
-The `Content-Type` response header is set when a callback is selected. However, you may alter
-this within the callback using methods such as `res.set()` or `res.type()`.
+The `Content-Type` response header is set when a callback is selected, to the key's type with its
+parameters as written, except `q`: a `'multipart/mixed; boundary=example'` key sends
+`Content-Type: multipart/mixed; boundary=example`. (Express 5.3.0 sent the type alone.) However, you
+may alter this within the callback using methods such as `res.set()` or `res.type()`.
 
 The following example would respond with `{ "message": "hey" }` when the `Accept` header field is set
 to "application/json" or "\*/json" (however, if it is "\*/\*", then the response will be "hey").

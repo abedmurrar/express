@@ -273,6 +273,19 @@ describe('regressions: response', function () {
     assert.strictEqual(old.status, 204)
   })
 
+  it('PR #7638 res.format keeps the parameters of the type it picked', async function () {
+    const app = express()
+    app.get('/', function (req, res) {
+      res.format({
+        'multipart/mixed; boundary=example': function () {
+          res.end('--example--\r\n')
+        }
+      })
+    })
+    const r = await request(app, { headers: { accept: 'multipart/mixed' } })
+    assert.strictEqual(r.headers['content-type'], 'multipart/mixed; boundary=example')
+  })
+
   it('PR #7332 res.append keeps an existing empty header value', async function () {
     const app = express()
     app.get('/', function (req, res) {

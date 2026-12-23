@@ -86,6 +86,8 @@ The fork's 6.x line removes or changes a few things an app on Express 5.3.0 can 
 
 The compatible line also warns with `EXPRESS_DEP_RENDER_CALLBACK_THREW` when a `res.render()` or `app.render()` callback throws on a missing view. 6.x looks views up asynchronously, where that throw ends the process, so it has no such warning (MIGRATING-6.md, "Views are looked up asynchronously").
 
+On 6.x, Express's own copy of `http-errors` warns with `EXPRESS_DEP_HTTP_ERRORS_STATUS` (`non-error status code; use only 4xx or 5xx status codes`) when it makes an error with a status that is not 4xx or 5xx: for example, when a body parser's `verify` function throws an error whose `status` is 302 (the response is a 500). Express 5.3.0 and the compatible line print the same message through the npm `http-errors`' `depd` (`http-errors deprecated ...`, turned off with `NO_DEPRECATION=http-errors`).
+
 ## Tests that guard the drop-in promise
 
 - **Differential harness.** Thousands of scenarios (329 written by hand and 3,306 generated from every `res` method and `req` property) run on Express 5.3.0 and on the fork, and must give byte-identical responses and error logs. The method comes from [ultimate-express](https://github.com/dimdenGD/ultimate-express)'s test runner.

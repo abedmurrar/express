@@ -353,3 +353,20 @@ For an HTTP/2 request:
 - The body parsers read a body sent without `Content-Length`.
 
 HTTP/1.1 requests, including those on an HTTP/2 server with `allowHTTP1: true`, are handled as before.
+
+## Express's errors are not instances of the npm http-errors classes
+
+Express's 4xx and 5xx errors (a body the parsers can't read, a file `res.sendFile()` and `express.static()` can't send, the 406 from `res.format()`) come from Express's own copy of `http-errors` instead of the npm package, so the package and its five dependencies are no longer installed. The errors have the same class names, properties, messages and serialisation as before, but they are instances of the copy's classes:
+
+```js
+const createError = require('http-errors')
+
+app.use(function (err, req, res, next) {
+  err instanceof createError.HttpError   // Express 5: true; Express 6: false
+  err instanceof createError.NotFound    // Express 5: true for a 404; Express 6: false
+  createError.isHttpError(err)           // true in both
+  err.status                             // 404 in both
+})
+```
+
+Check an error with `createError.isHttpError(err)`, or read `err.status` (or `err.statusCode`) and `err.expose`, instead of `instanceof`. Errors an app makes itself with `require('http-errors')` are unchanged.

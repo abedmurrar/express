@@ -136,6 +136,51 @@ describe('deprecations', function () {
     })
   })
 
+  describe('createError with a status that is not an error (vendored http-errors)', function () {
+    it('warns once per process, where http-errors 2.0.1 warned through depd', function () {
+      const lines = run(
+        [
+          'const createError = require(' + JSON.stringify(path.join(ROOT, 'lib', 'http-errors')) + ')',
+          'const err = createError(302, "Found it")',
+          'assert.strictEqual(err.status, 302)',
+          'assert.strictEqual(err.message, "Found it")',
+          'createError(399)',
+          'createError(404)',
+          'createError(600)'
+        ].join('\n')
+      )
+      assert.deepStrictEqual(messages(lines), [
+        'EXPRESS_DEP_HTTP_ERRORS_STATUS: non-error status code; use only 4xx or 5xx status codes'
+      ])
+    })
+
+    it("warns for a body parser's verify function that throws an error with a 3xx status", function () {
+      const lines = run(
+        [
+          'const app = express()',
+          'app.use(express.json({ verify: function () { throw Object.assign(new Error("moved"), { status: 302 }) } }))',
+          "app.post('/', function (req, res) { res.end() })",
+          "await request(app).post('/').set('Content-Type', 'application/json').send('{}').expect(500)"
+        ].join('\n')
+      )
+      assert.deepStrictEqual(messages(lines), [
+        'EXPRESS_DEP_HTTP_ERRORS_STATUS: non-error status code; use only 4xx or 5xx status codes'
+      ])
+    })
+
+    it('stays silent for 4xx and 5xx', function () {
+      const lines = run(
+        [
+          'const createError = require(' + JSON.stringify(path.join(ROOT, 'lib', 'http-errors')) + ')',
+          'createError(400)',
+          'createError(599)',
+          'new createError.NotFound()'
+        ].join('\n')
+      )
+      assert.deepStrictEqual(lines, [])
+    })
+  })
+
   describe('turning them off', function () {
     // 6.x has one deprecation, EXPRESS_DEP_SEND_JSON: the render callback
     // warning went with the async view lookup (MIGRATING-6.md)

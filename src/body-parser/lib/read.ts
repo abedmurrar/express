@@ -14,7 +14,7 @@
  * @private
  */
 
-const createError = require('http-errors') as typeof import('http-errors')
+const createError = require('../../http-errors') as CreateHttpErrorModule
 const getBody = require('../../raw-body') as typeof import('../../raw-body')
 // Express's TextDecoder-based decoding, in place of iconv-lite (see
 // src/charset.ts and VENDORED.md)
@@ -29,7 +29,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Transform } from 'node:stream'
 import type { Parse } from '../../content-type'
 import type { DebugLogger } from 'node:util'
-import type { HttpError } from 'http-errors'
+import type { CreateHttpErrorModule, HttpError } from '../../http-errors'
 import type { Options as RawBodyOptions, RawBodyError } from '../../raw-body'
 import type { OnFinished } from '../../on-finished'
 import type { NormalizedOptions } from './utils'

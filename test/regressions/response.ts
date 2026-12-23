@@ -213,6 +213,15 @@ describe('regressions: response', function () {
     assert.strictEqual(r.headers.link, '<http://example.com/2>; rel="next"')
   })
 
+  it('PR #7610 res.links leaves out a relation whose URL is null or undefined', async function () {
+    const app = express()
+    app.get('/', function (req, res) {
+      res.links({ next: 'http://example.com/2', prev: undefined, first: null }).end()
+    })
+    const r = await request(app)
+    assert.strictEqual(r.headers.link, '<http://example.com/2>; rel="next"')
+  })
+
   it('PR #7332 res.append keeps an existing empty header value', async function () {
     const app = express()
     app.get('/', function (req, res) {

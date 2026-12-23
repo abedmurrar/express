@@ -298,12 +298,13 @@ res.links = function (this: ExpressResponse, links: Record<string, string | stri
     const values: string[] = []
     Object.keys(links).forEach(function (rel) {
       const targets = links[rel]
-      // Allow multiple links if links[rel] is an array
+      // Allow multiple links if links[rel] is an array. Not in Express 5.3.0:
+      // a null or undefined URL is left out, where it sent `<undefined>`
       if (Array.isArray(targets)) {
         targets.forEach(function (target) {
-          values.push(`<${target}>; rel="${rel}"`)
+          if (target != null) values.push(`<${target}>; rel="${rel}"`)
         })
-      } else {
+      } else if (targets != null) {
         values.push(`<${targets}>; rel="${rel}"`)
       }
     })

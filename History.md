@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* A value `app.set` rejects for `etag`, `query parser` or `trust proxy` is no longer stored: the value is compiled before it is set (upstream PR #7645 by DongMin Yeo). In Express 5.3.0, after `app.disable('etag')` a throwing `app.set('etag', 'invalid')` left `etag` set to `'invalid'`, so `res.sendFile` sent ETags while `res.send` didn't, and a throwing `trust proxy` on a mounted app hid the parent's setting from then on.
+
 ## 🚀 Improvements
 
 * The README and the docs site name the npm package, `@abedmurrar/express`, and its install command (`npm install express@npm:@abedmurrar/express`) where they said to install `express` or that the fork wasn't on npm yet, and the README has an npm badge. `package.json`'s `homepage` is the docs site, and `repository` is in the form npm publishes, so `npm publish` no longer rewrites it. Links to the packages Express runs from our forks (`accepts`, `type-is`, `qs`, `proxy-addr`, `etag`, `bytes`, `path-to-regexp`, `serve-static`) go to those forks, the FAQ's example links go to this repository's examples, and the security page sends fork vulnerabilities to this repository's policy. Links that credit upstream or point at what the site doesn't copy still go upstream.

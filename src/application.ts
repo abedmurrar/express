@@ -521,19 +521,26 @@ app.set = function set(this: Application, setting: string, val?: unknown) {
 
   debug('set "%s" to %o', setting, val)
 
-  // set value
-  this.settings[setting] = val
-
-  // trigger matched settings
+  // set the value, and for the matched settings their compiled function.
+  // Not in Express 5.3.0, which stored a value before compiling it: a value
+  // that throws is not stored, so the settings stay as they were.
   switch (setting) {
-    case 'etag':
-      this.set('etag fn', compileETag(val))
+    case 'etag': {
+      const fn = compileETag(val)
+      this.settings[setting] = val
+      this.set('etag fn', fn)
       break
-    case 'query parser':
-      this.set('query parser fn', compileQueryParser(val))
+    }
+    case 'query parser': {
+      const fn = compileQueryParser(val)
+      this.settings[setting] = val
+      this.set('query parser fn', fn)
       break
-    case 'trust proxy':
-      this.set('trust proxy fn', compileTrustSetting(val))
+    }
+    case 'trust proxy': {
+      const fn = compileTrustSetting(val)
+      this.settings[setting] = val
+      this.set('trust proxy fn', fn)
 
       // trust proxy inherit back-compat
       Object.defineProperty(this.settings, trustProxyDefaultSymbol, {
@@ -542,6 +549,9 @@ app.set = function set(this: Application, setting: string, val?: unknown) {
       })
 
       break
+    }
+    default:
+      this.settings[setting] = val
   }
 
   return this

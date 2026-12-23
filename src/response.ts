@@ -395,9 +395,13 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
     }
 
     // determine if ETag should be generated (const, so that TypeScript narrows
-    // etagFn through generateETag below)
+    // etagFn through generateETag below). Not in Express 5.3.0: not for a 204,
+    // 205 or 304, whose body is dropped below, so a conditional GET can't turn
+    // a 204 or 205 into a 304 with the ETag of a body nobody received
     const etagFn = app.get('etag fn') as ETagFunction | undefined
-    const generateETag = !this.get('ETag') && typeof etagFn === 'function'
+    const status = this.statusCode
+    const generateETag =
+      status !== 204 && status !== 205 && status !== 304 && !this.get('ETag') && typeof etagFn === 'function'
 
     // chunk is a string or an ArrayBufferView here, or any other value that
     // passed the switch untouched (a function, symbol or bigint), which Buffer

@@ -731,8 +731,9 @@ res.download = function download(
     opts = null
   }
 
-  // support optional filename, where options may be in its place
-  if (typeof filename === 'object' && (typeof options === 'function' || options === undefined)) {
+  // support optional filename, where options may be in its place. Not in
+  // Express 5.3.0: a null in the third place is no options, as undefined is
+  if (typeof filename === 'object' && (typeof options === 'function' || options == null)) {
     name = null
     opts = filename
   }
@@ -760,8 +761,10 @@ res.download = function download(
   opts = Object.create(opts) as SendFileOptions
   opts.headers = headers
 
-  // Resolve the full path for sendFile
-  const fullPath = !opts.root ? resolve(path) : path
+  // Resolve the full path for sendFile. Not in Express 5.3.0: an empty path
+  // stays empty, so sendFile throws for it, rather than resolving to the
+  // working directory and passing the EISDIR to next()
+  const fullPath = !opts.root && path ? resolve(path) : path
 
   // send file
   return this.sendFile(fullPath, opts, done)

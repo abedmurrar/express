@@ -19,8 +19,8 @@ import express, {
   type Request,
   type RequestHandler,
   type Response
-} from 'express'
-import * as namespace from 'express'
+} from '@abedmurrar/express'
+import * as namespace from '@abedmurrar/express'
 
 const app: Express = express()
 app.use(json({ limit: '1mb' }), raw(), text(), urlencoded({ extended: false }), serveStatic('public'))

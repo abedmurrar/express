@@ -1285,7 +1285,10 @@ export interface Response<
    * This method uses `res.sendFile()`.
    */
   download(path: string, fn?: Errback): void
-  download(path: string, filename: string, fn?: Errback): void
+  // `filename` can be the options instead, as at run time. One widened
+  // overload rather than a new one, so responses typed with
+  // @types/express-serve-static-core still fit (test/types/interop.ts).
+  download(path: string, filename: string | DownloadOptions, fn?: Errback): void
   download(path: string, filename: string, options: DownloadOptions, fn?: Errback): void
 
   /**
@@ -1445,7 +1448,7 @@ export interface Response<
    *
    *      res.location('/login');
    */
-  location(url: string): this
+  location(url: string | URL): this
 
   /**
    * Redirect to the given `url` with optional response `status`
@@ -1488,7 +1491,7 @@ export interface Response<
    *
    *     res.vary('User-Agent').render('docs');
    */
-  vary(field: string): this
+  vary(field: string | string[]): this
 
   app: Application
 

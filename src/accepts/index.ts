@@ -15,82 +15,54 @@
  * @private
  */
 
-const Negotiator = require('../negotiator') as NegotiatorConstructor
+// Express's copies: our vendored negotiator and mime-types (the fork requires the npm ones)
+const Negotiator = require('../negotiator') as typeof import('../negotiator')
 const mime = require('../mime-types') as typeof import('../mime-types')
 
-import type { IncomingHttpHeaders } from 'node:http'
-import type { Negotiator as NegotiatorInstance, NegotiatorConstructor, NegotiatorRequest } from '../negotiator'
+type IncomingHttpHeaders = import('node:http').IncomingHttpHeaders
 
 /**
- * An `accepts` object for one request. The method overloads are those of
- * `@types/accepts` 1.3 (DefinitelyTyped, MIT): with no arguments a method
- * returns everything the client accepts, best first; with a list it returns
- * the best accepted entry, or `false` when none is accepted.
+ * What the methods read from `this`: 2.0.0's constructor sets `headers` and
+ * `negotiator` on every object. The public type, `Accepts.Accepts` (as in
+ * `@types/accepts`), doesn't list them.
+ * @private
  */
-export interface Accepts {
+
+interface State extends Accepts.Accepts {
   headers: IncomingHttpHeaders
-  negotiator: NegotiatorInstance
-  charset(): string[]
-  charset(charsets: string[]): string | false
-  charset(...charsets: string[]): string | false
-  charsets(): string[]
-  charsets(charsets: string[]): string | false
-  charsets(...charsets: string[]): string | false
-  encoding(): string[]
-  encoding(encodings: string[]): string | false
-  encoding(...encodings: string[]): string | false
-  encodings(): string[]
-  encodings(encodings: string[]): string | false
-  encodings(...encodings: string[]): string | false
-  language(): string[]
-  language(languages: string[]): string | false
-  language(...languages: string[]): string | false
-  languages(): string[]
-  languages(languages: string[]): string | false
-  languages(...languages: string[]): string | false
-  lang(): string[]
-  lang(languages: string[]): string | false
-  lang(...languages: string[]): string | false
-  langs(): string[]
-  langs(languages: string[]): string | false
-  langs(...languages: string[]): string | false
-  type(types: string[]): string[] | string | false
-  type(...types: string[]): string[] | string | false
-  types(types: string[]): string[] | string | false
-  types(...types: string[]): string[] | string | false
+  negotiator: InstanceType<typeof Negotiator>
 }
-
-/** `accepts` itself, which works with or without `new`. */
-export interface AcceptsConstructor {
-  new (req: NegotiatorRequest): Accepts
-  (req: NegotiatorRequest): Accepts
-  prototype: Accepts
-}
-
-/**
- * Module exports.
- * @public
- */
-
-module.exports = Accepts
 
 /**
  * Create a new Accepts object for the given req.
+ *
+ * A function, as in 2.0.0, not a class: it works without `new`. The cast
+ * gives it its constructor type (`Accepts.Constructor`, below), so its
+ * prototype methods are typed; it compiles to nothing.
  *
  * @param {object} req
  * @public
  */
 
-function Accepts(this: Accepts, req: NegotiatorRequest): Accepts | void {
+const Accepts = function Accepts(this: State, req: Accepts.Request): State | void {
   if (!(this instanceof Accepts)) {
-    return new (Accepts as unknown as AcceptsConstructor)(req)
+    return new (Accepts as unknown as Accepts.Constructor)(req) as State
   }
 
   this.headers = req.headers
   this.negotiator = new Negotiator(req)
-}
+} as unknown as Accepts.Constructor
 
-const proto = Accepts.prototype as Accepts
+/**
+ * Module exports.
+ *
+ * `export =` compiles to `module.exports = Accepts`, which tsc puts at the
+ * end of index.js, with no `__esModule` marker, as in 2.0.0, so `import`
+ * lists the same names. test/property.js checks them.
+ * @public
+ */
+
+export = Accepts
 
 /**
  * Check if the given `type(s)` is acceptable, returning
@@ -133,7 +105,7 @@ const proto = Accepts.prototype as Accepts
  * @public
  */
 
-proto.type = proto.types = function (this: Accepts, types_?: string | string[]) {
+Accepts.prototype.type = Accepts.prototype.types = function (this: State, types_?: string | string[]) {
   let types = types_
 
   // support flattened arguments
@@ -159,7 +131,7 @@ proto.type = proto.types = function (this: Accepts, types_?: string | string[]) 
   const first = accepts[0]
 
   return first ? types[mimes.indexOf(first)] : false
-} as Accepts['types']
+} as Accepts.Accepts['types']
 
 /**
  * Return accepted encodings or best fit based on `encodings`.
@@ -174,7 +146,7 @@ proto.type = proto.types = function (this: Accepts, types_?: string | string[]) 
  * @public
  */
 
-proto.encoding = proto.encodings = function (this: Accepts, encodings_?: string | string[]) {
+Accepts.prototype.encoding = Accepts.prototype.encodings = function (this: State, encodings_?: string | string[]) {
   let encodings = encodings_
 
   // support flattened arguments
@@ -191,7 +163,7 @@ proto.encoding = proto.encodings = function (this: Accepts, encodings_?: string 
   }
 
   return this.negotiator.encodings(encodings as string[])[0] || false
-} as Accepts['encodings']
+} as Accepts.Accepts['encodings']
 
 /**
  * Return accepted charsets or best fit based on `charsets`.
@@ -206,7 +178,7 @@ proto.encoding = proto.encodings = function (this: Accepts, encodings_?: string 
  * @public
  */
 
-proto.charset = proto.charsets = function (this: Accepts, charsets_?: string | string[]) {
+Accepts.prototype.charset = Accepts.prototype.charsets = function (this: State, charsets_?: string | string[]) {
   let charsets = charsets_
 
   // support flattened arguments
@@ -223,7 +195,7 @@ proto.charset = proto.charsets = function (this: Accepts, charsets_?: string | s
   }
 
   return this.negotiator.charsets(charsets as string[])[0] || false
-} as Accepts['charsets']
+} as Accepts.Accepts['charsets']
 
 /**
  * Return accepted languages or best fit based on `langs`.
@@ -238,11 +210,11 @@ proto.charset = proto.charsets = function (this: Accepts, charsets_?: string | s
  * @public
  */
 
-proto.lang =
-  proto.langs =
-  proto.language =
-  proto.languages =
-    function (this: Accepts, languages_?: string | string[]) {
+Accepts.prototype.lang =
+  Accepts.prototype.langs =
+  Accepts.prototype.language =
+  Accepts.prototype.languages =
+    function (this: State, languages_?: string | string[]) {
       let languages = languages_
 
       // support flattened arguments
@@ -259,7 +231,7 @@ proto.lang =
       }
 
       return this.negotiator.languages(languages as string[])[0] || false
-    } as Accepts['languages']
+    } as Accepts.Accepts['languages']
 
 /**
  * Convert extnames to mime.
@@ -283,4 +255,58 @@ function extToMime(type: string): string | false {
 
 function validMime(type: string | false): type is string {
   return typeof type === 'string'
+}
+
+/**
+ * The types this module exports, merged with the function (types only, so
+ * nothing is emitted). `Accepts` has the method overloads of
+ * `@types/accepts` 1.3 (DefinitelyTyped, MIT): with no arguments a method
+ * returns everything the client accepts, best first; with a list it returns
+ * the best accepted entry, or `false` when none is accepted.
+ * @public
+ */
+
+declare namespace Accepts {
+  /** What `accepts` reads from a request: its headers. */
+  export interface Request {
+    headers: IncomingHttpHeaders
+  }
+
+  export interface Accepts {
+    charset(): string[]
+    charset(charsets: string[]): string | false
+    charset(...charsets: string[]): string | false
+    charsets(): string[]
+    charsets(charsets: string[]): string | false
+    charsets(...charsets: string[]): string | false
+    encoding(): string[]
+    encoding(encodings: string[]): string | false
+    encoding(...encodings: string[]): string | false
+    encodings(): string[]
+    encodings(encodings: string[]): string | false
+    encodings(...encodings: string[]): string | false
+    language(): string[]
+    language(languages: string[]): string | false
+    language(...languages: string[]): string | false
+    languages(): string[]
+    languages(languages: string[]): string | false
+    languages(...languages: string[]): string | false
+    lang(): string[]
+    lang(languages: string[]): string | false
+    lang(...languages: string[]): string | false
+    langs(): string[]
+    langs(languages: string[]): string | false
+    langs(...languages: string[]): string | false
+    type(types: string[]): string[] | string | false
+    type(...types: string[]): string[] | string | false
+    types(types: string[]): string[] | string | false
+    types(...types: string[]): string[] | string | false
+  }
+
+  /** `accepts` itself, which works with or without `new`. */
+  export interface Constructor {
+    new (req: Request): Accepts
+    (req: Request): Accepts
+    prototype: Accepts
+  }
 }

@@ -1,7 +1,7 @@
-// `import express = require('express')`, as @types/express documents it. The
+// `import express = require('@abedmurrar/express')`, as @types/express documents it. The
 // types are members of the `express` namespace.
 
-import express = require('express')
+import express = require('@abedmurrar/express')
 
 const app: express.Express = express()
 

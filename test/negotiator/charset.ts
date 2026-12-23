@@ -1,4 +1,8 @@
-import assert from 'assert'
+// negotiator 1.1.0's test/charset.js, as abedmurrar/negotiator's test/charset.js has
+// it, on Vitest's describe, before and it (which call a suite's hooks and
+// tests with a shared `this`, as mocha does).
+
+import assert from 'node:assert'
 import Negotiator from '../../lib/negotiator'
 
 describe('negotiator.charset()', function () {

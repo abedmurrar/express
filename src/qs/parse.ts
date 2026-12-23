@@ -8,44 +8,9 @@
  * @private
  */
 
-const utils = require('./utils') as Utils
+import utils = require('./utils')
 
-import type { QsRecord, Utils } from './utils'
-
-/** What `parse()` returns: an object whose values are strings, arrays and nested objects (or what a custom decoder returns). */
-export type ParsedQs = QsRecord
-
-/** A custom decoder, called for every key and value with the default decoder, the charset and which of the two it is. */
-export type Decoder = (str: string, defaultDecoder: Decoder, charset: string, type: 'key' | 'value') => unknown
-
-/** `parse()` options. */
-export interface ParseOptions {
-  allowDots?: boolean | undefined
-  allowEmptyArrays?: boolean | undefined
-  allowPrototypes?: boolean | undefined
-  allowSparse?: boolean | undefined
-  arrayLimit?: number | undefined
-  charset?: 'utf-8' | 'iso-8859-1' | undefined
-  charsetSentinel?: boolean | undefined
-  comma?: boolean | undefined
-  decodeDotInKeys?: boolean | undefined
-  decoder?: Decoder | null | undefined
-  delimiter?: string | RegExp | undefined
-  depth?: number | false | undefined
-  duplicates?: 'combine' | 'first' | 'last' | undefined
-  ignoreQueryPrefix?: boolean | undefined
-  interpretNumericEntities?: boolean | undefined
-  parameterLimit?: number | undefined
-  parseArrays?: boolean | undefined
-  plainObjects?: boolean | undefined
-  strictDepth?: boolean | undefined
-  strictMerge?: boolean | undefined
-  strictNullHandling?: boolean | undefined
-  throwOnLimitExceeded?: boolean | undefined
-}
-
-/** `parse()` itself. */
-export type ParseFunction = (str: string | object | null | undefined, opts?: ParseOptions) => ParsedQs
+import type { Decoder, ParsedQs, ParseOptions, QsRecord } from './types'
 
 /** The options once `normalizeParseOptions` has filled in the defaults. */
 interface NormalizedParseOptions {
@@ -604,7 +569,7 @@ const normalizeParseOptions = function normalizeParseOptions(opts?: ParseOptions
   }
 }
 
-module.exports = function (str: string | object | null | undefined, opts?: ParseOptions): ParsedQs {
+export = function (str: string | object | null | undefined, opts?: ParseOptions): ParsedQs {
   const options = normalizeParseOptions(opts)
 
   if (str === '' || str === null || typeof str === 'undefined') {

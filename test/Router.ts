@@ -1,12 +1,7 @@
 import { METHODS } from 'node:http'
 import after from 'after'
 import express from '../'
-// `new Router()` works, as in Express 5.3.0; the types (as @types/express's)
-// declare express.Router as a function only
-const Router = express.Router as typeof express.Router &
-  (new (
-    options?: express.RouterOptions
-  ) => express.RouterWithErrorHandlers)
+const Router = express.Router
 const methods = METHODS.map((m) => m.toLowerCase())
 import assert from 'node:assert'
 

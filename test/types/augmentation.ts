@@ -2,7 +2,7 @@
 // Express.Request, Express.Response, Express.Locals and Express.Application,
 // and every request, response and app type picks them up.
 
-import express, { type Request, type RequestHandler, type Response } from 'express'
+import express, { type Request, type RequestHandler, type Response } from '@abedmurrar/express'
 
 declare global {
   namespace Express {

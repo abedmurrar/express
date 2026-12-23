@@ -12,6 +12,10 @@ The full plan is [ROADMAP.md](https://github.com/abedmurrar/express/blob/master/
 - **`master`, the compatible line:** a drop-in replacement for Express 5.3.0 on Node.js 22, 24 and 26 (see the [compatibility promise](./compatibility)). Upstream `master` gets merged in regularly.
 - **`6.x`, the next major:** holds the breaking changes, needs Node.js 24 or 26, and `master` gets merged into it.
 
+## Releases
+
+The first npm release is `@abedmurrar/express` 5.4.0, from `master`. `6.x` is published once 6.0.0 is ready, and requires Node.js 24.
+
 ## Order of work
 
 1. **Foundation:** vendoring `router` and `send`, the differential harness and the benchmark harness. Done.

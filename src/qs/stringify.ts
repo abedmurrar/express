@@ -7,57 +7,20 @@
  * @private
  */
 
-const utils = require('./utils') as Utils
-const formats = require('./formats') as Formats
+import utils = require('./utils')
+import formats = require('./formats')
 const has = Object.prototype.hasOwnProperty
 
-import type { FormatName, Formats, Formatter } from './formats'
-import type { QsRecord, Utils } from './utils'
-
-/** A custom encoder, called for every key and value with the default encoder, the charset, which of the two it is and the format. */
-export type Encoder = (
-  str: unknown,
-  defaultEncoder: Encoder,
-  charset: string,
-  type: 'key' | 'value',
-  format: FormatName
-) => unknown
-
-/** How arrays are written: `a[]=b`, `a=b,c`, `a[0]=b` or `a=b&a=c`. */
-export type ArrayFormat = 'brackets' | 'comma' | 'indices' | 'repeat'
-
-/** A `filter` function: called with each key prefix and value, it returns the value to stringify (`undefined` leaves it out). */
-type FilterFunction = (prefix: string, value: unknown) => unknown
-
-type SortFunction = (a: string, b: string) => number
-
-/** `stringify()` options. */
-export interface StringifyOptions {
-  addQueryPrefix?: boolean | undefined
-  allowDots?: boolean | undefined
-  allowEmptyArrays?: boolean | undefined
-  arrayFormat?: ArrayFormat | undefined
-  charset?: 'utf-8' | 'iso-8859-1' | undefined
-  charsetSentinel?: boolean | undefined
-  commaRoundTrip?: boolean | undefined
-  delimiter?: string | undefined
-  depth?: number | undefined
-  encode?: boolean | undefined
-  encodeDotInKeys?: boolean | undefined
-  encoder?: Encoder | null | undefined
-  encodeValuesOnly?: boolean | undefined
-  filter?: FilterFunction | Array<string | number> | undefined
-  format?: FormatName | undefined
-  /** deprecated: `arrayFormat` */
-  indices?: boolean | undefined
-  serializeDate?: ((date: Date) => unknown) | undefined
-  skipNulls?: boolean | undefined
-  sort?: SortFunction | null | undefined
-  strictNullHandling?: boolean | undefined
-}
-
-/** `stringify()` itself. */
-export type StringifyFunction = (object: unknown, opts?: StringifyOptions) => string
+import type {
+  ArrayFormat,
+  Encoder,
+  FilterFunction,
+  FormatName,
+  Formatter,
+  QsRecord,
+  SortFunction,
+  StringifyOptions
+} from './types'
 
 /** The options once `normalizeStringifyOptions` has filled in the defaults (`defaults` itself also has `indices`). */
 interface NormalizedStringifyOptions {
@@ -410,7 +373,7 @@ const normalizeStringifyOptions = function normalizeStringifyOptions(
   }
 }
 
-module.exports = function (object: unknown, opts?: StringifyOptions): string {
+export = function (object: unknown, opts?: StringifyOptions): string {
   let obj = object
   const options = normalizeStringifyOptions(opts)
 

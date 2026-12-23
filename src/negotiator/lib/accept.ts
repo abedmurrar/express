@@ -14,19 +14,20 @@
  * @private
  */
 
-const contentType = require('../../content-type') as { parse: Parse }
+// Express's copy: our vendored content-type (the fork requires the npm one)
+const contentType = require('../../content-type') as { parse: import('../../content-type').Parse }
 
-import type { ContentType, Parse } from '../../content-type'
-
-/** `parseAccept` itself, as the parsers that require this file call it. */
-export type ParseAcceptHeader = (header: string) => ContentType[]
+import type { ContentType } from '../../content-type'
 
 /**
  * Module exports.
+ *
+ * `export =` compiles to `module.exports = parseAccept`, which tsc puts at
+ * the end of the file, with no `__esModule` marker, as in 1.1.0.
  * @private
  */
 
-module.exports = parseAccept
+export = parseAccept
 
 /**
  * Parse an Accept-style header.

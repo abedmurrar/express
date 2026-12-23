@@ -1,7 +1,7 @@
 // A small app in the style of the @types/express documentation and its tests:
 // middleware factories, a typed router module, error classes and async code.
 
-import express, { type Application, type NextFunction, type Request, type Response, Router } from 'express'
+import express, { type Application, type NextFunction, type Request, type Response, Router } from '@abedmurrar/express'
 
 class HttpError extends Error {
   constructor(

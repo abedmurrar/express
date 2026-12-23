@@ -16,7 +16,7 @@
     "paths": {
       // node10 has no self-reference: the package folder, through its
       // package.json, as node_modules/express would resolve.
-      "express": ["../.."],
+      "@abedmurrar/express": ["../.."],
       "express-serve-static-core": ["../../typings/core.d.ts"]
     }
   },

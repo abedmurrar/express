@@ -16,7 +16,7 @@ import express, {
   type RequestParamHandler,
   type RouterTraceContext,
   type Response
-} from 'express'
+} from '@abedmurrar/express'
 import type * as core from '../../typings/core.js'
 import { exactly } from './exact.js'
 

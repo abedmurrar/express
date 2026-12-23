@@ -54,7 +54,7 @@ The Express object has the following methods that can be used to create middlewa
 
     Controls the maximum request body size. If this is a number, then the value specifies the
     number of bytes; if it is a string, the value is passed to the
-    [bytes](https://www.npmjs.com/package/bytes) library for parsing.
+    [bytes](https://github.com/abedmurrar/bytes) library for parsing.
 
   - **`reviver`** · `Function` · default: `null`
 
@@ -85,7 +85,7 @@ The Express object has the following methods that can be used to create middlewa
 
     This is used to determine what media type the middleware will parse. This option can be a
     string, array of strings, or a function. If not a function, `type` option is passed
-    directly to the [type-is](https://www.npmjs.com/package/type-is#readme) library and this
+    directly to the [type-is](https://github.com/abedmurrar/type-is#readme) library and this
     can be an extension name (like `json`), a mime type (like `application/json`), or a mime
     type with a wildcard (like `*/*` or `*/json`). If a function, the `type` option is called
     as `fn(req)` and the request is parsed if it returns a truthy value.
@@ -194,13 +194,13 @@ app.post('/profile', (req: Request, res: Response) => {
 
     Controls the maximum request body size. If this is a number, then the value specifies the
     number of bytes; if it is a string, the value is passed to the
-    [bytes](https://www.npmjs.com/package/bytes) library for parsing.
+    [bytes](https://github.com/abedmurrar/bytes) library for parsing.
 
   - **`type`** · `String | String[] | Function` · default: `"application/octet-stream"`
 
     This is used to determine what media type the middleware will parse. This option can be a
     string, array of strings, or a function. If not a function, `type` option is passed
-    directly to the [type-is](https://www.npmjs.com/package/type-is#readme) library and this
+    directly to the [type-is](https://github.com/abedmurrar/type-is#readme) library and this
     can be an extension name (like `bin`), a mime type (like `application/octet-stream`), or a
     mime type with a wildcard (like `*/*` or `application/*`). If a function, the `type`
     option is called as `fn(req)` and the request is parsed if it returns a truthy value.
@@ -438,7 +438,7 @@ For more information, see [Router](/api/router).
 **Returns:** `Function`
 
 This is a built-in middleware function in Express.
-It serves static files and is based on [serve-static](https://expressjs.com/en/resources/middleware/serve-static/).
+It serves static files and is based on [serve-static](https://github.com/abedmurrar/serve-static) (our fork).
 
 ::: info
 
@@ -582,13 +582,13 @@ app.use(express.static('public', options));
 
     Controls the maximum request body size. If this is a number, then the value specifies the
     number of bytes; if it is a string, the value is passed to the
-    [bytes](https://www.npmjs.com/package/bytes) library for parsing.
+    [bytes](https://github.com/abedmurrar/bytes) library for parsing.
 
   - **`type`** · `String | String[] | Function` · default: `"text/plain"`
 
     This is used to determine what media type the middleware will parse. This option can be a
     string, array of strings, or a function. If not a function, `type` option is passed
-    directly to the [type-is](https://www.npmjs.com/package/type-is#readme) library and this
+    directly to the [type-is](https://github.com/abedmurrar/type-is#readme) library and this
     can be an extension name (like `txt`), a mime type (like `text/plain`), or a mime type
     with a wildcard (like `*/*` or `text/*`). If a function, the `type` option is called as
     `fn(req)` and the request is parsed if it returns a truthy value.
@@ -683,7 +683,7 @@ app.post('/', (req: Request, res: Response) => {
     library (when `false`) or the `qs` library (when `true`). The "extended" syntax allows for
     rich objects and arrays to be encoded into the URL-encoded format, allowing for a
     JSON-like experience with URL-encoded. For more information, please [see the qs
-    library](https://www.npmjs.com/package/qs#readme).
+    library](https://github.com/abedmurrar/qs#readme).
 
     ```js
     // Form body: user[name]=Tobi
@@ -705,7 +705,7 @@ app.post('/', (req: Request, res: Response) => {
 
     Controls the maximum request body size. If this is a number, then the value specifies the
     number of bytes; if it is a string, the value is passed to the
-    [bytes](https://www.npmjs.com/package/bytes) library for parsing.
+    [bytes](https://github.com/abedmurrar/bytes) library for parsing.
 
   - **`parameterLimit`** · `Number` · default: `1000`
 
@@ -716,7 +716,7 @@ app.post('/', (req: Request, res: Response) => {
 
     This is used to determine what media type the middleware will parse. This option can be a
     string, array of strings, or a function. If not a function, `type` option is passed
-    directly to the [type-is](https://www.npmjs.com/package/type-is#readme) library and this
+    directly to the [type-is](https://github.com/abedmurrar/type-is#readme) library and this
     can be an extension name (like `urlencoded`), a mime type (like
     `application/x-www-form-urlencoded`), or a mime type with a wildcard (like
     `*/x-www-form-urlencoded`). If a function, the `type` option is called as `fn(req)` and

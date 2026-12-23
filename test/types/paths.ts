@@ -2,7 +2,7 @@
 // path-to-regexp parses it: what test/Router.js and path-to-regexp's own
 // tests check at runtime.
 
-import express, { type ParamsDictionary, type ParamsFlatDictionary, type RouteParameters } from 'express'
+import express, { type ParamsDictionary, type ParamsFlatDictionary, type RouteParameters } from '@abedmurrar/express'
 import { exactly, sameMembers } from './exact.js'
 
 const app = express()

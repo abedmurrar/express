@@ -5,17 +5,19 @@ description: What abedmurrar/express is, how it relates to Express, and where to
 
 # The fork
 
-[abedmurrar/express](https://github.com/abedmurrar/express) is an unofficial fork of [Express](https://expressjs.com), the web framework for Node.js. It is not the official Express project, and it isn't published to npm yet.
+[abedmurrar/express](https://github.com/abedmurrar/express) is an unofficial fork of [Express](https://expressjs.com), the web framework for Node.js. It is not the official Express project. It is published on npm as [`@abedmurrar/express`](https://www.npmjs.com/package/@abedmurrar/express): see [Install the fork](./install).
 
 The `master` branch is a drop-in replacement for **Express 5.3.0** on **Node.js 22, 24 and 26**. It gives the same responses byte for byte, except for bug fixes, and community middleware written for Express keeps working unchanged. Breaking changes go to a separate `6.x` line, which needs Node.js 24 or 26.
 
 The rest of this site is the Express 5.x documentation from [expressjs.com](https://expressjs.com), and it applies to the fork as written. This section covers only what the fork adds:
 
 - [Differences from Express 5.3.0](./differences): everything the fork has changed so far.
+- [New APIs](./new-apis): what the fork adds that Express 5.3.0 doesn't have, with an example of each.
 - [Compatibility promise](./compatibility): what "drop-in" means and how each change is checked.
 - [Benchmarks](./benchmarks): how fast the fork is compared with Express 5.3.0 and other frameworks.
 - [Roadmap](./roadmap): what comes next.
 - [Install the fork](./install): how to try it in your app.
+- [Use the fork with TypeScript](./typescript): typing handlers, route parameters, error handlers, routers and the fork's own APIs, and running `.ts` files with Node.js.
 
 ## Credit
 

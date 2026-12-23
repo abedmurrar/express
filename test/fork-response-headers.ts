@@ -1,5 +1,5 @@
 // Not from upstream. Edge cases for the fork's fixes to res.links with empty
-// values, res.append with an existing empty value, res.redirect's body for a
+// values and null or undefined URLs, res.append with an existing empty value, res.redirect's body for a
 // status without a standard message, and a quoted ";" in the type
 // parameters that res.format's keys are parsed with. The bug tests themselves
 // are in test/regressions/response.js.
@@ -115,6 +115,28 @@ describe('res.links with empty values (fork)', function () {
       res.links({ prev: [] }).links({ next: '/2' }).end()
     })
     request(app).get('/').expect('Link', '</2>; rel="next"').expect(200, done)
+  })
+
+  it('leaves out null and undefined URLs in an array', function (done) {
+    const app = appWith(function (req, res) {
+      res.links({ next: [undefined, '/2', null] }).end()
+    })
+    request(app).get('/').expect('Link', '</2>; rel="next"').expect(200, done)
+  })
+
+  it('leaves the header as it is when every URL is null or undefined', function (done) {
+    const app = appWith(function (req, res) {
+      res.links({ next: '/2' })
+      res.links({ prev: undefined, first: null, last: [null] }).end()
+    })
+    request(app).get('/').expect('Link', '</2>; rel="next"').expect(200, done)
+  })
+
+  it('sends no Link header when every URL is null or undefined', function (done) {
+    const app = appWith(function (req, res) {
+      res.links({ prev: undefined, first: null }).end()
+    })
+    request(app).get('/').expect(utils.shouldNotHaveHeader('Link')).expect(200, done)
   })
 
   it('still throws for a links value that is not an object, as before', function (done) {

@@ -105,6 +105,8 @@ Each item is one pull request. Each PR shows CI's instruction-count table, and m
    - `res.json` stops setting and reading `Content-Type` twice.
 
    That's three to five header calls fewer per response.
+
+   **Done for the first bullet** ([#207](https://github.com/abedmurrar/express/pull/207)): `req.fresh` takes about 3 ns instead of 94 ns for a request without a conditional header. The other two would drop calls an app's override of `res.get` or `res.set` sees, as upstream PR 7516 did, which the roadmap declines: `res.json`'s first `res.set` is in Express 5.3.0, and `req.fresh` asks `res.get` for the `ETag` whenever the request is conditional.
 4. **A cheaper 404.** Build finalhandler's page with less work, and look at the header removal. The status, headers and body must stay byte for byte the same.
 5. **The body path in `express.json()`.** Profile `post-json` on its own, and compare raw-body and type-is with Fastify's content-type parser for a small JSON body.
 6. **The ETag.** It must keep its value, so the only options are hashing less often (a cache for a repeated body) or hashing faster. Measure whether either is worth it; it may not be.

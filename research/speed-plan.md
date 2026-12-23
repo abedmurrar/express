@@ -122,6 +122,14 @@ Each item is one pull request. Each PR shows CI's instruction-count table, and m
    **Measured on 2026-12-23: not worth it.** The ETag is 7.4% of a hello request's profile on a server made with `app.serverOptions()`. The SHA-1 is already Node's one-shot `crypto.hash()`. A cache would be keyed by the body's bytes, since `res.send` hands the ETag function a Buffer: a hit saves 145 to 215 ns and a miss costs as much more, so it helps only when most bodies repeat. A won't-do row in the roadmap has the numbers.
 7. **Allocations.** Look at what each request allocates once the items above are done; garbage collection is 4–5% today.
 
+   **Measured on 2026-12-23** with V8's sampling heap profiler, counting objects already collected (`HeapProfiler.startSampling` with `includeObjectsCollectedByMinorGC` and `includeObjectsCollectedByMajorGC`, every 256 bytes), over 20,000 hello requests on a server made with `app.serverOptions()`: about 8.9 KB a request. About 2.6 KB of that is Express's own code:
+   - the router's `handle`, `handleRequest` and `next`: about 1.6 KB, the closures and their contexts that one request through the router makes;
+   - `res.set`: about 590 B;
+   - `generateETag`: about 220 B, the tag's strings;
+   - `app.set` (through `app.get`), parseurl and `res.send`: about 340 B.
+
+   The rest is Node: making `req` and `res`, `_storeHeader`, `setHeader` and the socket's writes. The router's closures are the one large piece Express owns, and cutting them means moving the request's state into one object, a rewrite of the router's `handle`. A smaller idea doesn't pay: comparing the field's length before `toLowerCase()` in `res.set`, so `Content-Length` and `ETag` skip the lower-cased copy, takes 13.7 ns against 14.7 ns.
+
 ## Still to measure (run later)
 
 - The `query` scenario on the `app.listen()` path. Its run was stopped part way.

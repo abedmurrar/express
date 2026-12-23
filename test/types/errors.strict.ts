@@ -1,6 +1,6 @@
 // Calls only strict mode rejects (left out of tsconfig.loose.json).
 
-import express from 'express'
+import express from '@abedmurrar/express'
 
 const app = express()
 

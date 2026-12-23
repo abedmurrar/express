@@ -16,10 +16,10 @@
  * @private
  */
 
-const parseAccept = require('./accept') as ParseAcceptHeader
+const parseAccept = require('./accept') as typeof import('./accept')
 
+// Express's copy: our vendored content-type's type (the fork imports the npm one's)
 import type { ContentType } from '../../content-type'
-import type { ParseAcceptHeader } from './accept'
 
 /** A coding from an Accept-Encoding header, as negotiation compares it. */
 interface EncodingSpec {
@@ -38,16 +38,22 @@ interface EncodingPriority {
   s: number
 }
 
-/** `preferredEncodings` itself. */
-export type PreferredEncodings = (accept: string | undefined, provided?: string[], preferred?: string[]) => string[]
-
 /**
  * Module exports.
+ *
+ * `export =` compiles to `module.exports = preferredEncodings` alone, which tsc puts at
+ * the end of the file, with no `__esModule` marker, as in 1.1.0. So the
+ * property is set on the function itself, and Node's `import`, which takes
+ * the names it lists from the text of the file (cjs-module-lexer), finds it
+ * in the `module.exports.preferredEncodings =` line, as in 1.1.0. At run time that line
+ * writes to the original exports object, which the final assignment
+ * replaces. test/property.js checks the names `import` lists.
  * @public
  */
 
-module.exports = preferredEncodings
+preferredEncodings.preferredEncodings = preferredEncodings
 module.exports.preferredEncodings = preferredEncodings
+export = preferredEncodings
 
 /**
  * Module variables.
@@ -173,7 +179,11 @@ function specify(encoding: string, spec: EncodingSpec, index?: number): Encoding
  * @public
  */
 
-function preferredEncodings(accept: string | undefined, provided?: string[], preferred?: string[]): string[] {
+function preferredEncodings(
+  accept: string | undefined,
+  provided?: readonly string[],
+  preferred?: readonly string[]
+): string[] {
   const accepts = parseAcceptEncoding(accept || '')
 
   const comparator = preferred

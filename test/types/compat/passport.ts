@@ -1,7 +1,7 @@
 // A passport-style `req.user`, declared the way @types/passport declares it:
 // open interfaces in the global Express namespace, then an app's own User.
 
-import express, { type NextFunction, type Request, type Response } from 'express'
+import express, { type NextFunction, type Request, type Response } from '@abedmurrar/express'
 
 declare global {
   namespace Express {

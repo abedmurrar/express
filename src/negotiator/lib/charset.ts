@@ -16,10 +16,10 @@
  * @private
  */
 
-const parseAccept = require('./accept') as ParseAcceptHeader
+const parseAccept = require('./accept') as typeof import('./accept')
 
+// Express's copy: our vendored content-type's type (the fork imports the npm one's)
 import type { ContentType } from '../../content-type'
-import type { ParseAcceptHeader } from './accept'
 
 /** A charset from an Accept-Charset header, as negotiation compares it. */
 interface CharsetSpec {
@@ -37,16 +37,22 @@ interface CharsetPriority {
   s: number
 }
 
-/** `preferredCharsets` itself. */
-export type PreferredCharsets = (accept: string | undefined, provided?: string[]) => string[]
-
 /**
  * Module exports.
+ *
+ * `export =` compiles to `module.exports = preferredCharsets` alone, which tsc puts at
+ * the end of the file, with no `__esModule` marker, as in 1.1.0. So the
+ * property is set on the function itself, and Node's `import`, which takes
+ * the names it lists from the text of the file (cjs-module-lexer), finds it
+ * in the `module.exports.preferredCharsets =` line, as in 1.1.0. At run time that line
+ * writes to the original exports object, which the final assignment
+ * replaces. test/property.js checks the names `import` lists.
  * @public
  */
 
-module.exports = preferredCharsets
+preferredCharsets.preferredCharsets = preferredCharsets
 module.exports.preferredCharsets = preferredCharsets
+export = preferredCharsets
 
 /**
  * Module variables.
@@ -151,7 +157,7 @@ function specify(charset: string, spec: CharsetSpec, index: number): CharsetPrio
  * @public
  */
 
-function preferredCharsets(accept: string | undefined, provided?: string[]): string[] {
+function preferredCharsets(accept: string | undefined, provided?: readonly string[]): string[] {
   // RFC 2616 sec 14.2: no header = *
   const accepts = parseAcceptCharset(accept === undefined ? '*' : accept || '')
 
@@ -184,6 +190,7 @@ function preferredCharsets(accept: string | undefined, provided?: string[]): str
 function compareSpecs(a: CharsetPriority, b: CharsetPriority): number {
   // upstream's `|| 0` can't be reached: two specs always differ in `i`
   /* c8 ignore next */
+  /* node:coverage ignore next */
   return b.q - a.q || b.s - a.s || a.o - b.o || (a.i as number) - (b.i as number) || 0
 }
 

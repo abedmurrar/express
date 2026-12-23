@@ -2,7 +2,7 @@
 // @types/express does for the names @types/express doesn't re-export. Our
 // strict and loose configs map the module to typings/core.d.ts with `paths`.
 
-import express from 'express'
+import express from '@abedmurrar/express'
 import type {
   NextFunction,
   ParamsDictionary,

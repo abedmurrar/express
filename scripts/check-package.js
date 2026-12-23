@@ -64,7 +64,7 @@ async function main() {
   assert.strictEqual(express, require('express'))
   assert.strictEqual(require('express/lib/express'), express)
   assert.strictEqual(require('express/lib/express.js'), express)
-  assert.strictEqual(require('express/package.json').name, 'express')
+  assert.strictEqual(require('express/package.json').name, '@abedmurrar/express')
   for (const file of libFiles) require('express/' + file)
   for (const name of ['application', 'request', 'response', 'Route', 'Router', 'json', 'raw', 'text', 'urlencoded', 'static']) {
     assert.ok(named[name], 'missing export: ' + name)
@@ -168,8 +168,14 @@ try {
 
   // The release-age window applies to what an install gets here too.
   fs.copyFileSync(path.join(root, '.npmrc'), path.join(project, '.npmrc'))
-  write('package.json', '{ "name": "express-package-check", "private": true }')
-  npm(['install', '--no-audit', '--no-fund', './' + tarball], project)
+  // installed under the name `express`, as the docs say to install it
+  // (express@npm:@abedmurrar/express), so require('express') and the
+  // middleware that requires it get the fork
+  write(
+    'package.json',
+    JSON.stringify({ name: 'express-package-check', private: true, dependencies: { express: 'file:./' + tarball } })
+  )
+  npm(['install', '--no-audit', '--no-fund'], project)
 
   const installed = path.join(project, 'node_modules', 'express')
   const packed = files(installed)

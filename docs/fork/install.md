@@ -1,19 +1,19 @@
 ---
 title: Install the fork
-description: How to install abedmurrar/express from GitHub in place of Express 5.
+description: How to install abedmurrar/express from npm in place of Express 5.
 ---
 
 # Install the fork
 
 The fork's `6.x` line needs **Node.js 24 or 26**, and `master` **Node.js 22, 24 or 26**. Older versions are not supported.
 
-It isn't on npm yet. Install it from GitHub:
+It is published on npm as `@abedmurrar/express`. Install it under the name `express`:
 
 ```bash
-npm install github:abedmurrar/express
+npm install express@npm:@abedmurrar/express
 ```
 
-It installs under the name `express`, so your code doesn't change:
+Your code doesn't change, and middleware that loads `express` itself gets the fork too:
 
 ::: code-group
 
@@ -51,10 +51,12 @@ In `package.json` the dependency looks like this:
 ```json
 {
   "dependencies": {
-    "express": "github:abedmurrar/express"
+    "express": "npm:@abedmurrar/express@^5.4.0"
   }
 }
 ```
+
+To try the latest `master` before it's released, install it from GitHub the same way: `npm install express@github:abedmurrar/express`.
 
 ## Moving from Express 5
 

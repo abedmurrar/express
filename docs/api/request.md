@@ -950,7 +950,7 @@ req.accepts();
 // => ['application/json', 'text/*']
 ```
 
-For more information, or if you have issues or concerns, see [accepts](https://github.com/expressjs/accepts).
+For more information, or if you have issues or concerns, see [accepts](https://github.com/abedmurrar/accepts), our fork, which Express uses.
 
 ### req.acceptsCharsets()
 
@@ -980,7 +980,7 @@ req.acceptsCharsets();
 // => ['utf-8', 'iso-8859-1']
 ```
 
-For more information, or if you have issues or concerns, see [accepts](https://github.com/expressjs/accepts).
+For more information, or if you have issues or concerns, see [accepts](https://github.com/abedmurrar/accepts), our fork, which Express uses.
 
 ### req.acceptsEncodings()
 
@@ -1014,7 +1014,7 @@ req.acceptsEncodings();
 // => ['gzip', 'deflate', 'identity']
 ```
 
-For more information, or if you have issues or concerns, see [accepts](https://github.com/expressjs/accepts).
+For more information, or if you have issues or concerns, see [accepts](https://github.com/abedmurrar/accepts), our fork, which Express uses.
 
 ### req.acceptsLanguages()
 
@@ -1044,11 +1044,11 @@ req.acceptsLanguages();
 // => ['es', 'en']
 ```
 
-For more information, or if you have issues or concerns, see [accepts](https://github.com/expressjs/accepts).
+For more information, or if you have issues or concerns, see [accepts](https://github.com/abedmurrar/accepts), our fork, which Express uses.
 
-Express (5.x) source: [request.js line 172](https://github.com/expressjs/express/blob/v5.1.0/lib/request.js#L172)
+Express source: [src/request.ts line 351](https://github.com/abedmurrar/express/blob/v5.4.1/src/request.ts#L351)
 
-Accepts (2.0) source: [index.js line 195](https://github.com/jshttp/accepts/blob/2.0.0/index.js#L195)
+Accepts source: [src/index.ts line 215](https://github.com/abedmurrar/accepts/blob/cf92c751658546fedc9edd41e6973abe56a38d63/src/index.ts#L215)
 
 ### req.get()
 
@@ -1121,7 +1121,7 @@ req.is(['xml', 'yaml']); // => false
 req.is('xml', 'yaml'); // => false
 ```
 
-For more information, or if you have issues or concerns, see [type-is](https://github.com/expressjs/type-is).
+For more information, or if you have issues or concerns, see [type-is](https://github.com/abedmurrar/type-is), our fork, which Express uses.
 
 ### req.range()
 

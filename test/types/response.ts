@@ -2,7 +2,7 @@
 
 import { Buffer } from 'node:buffer'
 import type { ServerResponse } from 'node:http'
-import express, { type Send } from 'express'
+import express, { type Send } from '@abedmurrar/express'
 import type * as core from '../../typings/core.js'
 import { exactly } from './exact.js'
 

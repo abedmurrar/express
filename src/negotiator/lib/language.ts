@@ -16,11 +16,11 @@
  * @private
  */
 
-const contentType = require('../../content-type') as { parse: Parse }
-const parseAccept = require('./accept') as ParseAcceptHeader
+// Express's copy: our vendored content-type (the fork requires the npm one)
+const contentType = require('../../content-type') as { parse: import('../../content-type').Parse }
+const parseAccept = require('./accept') as typeof import('./accept')
 
-import type { ContentType, Parse } from '../../content-type'
-import type { ParseAcceptHeader } from './accept'
+import type { ContentType } from '../../content-type'
 
 /** A language range from an Accept-Language header, as negotiation compares it. */
 interface LanguageSpec {
@@ -40,16 +40,22 @@ interface LanguagePriority {
   s: number
 }
 
-/** `preferredLanguages` itself. */
-export type PreferredLanguages = (accept: string | undefined, provided?: string[]) => string[]
-
 /**
  * Module exports.
+ *
+ * `export =` compiles to `module.exports = preferredLanguages` alone, which tsc puts at
+ * the end of the file, with no `__esModule` marker, as in 1.1.0. So the
+ * property is set on the function itself, and Node's `import`, which takes
+ * the names it lists from the text of the file (cjs-module-lexer), finds it
+ * in the `module.exports.preferredLanguages =` line, as in 1.1.0. At run time that line
+ * writes to the original exports object, which the final assignment
+ * replaces. test/property.js checks the names `import` lists.
  * @public
  */
 
-module.exports = preferredLanguages
+preferredLanguages.preferredLanguages = preferredLanguages
 module.exports.preferredLanguages = preferredLanguages
+export = preferredLanguages
 
 /**
  * Module variables.
@@ -166,7 +172,7 @@ function specify(language: string, spec: LanguageSpec, index: number): LanguageP
  * @public
  */
 
-function preferredLanguages(accept: string | undefined, provided?: string[]): string[] {
+function preferredLanguages(accept: string | undefined, provided?: readonly string[]): string[] {
   // RFC 2616 sec 14.4: no header = *
   const accepts = parseAcceptLanguage(accept === undefined ? '*' : accept || '')
 
@@ -199,6 +205,7 @@ function preferredLanguages(accept: string | undefined, provided?: string[]): st
 function compareSpecs(a: LanguagePriority, b: LanguagePriority): number {
   // upstream's `|| 0` can't be reached: two specs always differ in `i`
   /* c8 ignore next */
+  /* node:coverage ignore next */
   return b.q - a.q || b.s - a.s || a.o - b.o || (a.i as number) - (b.i as number) || 0
 }
 

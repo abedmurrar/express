@@ -5,7 +5,7 @@ description: How to rewrite Express 4 route paths for Express 5, what each path 
 
 # Express 5 path syntax
 
-Express 5 reads path strings with [path-to-regexp](https://www.npmjs.com/package/path-to-regexp) 8, where Express 4 used 0.1. Most of the special characters changed, so many Express 4 paths throw when the route is added. This page is for moving those paths over. [Routing](/guide/routing) describes the syntax from the start, and [Migrating to Express 5](/guide/migrating-5) covers the rest of the upgrade.
+Express 5 reads path strings with [path-to-regexp](https://github.com/abedmurrar/path-to-regexp) 8, where Express 4 used 0.1. Most of the special characters changed, so many Express 4 paths throw when the route is added. This page is for moving those paths over. [Routing](/guide/routing) describes the syntax from the start, and [Migrating to Express 5](/guide/migrating-5) covers the rest of the upgrade.
 
 It applies to every path given as a string: `app.get()` and the other methods, `app.all()`, `app.route()`, `app.use()`, `app.error()`, and the same methods on a router. A path given as a `RegExp` is not parsed and works as in Express 4.
 

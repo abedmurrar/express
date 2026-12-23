@@ -41,6 +41,25 @@ const finalhandler = require('./finalhandler') as typeof import('./finalhandler'
 const debug = (require('node:util') as typeof import('node:util')).debuglog('express:application')
 
 const View = require('./view') as ViewConstructor
+
+/**
+ * The settings and engine each view in an app's view cache was found with, so
+ * a cached view is found again once they change (expressjs/express#7625). A
+ * view put in `app.cache` by hand has none, and is used as it is.
+ * @private
+ */
+
+const cachedWith = new WeakMap<
+  ViewInstance,
+  {
+    View: ViewConstructor
+    defaultEngine: unknown
+    root: unknown
+    extensions: unknown
+    ext: string
+    engine: Engine | undefined
+  }
+>()
 const http = require('node:http') as typeof import('node:http')
 const { helperMethods, methods } = require('./router/lib/methods') as typeof import('./router/lib/methods')
 const compileETag = (require('./utils') as typeof import('./utils')).compileETag
@@ -778,7 +797,7 @@ app.all = function all(this: Application, path: PathParams, ...args: HandlerList
 }
 
 /**
- * Render the given view `name` name with `options`
+ * Render the given view `name` with `options`
  * and a callback accepting an error and the
  * rendered template string.
  *
@@ -822,23 +841,41 @@ app.render = function render(
     renderOptions.cache = this.enabled('view cache')
   }
 
+  // not `View`, which is the built-in class (below)
+  const ViewClass: ViewConstructor = this.get('view')
+  const defaultEngine = this.get('view engine')
+  const root = this.get('views')
+  const extensions = this.get('view engines')
+
   // primed cache
   if (renderOptions.cache) {
     view = cache[name]
+
+    // Not in Express 5.3.0, where a cached view kept its engine and folder
+    // after app.engine() or app.set('views') changed them
+    // (expressjs/express#7625): it's found again when they changed.
+    const found = view && cachedWith.get(view)
+    if (
+      found &&
+      (found.View !== ViewClass ||
+        found.defaultEngine !== defaultEngine ||
+        !sameViews(found.root, root) ||
+        found.extensions !== extensions ||
+        found.engine !== engines[found.ext])
+    ) {
+      view = undefined
+    }
   }
 
   // view
   if (!view) {
-    const ViewClass = this.get('view')
-
     const viewOptions: ViewOptions = {
-      defaultEngine: this.get('view engine'),
-      root: this.get('views'),
+      defaultEngine: defaultEngine,
+      root: root,
       engines: engines
     }
 
     // only when set, so a custom "view" class gets the same options as before
-    const extensions = this.get('view engines')
 
     if (extensions) {
       viewOptions.extensions = extensions
@@ -854,18 +891,32 @@ app.render = function render(
       return done(viewNotFound(view, name))
     }
 
-    // prime the cache
+    // prime the cache, with what the view was found with
     if (renderOptions.cache) {
       cache[name] = view
+      const settings = {
+        View: ViewClass,
+        defaultEngine,
+        // a copy, so a "views" array changed in place and set again is noticed
+        root: Array.isArray(root) ? root.slice() : root,
+        extensions,
+        ext: view.ext,
+        engine: engines[view.ext]
+      }
+      cachedWith.set(view, settings)
 
       // a view whose file isn't found isn't kept, as when it was looked up here
       if (!view.path) {
         const found = view
         const callerDone = done
 
-        done = function forgetMissing(this: unknown, err, str) {
+        done = function onLookup(this: unknown, err, str) {
           if (err && !found.path && cache[name] === found) {
             delete cache[name]
+          } else if (found.path) {
+            // with "view engines", the extension and engine the lookup chose
+            settings.ext = found.ext
+            settings.engine = engines[found.ext]
           }
 
           return callerDone.call(this, err, str)
@@ -954,6 +1005,17 @@ function withPrototype(Base: Function, proto: object): Function {
   }
   WithPrototype.prototype = proto
   return WithPrototype
+}
+
+/**
+ * Whether the "views" setting a cached view was found with (a copy, when it
+ * was an array) has the same folders, in the same order, as `root` now.
+ * @private
+ */
+
+function sameViews(found: unknown, root: unknown): boolean {
+  if (!Array.isArray(found) || !Array.isArray(root)) return found === root
+  return found.length === root.length && found.every((dir, i) => dir === root[i])
 }
 
 /**

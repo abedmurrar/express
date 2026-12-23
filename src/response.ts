@@ -165,7 +165,7 @@ export interface ExpressResponse extends ServerResponse<Request> {
   get(field: string): number | string | string[] | undefined
   clearCookie(name: string, options?: CookieOptions): this
   cookie(name: string, value: unknown, options?: CookieOptions): this
-  location(url: string): this
+  location(url: string | URL): this
   redirect(url: unknown): void
   redirect(status: unknown, url: unknown): void
   vary(field: string | string[]): this
@@ -1140,9 +1140,10 @@ res.cookie = function (this: ExpressResponse, name: string, value: unknown, opti
  * @public
  */
 
-res.location = function location(this: ExpressResponse, url: string) {
+res.location = function location(this: ExpressResponse, url: string | URL) {
   try {
-    return this.set('Location', encodeUrl(url))
+    // encodeUrl starts with String(url), so a URL works as in Express 5.3.0
+    return this.set('Location', encodeUrl(url as string))
   } catch (err) {
     throw headersSent(err, 'res.location()')
   }

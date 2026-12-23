@@ -9,13 +9,13 @@ Express 5 is not very different from Express 4; although it maintains the same b
 
 ## Installation
 
-To install this version, you need to have a **Node.js version 18 or higher**. Then, execute the following command in your application directory:
+The fork is a drop-in replacement for Express 5.3.0 and needs **Node.js 22, 24 or 26**. Execute the following command in your application directory (see [Install the fork](/fork/install)):
 
 ```bash
-npm install "express@5"
+npm install express@npm:@abedmurrar/express
 ```
 
-To move to this fork instead, which is a drop-in replacement for Express 5.3.0 on Node.js 22, 24 and 26, see [Install the fork](/fork/install).
+The official Express 5 (`npm install "express@5"`) needs Node.js 18 or higher.
 
 You can then run your automated tests to see what fails, and fix problems according to the updates listed below. After addressing test failures, run your app to see what errors occur. You'll find out right away if the app uses any methods or properties that are not supported.
 

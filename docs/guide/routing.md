@@ -124,7 +124,7 @@ Route paths, in combination with a request method, define the endpoints at which
 
 ::: info
 
-Express uses [path-to-regexp](https://www.npmjs.com/package/path-to-regexp) v8 for matching the route paths; see the path-to-regexp documentation for all the possibilities in defining route paths.
+Express uses [path-to-regexp](https://github.com/abedmurrar/path-to-regexp) v8 for matching the route paths; see the path-to-regexp documentation for all the possibilities in defining route paths.
 [Express Playground Router](https://bjohansebas.github.io/playground-router/) is a handy tool for testing basic Express routes, although it does not support pattern matching.
 
 :::

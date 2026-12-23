@@ -1487,6 +1487,10 @@ for the used view engine for additional considerations.
 The local variable `cache` is reserved for enabling view cache. Set it to `true`, if you want to
 cache view during development; view caching is enabled in production by default.
 
+A cached view is looked up again when what it was found with changes: `app.engine()` replacing the
+engine for its extension (in this app or, for a mounted app, its parent), or the `views`,
+`view engine`, `view engines` or `view` setting. Express 5.3.0 kept using the old engine and file.
+
 :::
 
 ```js
@@ -1682,7 +1686,7 @@ Sub-apps will not inherit the value of `view cache` in production (when `NODE_EN
 
 - **`query parser`** · `Boolean | String | Function` · default: `"simple"`
 
-  Disable query parsing by setting the value to `false`, or set the query parser to use either "simple" or "extended" or a custom query string parsing function. The simple query parser is based on Node's native query parser, [querystring](https://nodejs.org/api/querystring.html). The extended query parser is based on [qs](https://www.npmjs.com/package/qs). A custom query string parsing function will receive the complete query string, and must return an object of query keys and their values.
+  Disable query parsing by setting the value to `false`, or set the query parser to use either "simple" or "extended" or a custom query string parsing function. The simple query parser is based on Node's native query parser, [querystring](https://nodejs.org/api/querystring.html). The extended query parser is based on [qs](https://github.com/abedmurrar/qs). A custom query string parsing function will receive the complete query string, and must return an object of query keys and their values.
 
 - **`strict routing`** · `Boolean` · default: N/A (undefined)
 
@@ -1720,7 +1724,7 @@ Sub-apps will not inherit the value of `view cache` in production (when `NODE_EN
 
   :::
 
-  When enabled, Express attempts to determine the IP address of the client connected through the front-facing proxy, or series of proxies. The `req.ips` property, then contains an array of IP addresses the client is connected through. To enable it, use the values described in the trust proxy options table below. The `trust proxy` setting is implemented using the [proxy-addr](https://www.npmjs.com/package/proxy-addr) package. For more information, see its documentation.
+  When enabled, Express attempts to determine the IP address of the client connected through the front-facing proxy, or series of proxies. The `req.ips` property, then contains an array of IP addresses the client is connected through. To enable it, use the values described in the trust proxy options table below. The `trust proxy` setting is implemented using the [proxy-addr](https://github.com/abedmurrar/proxy-addr) package. For more information, see its documentation.
 
   ::: info
 
@@ -1823,7 +1827,7 @@ These settings apply only to dynamic files, not static files. The `express.stati
 
 :::
 
-The ETag functionality is implemented using the [etag](https://www.npmjs.com/package/etag) package. For more information, see its documentation.
+The ETag functionality is implemented using the [etag](https://github.com/abedmurrar/etag) package. For more information, see its documentation.
 
 **Values**
 

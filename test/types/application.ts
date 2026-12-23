@@ -15,7 +15,7 @@ import express, {
   type Response,
   type Router,
   type RouterWithErrorHandlers
-} from 'express'
+} from '@abedmurrar/express'
 import type * as core from '../../typings/core.js'
 import { exactly } from './exact.js'
 
@@ -23,6 +23,9 @@ type Any = ReturnType<typeof JSON.parse>
 
 const app = express()
 const router = express.Router()
+// with `new`, as Express 5.3.0 allows
+exactly<core.RouterWithErrorHandlers>()(new express.Router())
+exactly<core.RouterWithErrorHandlers>()(new express.Router({ strict: true }))
 const handler: RequestHandler = (_req, _res, next) => next()
 const onError: ErrorRequestHandler = (_err, _req, _res, next) => next()
 

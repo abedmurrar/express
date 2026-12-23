@@ -1,0 +1,115 @@
+# Closing the gap to Fastify: where the instructions go, 2026-12-22
+
+The plan behind the roadmap row "Close the gap to Fastify". It counts the CPU instructions each framework runs per request, on the same requests, and ranks what Express does that Fastify doesn't. Each item becomes its own pull request, proven by the instruction-count table CI already makes, and none may change a response.
+
+## How this was measured
+
+- **The requests** are the ones `benchmarks/count` sends: a real `http.IncomingMessage` and `http.ServerResponse` on an in-memory socket, with the same eight scenarios (`hello`, `json`, `params`, `mw10`, `routes100`, `post-json`, `not-found`, `query`).
+- **The servers** are the same apps as in `benchmarks/compare/servers.ts`:
+  - this fork's `master` at `5c2a2d71`;
+  - Express 5.3.0 from npm;
+  - Fastify 5.12.8;
+  - plain `node:http`.
+
+  [`speed/worker.mts`](speed/worker.mts) builds them all. Every framework's first response was checked for status and body: Fastify and `node:http` answer with the same bodies as Express.
+- **The count:**
+  - valgrind 3.19.0 `--tool=cachegrind --cache-sim=no` (the build CI pins);
+  - CI's Node flags: `--single-threaded --predictable --hash-seed=1 --random-seed=1 --initial-old-space-size=512 --no-allocation-site-pretenuring`;
+  - one process that sends 30,000 requests and one that sends 40,000. The difference divided by 10,000 is the count per request.
+- **The machine:** Node.js 24.17.0, on a laptop. The absolute numbers differ a little from CI's (CI counts `hello` at about 72k on `master`), so compare within these tables only.
+- **Where the time goes:** V8's sampling profiler (`--cpu-prof --cpu-prof-interval 50`) over 100,000 requests per scenario. That gives shares, not counts.
+
+To repeat one count:
+
+```sh
+npm run build && npm --prefix benchmarks/compare install
+valgrind --tool=cachegrind --cache-sim=no --cachegrind-out-file=/dev/null \
+  node --single-threaded --predictable --hash-seed=1 --random-seed=1 \
+  --initial-old-space-size=512 --no-allocation-site-pretenuring \
+  research/speed/worker.mts fastify hello 40000
+```
+
+## Instructions per request
+
+### Calling the app as `app(req, res)`
+
+This is how `http.createServer(app)`, `https.createServer(options, app)` and supertest call it, and how `benchmarks/count` measures it.
+
+| Scenario | `node:http` | Fastify 5.12.8 | Express 5.3.0 | Fork `master` | Fork ÷ Fastify | Fork vs 5.3.0 |
+|---|---|---|---|---|---|---|
+| hello | 22.1k | 25.1k | 86.2k | 79.2k | 3.15× | −8% |
+| json | 26.6k | 30.1k | 99.3k | 87.8k | 2.92× | −11% |
+| params | 22.6k | 25.9k | 87.9k | 81.2k | 3.13× | −8% |
+| mw10 | 22.3k | 26.9k | 104.1k | 96.1k | 3.57× | −8% |
+| routes100 | 48.3k | 26.5k | 127.6k | 121.0k | 4.57× | −5% |
+| post-json | 47.4k | 55.7k | 137.1k | 123.2k | 2.21× | −10% |
+| not-found | 24.2k | 29.2k | 100.5k | 100.2k | 3.43× | 0% |
+| query | 41.7k | 40.9k | 142.0k | 104.4k | 2.55× | −26% |
+
+Fastify adds 3k to 8k instructions to what `node:http` needs for the same answer. The fork adds 57k to 76k.
+
+`routes100` is cheaper on Fastify than on `node:http`, because the `node:http` version tries 100 regular expressions one by one, which is what Express's router does too.
+
+### On a server made by `app.listen()`
+
+There, `req` and `res` are made with the app's prototypes, so `app.handle()` has nothing to swap. The `fork-listen` worker makes them the same way.
+
+| Scenario | Fork, `app(req, res)` | Fork, `app.listen()` | The swap costs | Fastify | Fork ÷ Fastify on `app.listen()` |
+|---|---|---|---|---|---|
+| hello | 79.2k | 52.2k | 27.0k (34%) | 25.1k | 2.08× |
+| json | 87.8k | 60.9k | 27.0k (31%) | 30.1k | 2.02× |
+| params | 81.2k | 54.2k | 27.0k (33%) | 25.9k | 2.09× |
+| mw10 | 96.1k | 68.9k | 27.1k (28%) | 26.9k | 2.56× |
+| routes100 | 121.0k | 93.9k | 27.0k (22%) | 26.5k | 3.54× |
+| post-json | 123.2k | 96.2k | 27.0k (22%) | 55.7k | 1.73× |
+| not-found | 100.2k | 73.1k | 27.1k (27%) | 29.2k | 2.50× |
+| query | 104.4k | not counted yet | | 40.9k | |
+
+The swap costs a flat 27k instructions per request, whatever the route does. That is more than Fastify's whole request.
+
+## Where the fork's instructions go
+
+These are the sampling profiles on the `app.listen()` path, as shares of all samples.
+
+- **Node's header functions:** `setHeader`, `getHeader`, `_storeHeader` and `writeHead` take about 15% in every scenario. One `res.send('Hello World!')` makes 4 `setHeader` and 5 `getHeader` calls:
+  - `ETag` is read twice;
+  - `req.fresh` reads `ETag` and `Last-Modified` even when the request has neither `If-None-Match` nor `If-Modified-Since`;
+  - `res.json()` sets and reads `Content-Type` once more than `res.send()`.
+
+  Fastify sends its headers in one `writeHead` call.
+- **The ETag:** hashing the body takes 5–6% of every response that has a body. Fastify sends no ETag by default.
+- **The router:**
+  - In `routes100`, `next()` and path matching take 19% (13% and 6%). The 99 routes before the one that matches cost about 0.4k instructions each: 41.7k in all, against Fastify's 1.4k.
+  - In `mw10`, ten middleware add 16.7k instructions, about 1.7k each. Fastify's ten `onRequest` hooks add 1.8k in all.
+- **The 404:** `not-found` costs 21k more than `hello`. The extra work is finalhandler building its HTML page and removing the headers already set. Fastify's 404 costs 4k more than its hello.
+- **The body:** `post-json` costs 44k more than `hello`, against 31k more on Fastify and 25k on `node:http`. The extra work is in reading the body (raw-body), checking its type and decoding it.
+- **Garbage collection:** 4–5% in every scenario.
+
+## The plan, biggest saving first
+
+Each item is one pull request. Each PR shows CI's instruction-count table, and must not change a response: the differential tests against Express 5.3.0 and the middleware suites decide that.
+
+1. **Make the prototype swap cheap, or unnecessary.** It saves up to 27k per request (22–34%) for apps that call `http.createServer(app)` themselves, and in every supertest suite.
+   - **First, find out why it costs so much:** `Object.setPrototypeOf` on two objects shouldn't cost 27k instructions. The likely cause is that V8 can't keep its fast paths (inline caches) in Node's HTTP code for objects whose prototype changed. Check it with `--trace-deopt` and a micro-count of the swap on its own.
+   - **Then choose:** a cheaper swap; a server helper that gives `http.createServer` the same constructors `app.listen()` passes (opt-in, so it changes nothing for existing apps); or both.
+   - **Constraint:** `req` and `res` must still have the app's prototypes, because middleware relies on them.
+2. **Cut the router's per-layer cost.** It saves up to 41k with 100 routes, and about 1.7k per middleware.
+   - A fast path for middleware mounted at `/`, which matches every path without running a regular expression.
+   - An index of static path prefixes that narrows down which layers to try. It must keep the order layers were added in, which decides which handler runs. See the static-route index of the fork described in [forks.md](forks.md).
+3. **Fewer header calls in `res.send` and `res.json`.**
+   - `req.fresh` checks the request's conditional headers first, and reads the response's headers only when there are some.
+   - Read `ETag` once.
+   - `res.json` stops setting and reading `Content-Type` twice.
+
+   That's three to five header calls fewer per response.
+4. **A cheaper 404.** Build finalhandler's page with less work, and look at the header removal. The status, headers and body must stay byte for byte the same.
+5. **The body path in `express.json()`.** Profile `post-json` on its own, and compare raw-body and type-is with Fastify's content-type parser for a small JSON body.
+6. **The ETag.** It must keep its value, so the only options are hashing less often (a cache for a repeated body) or hashing faster. Measure whether either is worth it; it may not be.
+7. **Allocations.** Look at what each request allocates once the items above are done; garbage collection is 4–5% today.
+
+## Still to measure (run later)
+
+- The `query` scenario on the `app.listen()` path. Its run was stopped part way.
+- The same tables for `6.x`, after its own changes.
+- A count of the swap on its own, for item 1.
+- Requests per second on a quiet machine, with `benchmarks/compare`: CI's benchmark workflow, not a laptop. Item 1 should show there only for `http.createServer(app)` servers, because the benchmark uses `app.listen()`.

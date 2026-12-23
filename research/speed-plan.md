@@ -108,8 +108,18 @@ Each item is one pull request. Each PR shows CI's instruction-count table, and m
 
    **Done for the first bullet** ([#207](https://github.com/abedmurrar/express/pull/207)): `req.fresh` takes about 3 ns instead of 94 ns for a request without a conditional header. The other two would drop calls an app's override of `res.get` or `res.set` sees, as upstream PR 7516 did, which the roadmap declines: `res.json`'s first `res.set` is in Express 5.3.0, and `req.fresh` asks `res.get` for the `ETag` whenever the request is conditional.
 4. **A cheaper 404.** Build finalhandler's page with less work, and look at the header removal. The status, headers and body must stay byte for byte the same.
+
+   **Measured on 2026-12-23** (Node 24.17.0, in process, each piece timed on its own): a 404 takes about 10.2 µs a request against 8.3 µs for a 200.
+   - The four `setHeader` calls the page needs take about 820 ns, most of it Node checking each name and value; the three `removeHeader` calls take about 55 ns. Both stay.
+   - The two `replaceAll()` calls on the message take about 70 ns each when they find nothing, which is almost always: `includes()` first takes about 10 ns. Prepared in our finalhandler fork, not pushed yet.
+   - `encodeUrl()` of the path takes about 135 ns: two replacements that find nothing. A test that the URL has nothing to encode first brings it to about 26 ns, with the same results on every UTF-16 code unit and 300,000 random URLs. Prepared in our encodeurl fork, not pushed yet. It also speeds up `res.location` and `res.redirect`.
+   - The rest is the wait: a request with no body is still readable when finalhandler runs, so every 404 is written in the request's `'end'` event, after `onFinished()` attaches its listeners. Writing at once saves about 1.3 µs, but it changes the order of events, so it is a 6.x row in the roadmap.
 5. **The body path in `express.json()`.** Profile `post-json` on its own, and compare raw-body and type-is with Fastify's content-type parser for a small JSON body.
+
+   **Measured on 2026-12-23**, a 39-byte JSON body, in process: about 9.6 µs a request without a body parser, 12.5 µs with a minimal one (`'data'` and `'end'` listeners, `Buffer.concat`, `JSON.parse`), and 14.5 µs with `express.json()`. So reading the stream costs about 2.9 µs whatever parses it, and body-parser adds about 2.3 µs. Its profile is spread out: `JSON.parse` in `json.js`, type-is and content-type parsing the `Content-Type`, raw-body's listeners, `TextDecoder`, and `debug()` calls. body-parser is vendored from npm, not from a fork, so the work starts with forking it (decided on 2026-12-22: fork all 7 of the packages not yet vendored from a fork).
 6. **The ETag.** It must keep its value, so the only options are hashing less often (a cache for a repeated body) or hashing faster. Measure whether either is worth it; it may not be.
+
+   **Measured on 2026-12-23: not worth it.** The ETag is 7.4% of a hello request's profile on a server made with `app.serverOptions()`. The SHA-1 is already Node's one-shot `crypto.hash()`. A cache would be keyed by the body's bytes, since `res.send` hands the ETag function a Buffer: a hit saves 145 to 215 ns and a miss costs as much more, so it helps only when most bodies repeat. A won't-do row in the roadmap has the numbers.
 7. **Allocations.** Look at what each request allocates once the items above are done; garbage collection is 4–5% today.
 
 ## Still to measure (run later)

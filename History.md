@@ -20,6 +20,10 @@ Unreleased (fork)
 * Update the vendored `negotiator` and `accepts` to our forks, https://github.com/abedmurrar/negotiator (its `1.x` line: negotiator 1.1.0 ported to TypeScript from Express's copy, with its header cache, abedmurrar/negotiator#1) and https://github.com/abedmurrar/accepts (its `2.x` line: accepts 2.0.0 ported the same way, abedmurrar/accepts#1) ([#193](https://github.com/abedmurrar/express/pull/193)): `export =` in place of `module.exports =`, with their types in a namespace merged with the function, so `lib/negotiator` (and each of its `lib/` files) and `lib/accepts` have no `__esModule` marker and `import` lists the names negotiator 1.1.0 and accepts 2.0.0 have. The answers are unchanged. The forks' tests come with them, including their property tests, which compare every answer, error and property read with the npm negotiator 1.1.0 and accepts 2.0.0 (`accepts-2.0.0` is a new dev dependency).
 * Sync `qs` from our fork, https://github.com/abedmurrar/qs (its `6.x` line: qs 6.17.1 in strict TypeScript, ported from our `src/qs`, abedmurrar/qs#1) (#192). The code is the same; each file now has one `export =` and loads the others with `import x = require()`, so the compiled `lib/qs/*.js` files have no `__esModule` marker and `import` lists the names it lists in qs 6.17.1, and the shared types moved to `src/qs/types.d.ts`. Its results are 6.17.1's for every input except `utils.markOverflow()` given a primitive, which throws a `TypeError` as our copy already did; the fork's property test (22 properties against the npm package, comparing results, errors, option reads, callback calls and the input afterwards) now runs here as `test/qs/property.ts`.
 
+## ⚡ Performance
+
+* The router reads no params from a matched layer whose path has none (a static route, a mount path such as `app.use('/admin', ...)`), instead of calling `Object.keys()` on its empty params object: on path-to-regexp's null-prototype objects that call costs more than the regular expression. Timed on its own, matching `/about` takes about 77 ns instead of 94 ns. `layer.keys` is still a new empty array for each match.
+
 5.4.1 / 2026-12-22
 ==================
 

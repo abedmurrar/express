@@ -3,6 +3,7 @@ Unreleased (fork)
 
 ## 🐞 Bug fixes
 
+* `res.clearCookie` ignores `signed`, as it ignores `maxAge` and `expires` (upstream PR #7639 by DongMin Yeo): the cleared cookie is empty, and clearing a signed cookie needs no cookie secret. Express 5.3.0 sent `sid=s%3A.<signature>` with a secret, and threw `cookieParser("secret") required for signed cookies` (a 500) without one, so the options of `res.cookie(name, value, { signed: true })` couldn't clear it.
 * `res.download` with an empty path throws, as `res.sendFile` does, and `null` as its third argument means no options, as `undefined` does (upstream PR #7646 by DongMin Yeo). Express 5.3.0 resolved `''` to the working directory and passed the `EISDIR` to the next handler (often a 404), and `res.download(file, { maxAge: '4h' }, null)` answered 500.
 * `res.links` leaves out a relation whose URL is `null` or `undefined`, alone or in an array (upstream PR #7610 by W). Express 5.3.0 sent `<undefined>; rel="prev"`, which a pagination helper with no previous page produced. When nothing is left, the `Link` header stays as it was.
 * A value `app.set` rejects for `etag`, `query parser` or `trust proxy` is no longer stored: the value is compiled before it is set (upstream PR #7645 by DongMin Yeo). In Express 5.3.0, after `app.disable('etag')` a throwing `app.set('etag', 'invalid')` left `etag` set to `'invalid'`, so `res.sendFile` sent ETags while `res.send` didn't, and a throwing `trust proxy` on a mounted app hid the parent's setting from then on.

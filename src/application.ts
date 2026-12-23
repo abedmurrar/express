@@ -913,11 +913,12 @@ app.render = function render(
         done = function onLookup(this: unknown, err, str) {
           if (err && !found.path && cache[name] === found) {
             delete cache[name]
-          } else if (found.path) {
-            // with "view engines", the extension and engine the lookup chose
-            settings.ext = found.ext
-            settings.engine = engines[found.ext]
           }
+
+          // with "view engines", the extension and engine the lookup chose
+          // (on a failed lookup, the ones the view was made with)
+          settings.ext = found.ext
+          settings.engine = engines[found.ext]
 
           return callerDone.call(this, err, str)
         }

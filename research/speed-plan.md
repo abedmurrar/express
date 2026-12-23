@@ -80,7 +80,7 @@ These are the sampling profiles on the `app.listen()` path, as shares of all sam
 - **The ETag:** hashing the body takes 5–6% of every response that has a body. Fastify sends no ETag by default.
 - **The router:**
   - In `routes100`, `next()` and path matching take 19% (13% and 6%). The 99 routes before the one that matches cost about 0.4k instructions each: 41.7k in all, against Fastify's 1.4k.
-  - In `mw10`, ten middleware add 16.7k instructions, about 1.7k each. Fastify's ten `onRequest` hooks add 1.8k in all.
+  - In `mw10`, ten middleware add 16.7k instructions, about 1.7k each. Fastify's ten `onRequest` hooks add 1.8k in all. Profiled on 2026-12-23 with 50 middleware, about 10% went to the `debug` package with DEBUG off, and `next()` made a `processParams()` callback for every layer, though a layer without params needs none. [#211](https://github.com/abedmurrar/express/pull/211) removes both: about 30 ns less per middleware, timed (ten middleware: 7.45 µs to 7.07 µs). What's left per middleware is `next()` itself, `trimPrefix()` and `handleRequest()`'s `try` and promise check.
 - **The 404:** `not-found` costs 21k more than `hello`. The extra work is finalhandler building its HTML page and removing the headers already set. Fastify's 404 costs 4k more than its hello.
 - **The body:** `post-json` costs 44k more than `hello`, against 31k more on Fastify and 25k on `node:http`. The extra work is in reading the body (raw-body), checking its type and decoding it.
 - **Garbage collection:** 4–5% in every scenario.

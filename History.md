@@ -25,6 +25,7 @@ Unreleased (fork)
 * The router reads no params from a matched layer whose path has none (a static route, a mount path such as `app.use('/admin', ...)`), instead of calling `Object.keys()` on its empty params object: on path-to-regexp's null-prototype objects that call costs more than the regular expression. Timed on its own, matching `/about` takes about 77 ns instead of 94 ns. `layer.keys` is still a new empty array for each match.
 * `req.fresh` reads the response's `ETag` and `Last-Modified` only when the request has an `If-None-Match` or `If-Modified-Since` header: without one it is false whatever they are. `res.send` reads it on every response, and for a request with neither header it takes about 3 ns instead of 94 ns.
 * Each router a request passes through allocates less: it saves `req.baseUrl`, `req.next` and `req.params` in one closure instead of two arrays and a closure, and makes the record of called `router.param()` callbacks only for a layer with params. About 240 bytes fewer per hello request (8.9 KB to 8.7 KB, sampled).
+* Each middleware and route without params costs less in the router: `next()` goes on to it directly, where it made a callback for `router.param()` processing that has nothing to do, and the router's per-request debug calls are made only when the `router` debug namespace is enabled, so their arguments aren't built otherwise. About 30 ns less per middleware (ten middleware: 7.45 µs to 7.07 µs a request, timed in process).
 
 5.4.1 / 2026-12-22
 ==================

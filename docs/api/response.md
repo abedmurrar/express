@@ -452,7 +452,7 @@ Later, you may access this value through the [req.signedCookies](/api/request#re
 
 - **`path`** · `String`
 
-  The path to the file to transfer. If relative, it is resolved against the current working directory or the `root` option.
+  The path to the file to transfer. If relative, it is resolved against the current working directory or the `root` option. An empty path throws, as it does for `res.sendFile()`; Express 5.3.0 resolved it to the working directory and passed the error to the next handler.
 
 - **`filename`** · `String` · optional
 
@@ -460,7 +460,7 @@ Later, you may access this value through the [req.signedCookies](/api/request#re
 
 - **`options`** · `Object` · optional
 
-  Options forwarded to [res.sendFile()](#ressendfile).
+  Options forwarded to [res.sendFile()](#ressendfile). Given in place of `filename`, the third argument can be a callback, `undefined` or `null`.
 
   - **`maxAge`** · `Number | String` · default: `0`
 

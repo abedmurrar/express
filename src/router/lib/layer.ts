@@ -65,7 +65,9 @@ export interface Layer {
   path: string | undefined
   slash: boolean
   matchers: Array<MatchFunction<Params>>
+  literals: string[] // per matcher: the ASCII text every match starts with (lower case unless sensitive)
   paramless: boolean[] // per matcher: it can match with no params only
+  sensitive: boolean
   rawPath: string | RegExp | Array<string | RegExp> // the path it was registered with, arrays flattened
   rawMatchers: Array<MatchFunction<Params>> // one per rawPath entry
   method?: string | undefined // set by the route
@@ -91,6 +93,7 @@ export interface LayerConstructor {
 
 const TRAILING_SLASH_REGEXP = /\/+$/
 const MATCHING_GROUP_REGEXP = /\((?:\?<(.*?)>)?(?!\?)/g
+const NON_ASCII_REGEXP = /[^\x00-\x7f][\s\S]*$/
 
 /**
  * Expose `Layer`.
@@ -168,12 +171,18 @@ function Layer(this: Layer, path: PathParams, options: LayerOptions | undefined,
   }
   this.matchers = Array.isArray(path) ? path.map(matcher) : [matcher(path)]
 
-  // Not in router 2.2.0: whether each matcher's pattern has params, so
-  // match() can skip Object.keys() where it would return []. A path that
-  // isn't a string (a RegExp, a nested array) may have them.
-  this.paramless = (Array.isArray(path) ? path : [path]).map(function (p) {
-    return typeof p === 'string' && !pathRegexp.parse(opts.strict ? p : loosen(p)).tokens.some(hasParams)
-  })
+  // Not in router 2.2.0: what match() can tell from the pattern alone, so it
+  // can skip the regular expression where it would fail and Object.keys()
+  // where it would return []. A path that isn't a string (a RegExp, a nested
+  // array) has no literal and may have params, so it is matched as before.
+  this.sensitive = opts.sensitive === true
+  this.literals = []
+  this.paramless = []
+  for (const p of Array.isArray(path) ? path : [path]) {
+    const tokens = typeof p === 'string' ? pathRegexp.parse(opts.strict ? p : loosen(p)).tokens : undefined
+    this.literals.push(tokens ? literalOf(tokens, this.sensitive) : '')
+    this.paramless.push(tokens ? !tokens.some(hasParams) : false)
+  }
 
   // Not in router 2.2.0: the path as registered, which req.originalRoute
   // reads. rawPath is router 2.3.0's (pillarjs/router#174), with its comment:
@@ -428,8 +437,12 @@ proto.match = function match(path) {
 
     let i = 0
     while (!match && i < this.matchers.length) {
-      // match the path
-      match = (this.matchers[i] as MatchFunction<Params>)(path)
+      // match the path, unless it can't start as every match does (not in
+      // router 2.2.0: a path the regular expression would reject anyway)
+      const literal = this.literals[i] as string
+      if (path.startsWith(literal) || (!this.sensitive && startsWithFolded(path, literal))) {
+        match = (this.matchers[i] as MatchFunction<Params>)(path)
+      }
       i++
     }
 
@@ -458,6 +471,35 @@ proto.match = function match(path) {
 }
 
 /**
+ * The text every match of a pattern starts with: its leading text tokens,
+ * cut at the first character that isn't ASCII. The regular expression
+ * path-to-regexp builds starts with them, escaped, in each alternative its
+ * optional groups expand to. Without the `u` flag, the `i` flag matches an
+ * ASCII character only with itself and, for a letter, its other case, so
+ * comparing in lower case decides exactly what the expression would. A
+ * character beyond ASCII may match others (`ς`, `σ` and `Σ`), so the text
+ * stops before one.
+ *
+ * Not in router 2.2.0.
+ *
+ * @param {Array} tokens
+ * @param {Boolean} sensitive
+ * @return {String}
+ * @private
+ */
+
+function literalOf(tokens: Token[], sensitive: boolean): string {
+  let text = ''
+  for (const token of tokens) {
+    if (token.type !== 'text') break
+    text += token.value
+  }
+
+  const ascii = text.replace(NON_ASCII_REGEXP, '')
+  return sensitive ? ascii : ascii.toLowerCase()
+}
+
+/**
  * Whether a token, or a group's tokens, captures a param.
  *
  * @param {Object} token
@@ -467,6 +509,34 @@ proto.match = function match(path) {
 
 function hasParams(token: Token): boolean {
   return token.type === 'group' ? token.tokens.some(hasParams) : token.type !== 'text'
+}
+
+/**
+ * Whether `path` starts with `literal`, a lower-case string `literalOf()`
+ * made, with its ASCII letters in either case, as the regular expression's
+ * `i` flag compares them. Only called once `path.startsWith(literal)` failed.
+ *
+ * @param {String} path
+ * @param {String} literal
+ * @return {Boolean}
+ * @private
+ */
+
+function startsWithFolded(path: string, literal: string): boolean {
+  if (path.length < literal.length) {
+    return false
+  }
+
+  for (let i = 0; i < literal.length; i++) {
+    const c = path.charCodeAt(i)
+
+    // an upper-case ASCII letter matches its lower case
+    if (c !== literal.charCodeAt(i) && (c < 0x41 || c > 0x5a || c + 0x20 !== literal.charCodeAt(i))) {
+      return false
+    }
+  }
+
+  return true
 }
 
 /**

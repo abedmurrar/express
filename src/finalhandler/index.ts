@@ -19,7 +19,7 @@ const encodeUrl = require('../encodeurl') as typeof import('../encodeurl')
 const escapeHtml = require('../escape-html') as typeof import('../escape-html')
 const onFinished = require('../on-finished') as typeof import('../on-finished')
 const parseUrl = require('../parseurl') as typeof import('../parseurl')
-const statuses = require('statuses') as typeof import('statuses')
+const statuses = require('../statuses') as typeof import('../statuses')
 
 /**
  * Module variables.

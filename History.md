@@ -34,6 +34,10 @@ See MIGRATING-6.md for what to change in an app.
 ## 🚀 Improvements
 
 * Types (6.x): `method()` on apps, routers and routes takes a method name in any letter case, as it does at run time (`app.method('Propfind', ...)` was a type error), and a name that isn't a method is still one, with an error that suggests the lower-case name. `HttpMethodName` and `AnyCaseHttpMethod` are exported from `express`, not only from `express-serve-static-core`'s types. Calls with explicit type arguments, such as `route.method<Params>('LOCK', ...)`, keep working.
+
+5.5.0 / 2026-12-25
+==================
+
 ## ✨ Additions
 
 * `app.serverOptions()` returns the `IncomingMessage` and `ServerResponse` classes `app.listen()` gives its server, for `http.createServer(app.serverOptions(), app)` and `https.createServer({ ...tls, ...app.serverOptions() }, app)`. The server then makes `req` and `res` with the app's prototypes, so the app no longer changes them on every request, which on `http.createServer(app)` costs about as much as the rest of a small request.

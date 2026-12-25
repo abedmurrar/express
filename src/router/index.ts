@@ -301,7 +301,7 @@ proto.handle = function handleRequest(req, res, callback) {
   let slashMarked = false
   let sync = 0
   // made for the first layer with params (not in router 2.2.0, which makes
-  // it for every request): processParams() reads it only for such a layer
+  // it for every request): runParams() reads it only for such a layer
   let paramcalled: Record<string, ParamCalled> | undefined
 
   // middleware and routes
@@ -503,30 +503,62 @@ proto.handle = function handleRequest(req, res, callback) {
 
     req.params = self.mergeParams ? mergeParams(layerParams, parentParams) : layerParams
 
-    // this should be done for the layer
-    if (layerKeys.length !== 0 && paramcalled === undefined) paramcalled = {}
+    // Not in router 2.2.0: a layer without params runs here, and one with
+    // params after its param callbacks, through a callback made outside
+    // next(). Router 2.2.0 makes that callback in next() for every layer,
+    // which makes next() allocate a context for the variables it captures
+    // (layer, route, path and the rest) on every call, and the matching loop
+    // read and write them there.
+    if (layerKeys.length === 0) {
+      runLayer(undefined, layer, layerError, layerPath, path, route)
+      return
+    }
 
-    processParams(
+    if (paramcalled === undefined) paramcalled = {}
+    runParams(
       self.params,
       layer,
       layerKeys,
       path,
-      paramcalled as Record<string, ParamCalled>,
+      paramcalled,
       req,
       res,
-      function (err) {
-        if (err) {
-          next(layerError || err)
-        } else if (route) {
-          // a route's own layer: route.dispatch traces its handlers
-          layer.handleRequest(req, res, next)
-        } else {
-          trimPrefix(layer, layerError, layerPath, path)
-        }
-
-        sync = 0
-      }
+      afterParams(layer, layerError, layerPath, path, route)
     )
+  }
+
+  // what runs a matched layer, once its params are processed
+  function runLayer(
+    err: unknown,
+    layer: LayerInstance,
+    layerError: unknown,
+    layerPath: string,
+    path: string,
+    route: RouteInstance | undefined
+  ) {
+    if (err) {
+      next(layerError || err)
+    } else if (route) {
+      // a route's own layer: route.dispatch traces its handlers
+      layer.handleRequest(req, res, next)
+    } else {
+      trimPrefix(layer, layerError, layerPath, path)
+    }
+
+    sync = 0
+  }
+
+  // the callback for a layer with params, made here so next() makes none
+  function afterParams(
+    layer: LayerInstance,
+    layerError: unknown,
+    layerPath: string,
+    path: string,
+    route: RouteInstance | undefined
+  ): NextFunction {
+    return function (err?: unknown) {
+      runLayer(err, layer, layerError, layerPath, path, route)
+    }
   }
 
   function trimPrefix(layer: LayerInstance, layerError: unknown, layerPath: string, path: string) {
@@ -935,35 +967,11 @@ function mountsAtRoot(router: Router, target: Router, seen: Set<Router>): boolea
 }
 
 /**
- * Process any parameters for the layer. `path` is the one it matched, for the
- * traced pattern (not in router 2.3.0, see setMatchedRoute).
- *
- * @private
- */
-
-function processParams(
-  params: Record<string, ParamCallback[]>,
-  layer: LayerInstance,
-  keys: string[],
-  path: string,
-  called: Record<string, ParamCalled>,
-  req: RouterRequest,
-  res: RouterResponse,
-  done: NextFunction
-) {
-  // fast track
-  if (!keys || keys.length === 0) {
-    return done()
-  }
-
-  runParams(params, layer, keys, path, called, req, res, done)
-}
-
-/**
- * The rest of processParams, for a layer that has parameters. Not in upstream
- * (router 2.2.0, 2.3.0), where they are one function: its closures over two
- * more arguments kept V8 from inlining it where it has nothing to do (2.5%
- * more instructions per request through ten middleware).
+ * Process the parameters of a layer that has some. `path` is the one it
+ * matched, for the traced pattern (not in router 2.3.0, see
+ * setMatchedRoute). Router 2.2.0's processParams() also takes a layer
+ * without params, and calls `done` at once; here next() runs such a layer
+ * itself.
  *
  * @private
  */

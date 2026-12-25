@@ -1,7 +1,8 @@
 // Not in router 2.2.0 or 2.3.0: the router's per-request debug calls are
-// made only when the `router` namespace is enabled (`if (debug.enabled)`),
-// so a request with DEBUG off doesn't build their arguments. With it on,
-// including when it is turned on after the app is made, the lines are the
+// made only when the `router` namespace is enabled, which handle() reads once
+// per request (`debugging`), so a request with DEBUG off doesn't build their
+// arguments or run debug's `enabled` getter for every middleware. With it
+// on, including when it is turned on after the app is made, the lines are the
 // same as before.
 
 import assert from 'node:assert'

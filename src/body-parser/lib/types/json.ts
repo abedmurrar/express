@@ -165,9 +165,7 @@ function createJsonParser(options?: JsonOptions | null): (body: string) => unkno
 
       let obj: unknown
       try {
-        // Not in body-parser 2.4.0: the debug calls every request makes are
-        // behind debug.enabled, so their arguments aren't built with DEBUG off
-        if (debug.enabled) debug('parse json')
+        debug('parse json')
         obj = JSON.parse(body, reviver)
       } catch (e) {
         throw normalizeJsonSyntaxError(e as SyntaxError, {
@@ -188,7 +186,7 @@ function createJsonParser(options?: JsonOptions | null): (body: string) => unkno
 
     let obj: unknown
     try {
-      if (debug.enabled) debug('parse json')
+      debug('parse json')
       obj = JSON.parse(body, reviver)
     } catch (e) {
       throw normalizeJsonSyntaxError(e as SyntaxError, {

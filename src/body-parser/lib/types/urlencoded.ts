@@ -118,9 +118,7 @@ function createQueryParser(options?: UrlencodedOptions | null): (body: string, e
 
     const arrayLimit = extended ? Math.max(100, paramCount) : paramCount
 
-    // Not in body-parser 2.4.0: the debug calls every request makes are
-    // behind debug.enabled, so their arguments aren't built with DEBUG off
-    if (debug.enabled) debug('parse ' + (extended ? 'extended ' : '') + 'urlencoding')
+    debug('parse ' + (extended ? 'extended ' : '') + 'urlencoding')
     try {
       return qs.parse(body, {
         allowPrototypes: true,

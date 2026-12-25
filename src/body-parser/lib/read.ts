@@ -103,9 +103,7 @@ function read(
     return
   }
 
-  // Not in body-parser 2.4.0: the debug calls every request makes are
-  // behind debug.enabled, so their arguments aren't built with DEBUG off
-  if (debug.enabled) debug('content-type %j', req.headers['content-type'])
+  debug('content-type %j', req.headers['content-type'])
 
   // determine if request should be parsed
   if (!options.shouldParse(req)) {
@@ -150,7 +148,7 @@ function read(
   try {
     const contentEncoding = (req.headers['content-encoding'] || 'identity').toLowerCase()
 
-    if (debug.enabled) debug('content-encoding "%s"', contentEncoding)
+    debug('content-encoding "%s"', contentEncoding)
 
     if (options.inflate === false && contentEncoding !== 'identity') {
       throw createError(415, 'content encoding unsupported', {
@@ -179,7 +177,7 @@ function read(
   } as RawBodyOptions
 
   // read body
-  if (debug.enabled) debug('read body')
+  debug('read body')
   getBody(stream, rawBodyOptions, function (error: RawBodyError, body: Buffer | string) {
     if (error) {
       let _error: HttpError
@@ -238,7 +236,7 @@ function read(
     // parse
     let str = body
     try {
-      if (debug.enabled) debug('parse body')
+      debug('parse body')
       str = typeof body !== 'string' && encoding !== null ? charset.decode(body, encoding) : body
       req.body = parse(str as never, encoding as never)
     } catch (err) {

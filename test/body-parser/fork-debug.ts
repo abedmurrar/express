@@ -1,7 +1,8 @@
-// Our body-parser fork's test/fork-debug.js: the debug calls every request
-// makes are behind `debug.enabled`, so a request with debugging off doesn't
-// build their arguments. With a section enabled the lines are body-parser
-// 2.4.0's.
+// Our body-parser fork's test/fork-debug.js: the debug lines every request
+// makes are body-parser 2.4.0's with a section enabled, and there are none
+// with it off. On master the calls are behind `debug.enabled`; on the 6.x
+// line they're plain calls, since util.debuglog's `enabled` getter costs
+// more than a disabled call (VENDORED.md).
 //
 // On the 6.x line body-parser logs through Node's util.debuglog, which reads
 // NODE_DEBUG once, when the process starts, so each case runs in a child

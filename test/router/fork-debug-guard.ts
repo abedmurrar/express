@@ -1,7 +1,8 @@
-// Not in router 2.2.0 or 2.3.0: the router's per-request debug calls are
-// made only when its debug section is enabled (`if (debug.enabled)`), so a
-// request with it off doesn't build their arguments. With it on, the lines
-// are the same as before.
+// The router's per-request debug lines: the same lines with its debug
+// section enabled, and none with it off. On master the calls are behind
+// `debug.enabled` (not in router 2.2.0 or 2.3.0). On the 6.x line they're
+// plain calls: util.debuglog's `enabled` getter costs more than a disabled
+// call (VENDORED.md).
 //
 // On the 6.x line the router logs through Node's util.debuglog, which reads
 // NODE_DEBUG once, when the process starts, so each case runs in a child

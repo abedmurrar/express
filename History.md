@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* The router skips the layers whose literal path a request can't match, without running their regexes, as on 6.x since #166. A layer is indexed by the text every path it matches must have: `/users` for `app.get('/users')` or `app.use('/users', ...)`, `/r42` for `app.get('/r42/:id')`. Runs of 8 or more indexed layers are looked up by the request path. The index only skips: every layer it names still runs its match, and every layer it skips is checked to be the one it indexed, with the same matchers, or the index is dropped, so a changed `router.stack` or replaced matchers can't make it skip a handler such as an auth check. Without `sensitive`, only ASCII paths are indexed, because the regex's `i` flag without `u` folds case differently from `toLowerCase()` outside ASCII. path-to-regexp 8.4.2, which master has, has the same path syntax, case folding and trailing slash as 6.x's 9.0.1, which the index was written for. After EriksRemess/express 51eb5cbb (Ēriks Remess).
+
 5.5.0 / 2026-12-25
 ==================
 

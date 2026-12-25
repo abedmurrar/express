@@ -21,6 +21,7 @@ const debug = (require('debug') as typeof import('debug'))('router:layer')
 const deprecate = (require('depd') as typeof import('depd'))('router')
 const { withCode } = require('../../error-code') as typeof import('../../error-code')
 const symbols = require('./symbols') as typeof import('./symbols')
+const pathIndex = require('./path-index') as typeof import('./path-index')
 const { publishEnd, recordThrown, requestChannel, traceAsyncEnd, wrapNext } =
   require('./tracing') as typeof import('./tracing')
 const matchedRoute: typeof symbols.matchedRoute = symbols.matchedRoute
@@ -159,12 +160,18 @@ function Layer(this: Layer, path: PathParams, options: LayerOptions | undefined,
       }
     }
 
-    return pathRegexp.match(opts.strict ? _path : loosen(_path), {
+    const text = opts.strict ? _path : loosen(_path)
+    const fn = pathRegexp.match(text, {
       sensitive: opts.sensitive,
       end: opts.end,
       trailing: !opts.strict,
       decode: decodeParam
     } as MatchOptions)
+
+    // Not in router 2.2.0: what the path requires, for the router's index
+    // (path-index.ts). path-to-regexp's defaults: end true, sensitive false.
+    if (typeof text === 'string') pathIndex.describe(fn, text, opts.end !== false, Boolean(opts.sensitive))
+    return fn
   }
   this.matchers = Array.isArray(path) ? path.map(matcher) : [matcher(path)]
 

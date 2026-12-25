@@ -78,6 +78,48 @@ describe('res deprecations', function () {
       ])
     })
 
+    it("names the res.render call, not Express's own file", async function () {
+      const app = freshExpress()()
+      app.set('views', path.join(__dirname, 'fixtures'))
+      app.engine('tmpl', tmpl)
+      app.set('view engine', 'tmpl')
+      app.get('/', function (req, res) {
+        res.render('nope', function (err: Error) {
+          throw err
+        })
+      })
+      const stacks: string[] = []
+      const listener = (err: Error) => {
+        stacks.push(err.stack as string)
+      }
+      process.on('deprecation', listener)
+      try {
+        await request(app).get('/').expect(500)
+      } finally {
+        process.removeListener('deprecation', listener)
+      }
+      assert.strictEqual(stacks.length, 1)
+      // the first frame after the message is the handler that called res.render
+      assert.ok((stacks[0] as string).split('\n')[1]?.includes(path.basename(__filename)), stacks[0])
+    })
+
+    it('warns when the callback of app.render throws on a missing view', async function () {
+      const app = freshExpress()()
+      app.set('views', path.join(__dirname, 'fixtures'))
+      app.engine('tmpl', tmpl)
+      app.set('view engine', 'tmpl')
+      const seen = await warnings(async function () {
+        assert.throws(function () {
+          app.render('nope', function (err: Error) {
+            throw err
+          })
+        }, /Failed to lookup view "nope"/)
+      })
+      assert.deepStrictEqual(seen, [
+        'render callback threw on a missing view: in 6.x this ends the process; pass the error to next(err)'
+      ])
+    })
+
     it("doesn't warn when render throws for another reason", async function () {
       const app = freshExpress()()
       app.get('/', function (req, res) {

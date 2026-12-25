@@ -202,6 +202,37 @@ describe('express:router warnings', function () {
   })
 
   describe('a duplicate route', function () {
+    // Not in Express 5.3.0's tests: these come from mutation testing
+    it('should log nothing for paths that can match', function () {
+      const lines = logged(function () {
+        const app = express()
+        app.get('/users', noop)
+        app.get('/users/:id', noop)
+        app.get('/', noop)
+      })
+      assert.deepStrictEqual(lines, [])
+    })
+
+    it('should tell a string path from a regular expression with the same text', function () {
+      const lines = logged(function () {
+        const app = express()
+        // a string key is "s" and the path, a regular expression's "r" and its text
+        app.get('r/a/', noop)
+        app.get(/a/, noop)
+      })
+      assert.strictEqual(lines.length, 1, JSON.stringify(lines))
+      assert.match(lines[0], /route path 'r\/a\/' can never match/)
+    })
+
+    it('should tell an array path from a regular expression with the same text', function () {
+      const lines = logged(function () {
+        const app = express()
+        app.get(['/x/'], noop)
+        app.get(/x/, noop)
+      })
+      assert.deepStrictEqual(lines, [])
+    })
+
     it('should name both registrations', function () {
       const line = only(
         logged(function () {

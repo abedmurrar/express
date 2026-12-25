@@ -1,9 +1,9 @@
 // Router cases that no test reached, found by mutation testing: when the final
 // callback runs, a request with no URL on a router big enough for the path
 // index, mergeParams on a router used on its own, an absolute URL with a
-// one-letter scheme, parameter callbacks for a cleared parameter and after a
-// failure, a native Promise from a parameter callback, and what a traced
-// router puts back on req.
+// one-letter scheme, next('router') before an error handler in a route,
+// parameter callbacks for a cleared parameter and after a failure, a native
+// Promise from a parameter callback, and what a traced router puts back on req.
 
 import assert from 'node:assert'
 import dc from 'node:diagnostics_channel'
@@ -100,6 +100,23 @@ describe('fork: router edge cases', function () {
     // the first error goes on without the callback or the handler running again
     assert.strictEqual(err.message, 'param a')
     assert.deepStrictEqual(values, ['a'])
+  })
+
+  it("doesn't give 'router' to an error handler later in the same route", async function () {
+    const router = new Router()
+    const seen: unknown[] = []
+    router.get(
+      '/',
+      function (req: Req, res: unknown, next: (err?: unknown) => void) {
+        next('router')
+      },
+      function (err: unknown, req: Req, res: unknown, next: () => void) {
+        seen.push(err)
+        next()
+      }
+    )
+    await handle(router, { url: '/' })
+    assert.deepStrictEqual(seen, [])
   })
 
   it("doesn't warn for a parameter callback that returns a native Promise", async function () {

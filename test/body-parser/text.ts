@@ -439,6 +439,15 @@ describe('bodyParser.text()', function () {
       test.expect(200, '"name is 论"', done)
     })
 
+    // Not upstream's: from mutation testing. With no byte-order mark, utf-16
+    // is little-endian, even when the second byte is the 0xff of a big-endian mark
+    it('should parse utf-16 with no byte-order mark as little-endian', function (done) {
+      const test = request(this.server).post('/')
+      test.set('Content-Type', 'text/plain; charset=utf-16')
+      test.write(Buffer.from('41ff', 'hex'))
+      test.expect(200, '"\uff41"', done)
+    })
+
     it('should parse codepage charsets', function (done) {
       const test = request(this.server).post('/')
       test.set('Content-Type', 'text/plain; charset=koi8-r')

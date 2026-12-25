@@ -137,4 +137,17 @@ describe('req deprecations made once per process', function () {
       assert.deepStrictEqual(seen, [])
     })
   })
+
+  describe("app.set('trust proxy', hop count)", function () {
+    it('warns with the count, and not for a list of addresses', async function () {
+      const express = freshExpress()
+      const seen = await warnings(async function () {
+        express().set('trust proxy', 2)
+        express().set('trust proxy', 'loopback')
+      })
+      assert.deepStrictEqual(seen, [
+        "app.set('trust proxy', 2): a hop count throws in 6.x; list the proxy addresses or subnets instead"
+      ])
+    })
+  })
 })

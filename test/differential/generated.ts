@@ -1036,6 +1036,9 @@ const scenarios = groups.reduce(function (all, g) {
 // changes it.
 const BINARY =
   "fixed in the fork: `res.send` corrupts ArrayBuffer, DataView and typed-array bodies (it now sends the view's own bytes)"
+// res.send makes no ETag for a 204, 205 or 304, whose body it drops
+const NO_BODY_ETAG =
+  'fixed in the fork: res.send makes an ETag from the body it drops on a 204, 205 or 304 (it now makes none)'
 const allowed = {
   'res.sendFile etag false':
     'fixed in the fork: `sendFile` ignores a per-call `etag: false` (the app setting is now only the default)',
@@ -1054,6 +1057,11 @@ const allowed = {
     'fixed in the fork: `res.clearCookie` with `signed: true` throws without a cookie secret (the cleared cookie is now empty, not signed)',
   'res.clearCookie signed with a secret':
     'fixed in the fork: `res.clearCookie` with `signed: true` signs the empty value (the cleared cookie is now empty, not signed)',
+  'res.sendStatus 204': NO_BODY_ETAG,
+  'res.sendStatus 304': NO_BODY_ETAG,
+  'res.status 204': NO_BODY_ETAG,
+  'res.status 205': NO_BODY_ETAG,
+  'res.status 304': NO_BODY_ETAG,
   'res.links {}':
     'fixed in the fork: `res.links` with empty values (an empty object leaves the header alone, so no empty Link)',
   'res.links {"next":"http://x/2","first":null}':

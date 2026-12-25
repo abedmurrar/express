@@ -7,6 +7,7 @@ import path from 'node:path'
 import { Buffer } from 'node:buffer'
 import express from '../../'
 import { request } from './support'
+import { wetag } from '../../lib/utils'
 
 function tmpViews(files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'express-regression-'))
@@ -257,6 +258,19 @@ describe('regressions: response', function () {
     const r = await request(app)
     assert.strictEqual(r.status, 200)
     assert.deepStrictEqual(r.headers['set-cookie'], ['sid=; Path=/admin; Expires=Thu, 01 Jan 1970 00:00:00 GMT'])
+  })
+
+  it('PR #7640 res.sendStatus(204) sends no ETag, and a conditional GET stays a 204', async function () {
+    const app = express()
+    app.get('/', function (req, res) {
+      res.sendStatus(204)
+    })
+    const r = await request(app)
+    assert.strictEqual(r.status, 204)
+    assert.strictEqual(r.headers.etag, undefined)
+    // the ETag Express 5.3.0 sent: the hash of the dropped "No Content"
+    const old = await request(app, { headers: { 'if-none-match': wetag('No Content') } })
+    assert.strictEqual(old.status, 204)
   })
 
   it('PR #7332 res.append keeps an existing empty header value', async function () {

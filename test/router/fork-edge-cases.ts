@@ -3,7 +3,8 @@
 // index, mergeParams on a router used on its own, an absolute URL with a
 // one-letter scheme, next('router') before an error handler in a route,
 // parameter callbacks for a cleared parameter and after a failure, a native
-// Promise from a parameter callback, and what a traced router puts back on req.
+// Promise from a parameter callback, what a traced router puts back on req,
+// and which error the trace keeps for a handler that reports two.
 
 import assert from 'node:assert'
 import dc from 'node:diagnostics_channel'
@@ -147,6 +148,45 @@ describe('fork: router edge cases', function () {
         outer.handle(req as never, {} as never, resolve)
       })
       assert.strictEqual(Object.hasOwn(req, 'undefined'), false)
+    } finally {
+      dc.tracingChannel('express.router.request').unsubscribe(handlers)
+    }
+  })
+
+  it('keeps the error a traced handler passed to next() when it then throws one already reported', async function () {
+    // the thrown error was reported by another router run on the same
+    // request, so it isn't reported again, and the trace keeps the first
+    const passed = new Error('passed')
+    const thrown = new Error('thrown')
+    const ends: unknown[] = []
+    const handlers = {
+      start() {},
+      end(ctx: { handler: unknown; error?: unknown }) {
+        if (ctx.handler === failing) ends.push(ctx.error)
+      },
+      asyncStart() {},
+      asyncEnd() {},
+      error() {}
+    }
+    function failing(req: unknown, res: unknown, next: (err?: unknown) => void) {
+      next(passed)
+      throw thrown
+    }
+    const other = new Router()
+    other.use(function (req: unknown, res: unknown, next: (err?: unknown) => void) {
+      next(thrown)
+    })
+    const router = new Router()
+    router.use(function (req: unknown, res: unknown, next: () => void) {
+      other.handle(req as never, res as never, function () {})
+      next()
+    })
+    router.use(failing)
+    dc.tracingChannel('express.router.request').subscribe(handlers)
+    try {
+      const err = await handle(router, { url: '/' })
+      assert.strictEqual(err, passed)
+      assert.deepStrictEqual(ends, [passed])
     } finally {
       dc.tracingChannel('express.router.request').unsubscribe(handlers)
     }

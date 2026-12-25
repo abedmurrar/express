@@ -217,6 +217,51 @@ describe('charset', function () {
     })
   })
 
+  // `utf-8` and `utf8` keep the bytes and decode them once at the end; a
+  // string after bytes, or a chunk that isn't a Uint8Array, switches to a
+  // streaming TextDecoder, which every chunk is compared with here
+  describe('utf-8 and utf8', function () {
+    const part = fc.oneof(
+      body,
+      fc.string({ maxLength: 6 }),
+      body.map((b) => new Uint8Array(b).buffer),
+      body.map((b) => new DataView(new Uint8Array(b).buffer)),
+      body.map((b) => new Uint8Array(b))
+    )
+
+    function reference(parts) {
+      const decoder = new TextDecoder('utf-8')
+      let str = ''
+      for (const p of parts) str += typeof p === 'string' ? p : decoder.decode(p, { stream: true })
+      return str + decoder.decode()
+    }
+
+    it("gives a streaming TextDecoder's text for bytes, strings, ArrayBuffers and views in any order", function () {
+      check(
+        fc.property(fc.constantFrom('utf-8', 'utf8'), fc.array(part, { maxLength: 6 }), function (label, parts) {
+          assert.strictEqual(streamed(label, parts), reference(parts))
+        })
+      )
+    })
+
+    it('decodes kept bytes once, at the end', function () {
+      const decoder = charset.getDecoder('utf-8')
+      assert.strictEqual(decoder.write(Buffer.from([0xef, 0xbb, 0xbf, 0x7b, 0xc3])), '')
+      assert.strictEqual(decoder.write(Buffer.from([0xa9, 0x7d])), '')
+      assert.strictEqual(decoder.end(), '{é}')
+    })
+
+    it('throws in write() for a chunk TextDecoder refuses, as before', function () {
+      const decoder = charset.getDecoder('utf8')
+      decoder.write(Buffer.from('ok'))
+      assert.throws(() => decoder.write(42 as unknown as string), TypeError)
+    })
+
+    it('ends with nothing for no bytes', function () {
+      assert.strictEqual(charset.getDecoder('utf-8').end(), '')
+    })
+  })
+
   describe('utf-16', function () {
     const LE = Buffer.from('fffebf004300f3006d006f00', 'hex')
     const BE = Buffer.from('feff00bf004300f3006d006f', 'hex')

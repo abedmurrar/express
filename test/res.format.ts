@@ -130,7 +130,28 @@ describe('res', function () {
         res.send('Supports: ' + err.types.join(', '))
       })
 
-      test(app)
+      test(app, true)
+    })
+
+    // upstream PR #7638
+    describe('with multipart parameters', function () {
+      const app = express()
+
+      app.get('/', function (req, res) {
+        res.format({
+          'multipart/mixed; boundary=example': function () {
+            res.end('--example\r\nContent-Type: text/plain\r\n\r\nhello\r\n--example--\r\n')
+          }
+        })
+      })
+
+      it('should preserve the boundary', function (done) {
+        request(app)
+          .get('/')
+          .set('Accept', 'multipart/mixed')
+          .expect('Content-Type', 'multipart/mixed; boundary=example')
+          .expect(200, done)
+      })
     })
 
     describe('given .default', function () {
@@ -195,7 +216,7 @@ describe('res', function () {
   })
 })
 
-function test(app) {
+function test(app, parameters?) {
   it('should utilize qvalues in negotiation', function (done) {
     request(app).get('/').set('Accept', 'text/html; q=.5, application/json, */*; q=.1').expect({ message: 'hey' }, done)
   })
@@ -215,7 +236,14 @@ function test(app) {
   it('should set the correct charset for the Content-Type', function (done) {
     const cb = after(3, done)
 
-    request(app).get('/').set('Accept', 'text/html').expect('Content-Type', 'text/html; charset=utf-8', cb)
+    request(app)
+      .get('/')
+      .set('Accept', 'text/html')
+      .expect(
+        'Content-Type',
+        parameters ? 'text/html; foo=bar; bar=baz; charset=utf-8' : 'text/html; charset=utf-8',
+        cb
+      )
 
     request(app).get('/').set('Accept', 'text/plain').expect('Content-Type', 'text/plain; charset=utf-8', cb)
 

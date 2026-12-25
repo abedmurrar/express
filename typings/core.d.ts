@@ -100,6 +100,18 @@ declare global {
        * Express 5.3.0, which can't route one; declared here as `error` is.
        */
       (req: import('http2').Http2ServerRequest, res: import('http2').Http2ServerResponse): any
+      /**
+       * The `IncomingMessage` and `ServerResponse` classes `app.listen()`
+       * gives its server, which make `req` and `res` with the app's
+       * prototypes. Pass them to `http.createServer()` or
+       * `https.createServer()` with the app, so the app needn't change the
+       * prototypes of each request: `http.createServer(app.serverOptions(), app)`.
+       * Not in Express 5.3.0; declared here as `error` is.
+       */
+      serverOptions(): {
+        IncomingMessage: typeof import('http').IncomingMessage
+        ServerResponse: typeof import('http').ServerResponse
+      }
     }
   }
 }

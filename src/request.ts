@@ -745,7 +745,14 @@ defineGetter(req, 'fresh', function () {
 
   // 2xx or 304 as per rfc2616 14.26
   if ((status >= 200 && status < 300) || 304 === status) {
-    return fresh(this.headers, {
+    const headers = this.headers
+
+    // Not in Express 5.3.0: without a conditional header fresh() is false
+    // whatever the response's validators are, so they are read only when the
+    // request has one (most requests have none)
+    if (!headers['if-none-match'] && !headers['if-modified-since']) return false
+
+    return fresh(headers, {
       etag: res.get('ETag'),
       'last-modified': res.get('Last-Modified')
     })

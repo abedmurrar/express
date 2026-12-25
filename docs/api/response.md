@@ -296,7 +296,7 @@ about available `options`, see [res.cookie()](#rescookie).
 
 ::: danger
 
-The `expires` and `maxAge` options are being ignored completely.
+The `expires` and `maxAge` options are being ignored completely, and so is `signed`: the cleared cookie is empty, so clearing a signed cookie needs no cookie secret. Express 5.3.0 signed the empty value, and threw without a secret.
 
 :::
 
@@ -451,7 +451,7 @@ Later, you may access this value through the [req.signedCookies](/api/request#re
 
 - **`path`** · `String`
 
-  The path to the file to transfer. If relative, it is resolved against the current working directory or the `root` option.
+  The path to the file to transfer. If relative, it is resolved against the current working directory or the `root` option. An empty path throws, as it does for `res.sendFile()`; Express 5.3.0 resolved it to the working directory and passed the error to the next handler.
 
 - **`filename`** · `String` · optional
 
@@ -459,7 +459,7 @@ Later, you may access this value through the [req.signedCookies](/api/request#re
 
 - **`options`** · `Object` · optional
 
-  Options forwarded to [res.sendFile()](#ressendfile).
+  Options forwarded to [res.sendFile()](#ressendfile). Given in place of `filename`, the third argument can be a callback, `undefined` or `null`.
 
   - **`maxAge`** · `Number | String` · default: `0`
 
@@ -580,8 +580,10 @@ It uses [req.accepts()](/api/request#reqaccepts) to select a handler for the req
 types ordered by their quality values. If the header is not specified, the first callback is invoked.
 When no match is found, the server responds with 406 "Not Acceptable", or invokes the `default` callback.
 
-The `Content-Type` response header is set when a callback is selected. However, you may alter
-this within the callback using methods such as `res.set()` or `res.type()`.
+The `Content-Type` response header is set when a callback is selected, to the key's type with its
+parameters as written, except `q`: a `'multipart/mixed; boundary=example'` key sends
+`Content-Type: multipart/mixed; boundary=example`. (Express 5.3.0 sent the type alone.) However, you
+may alter this within the callback using methods such as `res.set()` or `res.type()`.
 
 The following example would respond with `{ "message": "hey" }` when the `Accept` header field is set
 to "application/json" or "\*/json" (however, if it is "\*/\*", then the response will be "hey").
@@ -730,8 +732,8 @@ res.status(500).jsonp({ error: 'message' });
 
 Joins the `links` provided as properties of the parameter to populate the response's
 `Link` HTTP header field. Each call adds to an existing `Link` header. A relation whose value is
-an empty array adds nothing, and a call with nothing to add (such as `res.links({})`) leaves the
-header as it is.
+an empty array, `null` or `undefined` adds nothing (so does a `null` or `undefined` in an array),
+and a call with nothing to add (such as `res.links({})`) leaves the header as it is.
 
 For example, the following call:
 
@@ -946,6 +948,10 @@ res.status(500).send({ error: 'something blew up' });
 This method performs many useful tasks for simple non-streaming responses:
 For example, it automatically assigns the `Content-Length` HTTP response header field
 and provides automatic HEAD and HTTP cache freshness support.
+
+With the `etag` setting on, it sends an `ETag` made from the body, unless the response already has
+one. A 204, 205 or 304 gets none, since its body is dropped; Express 5.3.0 sent the ETag of the
+dropped body, so a conditional GET with it turned a 204 or 205 into a 304.
 
 When the response has a `Cache-Control` header with the `no-store` directive, `res.send()` sends no `ETag`: caches don't keep the response, so there is nothing to revalidate. An `ETag` you set yourself is kept. Express 5 sent one anyway.
 

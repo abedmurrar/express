@@ -293,12 +293,13 @@ res.links = function (
     } else {
       Object.keys(links).forEach(function (rel) {
         const targets = links[rel]
-        // Allow multiple links if links[rel] is an array
+        // Allow multiple links if links[rel] is an array. Not in Express 5.3.0:
+        // a null or undefined URL is left out, where it sent `<undefined>`
         if (Array.isArray(targets)) {
           targets.forEach(function (target) {
-            values.push(`<${target}>; rel="${rel}"`)
+            if (target != null) values.push(`<${target}>; rel="${rel}"`)
           })
-        } else {
+        } else if (targets != null) {
           values.push(`<${targets}>; rel="${rel}"`)
         }
       })
@@ -426,9 +427,18 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
     }
 
     // determine if ETag should be generated (const, so that TypeScript narrows
-    // etagFn through generateETag below)
+    // etagFn through generateETag below). Not in Express 5.3.0: not for a 204,
+    // 205 or 304, whose body is dropped below, so a conditional GET can't turn
+    // a 204 or 205 into a 304 with the ETag of a body nobody received
     const etagFn = app.get('etag fn') as ETagFunction | undefined
-    const generateETag = !this.get('ETag') && typeof etagFn === 'function' && !noStore(this.getHeader('cache-control'))
+    const status = this.statusCode
+    const generateETag =
+      status !== 204 &&
+      status !== 205 &&
+      status !== 304 &&
+      !this.get('ETag') &&
+      typeof etagFn === 'function' &&
+      !noStore(this.getHeader('cache-control'))
 
     // chunk is a string or an ArrayBufferView here, or any other value that
     // passed the switch untouched (a function, symbol or bigint), which Buffer
@@ -753,8 +763,9 @@ res.download = function download(
     opts = null
   }
 
-  // support optional filename, where options may be in its place
-  if (typeof filename === 'object' && (typeof options === 'function' || options === undefined)) {
+  // support optional filename, where options may be in its place. Not in
+  // Express 5.3.0: a null in the third place is no options, as undefined is
+  if (typeof filename === 'object' && (typeof options === 'function' || options == null)) {
     name = null
     opts = filename
   }
@@ -782,8 +793,10 @@ res.download = function download(
   opts = Object.create(opts) as SendFileOptions
   opts.headers = headers
 
-  // Resolve the full path for sendFile
-  const fullPath = !opts.root ? resolve(path) : path
+  // Resolve the full path for sendFile. Not in Express 5.3.0: an empty path
+  // stays empty, so sendFile throws for it, rather than resolving to the
+  // working directory and passing the EISDIR to next()
+  const fullPath = !opts.root && path ? resolve(path) : path
 
   // send file
   return this.sendFile(fullPath, opts, done)
@@ -896,7 +909,14 @@ res.format = function (this: ExpressResponse, obj: Record<string, FormatHandler>
   }
 
   if (key) {
-    this.set('Content-Type', contentTypeOf(normalizeType(key).value))
+    // Not in Express 5.3.0, which sent the type alone: the key's parameters
+    // too, such as a multipart boundary, as written, without `q`
+    const type = normalizeType(key)
+    let contentType = type.value
+    for (const name of Object.keys(type.params)) {
+      contentType += '; ' + name + '=' + type.params[name]
+    }
+    this.set('Content-Type', contentTypeOf(contentType))
     // key is one of obj's own keys, picked by req.accepts
     obj[key]!(req, this, next)
   } else if (obj.default) {
@@ -1047,6 +1067,9 @@ res.clearCookie = function clearCookie(this: ExpressResponse, name: string, opti
     const opts = { path: '/', ...options, expires: new Date(1) }
     // ensure maxAge is not passed
     delete opts.maxAge
+    // Not in Express 5.3.0: nor `signed`, so the cleared cookie is empty, and
+    // clearing a signed cookie needs no cookie secret
+    delete opts.signed
 
     return this.cookie(name, '', opts)
   } catch (err) {

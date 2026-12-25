@@ -104,7 +104,7 @@ describe('fork: public function signatures', function () {
     const appExtra = Object.keys(functionsOf(express())).filter(function (key) {
       return !theirApp.includes(key)
     })
-    assert.deepStrictEqual(appExtra.sort(), ['error', 'listRoutes', 'method'])
+    assert.deepStrictEqual(appExtra.sort(), ['error', 'listRoutes', 'method', 'serverOptions'])
   })
 
   it('checks every public function of Express 5.3.0', function () {

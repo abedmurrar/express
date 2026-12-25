@@ -1556,6 +1556,29 @@ app
 
 :::
 
+### app.serverOptions()
+
+**Returns:** `Object`
+
+This is a fork addition; Express 5.3.0 has no `app.serverOptions()`.
+
+Returns `{ IncomingMessage, ServerResponse }`: the classes `app.listen()` gives its server, which make
+each request's `req` and `res` with the app's prototypes. Pass them to `http.createServer()` or
+`https.createServer()` along with the app:
+
+```js
+const http = require('node:http');
+const https = require('node:https');
+
+http.createServer(app.serverOptions(), app).listen(80);
+https.createServer({ key, cert, ...app.serverOptions() }, app).listen(443);
+```
+
+On a server made with `http.createServer(app)`, Node.js makes `req` and `res` with its own classes,
+and the app changes their prototypes on every request, which costs more than the rest of a small
+request. With `app.serverOptions()`, as with `app.listen()`, there is nothing to change. Responses
+are the same either way.
+
 ### app.set()
 
 **Parameters**

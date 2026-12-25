@@ -7,6 +7,24 @@
 // reports/mutation-baseline.md has the scores and a reason or a test for
 // every surviving mutant.
 
+// A full run takes longer than one CI job may (288 of 330 minutes on
+// 2026-12-25), so the mutation workflow runs it in parallel jobs, one per
+// shard: STRYKER_SHARD picks the files to mutate, and each shard keeps its own
+// incremental file and report. scripts/mutation-report.js adds up the shards'
+// reports and fails below the minimum score; a shard alone has no minimum.
+// Without STRYKER_SHARD, Stryker mutates every file and checks the minimum.
+const SHARDS = {
+  router: ['src/router/**/*.ts'],
+  'send-response': ['src/send/**/*.ts', 'src/response.ts'],
+  core: ['src/*.ts', '!src/response.ts']
+}
+
+const shard = process.env.STRYKER_SHARD
+if (shard !== undefined && !Object.hasOwn(SHARDS, shard)) {
+  throw new Error('STRYKER_SHARD must be one of ' + Object.keys(SHARDS).join(', ') + ', not ' + shard)
+}
+const reports = shard === undefined ? 'reports' : 'reports/' + shard
+
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 module.exports = {
   packageManager: 'npm',
@@ -21,7 +39,7 @@ module.exports = {
   // vendored packages in src/<package>/ are left out: each is a fork of ours
   // with a differential property test against the npm package it came from
   // (VENDORED.md), which is what pins their behaviour.
-  mutate: ['src/*.ts', 'src/router/**/*.ts', 'src/send/**/*.ts'],
+  mutate: shard === undefined ? ['src/*.ts', 'src/router/**/*.ts', 'src/send/**/*.ts'] : SHARDS[shard],
   // The tests load lib/, so the mutated src/ is compiled in the sandbox.
   // `tsc` and not `npm run build`: Stryker runs this before it links
   // node_modules into the sandbox, and scripts/build.js looks for tsc under
@@ -43,11 +61,12 @@ module.exports = {
   // inside a dot folder.
   tempDirName: 'stryker-tmp',
   incremental: true,
-  incrementalFile: 'reports/stryker-incremental.json',
+  incrementalFile: reports + '/stryker-incremental.json',
   reporters: ['clear-text', 'progress', 'html', 'json'],
-  htmlReporter: { fileName: 'reports/mutation/mutation.html' },
-  jsonReporter: { fileName: 'reports/mutation/mutation.json' },
+  htmlReporter: { fileName: reports + '/mutation/mutation.html' },
+  jsonReporter: { fileName: reports + '/mutation/mutation.json' },
   // break: the run fails below this score. The full runs of 2026-12-25
-  // scored 91.35 and 92.04 (reports/mutation-baseline.md).
-  thresholds: { high: 80, low: 60, break: 90 }
+  // scored 91.35 and 92.04 (reports/mutation-baseline.md). A shard has none:
+  // scripts/mutation-report.js reads this one for the shards' total.
+  thresholds: { high: 80, low: 60, break: shard === undefined ? 90 : null }
 }

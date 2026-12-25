@@ -104,7 +104,14 @@ function typeis(value: unknown, types_?: unknown, ...rest: unknown[]): string | 
     // normalize() returns false for anything that is not a string, so a
     // type that matches is a string
     const type = types[i] as string
-    if (mimeMatch(normalize(type), val)) {
+    const expected = normalize(type)
+    // Not in 2.1.0: a type equal to the request's matches without
+    // mimeMatch() splitting both (about 105 ns for application/json, more
+    // with parameters). `val` passed media-typer's test, so it is exactly
+    // type/subtype without a `*`, which mimeMatch() would also match. Left
+    // out of mimeMatch() itself, which is public as `typeis.match()` and
+    // takes any two strings.
+    if (expected === val || mimeMatch(expected, val)) {
       return type[0] === '+' || type.indexOf('*') !== -1 ? val : type
     }
   }

@@ -31,6 +31,7 @@ const encodeUrl = require('./encodeurl') as typeof import('./encodeurl')
 const escapeHtml = require('./escape-html') as typeof import('./escape-html')
 const http = require('node:http') as typeof import('node:http')
 const isAnyArrayBuffer = (require('node:util') as typeof import('node:util')).types.isAnyArrayBuffer
+const isPromise = require('is-promise') as typeof import('is-promise').default
 const onFinished = require('./on-finished') as OnFinished
 const path = require('node:path') as typeof import('node:path')
 const pathIsAbsolute = (require('node:path') as typeof import('node:path')).isAbsolute
@@ -880,6 +881,8 @@ res.format = function (this: ExpressResponse, obj: Record<string, FormatHandler>
     throw headersSent(err, 'res.format()')
   }
 
+  let ret: unknown
+
   if (key) {
     // Not in Express 5.3.0, which sent the type alone: the key's parameters
     // too, such as a multipart boundary, as written, without `q`
@@ -890,9 +893,9 @@ res.format = function (this: ExpressResponse, obj: Record<string, FormatHandler>
     }
     this.set('Content-Type', contentType)
     // key is one of obj's own keys, picked by req.accepts
-    obj[key]!(req, this, next)
+    ret = obj[key]!(req, this, next)
   } else if (obj.default) {
-    obj.default(req, this, next)
+    ret = obj.default(req, this, next)
   } else {
     next(
       withCode(
@@ -904,6 +907,15 @@ res.format = function (this: ExpressResponse, obj: Record<string, FormatHandler>
         'EXPRESS_ERR_NOT_ACCEPTABLE'
       )
     )
+  }
+
+  // Not in Express 5.3.0, where the request hung and the rejection went
+  // unhandled (upstream issue 7662): a callback's rejected promise goes to
+  // next(err), as a route handler's does
+  if (isPromise(ret)) {
+    ret.then(undefined, function (err: unknown) {
+      next(err || withCode(new Error('Rejected promise'), 'EXPRESS_ERR_REJECTED_PROMISE'))
+    })
   }
 
   return this

@@ -5,24 +5,24 @@ description: Learn how to use the Express application generator tool to quickly 
 
 # Express application generator
 
-Use the application generator tool, `express-generator`, to quickly create an application skeleton.
+Use the application generator, `@abedmurrar/express-generator`, to quickly create an application skeleton. It is this fork's copy of `express-generator` ([abedmurrar/generator](https://github.com/abedmurrar/generator)): the app it creates depends on this fork under the name `express` (`"express": "npm:@abedmurrar/express@^5.4.1"`), so its code keeps `require('express')`, and runs on Node.js 22.18 or newer.
 
 You can run the application generator with the `npx` command:
 
 ```bash
-$ npx express-generator
+$ npx @abedmurrar/express-generator
 ```
 
 Or install the application generator as a global npm package and then launch it:
 
 ```bash
-$ npm install -g express-generator
+$ npm install -g @abedmurrar/express-generator
 $ express
 ```
 
 ::: info
 
-`express-generator` is the official generator: the app it creates depends on the official `express`. To use the fork, run this in the new app's directory after it is created:
+`npx express-generator` and `npm install -g express-generator` install the official generator, which is still 4.x: its app depends on the official `express`. To switch an app made by it to the fork, run this in the app's directory:
 
 ```bash
 npm install express@npm:@abedmurrar/express
@@ -39,40 +39,55 @@ $ express -h
 
   Options:
 
-    -h, --help          output usage information
-        --version       output the version number
-    -e, --ejs           add ejs engine support
-        --hbs           add handlebars engine support
-        --pug           add pug engine support
-    -H, --hogan         add hogan.js engine support
-        --no-view       generate without view engine
-    -v, --view <engine> add view <engine> support (ejs|hbs|hjs|jade|pug|twig|vash) (defaults to jade)
-    -c, --css <engine>  add stylesheet <engine> support (less|stylus|compass|sass) (defaults to plain css)
-        --git           add .gitignore
-    -f, --force         force on non-empty directory
+    -e, --ejs            add ejs engine support
+        --pug            add pug engine support
+        --hbs            add handlebars engine support
+    -H, --hogan          add hogan.js engine support
+    -v, --view <engine>  add view <engine> support (dust|ejs|hbs|hjs|jade|pug|twig|vash) (defaults to pug)
+        --no-view        use static html instead of view engine
+    -c, --css <engine>   add stylesheet <engine> support (less|stylus|compass|sass) (defaults to plain css)
+        --api            generate a JSON API app (no views, public files or css)
+        --esm            use ES modules (import and export)
+        --ts             use TypeScript, run by Node.js without a build step (alias: --typescript)
+        --test           add tests on node:test
+        --docker         add a Dockerfile and .dockerignore
+        --git            add .gitignore
+    -f, --force          force on non-empty directory
+    --version            output the version number
+    -h, --help           output usage information
 ```
 
-For example, the following creates an Express app named _myapp_. The app will be created in a folder named _myapp_ in the current working directory and the view engine will be set to <a href="https://pugjs.org/" target="_blank" title="Pug documentation">Pug</a>:
+What the newer options do:
+
+- `--ts`: `.ts` files that Node.js runs directly, with a `tsconfig.json` and an `npm run typecheck` script.
+- `--esm`: `import` and `export` in place of `require()`.
+- `--api`: a JSON API with a `/users` route, and no views, public files or stylesheets. It can't be combined with `--view`, `--no-view` or `--css`.
+- `--test`: tests in `test/` that start the app and send it requests with `fetch`, run by `npm test` on `node:test`.
+- `--docker`: a `Dockerfile` that installs the production dependencies with `npm ci` and runs the app as the unprivileged `node` user. Build it after `npm install`, which writes the `package-lock.json` it copies.
+
+Every app also gets a `dev` script, `node --watch`, which restarts the app when a file changes. Outside development, its error handler shows only the messages of errors meant to be shown (`err.expose`, like a 404's), and the standard status text for the others, like a 500's. `--view jade` and `--css compass` still work, with a warning that they are deprecated; `--view dust` and `--css less` warn that their dependencies have known vulnerabilities.
+
+For example, the following creates an Express app named _myapp_. The app will be created in a folder named _myapp_ in the current working directory and the view engine will be <a href="https://pugjs.org/" target="_blank" title="Pug documentation">Pug</a>, the default:
 
 ```bash
-$ express --view=pug myapp
+$ express myapp
 
-   create : myapp
-   create : myapp/package.json
-   create : myapp/app.js
-   create : myapp/public
-   create : myapp/public/javascripts
-   create : myapp/public/images
-   create : myapp/routes
+   create : myapp/
+   create : myapp/public/
+   create : myapp/public/javascripts/
+   create : myapp/public/images/
+   create : myapp/public/stylesheets/
+   create : myapp/public/stylesheets/style.css
+   create : myapp/routes/
    create : myapp/routes/index.js
    create : myapp/routes/users.js
-   create : myapp/public/stylesheets
-   create : myapp/public/stylesheets/style.css
-   create : myapp/views
+   create : myapp/views/
+   create : myapp/views/error.pug
    create : myapp/views/index.pug
    create : myapp/views/layout.pug
-   create : myapp/views/error.pug
-   create : myapp/bin
+   create : myapp/app.js
+   create : myapp/package.json
+   create : myapp/bin/
    create : myapp/bin/www
 ```
 

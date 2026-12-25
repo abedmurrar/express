@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.0 / 2026-12-25
+==================
+
 ## ✨ Additions
 
 * `app.serverOptions()` returns the `IncomingMessage` and `ServerResponse` classes `app.listen()` gives its server, for `http.createServer(app.serverOptions(), app)` and `https.createServer({ ...tls, ...app.serverOptions() }, app)`. The server then makes `req` and `res` with the app's prototypes, so the app no longer changes them on every request, which on `http.createServer(app)` costs about as much as the rest of a small request.

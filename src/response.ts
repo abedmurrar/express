@@ -227,10 +227,31 @@ function headersSent(err: unknown, method: string): unknown {
 }
 
 /**
+ * The Content-Type for the `res.format` key `key`: its type and, not in
+ * Express 5.3.0, which sent the type alone, its parameters, such as a
+ * multipart boundary, as written, without `q`.
+ *
+ * This and `forwardRejection` are helpers to keep `res.format` under V8's
+ * inlining limit (460 bytes of bytecode): over it, the route handler that
+ * calls it no longer inlines it, and allocates the handlers object and its
+ * functions on every request (+1.7% instructions per request on the `format`
+ * count).
+ * @private
+ */
+
+function formatType(key: string): string {
+  const type = normalizeType(key)
+  let contentType = type.value
+  for (const name of Object.keys(type.params)) {
+    contentType += '; ' + name + '=' + type.params[name]
+  }
+  return contentType
+}
+
+/**
  * Pass `promise`'s rejection to `next`, as the router does for a handler's
- * returned promise. A helper, so that `res.format` creates no closure over
- * `next`: V8 would then allocate a context for it on every call, promise or
- * not (+1.7% instructions per request on the `format` count).
+ * returned promise. Also a helper so that `res.format` creates no closure
+ * over `next`, which would make V8 allocate a context for it on every call.
  *
  * Not in Express 5.3.0.
  * @private
@@ -900,14 +921,7 @@ res.format = function (this: ExpressResponse, obj: Record<string, FormatHandler>
   let ret: unknown
 
   if (key) {
-    // Not in Express 5.3.0, which sent the type alone: the key's parameters
-    // too, such as a multipart boundary, as written, without `q`
-    const type = normalizeType(key)
-    let contentType = type.value
-    for (const name of Object.keys(type.params)) {
-      contentType += '; ' + name + '=' + type.params[name]
-    }
-    this.set('Content-Type', contentType)
+    this.set('Content-Type', formatType(key))
     // key is one of obj's own keys, picked by req.accepts
     ret = obj[key]!(req, this, next)
   } else if (obj.default) {

@@ -2273,8 +2273,9 @@ scenarios.push(
 
 // ETags. Express 5.3.0 sends the ETag it computes on every response res.send
 // makes, whatever the status, the method or Cache-Control, and calls a custom
-// `etag` function once for each one, or not at all. None of these may differ:
-// an app sees the header, and each call to its function.
+// `etag` function once for each one, or not at all. None of these may differ
+// (an app sees the header, and each call to its function), except a 204, 205
+// or 304, for which the fork makes no ETag (NO_BODY_ETAG, below `allowed`).
 const ETAG_REQUESTS = {
   GET: get('/'),
   HEAD: { method: 'HEAD', path: '/', headers: {} },
@@ -2791,6 +2792,25 @@ const allowed = {
   'app.listen(): server error listeners after a successful start':
     'fixed in the fork: app.listen() removes its startup error listener once the server listens, so a later error is not swallowed (upstream PR #7501)'
 }
+
+// res.send makes no ETag for a 204, 205 or 304, whose body it drops, and so
+// calls no custom `etag` function for them (upstream PR #7640). These are
+// the scenarios that answer one of them through res.send with a body to
+// hash: the ETag scenarios (which have 205, not 204 or 304) and the custom
+// etag calls scenarios whose responder hashes one.
+const NO_BODY_ETAG =
+  'fixed in the fork: res.send makes an ETag from the body it drops on a 204, 205 or 304 (it now makes none)'
+const NO_BODY_ETAG_NAMES = [
+  /^ETag: 205 (res\.send (string|long string|Buffer|empty string|null)|res\.jsonp?|res\.format), /,
+  /^ETag: (etag strong, 205 res\.json|205 with Cache-Control: no-store)$/,
+  /^custom etag calls: (204|205|304) (res\.json|res\.send string|res\.sendStatus), /,
+  /^res\.send 204 strips body$/
+]
+scenarios.forEach(function (scenario) {
+  if (NO_BODY_ETAG_NAMES.some((re) => re.test(scenario.name))) {
+    allowed[scenario.name] = NO_BODY_ETAG
+  }
+})
 
 if (HAS_PROC) {
   allowed['res.sendFile /proc file (size 0 with content)'] =

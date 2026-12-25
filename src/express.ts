@@ -31,6 +31,8 @@ const res = require('./response') as ExpressResponse
 const { hasRouter } = require('./router/lib/list-routes') as typeof import('./router/lib/list-routes')
 const { originalRoute } = require('./router/lib/original-route') as typeof import('./router/lib/original-route')
 const dc = require('node:diagnostics_channel') as typeof import('node:diagnostics_channel')
+const http = require('node:http') as typeof import('node:http')
+const { withPrototype } = require('./utils') as typeof import('./utils')
 
 /**
  * Published with `{ app }` by every `express()` call, once the app is set up
@@ -67,6 +69,20 @@ const additions = {
    */
   listRoutes: function listRoutes(this: Application) {
     return hasRouter(this) ? this.router.listRoutes() : []
+  },
+
+  /**
+   * The `IncomingMessage` and `ServerResponse` classes app.listen() gives its
+   * server, which make `req` and `res` with this app's prototypes. Pass them
+   * to `http.createServer()` or `https.createServer()` with the app, so
+   * app.handle() needn't change the prototypes of each request, which costs
+   * V8 more than the rest of a small request.
+   */
+  serverOptions: function serverOptions(this: Application) {
+    return {
+      IncomingMessage: withPrototype(http.IncomingMessage, this.request),
+      ServerResponse: withPrototype(http.ServerResponse, this.response)
+    }
   }
 }
 

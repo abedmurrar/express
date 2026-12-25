@@ -124,6 +124,13 @@ exactly<Server>()(app.listen({ port: 0 }, (error) => exactly<Error | undefined>(
 // @ts-expect-error
 app.listen(3000, 'localhost', 511, 'not a callback')
 
+// serverOptions (fork): the classes app.listen() gives its server
+const serverOptions = app.serverOptions()
+exactly<typeof IncomingMessage>()(serverOptions.IncomingMessage)
+exactly<typeof ServerResponse>()(serverOptions.ServerResponse)
+exactly<Server>()(createServer(app.serverOptions(), app))
+createServer({ ...app.serverOptions(), keepAliveTimeout: 5000 }, app)
+
 // param, on both
 exactly<core.Express>()(app.param('id', (_req, _res, next) => next()))
 exactly<core.Express>()(app.param(['id', 'page'], (_req, _res, next) => next()))

@@ -58,6 +58,8 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
     "@biomejs/biome": "2.6.7",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/debug": "^4.1.13",
     "@types/depd": "^1.1.38",
     "@types/express": "5.0.6",

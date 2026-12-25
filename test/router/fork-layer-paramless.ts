@@ -5,6 +5,7 @@
 import assert from 'node:assert'
 import express from '../../'
 import Layer from '../../lib/router/lib/layer'
+import pathRegexp from '../../lib/path-to-regexp'
 import request from 'supertest'
 
 describe('fork: layer.match() reads no params from a path that has none', function () {
@@ -14,6 +15,29 @@ describe('fork: layer.match() reads no params from a path that has none', functi
     assert.deepStrictEqual(new Layer('/a{/:b}', {}, handle).paramless, [false])
     assert.deepStrictEqual(new Layer('/files/*rest', {}, handle).paramless, [false])
     assert.deepStrictEqual(new Layer(['/a', /^\/b/, ['/c']], {}, handle).paramless, [true, false, false])
+    // an escaped colon counts as a param: match() then calls Object.keys()
+    const escaped = new Layer('/a\\:b', { end: true }, handle)
+    assert.deepStrictEqual(escaped.paramless, [false])
+    assert.strictEqual(escaped.match('/a:b'), true)
+    assert.deepStrictEqual(escaped.keys, [])
+  })
+
+  it("tells them from the path's characters, without parsing it", function () {
+    const parse = pathRegexp.parse
+    let calls = 0
+    pathRegexp.parse = function (...args: Parameters<typeof parse>) {
+      calls++
+      return parse(...args)
+    }
+    try {
+      const handle = function handle() {}
+      new Layer('/users/:id', {}, handle)
+      new Layer('/about', { strict: true }, handle)
+      new Layer(['/a{/b}', '/files/*rest'], {}, handle)
+    } finally {
+      pathRegexp.parse = parse
+    }
+    assert.strictEqual(calls, 0)
   })
 
   it('stores a new empty array of keys for each match of such a path', function () {

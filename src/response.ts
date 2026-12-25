@@ -1271,8 +1271,8 @@ res.vary = function (this: ExpressResponse, field: string | string[]) {
 
 /**
  * Render `view` with the given `options` and optional callback `fn`.
- * When a callback function is given a response will _not_ be made
- * automatically, otherwise a response of _200_ and _text/html_ is given.
+ * Without a callback, Express sends the rendered HTML automatically.
+ * With a callback, the caller is responsible for sending the response.
  *
  * Options:
  *

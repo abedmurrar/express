@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* `qs` is synced to 6.17.2 from our fork (abedmurrar/qs#3), so the extended query parser and `express.urlencoded({ extended: true })` give what qs 6.17.2 gives, which is also what a fresh install of Express 5.3.0 gets. Among 6.17.2's fixes: a pair splits at its first `=` when encoded brackets come after it (`?a=x%5By%5D=z` is `{ a: 'x[y]=z' }`, not `{ 'a=x': { y: 'z' } }`); a value is kept when an object takes its key (`?a[b]=1&a=` is `{ a: [{ b: '1' }, ''] }`, not `{ a: { b: '1' } }`); an index past `arrayLimit` after a plain value stays the key (`?a=1&a[25]=2` gives key `25`, not `26`); with `charsetSentinel`, the `utf8` sentinel is recognized in lowercase hex too; and with `interpretNumericEntities`, a lone surrogate half or a number above U+10FFFF decodes to U+FFFD (6.17.1 turned `&#1114172;` into `<`). `stringify` has fixes too, mostly for `arrayFormat: 'comma'`. One behaviour change, which Express never reaches because it only parses strings: with object input, merging two arrays copies the second array's own keys, so its own `__proto__` key sets the merged array's prototype (in that result only).
+
 ## 🚀 Improvements
 
 * Mutation testing with Stryker on Express's own code, `src/*.ts`, `src/router` and `src/send` (`npx stryker run` after `npm run build`). The mutation workflow runs every mutant weekly and on demand and only the changed ones on pull requests, and fails below a score of 90. A full run scored 92.04 over 4,436 mutants; `reports/mutation-baseline.md` has the scores and lists the surviving mutants. New tests catch changes that the first run's tests missed: 100 as the lowest status code, `app.render()` with several view directories, a trimmed `X-Forwarded-Proto`, an IPv6 `Host` ending in `::`, and send's error-page and redirect headers, `Content-Encoding` removal, cacheability and `If-Match`.

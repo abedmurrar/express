@@ -49,15 +49,21 @@ interface NormalizedStringifyOptions {
 
 type GenerateArrayPrefix = ((prefix: string, key: string) => string) | 'comma'
 
+/** Where an object being recursed into sits on the current path: its depth, and the step back to its previous occurrence. */
+interface Occurrence {
+  depth: number
+  step: number
+}
+
 /**
- * Where each object sits in the tree being stringified, for cycle detection:
- * each level's channel maps the objects seen at that level to their step,
- * and `sentinel` to the parent level's channel. A `Map`, not a `WeakMap`:
- * the key is the value before `filter` runs, so it can be a primitive (a
- * filter that turns a string into an object), which `side-channel` kept in a
- * `Map` too. The channels live only as long as one `stringify()` call.
+ * For cycle detection, each object being recursed into, mapped to its
+ * nearest enclosing occurrence on the current path. A `Map`, not a
+ * `WeakMap`: with a `filter` function the key is the value before the
+ * filter runs, so it can be a primitive (a filter that turns a string into
+ * an object), which `side-channel` kept in a `Map` too. The channel lives
+ * only as long as one `stringify()` call.
  */
-type Channel = Map<unknown, unknown>
+type Channel = Map<unknown, Occurrence>
 
 const arrayPrefixGenerators = {
   brackets: function brackets(prefix: string): string {
@@ -79,6 +85,43 @@ const pushToArray = function (arr: string[], valueOrArray: string | string[]): v
 }
 
 const toISO = Date.prototype.toISOString
+const arrayJoin = Array.prototype.join
+const arrayToString = Array.prototype.toString
+
+// the comma format joins a nested array into the same value, so the Dates in it are serialized the same way,
+// and an array that is already being joined renders as empty, as in `utils.toCoercible`
+const serializeJoinedDates = function serializeJoinedDates(
+  value: unknown,
+  serializeDate: (date: Date) => unknown,
+  ancestors?: WeakMap<object, boolean>
+): unknown {
+  if (value instanceof Date) {
+    return serializeDate(value)
+  }
+  if (!isArray(value) || value.toString !== arrayToString || value.join !== arrayJoin) {
+    return value
+  }
+  const joining = ancestors || new WeakMap<object, boolean>()
+  if (joining.has(value)) {
+    return ''
+  }
+  joining.set(value, true)
+  let copy: unknown[] | undefined
+  for (let i = 0; i < value.length; i += 1) {
+    const serialized = serializeJoinedDates(value[i], serializeDate, joining)
+    if (!copy && serialized !== value[i]) {
+      copy = []
+      for (let j = 0; j < i; j += 1) {
+        copy[j] = value[j]
+      }
+    }
+    if (copy) {
+      copy[i] = serialized
+    }
+  }
+  joining['delete'](value)
+  return copy || value
+}
 
 const defaultFormat = formats['default']
 const defaults: NormalizedStringifyOptions = {
@@ -119,7 +162,22 @@ const isNonNullishPrimitive = function isNonNullishPrimitive(
   )
 }
 
-const sentinel = {}
+// only an object can be part of a cycle, and without a `filter` function a primitive value stays primitive
+const cannotCycle = function cannotCycle(value: unknown, filter: FilterFunction | unknown[] | undefined): boolean {
+  return typeof filter !== 'function' && (!value || (typeof value !== 'object' && typeof value !== 'function'))
+}
+
+const encodeKeysOnly = function encodeKeysOnly(encoder: Encoder, encodedValue: unknown): Encoder {
+  return function (
+    str: unknown,
+    defaultEncoder: Encoder,
+    charset: string,
+    type: 'key' | 'value',
+    format: FormatName
+  ): unknown {
+    return type === 'value' && str === encodedValue ? str : encoder(str, defaultEncoder, charset, type, format)
+  }
+}
 
 const stringify = function stringify(
   object: unknown,
@@ -149,22 +207,15 @@ const stringify = function stringify(
     throw new RangeError('Input depth exceeded depth option of ' + depth)
   }
 
-  let tmpSc: Channel | undefined = sideChannel
+  // `sideChannel` maps each object being recursed into to its nearest enclosing occurrence on the current path.
+  // `step` is the distance back to the previous occurrence of `object`; a cycle throws once `object` repeats at that
+  // same distance again, and a top-level value doesn't count as an occurrence.
+  const ancestor = cannotCycle(object, filter) ? void undefined : sideChannel.get(object)
   let step = 0
-  let findFlag = false
-  while ((tmpSc = (tmpSc as Channel).get(sentinel) as Channel | undefined) !== void undefined && !findFlag) {
-    // Where object last appeared in the ref tree
-    const pos = tmpSc.get(object)
-    step += 1
-    if (typeof pos !== 'undefined') {
-      if (pos === step) {
-        throw new RangeError('Cyclic object value')
-      } else {
-        findFlag = true // Break while
-      }
-    }
-    if (typeof tmpSc.get(sentinel) === 'undefined') {
-      step = 0
+  if (ancestor && ancestor.depth > 0) {
+    step = currentDepth - ancestor.depth
+    if (ancestor.step === step) {
+      throw new RangeError('Cyclic object value')
     }
   }
 
@@ -174,10 +225,7 @@ const stringify = function stringify(
     obj = serializeDate(obj)
   } else if (generateArrayPrefix === 'comma' && isArray(obj)) {
     obj = utils.maybeMap(obj, function (value: unknown): unknown {
-      if (value instanceof Date) {
-        return serializeDate(value)
-      }
-      return value
+      return serializeJoinedDates(value, serializeDate)
     })
   }
 
@@ -208,14 +256,19 @@ const stringify = function stringify(
   let objKeys: unknown[]
   if (generateArrayPrefix === 'comma' && isArray(obj)) {
     // we need to join elements in
-    if (encodeValuesOnly && encoder) {
+    if (encoder) {
       obj = utils.maybeMap(obj, function (v: unknown): unknown {
         return v == null ? v : encoder(v, defaults.encoder, charset, 'value', format)
       })
     }
     objKeys = [
       {
-        value: (obj as unknown[]).length > 0 ? (utils.toCoercible(obj) as unknown[]).join(',') || null : void undefined
+        value:
+          (obj as unknown[]).length > 0
+            ? (obj as unknown[]).length === 1 && (obj as unknown[])[0] == null
+              ? null
+              : (utils.toCoercible(obj) as unknown[]).join(',')
+            : void undefined
       }
     ]
   } else if (isArray(filter)) {
@@ -239,6 +292,8 @@ const stringify = function stringify(
     )
   }
 
+  sideChannel.set(object, { depth: currentDepth, step: step })
+
   for (let j = 0; j < objKeys.length; ++j) {
     const key = objKeys[j]
     const value =
@@ -246,7 +301,7 @@ const stringify = function stringify(
         ? (key as { value?: unknown }).value
         : (obj as QsRecord)[key as PropertyKey]
 
-    if (skipNulls && value === null) {
+    if (key == null || (skipNulls && value === null)) {
       continue
     }
 
@@ -257,9 +312,6 @@ const stringify = function stringify(
         : adjustedPrefix
       : adjustedPrefix + (allowDots ? '.' + encodedKey : '[' + encodedKey + ']')
 
-    sideChannel.set(object, step)
-    const valueSideChannel: Channel = new Map()
-    valueSideChannel.set(sentinel, sideChannel)
     pushToArray(
       values,
       stringify(
@@ -271,7 +323,9 @@ const stringify = function stringify(
         strictNullHandling,
         skipNulls,
         encodeDotInKeys,
-        generateArrayPrefix === 'comma' && encodeValuesOnly && isArray(obj) ? null : encoder,
+        generateArrayPrefix === 'comma' && encoder && isArray(obj)
+          ? (!encodeValuesOnly && encodeKeysOnly(encoder, value)) || null
+          : encoder,
         filter,
         sort,
         allowDots,
@@ -280,11 +334,17 @@ const stringify = function stringify(
         formatter,
         encodeValuesOnly,
         charset,
-        valueSideChannel,
+        sideChannel,
         depth,
         currentDepth + 1
       )
     )
+  }
+
+  if (ancestor) {
+    sideChannel.set(object, ancestor)
+  } else {
+    sideChannel['delete'](object)
   }
 
   return values
@@ -337,7 +397,7 @@ const normalizeStringifyOptions = function normalizeStringifyOptions(
     arrayFormat = defaults.arrayFormat
   }
 
-  if ('commaRoundTrip' in opts && typeof opts.commaRoundTrip !== 'boolean') {
+  if (typeof opts.commaRoundTrip !== 'undefined' && typeof opts.commaRoundTrip !== 'boolean') {
     throw new TypeError('`commaRoundTrip` must be a boolean, or absent')
   }
 

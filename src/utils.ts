@@ -510,7 +510,7 @@ const QS_ARRAY_LIMIT = 20
  * does, or return undefined when a key has more values than qs puts in an
  * array (qs then gives an object with numeric keys, so qs parses it instead).
  *
- * As in qs 6.17.1 (lib/parse.js): only the first 1,000 "&"-separated parts
+ * As in qs 6.17.2 (lib/parse.js): only the first 1,000 "&"-separated parts
  * count, including empty ones; a pair splits at its first "="; a part with
  * no "=" has the value ""; keys and values are decoded the same way; an empty
  * key and a `__proto__` key are dropped; a repeated key collects its values

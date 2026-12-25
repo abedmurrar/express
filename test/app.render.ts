@@ -6,6 +6,23 @@ import tmpl from './support/tmpl'
 
 describe('app', function () {
   describe('.render(name, fn)', function () {
+    it('should call back asynchronously for an engine that calls back synchronously', function (done) {
+      const app = express()
+      const order: string[] = []
+
+      app.engine('tmpl', function (path, options, callback) {
+        callback(null, 'rendered')
+      })
+
+      app.render(path.join(__dirname, 'fixtures', 'user.tmpl'), function (err, str) {
+        if (err) return done(err)
+        order.push(str as string)
+        assert.deepStrictEqual(order, ['after render', 'rendered'])
+        done()
+      })
+      order.push('after render')
+    })
+
     it('should support absolute paths', function (done) {
       const app = createApp()
 

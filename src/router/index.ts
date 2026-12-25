@@ -27,6 +27,7 @@ const { recordError, requestChannel, traceParam } = require('./lib/tracing') as 
 const { matchedPattern } = require('./lib/original-route') as typeof import('./lib/original-route')
 const routeList = require('./lib/list-routes') as typeof import('./lib/list-routes')
 const { withCode } = require('../error-code') as typeof import('../error-code')
+const pathIndex = require('./lib/path-index') as typeof import('./lib/path-index')
 const mountMatch: typeof symbols.mountMatch = symbols.mountMatch
 const routeMatch: typeof symbols.routeMatch = symbols.routeMatch
 const matchedRoute: typeof symbols.matchedRoute = symbols.matchedRoute
@@ -43,6 +44,7 @@ import type {
   RouterRequest,
   RouterResponse
 } from './lib/layer'
+import type { Cursor } from './lib/path-index'
 import type { RouteInfo } from './lib/list-routes'
 import type { HandlerList, HttpMethod, HttpMethods, Route as RouteInstance, RouteConstructor } from './lib/route'
 import type { MatchedRequest, MatchRecord } from './lib/symbols'
@@ -287,7 +289,11 @@ proto.handle = function handleRequest(req, res, callback) {
     }
   }
 
-  if (debug.enabled) debug('dispatching %s %s', req.method, req.url)
+  // Not in router 2.2.0: whether the `router` namespace is enabled, read
+  // once per request. debug's `enabled` is a getter, and trimPrefix() would
+  // otherwise run it for every middleware.
+  const debugging = debug.enabled
+  if (debugging) debug('dispatching %s %s', req.method, req.url)
 
   let entered: MatchRecord | undefined
   let idx = 0
@@ -304,6 +310,11 @@ proto.handle = function handleRequest(req, res, callback) {
 
   // middleware and routes
   const stack = this.stack
+
+  // Not in router 2.2.0: the index of the stack's literal paths, to skip the
+  // layers a path can't match (lib/path-index.ts)
+  const cursor: Cursor | undefined =
+    stack.length < pathIndex.MIN_GROUP ? undefined : pathIndex.cursorFor(this, stack, layerMatch)
 
   // manage inter-router variables
   const parentParams = req.params
@@ -406,6 +417,11 @@ proto.handle = function handleRequest(req, res, callback) {
     let route: RouteInstance | undefined
 
     while (!match && idx < stack.length) {
+      if (cursor !== undefined) {
+        idx = cursor.next(stack, idx, path)
+        if (idx === stack.length) break
+      }
+
       layer = stack[idx++] as LayerInstance
       route = layer.route
 
@@ -534,7 +550,7 @@ proto.handle = function handleRequest(req, res, callback) {
 
       // Trim off the part of the url that matches the route
       // middleware (.use stuff) needs to have the path stripped
-      if (debug.enabled) debug('trim prefix (%s) from url %s', layerPath, req.url)
+      if (debugging) debug('trim prefix (%s) from url %s', layerPath, req.url)
       removed = layerPath
       req.url = protohost + req.url.slice(protohost.length + removed.length)
 
@@ -563,7 +579,7 @@ proto.handle = function handleRequest(req, res, callback) {
       ;(req as RouterRequest & MatchedRequest)[mountMatch] = entered
     }
 
-    if (debug.enabled) debug('%s %s : %s', layer.name, layerPath, req.originalUrl)
+    if (debugging) debug('%s %s : %s', layer.name, layerPath, req.originalUrl)
 
     // Not in router 2.2.0 or 2.3.0: traced, the layer's tracing methods run
     // it, with its pattern (see setMatchedRoute)
@@ -795,6 +811,14 @@ function generateOptionsResponder(res: RouterResponse, methods: string[]) {
  * @param {IncomingMessage} req
  * @private
  */
+
+/**
+ * Not in router 2.2.0: `Layer.prototype.match` as loaded, for the path index
+ * (lib/path-index.ts): a layer with another `match` is never skipped.
+ * @private
+ */
+
+const layerMatch = Layer.prototype.match
 
 function getPathname(req: RouterRequest) {
   try {

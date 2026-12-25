@@ -7,6 +7,7 @@ import path from 'node:path'
 import { Buffer } from 'node:buffer'
 import express from '../../'
 import { request } from './support'
+import { wetag } from '../../lib/utils'
 
 function tmpViews(files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'express-regression-'))
@@ -247,6 +248,42 @@ describe('regressions: response', function () {
     assert.strictEqual(r.status, 200)
     assert.strictEqual(r.headers['cache-control'], 'public, max-age=14400')
     assert.strictEqual(r.headers['content-disposition'], 'attachment; filename=user.html')
+  })
+
+  it('PR #7639 res.clearCookie with signed: true clears the cookie without a secret', async function () {
+    const app = express()
+    app.get('/', function (req, res) {
+      res.clearCookie('sid', { path: '/admin', signed: true }).end()
+    })
+    const r = await request(app)
+    assert.strictEqual(r.status, 200)
+    assert.deepStrictEqual(r.headers['set-cookie'], ['sid=; Path=/admin; Expires=Thu, 01 Jan 1970 00:00:00 GMT'])
+  })
+
+  it('PR #7640 res.sendStatus(204) sends no ETag, and a conditional GET stays a 204', async function () {
+    const app = express()
+    app.get('/', function (req, res) {
+      res.sendStatus(204)
+    })
+    const r = await request(app)
+    assert.strictEqual(r.status, 204)
+    assert.strictEqual(r.headers.etag, undefined)
+    // the ETag Express 5.3.0 sent: the hash of the dropped "No Content"
+    const old = await request(app, { headers: { 'if-none-match': wetag('No Content') } })
+    assert.strictEqual(old.status, 204)
+  })
+
+  it('PR #7638 res.format keeps the parameters of the type it picked', async function () {
+    const app = express()
+    app.get('/', function (req, res) {
+      res.format({
+        'multipart/mixed; boundary=example': function () {
+          res.end('--example--\r\n')
+        }
+      })
+    })
+    const r = await request(app, { headers: { accept: 'multipart/mixed' } })
+    assert.strictEqual(r.headers['content-type'], 'multipart/mixed; boundary=example')
   })
 
   it('PR #7332 res.append keeps an existing empty header value', async function () {

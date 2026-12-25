@@ -296,7 +296,7 @@ about available `options`, see [res.cookie()](#rescookie).
 
 ::: danger
 
-The `expires` and `maxAge` options are being ignored completely.
+The `expires` and `maxAge` options are being ignored completely, and so is `signed`: the cleared cookie is empty, so clearing a signed cookie needs no cookie secret. Express 5.3.0 signed the empty value, and threw without a secret.
 
 :::
 
@@ -581,8 +581,10 @@ It uses [req.accepts()](/api/request#reqaccepts) to select a handler for the req
 types ordered by their quality values. If the header is not specified, the first callback is invoked.
 When no match is found, the server responds with 406 "Not Acceptable", or invokes the `default` callback.
 
-The `Content-Type` response header is set when a callback is selected. However, you may alter
-this within the callback using methods such as `res.set()` or `res.type()`.
+The `Content-Type` response header is set when a callback is selected, to the key's type with its
+parameters as written, except `q`: a `'multipart/mixed; boundary=example'` key sends
+`Content-Type: multipart/mixed; boundary=example`. (Express 5.3.0 sent the type alone.) However, you
+may alter this within the callback using methods such as `res.set()` or `res.type()`.
 
 The following example would respond with `{ "message": "hey" }` when the `Accept` header field is set
 to "application/json" or "\*/json" (however, if it is "\*/\*", then the response will be "hey").
@@ -924,6 +926,10 @@ res.status(500).send({ error: 'something blew up' });
 This method performs many useful tasks for simple non-streaming responses:
 For example, it automatically assigns the `Content-Length` HTTP response header field
 and provides automatic HEAD and HTTP cache freshness support.
+
+With the `etag` setting on, it sends an `ETag` made from the body, unless the response already has
+one. A 204, 205 or 304 gets none, since its body is dropped; Express 5.3.0 sent the ETag of the
+dropped body, so a conditional GET with it turned a 204 or 205 into a 304.
 
 When the parameter is a `Buffer` object, the method sets the `Content-Type`
 response header field to "application/octet-stream", unless previously defined as shown below:

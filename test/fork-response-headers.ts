@@ -350,7 +350,7 @@ describe('utils.normalizeType with quoted parameters (fork)', function () {
     request(app)
       .get('/')
       .set('Accept', 'text/plain')
-      .expect('Content-Type', 'text/plain; charset=utf-8')
+      .expect('Content-Type', 'text/plain; foo="a;b"; charset=utf-8')
       .expect(200, 'plain', done)
   })
 })

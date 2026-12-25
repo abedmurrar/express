@@ -3,7 +3,7 @@ Unreleased (fork)
 
 ## 🚀 Improvements
 
-* Mutation testing with Stryker on Express's own code, `src/*.ts`, `src/router` and `src/send` (`npx stryker run` after `npm run build`). The mutation workflow runs every mutant weekly and on demand and only the changed ones on pull requests, and fails below a score of 90. The first full run scored 91.35 over 4,222 mutants; `reports/mutation-baseline.md` has the scores and lists the surviving mutants. New tests pin behaviour nothing pinned before, such as the exact texts of three errors and 100 as the lowest status code.
+* Mutation testing with Stryker on Express's own code, `src/*.ts`, `src/router` and `src/send` (`npx stryker run` after `npm run build`). The mutation workflow runs every mutant weekly and on demand and only the changed ones on pull requests, and fails below a score of 90. The first full run scored 91.35 over 4,222 mutants; `reports/mutation-baseline.md` has the scores and lists the surviving mutants. New tests catch changes that the first run's tests missed: 100 as the lowest status code, `app.render()` with several view directories, a trimmed `X-Forwarded-Proto`, an IPv6 `Host` ending in `::`, and send's error-page and redirect headers, `Content-Encoding` removal, cacheability and `If-Match`.
 
 5.5.0 / 2026-12-25
 ==================

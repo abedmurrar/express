@@ -1196,6 +1196,11 @@ res.redirect = function redirect(this: ExpressResponse, url: unknown) {
       deprecate('Status must be a number')
     }
 
+    // Not in Express 5.3.0, which set Location, Vary and Content-Type before
+    // throwing for a bad status (upstream issue 7660): res.status throws for
+    // it first, with the same error, and nothing is set
+    if (!isInteger(status) || status < 100 || status > 999) this.status(status)
+
     // Set location header (a url that isn't a string only gets the warnings
     // above, and encodeurl turns it into a string)
     address = this.location(address as string).get('Location')

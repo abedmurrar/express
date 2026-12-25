@@ -21,6 +21,8 @@
  *   (`ParamsDictionary`, `Query`, `RouteParameters` and the rest) are also
  *   exported here, so they can come from `express`.
  * - `ErrorCode`, the codes on the errors Express creates (a fork addition).
+ * - `HttpMethodName` and `AnyCaseHttpMethod`, the method names `method()`
+ *   takes (a fork addition, 6.x).
  * - `RouterTraceContext` and `InitializationMessage`, what Express's
  *   `diagnostics_channel` channels publish (a fork addition).
  *
@@ -369,6 +371,9 @@ declare namespace e {
   type PathParams = core.PathParams
   type MountedRouter = core.MountedRouter
   type RouteInfo = core.RouteInfo
+  // the method names method() takes (a fork addition, 6.x)
+  type HttpMethodName = core.HttpMethodName
+  type AnyCaseHttpMethod<M extends string> = core.AnyCaseHttpMethod<M>
   type RouteParameters<Route extends string | RegExp> = core.RouteParameters<Route>
   type RequestHandlerParams<
     P = core.ParamsDictionary,

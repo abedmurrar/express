@@ -24,6 +24,7 @@ export import Router = express.Router
 declare const serveStatic: typeof express.static
 export { serveStatic as static }
 
+export import AnyCaseHttpMethod = express.AnyCaseHttpMethod
 export import Application = express.Application
 export import BodyParserHandler = express.BodyParserHandler
 export import CookieOptions = express.CookieOptions
@@ -33,6 +34,7 @@ export import ErrorCode = express.ErrorCode
 export import ErrorRequestHandler = express.ErrorRequestHandler
 export import Express = express.Express
 export import Handler = express.Handler
+export import HttpMethodName = express.HttpMethodName
 export import IRoute = express.IRoute
 export import InitializationMessage = express.InitializationMessage
 export import IRouter = express.IRouter

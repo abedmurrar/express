@@ -12,9 +12,11 @@ import express, {
   static as serveStatic,
   text,
   urlencoded,
+  type AnyCaseHttpMethod,
   type Application,
   type ErrorCode,
   type Express,
+  type HttpMethodName,
   type NextFunction,
   type Request,
   type RequestHandler,
@@ -33,6 +35,9 @@ app.use('/things', router)
 
 const route = new Route('/x')
 const code: ErrorCode = 'EXPRESS_ERR_HANDLER_REQUIRED'
+const methodName: HttpMethodName = 'PROPFIND'
+const anyCaseMethod: AnyCaseHttpMethod<'Propfind'> = 'Propfind'
+void [methodName, anyCaseMethod]
 const proto: Application = application
 const handler: RequestHandler = (_req, _res, next: NextFunction) => next()
 app.use(handler)

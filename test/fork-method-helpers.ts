@@ -41,7 +41,7 @@ describe('method helpers and method() (fork)', function () {
     const router = express.Router()
     app.method('PROPFIND', '/app', (req, res) => res.send('app ' + req.method))
     router.method('mkcol', '/router', (req, res) => res.send('router ' + req.method))
-    // @ts-expect-error a mixed-case method, which method() takes though its type lists lower and upper case
+    // a mixed-case method, which method() takes, as its type says
     router.route('/route').method('Lock', (req, res) => res.send('route ' + req.method))
     app.use(router)
     await request(app).propfind('/app').expect(200, 'app PROPFIND')

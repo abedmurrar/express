@@ -227,6 +227,11 @@ const methodNames: core.HttpMethodName[] = ['PROPFIND', 'm-search']
 // @ts-expect-error: either case, not a mix
 const mixedCase: core.HttpMethodName = 'Propfind'
 void [methodNames, mixedCase]
+// core's own declaration: the name given, when in lower case it is a method
+const coreAnyCase: core.AnyCaseHttpMethod<'M-Search'> = 'M-Search'
+// @ts-expect-error: not a method, so HttpMethodName, which it doesn't match
+const coreNotAnyCase: core.AnyCaseHttpMethod<'Gte'> = 'Gte'
+void [coreAnyCase, coreNotAnyCase]
 // @ts-expect-error: not a method Node supports
 app.method('GTE', '/x', handler)
 // method() itself takes any letter case, as at run time

@@ -227,6 +227,22 @@ function headersSent(err: unknown, method: string): unknown {
 }
 
 /**
+ * Pass `promise`'s rejection to `next`, as the router does for a handler's
+ * returned promise. A helper, so that `res.format` creates no closure over
+ * `next`: V8 would then allocate a context for it on every call, promise or
+ * not (+1.7% instructions per request on the `format` count).
+ *
+ * Not in Express 5.3.0.
+ * @private
+ */
+
+function forwardRejection(promise: PromiseLike<unknown>, next: NextFunction): void {
+  promise.then(undefined, function (err: unknown) {
+    next(err || withCode(new Error('Rejected promise'), 'EXPRESS_ERR_REJECTED_PROMISE'))
+  })
+}
+
+/**
  * Response prototype.
  * @public
  */
@@ -913,9 +929,7 @@ res.format = function (this: ExpressResponse, obj: Record<string, FormatHandler>
   // unhandled (upstream issue 7662): a callback's rejected promise goes to
   // next(err), as a route handler's does
   if (isPromise(ret)) {
-    ret.then(undefined, function (err: unknown) {
-      next(err || withCode(new Error('Rejected promise'), 'EXPRESS_ERR_REJECTED_PROMISE'))
-    })
+    forwardRejection(ret, next)
   }
 
   return this

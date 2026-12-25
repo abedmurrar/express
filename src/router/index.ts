@@ -510,7 +510,14 @@ proto.handle = function handleRequest(req, res, callback) {
     // (layer, route, path and the rest) on every call, and the matching loop
     // read and write them there.
     if (layerKeys.length === 0) {
-      runLayer(undefined, layer, layerError, layerPath, path, route)
+      if (route) {
+        // a route's own layer: route.dispatch traces its handlers
+        layer.handleRequest(req, res, next)
+      } else {
+        trimPrefix(layer, layerError, layerPath, path)
+      }
+
+      sync = 0
       return
     }
 
@@ -527,27 +534,6 @@ proto.handle = function handleRequest(req, res, callback) {
     )
   }
 
-  // what runs a matched layer, once its params are processed
-  function runLayer(
-    err: unknown,
-    layer: LayerInstance,
-    layerError: unknown,
-    layerPath: string,
-    path: string,
-    route: RouteInstance | undefined
-  ) {
-    if (err) {
-      next(layerError || err)
-    } else if (route) {
-      // a route's own layer: route.dispatch traces its handlers
-      layer.handleRequest(req, res, next)
-    } else {
-      trimPrefix(layer, layerError, layerPath, path)
-    }
-
-    sync = 0
-  }
-
   // the callback for a layer with params, made here so next() makes none
   function afterParams(
     layer: LayerInstance,
@@ -557,7 +543,15 @@ proto.handle = function handleRequest(req, res, callback) {
     route: RouteInstance | undefined
   ): NextFunction {
     return function (err?: unknown) {
-      runLayer(err, layer, layerError, layerPath, path, route)
+      if (err) {
+        next(layerError || err)
+      } else if (route) {
+        layer.handleRequest(req, res, next)
+      } else {
+        trimPrefix(layer, layerError, layerPath, path)
+      }
+
+      sync = 0
     }
   }
 

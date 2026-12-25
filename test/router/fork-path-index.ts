@@ -60,7 +60,7 @@ function unindexed(router) {
 }
 
 // path text: ASCII letters in both cases, characters that are literal in
-// path-to-regexp 9, and characters whose case folding differs between
+// path-to-regexp 8.4.2 (and 9), and characters whose case folding differs between
 // toLowerCase() and a RegExp's i flag (KELVIN SIGN, LATIN SMALL LETTER LONG
 // S, LATIN CAPITAL LETTER I WITH DOT ABOVE, ß, and σ and μ, which the flag
 // matches to ς and µ, MICRO SIGN)
@@ -78,7 +78,9 @@ const path = fc
         { weight: 20, arbitrary: literal },
         { weight: 1, arbitrary: fc.constant(':p') },
         { weight: 1, arbitrary: literal.map((t) => t + '{-:q}') },
-        { weight: 1, arbitrary: literal.map((t) => t + '\\:x') }
+        { weight: 1, arbitrary: literal.map((t) => t + '\\:x') },
+        // an optional group with no parameter: a brace is the only syntax in it
+        { weight: 1, arbitrary: literal.map((t) => t + '{/o}') }
       ),
       { minLength: 1, maxLength: 3 }
     ),
@@ -142,6 +144,7 @@ function concrete(p) {
   return p
     .replace(/\{-:q\d+\}/g, '-v')
     .replace(/\\:x/g, ':x')
+    .replace(/\{\/o\}/g, '/o')
     .replace(/:p\d+/g, 'v')
     .replace(/\*w/, 'w/x')
 }
@@ -362,6 +365,17 @@ describe('router path index (fork)', function () {
       const ours = await run(router, '/old')
       assert.deepStrictEqual(ours.trace, ['rewrite', 'new  /new {}'])
       assert.deepStrictEqual(ours.trace, (await run(unindexed(router), '/old')).trace)
+    })
+
+    it('runs a layer whose matchers were replaced', async function () {
+      const router = new Router({ caseSensitive: true })
+      for (let i = 0; i < 12; i++) router.route('/R' + i).all(record('R' + i))
+      // made case sensitive: "/r11" matches nothing
+      assert.deepStrictEqual((await run(router, '/r11')).trace, [])
+      // the last layer's matchers swapped for case-insensitive ones, as code
+      // that rebuilds a router's layers would
+      router.stack[11].matchers = new Layer('/R11', {}, function () {}).matchers
+      assert.deepStrictEqual((await run(router, '/r11')).trace, ['R11  /r11 {}'])
     })
 
     it('runs a layer whose matchers configureRouter rebuilt', async function () {

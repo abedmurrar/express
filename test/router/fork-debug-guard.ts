@@ -1,6 +1,6 @@
 // The router's per-request debug lines: the same lines with its debug
 // section enabled, and none with it off. On master the calls are behind
-// `debug.enabled` (not in router 2.2.0 or 2.3.0). On the 6.x line they're
+// `debug.enabled`, read once per request (not in router 2.2.0 or 2.3.0). On the 6.x line they're
 // plain calls: util.debuglog's `enabled` getter costs more than a disabled
 // call (VENDORED.md).
 //

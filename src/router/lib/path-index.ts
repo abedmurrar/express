@@ -7,7 +7,8 @@
  * Not in router 2.2.0: an index of the literal paths in a router's stack, so
  * a request skips the layers whose path it can't match without running their
  * regular expressions. After EriksRemess/express 51eb5cbb (Ēriks Remess),
- * written for this router and path-to-regexp 9.
+ * written for this router and path-to-regexp 8.4.2 (on 6.x, 9.0.1, whose
+ * path syntax, case folding and trailing slash are the same).
  *
  * Only a layer whose one matcher was built from a string is indexed, by what
  * that string requires of a request path:
@@ -40,7 +41,7 @@
  * still matched with `layer.match()`, and every layer it skips is checked to
  * be the same object, with the same matchers and `match`, as when the index
  * was built. Anything else (`router.stack` changed in place, a layer's
- * matchers rebuilt by `configureRouter`, `Layer.prototype.match` replaced)
+ * matchers rebuilt, `Layer.prototype.match` replaced)
  * drops the index, and the request goes on layer by layer.
  *
  * @private
@@ -87,7 +88,7 @@ export interface PathIndex {
 /** The fewest layers in a group worth looking up. */
 const MIN_GROUP = 8
 
-/** The path syntax of path-to-regexp 9 (`}()[]+?!` alone throw). */
+/** The path syntax of path-to-regexp 8.4.2 and 9 (`}()[]+?!` alone throw). */
 const SYNTAX = /[\\:*{}()[\]+?!]/
 
 const NOT_ASCII = /[^\x00-\x7f]/

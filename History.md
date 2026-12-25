@@ -9,6 +9,10 @@ Unreleased (fork)
 * The router skips the layers whose literal path a request can't match, without running their regexes, as on 6.x since #166. A layer is indexed by the text every path it matches must have: `/users` for `app.get('/users')` or `app.use('/users', ...)`, `/r42` for `app.get('/r42/:id')`. Runs of 8 or more indexed layers are looked up by the request path. The index only skips: every layer it names still runs its match, and every layer it skips is checked to be the one it indexed, with the same matchers, or the index is dropped, so a changed `router.stack` or replaced matchers can't make it skip a handler such as an auth check. Without `sensitive`, only ASCII paths are indexed, because the regex's `i` flag without `u` folds case differently from `toLowerCase()` outside ASCII. path-to-regexp 8.4.2, which master has, has the same path syntax, case folding and trailing slash as 6.x's 9.0.1, which the index was written for. After EriksRemess/express 51eb5cbb (Ēriks Remess).
 * The router reads whether its `debug` namespace is enabled once per request, where it read it for every middleware: `debug`'s `enabled` is a getter. Turning the namespace on in the middle of a request takes effect from the next request.
 
+## 🐞 Bug fixes
+
+* `If-Match: *` is satisfied by a file sent without an ETag: `res.sendFile`, `res.download` and `express.static` with ETags off answer 200, where Express 5.3.0 answered 412 Precondition Failed. RFC 9110 has `*` match any current representation. From send's fix on upstream `master`, not yet released (pillarjs/send 4d246b34 by yash, send PR 317).
+
 5.5.0 / 2026-12-25
 ==================
 

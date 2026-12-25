@@ -180,7 +180,7 @@ describe('writing the page', function () {
   for (const [method, written] of [
     ['GET', true],
     ['POST', false]
-  ]) {
+  ] as const) {
     it(
       'on HTTP/2, a ' + method + (written ? ' is written while done() runs' : ' waits for its body'),
       async function () {
@@ -194,8 +194,8 @@ describe('writing the page', function () {
           seen.push(res.writableEnded)
           rest()
         })
-        await new Promise((resolve) => h2.listen(0, '127.0.0.1', resolve))
-        const client = http2.connect('http://127.0.0.1:' + h2.address().port)
+        await new Promise<void>((resolve) => h2.listen(0, '127.0.0.1', resolve))
+        const client = http2.connect('http://127.0.0.1:' + (h2.address() as net.AddressInfo).port)
         const status = await new Promise((resolve, reject) => {
           const stream = client.request({ ':method': method, ':path': '/foo' }, { endStream: method === 'GET' })
           stream.on('response', (headers) => resolve(headers[':status']))

@@ -27,6 +27,7 @@ const { recordError, requestChannel, traceParam } = require('./lib/tracing') as 
 const { matchedPattern } = require('./lib/original-route') as typeof import('./lib/original-route')
 const routeList = require('./lib/list-routes') as typeof import('./lib/list-routes')
 const { withCode } = require('../error-code') as typeof import('../error-code')
+const pathIndex = require('./lib/path-index') as typeof import('./lib/path-index')
 const mountMatch: typeof symbols.mountMatch = symbols.mountMatch
 const routeMatch: typeof symbols.routeMatch = symbols.routeMatch
 const matchedRoute: typeof symbols.matchedRoute = symbols.matchedRoute
@@ -43,6 +44,7 @@ import type {
   RouterRequest,
   RouterResponse
 } from './lib/layer'
+import type { Cursor } from './lib/path-index'
 import type { RouteInfo } from './lib/list-routes'
 import type { HandlerList, HttpMethod, HttpMethods, Route as RouteInstance, RouteConstructor } from './lib/route'
 import type { MatchedRequest, MatchRecord } from './lib/symbols'
@@ -305,6 +307,11 @@ proto.handle = function handleRequest(req, res, callback) {
   // middleware and routes
   const stack = this.stack
 
+  // Not in router 2.2.0: the index of the stack's literal paths, to skip the
+  // layers a path can't match (lib/path-index.ts)
+  const cursor: Cursor | undefined =
+    stack.length < pathIndex.MIN_GROUP ? undefined : pathIndex.cursorFor(this, stack, layerMatch)
+
   // manage inter-router variables
   const parentParams = req.params
   const parentUrl = req.baseUrl || ''
@@ -406,6 +413,11 @@ proto.handle = function handleRequest(req, res, callback) {
     let route: RouteInstance | undefined
 
     while (!match && idx < stack.length) {
+      if (cursor !== undefined) {
+        idx = cursor.next(stack, idx, path)
+        if (idx === stack.length) break
+      }
+
       layer = stack[idx++] as LayerInstance
       route = layer.route
 
@@ -795,6 +807,14 @@ function generateOptionsResponder(res: RouterResponse, methods: string[]) {
  * @param {IncomingMessage} req
  * @private
  */
+
+/**
+ * Not in router 2.2.0: `Layer.prototype.match` as loaded, for the path index
+ * (lib/path-index.ts): a layer with another `match` is never skipped.
+ * @private
+ */
+
+const layerMatch = Layer.prototype.match
 
 function getPathname(req: RouterRequest) {
   try {

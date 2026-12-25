@@ -3,6 +3,7 @@ Unreleased (fork)
 
 ## 🐞 Bug fixes
 
+* `res.format` sends the parameters of the type it picked, as the key has them, without `q` (upstream PR #7638 by Mike Dabydeen). Express 5.3.0 sent the type alone, so a `'multipart/mixed; boundary=example'` handler answered `Content-Type: multipart/mixed`, which no client can split.
 * `res.send` makes no `ETag` for a 204, 205 or 304, whose body it drops, and calls no custom `etag` function for them (upstream PR #7640 by DongMin Yeo). Express 5.3.0 sent the ETag of the dropped body (for `res.sendStatus(204)`, the hash of `No Content`), so a conditional GET with it turned a 204 or 205 into a 304, and a 205 lost its `Content-Length: 0`. An ETag the app set is kept.
 * `res.clearCookie` ignores `signed`, as it ignores `maxAge` and `expires` (upstream PR #7639 by DongMin Yeo): the cleared cookie is empty, and clearing a signed cookie needs no cookie secret. Express 5.3.0 sent `sid=s%3A.<signature>` with a secret, and threw `cookieParser("secret") required for signed cookies` (a 500) without one, so the options of `res.cookie(name, value, { signed: true })` couldn't clear it.
 * `res.download` with an empty path throws, as `res.sendFile` does, and `null` as its third argument means no options, as `undefined` does (upstream PR #7646 by DongMin Yeo). Express 5.3.0 resolved `''` to the working directory and passed the `EISDIR` to the next handler (often a 404), and `res.download(file, { maxAge: '4h' }, null)` answered 500.

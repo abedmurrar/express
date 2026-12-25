@@ -47,5 +47,7 @@ module.exports = {
   reporters: ['clear-text', 'progress', 'html', 'json'],
   htmlReporter: { fileName: 'reports/mutation/mutation.html' },
   jsonReporter: { fileName: 'reports/mutation/mutation.json' },
-  thresholds: { high: 80, low: 60, break: null }
+  // break: the run fails below this score. The first full run, on
+  // 2026-12-25, scored 91.35 (reports/mutation-baseline.md).
+  thresholds: { high: 80, low: 60, break: 90 }
 }

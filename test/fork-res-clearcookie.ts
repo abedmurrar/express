@@ -60,7 +60,10 @@ describe('res.clearCookie with signed: true (fork)', function () {
     })
     request(app)
       .get('/')
-      .expect('Set-Cookie', /^sid=s%3Aabc\./)
+      // 6.x: cookie 2.0.2 encodes a value only when it needs to, so the
+      // signed prefix stays `s:` (MIGRATING-6.md, "Cookies are written as
+      // cookie 2.0.2 writes them")
+      .expect('Set-Cookie', /^sid=s:abc\./)
       .expect(200, done)
   })
 })

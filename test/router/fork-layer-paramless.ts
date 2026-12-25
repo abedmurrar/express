@@ -45,7 +45,14 @@ describe('fork: layer.match() reads no params from a path that has none', functi
     const layer = new Layer('/about', { end: true }, handle)
     assert.strictEqual(layer.match('/about'), true)
     const keys = layer.keys
-    assert.deepStrictEqual([keys, Object.getPrototypeOf(layer.params), layer.path], [[], null, '/about'])
+    // the params are path-to-regexp's own object: on the 6.x line, version
+    // 9's, whose prototype is a null-prototype object (version 8's has none)
+    const own = pathRegexp.match('/about')('/about')
+    assert.ok(own)
+    assert.deepStrictEqual(
+      [keys, Object.getPrototypeOf(layer.params), layer.path],
+      [[], Object.getPrototypeOf(own.params), '/about']
+    )
     assert.strictEqual(layer.match('/ABOUT/'), true)
     assert.notStrictEqual(layer.keys, keys, 'a new array for each match, as Object.keys() returns')
   })

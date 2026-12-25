@@ -16,6 +16,7 @@ Unreleased (fork)
 
 ## 🚀 Improvements
 
+* body-parser's seven per-request debug calls are made only when a `body-parser:*` debug namespace is enabled, so their arguments aren't built otherwise, as the router's are (#211). From our body-parser fork (abedmurrar/body-parser#2).
 * `express.json()`, `express.text()` and `express.urlencoded()` decode a `utf-8` body once, when it has all arrived, with one `TextDecoder` shared by every request, where each request made its own and fed it every chunk: about 97 ns instead of 276 ns for a small body. The text is the same, and so are the errors.
 * Sync `type-is` from our fork: `typeis()` takes a type equal to the request's as a match without splitting both, which every body parser calls once per request (abedmurrar/type-is#3). `typeis('application/json', ['application/json'])` takes about 103 ns instead of 234 ns, and about 158 ns instead of 419 ns with `; charset=utf-8`. Same results.
 * Sync `encodeurl` and `finalhandler` from our forks: `encodeUrl()` returns a URL with nothing to encode after one test, about 26 ns where its two replacements took about 135 ns (abedmurrar/encodeurl#2), which `res.location`, `res.redirect`, `express.static`'s redirect and the 404 page use; and the 404 and error page skips its two `replaceAll()` calls when the message has no line break or double space, about 140 ns (abedmurrar/finalhandler#3). Same output.

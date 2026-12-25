@@ -347,7 +347,7 @@ describe('docs/fork/new-apis.md', function () {
   })
 
   describe('diagnostics channels', function () {
-    it('should log a failing handler and disable x-powered-by', async function () {
+    it('should log a failing handler and trust a loopback proxy', async function () {
       const onTrace = {
         start(ctx) {},
         end(ctx) {},
@@ -360,7 +360,7 @@ describe('docs/fork/new-apis.md', function () {
       dc.tracingChannel('express.router.request').subscribe(onTrace)
 
       function onApp({ app }) {
-        app.disable('x-powered-by')
+        app.set('trust proxy', 'loopback')
       }
       dc.subscribe('express.initialization', onApp)
 
@@ -371,23 +371,25 @@ describe('docs/fork/new-apis.md', function () {
         app.get('/', function loadUser(req, res) {
           throw boom
         })
-        app.get('/ok', (req, res) => res.send('ok'))
+        app.get('/ip', (req, res) => res.send(req.ip))
 
         const logged = await captureConsole('error', async function () {
           await request(app).get('/').expect(500)
         })
         assert.deepStrictEqual(logged, [['%s %s failed in %s:', 'GET', '/', 'loadUser', boom]])
 
-        const res = await request(app).get('/ok').expect(200, 'ok')
-        assert.strictEqual(res.headers['x-powered-by'], undefined)
+        await request(app).get('/ip').set('X-Forwarded-For', '203.0.113.7').expect(200, '203.0.113.7')
       } finally {
         dc.tracingChannel('express.router.request').unsubscribe(onTrace)
         dc.unsubscribe('express.initialization', onApp)
       }
 
-      // test only: unsubscribed, a new app has the header again
-      const res = await request(express().get('/', (req, res) => res.send('ok'))).get('/')
-      assert.strictEqual(res.headers['x-powered-by'], 'Express')
+      // test only: unsubscribed, a new app trusts no proxy again
+      const res = await request(express().get('/ip', (req, res) => res.send(req.ip)))
+        .get('/ip')
+        .set('X-Forwarded-For', '203.0.113.7')
+        .expect(200)
+      assert.notStrictEqual(res.text, '203.0.113.7')
     })
   })
 })

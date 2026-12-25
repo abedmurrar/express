@@ -1,6 +1,18 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* `res.format` passes a callback's rejected promise to `next(err)`, as a route handler's goes (upstream issue #7662, upstream PR #7663 by rohan-bhau). An `async` format callback, or `default`, that threw left the request hanging in Express 5.3.0, with an unhandled rejection. A rejection with no reason gets the router's `Rejected promise` error and `EXPRESS_ERR_REJECTED_PROMISE`.
+* `res.redirect` sets no headers before throwing for a bad status (upstream issue #7660, upstream PR #7661 by rohan-bhau). For `res.redirect(9999, url)`, `302.5` or `'301'`, Express 5.3.0 set `Location`, `Vary` and `Content-Type`, then threw, so the error handler's response carried them. The error and its stack frames are unchanged.
+* `req.get` gives `undefined` for a missing header named after an `Object.prototype` property (upstream issue #7658, upstream PR #7659 by rohan-bhau). Express 5.3.0 gave `Object` for `req.get('constructor')` and `Object.prototype` for `req.get('__proto__')`, because Node's headers object inherits from it.
+* The view-constructor example passes a failed request to GitHub to the render callback, once, instead of throwing an uncaught `'error'` (upstream PR #7657 by hvboq).
+
+## 🚀 Improvements
+
+* Tests from upstream's pull requests: the `If-Modified-Since` tests send a date, not the `toUTCString` function, plus a stale-date test (upstream PR #7650 by hvboq); `assert.throws` gets a pattern where it was given only a message, so it checked nothing (upstream PR #7653 by hvboq); an unused `.set()` argument is gone (upstream PR #7654 by hvboq). `res.render`'s comment says who sends the response (upstream PR #7668 by noritaka1166).
+* The ROADMAP appendix has a decision for each of the 21 issues and pull requests opened upstream from 2026-12-22 to 2026-12-25, and a new section of work. `research/build-appendix.js` reads rows marked "won't do" too, which decisions point to, and a stray empty cell in one row is gone: the script had stopped passing.
+
 ## ⚡ Performance
 
 * The router skips the layers whose literal path a request can't match, without running their regexes, as on 6.x since #166. A layer is indexed by the text every path it matches must have: `/users` for `app.get('/users')` or `app.use('/users', ...)`, `/r42` for `app.get('/r42/:id')`. Runs of 8 or more indexed layers are looked up by the request path. The index only skips: every layer it names still runs its match, and every layer it skips is checked to be the one it indexed, with the same matchers, or the index is dropped, so a changed `router.stack` or replaced matchers can't make it skip a handler such as an auth check. Without `sensitive`, only ASCII paths are indexed, because the regex's `i` flag without `u` folds case differently from `toLowerCase()` outside ASCII. path-to-regexp 8.4.2, which master has, has the same path syntax, case folding and trailing slash as 6.x's 9.0.1, which the index was written for. After EriksRemess/express 51eb5cbb (Ēriks Remess).

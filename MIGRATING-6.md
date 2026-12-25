@@ -370,3 +370,9 @@ app.use(function (err, req, res, next) {
 ```
 
 Check an error with `createError.isHttpError(err)`, or read `err.status` (or `err.statusCode`) and `err.expose`, instead of `instanceof`. Errors an app makes itself with `require('http-errors')` are unchanged.
+
+## 404 and error pages don't wait for the request's end
+
+When no route answers, or an error reaches no error handler, the page is written at once if the whole request has arrived: a request with no body (no `Transfer-Encoding` and no `Content-Length` other than `0`, or an HTTP/2 stream the client ended with its headers), or one whose body the server has received. Express 5 wrote it in the request's `'end'` event, after resuming the request. The status, headers and body are the same, and a request whose body is still arriving still waits for it.
+
+What changes is the order: a `req.on('end')` listener now runs after the page is sent. One that sets a header or writes to the response throws `ERR_HTTP_HEADERS_SENT`; do that work in the handler before calling `next()`.

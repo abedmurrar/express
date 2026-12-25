@@ -1,6 +1,13 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* `express.json`, `express.raw`, `express.text` and `express.urlencoded` answer a gzip, deflate, brotli or zstd request that closes before its body arrived with a 400 `request.aborted` error, as they answer an uncompressed one (body-parser's upstream PR 781 by Phillip Barta, unreleased upstream; synced from abedmurrar/body-parser#3). Express 5.3.0 never called the next handler, so the request waited forever.
+* The default error page shows the status code for an error status with no name, such as 499 (finalhandler's upstream PR 170 by Johnny J. Huirilef Millán, unreleased upstream; synced from abedmurrar/finalhandler#7). Express 5.3.0 showed `<pre>undefined</pre>` in production.
+* With `trust proxy` set, tabs around an `X-Forwarded-For` address are trimmed, as spaces are, so `req.ip` and `req.ips` don't have them (forwarded's upstream PR 49 by Spoko Dev, unreleased upstream; synced from abedmurrar/forwarded#2).
+* The dotted part of an IPv6 address must be decimal, as for `inet_pton` (ipaddr.js's upstream commit 97f20854 by Parikshit Pawde, unreleased, on its 2.x line; synced from abedmurrar/ipaddr.js#3). Express 5.3.0 read `::ffff:0x7f.0.0.1` in `X-Forwarded-For` as `::ffff:127.0.0.1`, so `trust proxy` 'loopback' trusted it and `req.ip` skipped it; it is now not an IP address, and not trusted.
+
 ## 🚀 Improvements
 
 * Mutation testing with Stryker on Express's own code, `src/*.ts`, `src/router` and `src/send` (`npx stryker run` after `npm run build`). The mutation workflow runs every mutant weekly and on demand and only the changed ones on pull requests, and fails below a score of 90. A full run scored 92.04 over 4,436 mutants; `reports/mutation-baseline.md` has the scores and lists the surviving mutants. New tests catch changes that the first run's tests missed: 100 as the lowest status code, `app.render()` with several view directories, a trimmed `X-Forwarded-Proto`, an IPv6 `Host` ending in `::`, and send's error-page and redirect headers, `Content-Encoding` removal, cacheability and `If-Match`.

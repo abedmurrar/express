@@ -404,6 +404,39 @@ describe('property: Negotiator gives what negotiator 1.1.0 gives', function () {
     )
   })
 
+  it('ranks language tags that match by prefix, either way round, as 1.1.0 does', () => {
+    // A provided tag can match a header tag in full (`en-US`, `en-US`), by
+    // the header tag's prefix (`fr` for `fr-CA`) or by its own prefix
+    // (`en-US` for `en`), and each way ranks differently at equal quality.
+    // The pools above rarely hold two families matched different ways, so
+    // swapping the last two ranks passed every other test (with
+    // `en, fr-CA` and `['en-US', 'fr']`, 1.1.0 gives `['fr', 'en-US']`).
+    const tag = fc
+      .tuple(fc.constantFrom('en', 'fr', 'zh', 'EN'), fc.constantFrom('', '', '-US', '-CA', '-Hant', '-us'))
+      .map(([base, region]) => base + region)
+    check(
+      fc.property(
+        fc.array(fc.tuple(tag, fc.constantFrom('', '', '', ';q=0.5', ';q=0.8', ';q=0')), {
+          minLength: 1,
+          maxLength: 4
+        }),
+        fc.array(tag, { minLength: 1, maxLength: 5 }),
+        (entries, provided) => {
+          const t = {
+            headers: { 'accept-language': entries.map((e) => e.join('')).join(', ') },
+            provided: provided,
+            options: {}
+          }
+          for (const method of KINDS['accept-language'].methods) {
+            same(t, (M, i) => new M(i.request)[method](i.provided, i.options), method + ' ' + JSON.stringify(t))
+          }
+        }
+      )
+    )
+    const pinned = { headers: { 'accept-language': 'en, fr-CA' }, provided: ['en-US', 'fr'], options: {} }
+    same(pinned, (M, i) => new M(i.request).languages(i.provided), 'languages ' + JSON.stringify(pinned))
+  })
+
   it('answers as 1.1.0 does when the same headers come again', () => {
     // a few headers, each used many times, between distinct ones
     check(

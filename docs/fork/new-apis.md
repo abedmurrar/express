@@ -196,7 +196,7 @@ const onTrace = {
 dc.tracingChannel('express.router.request').subscribe(onTrace)
 
 function onApp({ app }) {
-  app.disable('x-powered-by')
+  app.set('trust proxy', 'loopback')
 }
 dc.subscribe('express.initialization', onApp)
 ```

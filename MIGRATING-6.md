@@ -261,7 +261,7 @@ Mounting one sub-app under two parents that disagree on a routing setting the su
 
 ## Helpers only for the common methods; `method()` for the rest
 
-Apps, routers and routes have a helper (`app.get()`, `router.post()`, `route.put()`, ...) only for `delete`, `get`, `head`, `options`, `patch`, `post`, `put`, `query` and `trace`. Every other method Node supports goes through `method()`, which takes the method in either case:
+Apps, routers and routes have a helper (`app.get()`, `router.post()`, `route.put()`, ...) only for `delete`, `get`, `head`, `options`, `patch`, `post`, `put`, `query` and `trace`. Every other method Node supports goes through `method()`, which takes the method in any letter case:
 
 ```js
 // Express 5
@@ -275,7 +275,7 @@ router.method('M-SEARCH', '/', handler)
 app.route('/lock').method('LOCK', handler)
 ```
 
-`app.bind` and `router.bind` are `Function.prototype.bind` again; Express 5 replaced them with the `BIND` helper. `app.all()` still adds every method Node supports. `method()` throws a `TypeError` with the code `EXPRESS_ERR_UNKNOWN_METHOD` for a method that isn't in `http.METHODS`. In TypeScript, `method()` is typed as the helpers are. The removed helpers are still declared, marked `@deprecated` (editors strike them through), because types without them no longer fit `@types/express`'s, which middleware packages are typed with; calling one still throws `TypeError: app.propfind is not a function`. `query` and `route.method` are optional in the types for the same reason, though every app, router and route has them.
+`app.bind` and `router.bind` are `Function.prototype.bind` again; Express 5 replaced them with the `BIND` helper. `app.all()` still adds every method Node supports. `method()` throws a `TypeError` with the code `EXPRESS_ERR_UNKNOWN_METHOD` for a method that isn't in `http.METHODS`. In TypeScript, `method()` is typed as the helpers are, and takes a method name in any letter case; a name that isn't a method is a type error that lists the methods. `express.HttpMethodName` is the type of a method name in lower or upper case. The removed helpers are still declared, marked `@deprecated` (editors strike them through), because types without them no longer fit `@types/express`'s, which middleware packages are typed with; calling one still throws `TypeError: app.propfind is not a function`. `query` and `route.method` are optional in the types for the same reason, though every app, router and route has them.
 
 ## Routes match with path-to-regexp 9
 
@@ -353,6 +353,23 @@ For an HTTP/2 request:
 - The body parsers read a body sent without `Content-Length`.
 
 HTTP/1.1 requests, including those on an HTTP/2 server with `allowHTTP1: true`, are handled as before.
+
+## Express's errors are not instances of the npm http-errors classes
+
+Express's 4xx and 5xx errors (a body the parsers can't read, a file `res.sendFile()` and `express.static()` can't send, the 406 from `res.format()`) come from Express's own copy of `http-errors` instead of the npm package, so the package and its five dependencies are no longer installed. The errors have the same class names, properties, messages and serialisation as before, but they are instances of the copy's classes:
+
+```js
+const createError = require('http-errors')
+
+app.use(function (err, req, res, next) {
+  err instanceof createError.HttpError   // Express 5: true; Express 6: false
+  err instanceof createError.NotFound    // Express 5: true for a 404; Express 6: false
+  createError.isHttpError(err)           // true in both
+  err.status                             // 404 in both
+})
+```
+
+Check an error with `createError.isHttpError(err)`, or read `err.status` (or `err.statusCode`) and `err.expose`, instead of `instanceof`. Errors an app makes itself with `require('http-errors')` are unchanged.
 
 ## 404 and error pages don't wait for the request's end
 

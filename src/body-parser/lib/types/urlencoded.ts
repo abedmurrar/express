@@ -16,12 +16,13 @@
  * @private
  */
 
-const createError = require('http-errors') as typeof import('http-errors')
+const createError = require('../../../http-errors') as CreateHttpErrorModule
 const debug = (require('node:util') as typeof import('node:util')).debuglog('body-parser:urlencoded')
 const read = require('../read') as ReadFunction
 const qs = require('../../../qs') as typeof import('../../../qs')
 const { normalizeOptions } = require('../utils') as Utils
 
+import type { CreateHttpErrorModule } from '../../../http-errors'
 import type { ParseOptions } from '../../../qs/types'
 import type { BodyParserHandler, ReadFunction } from '../read'
 import type { BodyParserOptions, Utils } from '../utils'

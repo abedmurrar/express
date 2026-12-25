@@ -7,6 +7,7 @@
 
 'use strict'
 
+import type { CreateHttpErrorModule } from '../http-errors'
 import type { Buffer } from 'node:buffer'
 import type { EventEmitter } from 'node:events'
 
@@ -74,7 +75,7 @@ type Decoder = import('../charset').Decoder
 const asyncHooks = require('node:async_hooks') as typeof import('node:async_hooks')
 const { Buffer: NodeBuffer } = require('node:buffer') as typeof import('node:buffer')
 const bytes = require('../bytes') as typeof import('../bytes')
-const createError = require('http-errors') as typeof import('http-errors')
+const createError = require('../http-errors') as CreateHttpErrorModule
 // Express's TextDecoder-based decoding, in place of iconv-lite (see
 // src/charset.ts and VENDORED.md)
 const charset = require('../charset') as typeof import('../charset')

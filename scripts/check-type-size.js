@@ -13,8 +13,9 @@ const path = require('node:path')
 // 6.x raised it from 75,000 to 80,000 (#160): method()'s types, and the
 // helpers 6.x removed, still declared (deprecated) so types from
 // @types/express fit ours. Then to 81,000 (#162): RouteParameters reading
-// all of the path syntax.
-const LIMIT = 81000
+// all of the path syntax. Then to 83,000 (#204): method() takes any letter
+// case, as it does at run time (`AnyCaseHttpMethod`, 1,250 bytes).
+const LIMIT = 83000
 
 const root = path.join(__dirname, '..')
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'

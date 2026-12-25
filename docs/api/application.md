@@ -1042,7 +1042,7 @@ Express has a routing method for each of these HTTP methods: the methods HTTP it
 
 </div>
 
-Any other method Node supports (`http.METHODS`: `PROPFIND`, `MKCOL`, `M-SEARCH`, `LOCK`, ...) goes through `app.method(method, path, callback [, callback ...])`, which takes the method in either case and otherwise works as the routing methods do. A method Node doesn't support throws a `TypeError` with the code `EXPRESS_ERR_UNKNOWN_METHOD`. Express 5 had a routing method for every method Node supports, and `app.bind()` for `BIND` replaced `Function.prototype.bind` on the app (6.x, [pillarjs/router#129](https://github.com/pillarjs/router/issues/129)).
+Any other method Node supports (`http.METHODS`: `PROPFIND`, `MKCOL`, `M-SEARCH`, `LOCK`, ...) goes through `app.method(method, path, callback [, callback ...])`, which takes the method in any letter case and otherwise works as the routing methods do. A method Node doesn't support throws a `TypeError` with the code `EXPRESS_ERR_UNKNOWN_METHOD`. Express 5 had a routing method for every method Node supports, and `app.bind()` for `BIND` replaced `Function.prototype.bind` on the app (6.x, [pillarjs/router#129](https://github.com/pillarjs/router/issues/129)).
 
 The API documentation has explicit entries only for the most popular HTTP methods `app.get()`,
 `app.post()`, `app.put()`, `app.delete()`, and `app.query()`.

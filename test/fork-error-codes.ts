@@ -18,6 +18,13 @@ import send from '../lib/send'
 import baselineSend from 'send'
 import request from 'supertest'
 import tmpl from './support/tmpl'
+import createError from '../lib/http-errors'
+
+// 6.x: Express's http-errors is vendored (lib/http-errors). Express 5.3.0's
+// errors come from the npm package, the copy it loads.
+const baselineHttpErrors = require(
+  require.resolve('http-errors', { paths: [path.dirname(require.resolve('express-baseline'))] })
+)
 
 const FIXTURES = path.join(__dirname, 'fixtures')
 const SEND_FIXTURES = path.join(__dirname, 'send', 'fixtures')
@@ -535,8 +542,19 @@ describe('error codes (fork)', function () {
             delete ours[name]
           })
           assert.strictEqual(ours.message, theirs.message)
-          assert.strictEqual(ours.constructor, theirs.constructor)
-          assert.strictEqual(Object.getPrototypeOf(ours), Object.getPrototypeOf(theirs))
+          if (theirs instanceof baselineHttpErrors.HttpError) {
+            // 6.x: the copy's class of the same name, which npm's
+            // isHttpError() still recognises; instanceof npm's classes is
+            // false (MIGRATING-6.md)
+            assert.strictEqual(ours.constructor.name, theirs.constructor.name)
+            assert.ok(ours instanceof createError.HttpError)
+            assert.ok(ours instanceof createError[ours.status])
+            assert.ok(!(ours instanceof baselineHttpErrors.HttpError))
+            assert.strictEqual(baselineHttpErrors.isHttpError(ours), true)
+          } else {
+            assert.strictEqual(ours.constructor, theirs.constructor)
+            assert.strictEqual(Object.getPrototypeOf(ours), Object.getPrototypeOf(theirs))
+          }
           assert.strictEqual(ours.name, theirs.name)
           assert.deepStrictEqual(Object.keys(ours), Object.keys(theirs))
           assert.deepStrictEqual(visible(ours), visible(theirs))

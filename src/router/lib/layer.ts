@@ -25,7 +25,7 @@ const { publishEnd, recordThrown, requestChannel, traceAsyncEnd, wrapNext } =
   require('./tracing') as typeof import('./tracing')
 const matchedRoute: typeof symbols.matchedRoute = symbols.matchedRoute
 
-import type { MatchFunction, MatchOptions, ParamData, Token } from '../../path-to-regexp'
+import type { MatchFunction, MatchOptions, ParamData } from '../../path-to-regexp'
 import type { Request } from '../../request'
 import type { ExpressResponse } from '../../response'
 import type { Route } from './route'
@@ -169,10 +169,14 @@ function Layer(this: Layer, path: PathParams, options: LayerOptions | undefined,
   this.matchers = Array.isArray(path) ? path.map(matcher) : [matcher(path)]
 
   // Not in router 2.2.0: whether each matcher's pattern has params, so
-  // match() can skip Object.keys() where it would return []. A path that
-  // isn't a string (a RegExp, a nested array) may have them.
+  // match() can skip Object.keys() where it would return []. In
+  // path-to-regexp's syntax a param starts with `:` or `*`, so a string with
+  // neither has none. One with only an escaped `\:` counts as having some,
+  // which costs just the Object.keys() call. Read from the string, so
+  // registering a route doesn't parse its path. A path that isn't a string
+  // (a RegExp, a nested array) may have them.
   this.paramless = (Array.isArray(path) ? path : [path]).map(function (p) {
-    return typeof p === 'string' && !pathRegexp.parse(opts.strict ? p : loosen(p)).tokens.some(hasParams)
+    return typeof p === 'string' && !/[:*]/.test(p)
   })
 
   // Not in router 2.2.0: the path as registered, which req.originalRoute
@@ -455,18 +459,6 @@ proto.match = function match(path) {
   this.keys = Object.keys(match.params)
 
   return true
-}
-
-/**
- * Whether a token, or a group's tokens, captures a param.
- *
- * @param {Object} token
- * @return {Boolean}
- * @private
- */
-
-function hasParams(token: Token): boolean {
-  return token.type === 'group' ? token.tokens.some(hasParams) : token.type !== 'text'
 }
 
 /**

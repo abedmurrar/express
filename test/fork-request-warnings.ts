@@ -3,45 +3,16 @@
 // read through req.get('referer'), and a query string with more than 1,000
 // parameters for a built-in parser. test/fork-deprecations.ts checks what they
 // print in child processes; these tests check, in this process, when they are
-// made, which mutation testing can see. depd emits a warning as a
-// `deprecation` event, and prints nothing, when the process has a listener.
-// Each test loads a fresh copy of lib/, as the warnings are made once per
-// process. depd also warns once per call site, so a test that checks for one
-// warning sends its second request to another handler: only req's own flag
-// stops that one.
+// made, which mutation testing can see (test/support/deprecations.ts). The
+// tests that expect one warning send the second request to another handler.
 
 import assert from 'node:assert'
-import path from 'node:path'
 import request from 'supertest'
-
-const lib = path.dirname(require.resolve('../lib/express.js'))
+import { freshExpress, warnings } from './support/deprecations'
 
 const REFERRER = 'this request has different Referer and Referrer headers; 6.x returns Referer, not Referrer'
 const QUERY_LIMIT =
   'req.query: the query string has more than 1000 parameters and the rest were dropped; 6.x answers 400 instead'
-
-// A fresh copy of lib/, with its own once-per-process flags.
-function freshExpress() {
-  for (const key of Object.keys(require.cache)) {
-    if (key.startsWith(lib + path.sep)) delete require.cache[key]
-  }
-  return require('../lib/express.js')
-}
-
-// The messages of the deprecations made while `fn` runs.
-async function warnings(fn: () => Promise<unknown>): Promise<string[]> {
-  const seen: string[] = []
-  const listener = (err: Error) => {
-    seen.push(err.message)
-  }
-  process.on('deprecation', listener)
-  try {
-    await fn()
-  } finally {
-    process.removeListener('deprecation', listener)
-  }
-  return seen
-}
 
 describe('req deprecations made once per process', function () {
   describe("req.get('referer')", function () {

@@ -194,6 +194,7 @@ describe('res', function () {
           res.sendFile(path.resolve(fixtures, 'blog'), function (err) {
             assert.ok(err)
             assert.strictEqual(err.code, 'EISDIR')
+            assert.strictEqual(err.message, 'EISDIR, read')
             res.destroy(socketError)
             cb()
           })
@@ -280,6 +281,7 @@ describe('res', function () {
           res.sendFile(path.resolve(fixtures, 'name.txt'), function (err) {
             assert.ok(err)
             assert.strictEqual(err.code, 'ECONNABORTED')
+            assert.strictEqual(err.message, 'Request aborted')
             cb()
           })
         })

@@ -46,8 +46,12 @@ for (const dir of [
   'router',
   'send',
   'serve-static',
+  'statuses',
   'type-is',
   'vary'
 ]) {
   fs.copyFileSync(path.join(root, 'src', dir, 'LICENSE'), path.join(lib, dir, 'LICENSE'))
 }
+
+// statuses loads its code list with require('./codes.json'), which tsc doesn't copy
+fs.copyFileSync(path.join(root, 'src', 'statuses', 'codes.json'), path.join(lib, 'statuses', 'codes.json'))

@@ -1,6 +1,6 @@
 # Mutation testing baseline
 
-From the mutation workflow's run 51795588161 on this pull request's commit b7323202 (Stryker 10 with the Vitest runner). It found no incremental file, so it ran every mutant: 4,436, in 288 minutes. The first full run, 51769265448 on dea387e4 before master's path index arrived, scored 91.35 over 4,222. The workflow fails below a score of 90 (`stryker.config.js`).
+From the mutation workflow's run 51795588161 on commit b7323202 (Stryker 10 with the Vitest runner), which ran every mutant, 4,436, in 288 minutes in one job. The first full run, 51769265448 on dea387e4, before master's path index arrived, scored 91.35 over 4,222. The workflow fails below a score of 90 (`stryker.config.js`). Written by `node scripts/mutation-report.js baseline` from the shards' JSON reports.
 
 A mutant is one small change Stryker makes to the source, such as `<` to `<=`, a removed call or an emptied string. A mutant is killed when a test fails on it, and survives when none does: either a test is missing, or the change can't alter behaviour (an equivalent mutant). The ROADMAP row "Mutation testing: a test or a written reason for every surviving mutant" works through the list below.
 
@@ -407,7 +407,7 @@ By file and line. "No test" means no test runs that line. The replacement is sho
 | 413 | BlockStatement | `{}` | survived |
 | 414 | CallExpression | `;` | survived |
 | 416 | CallExpression | `;` | survived |
-| 436 | LogicalOperator | `(encoding === undefined \|\| encoding === 'utf8') && encoding === '...` | survived |
+| 436 | LogicalOperator | `(encoding === undefined \|\| encoding === 'utf8') && encoding === 'ut...` | survived |
 | 436 | ConditionalExpression | `false` | survived |
 | 436 | LogicalOperator | `encoding === undefined && encoding === 'utf8'` | survived |
 | 436 | ConditionalExpression | `false` | survived |

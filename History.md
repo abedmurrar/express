@@ -16,6 +16,7 @@ Unreleased (fork)
 
 ## 🚀 Improvements
 
+* The qs and negotiator differential tests reach three cases their random inputs missed: empty arrays with comma format, `commaRoundTrip` and `allowEmptyArrays`; several `+` in one string, on both of decode's paths; and language tags matched by prefix either way round. Bugs planted in each now fail them (abedmurrar/qs#2, abedmurrar/negotiator#2).
 * `statuses` is vendored from our fork (abedmurrar/statuses), with 2.0.2's results and codes, for `res.sendStatus()`, `res.redirect()`, finalhandler and send. It is no longer a direct dependency; the npm package stays installed for `http-errors`.
 * body-parser's seven per-request debug calls are made only when a `body-parser:*` debug namespace is enabled, so their arguments aren't built otherwise, as the router's are (#211). From our body-parser fork (abedmurrar/body-parser#2).
 * `express.json()`, `express.text()` and `express.urlencoded()` decode a `utf-8` body once, when it has all arrived, with one `TextDecoder` shared by every request, where each request made its own and fed it every chunk: about 97 ns instead of 276 ns for a small body. The text is the same, and so are the errors.

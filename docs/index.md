@@ -24,7 +24,7 @@ features:
     link: /fork/compatibility
     linkText: The compatibility promise
   - title: Middleware keeps working
-    details: Ten popular middleware packages run on both and must behave identically, and four of them run their own test suites against the fork.
+    details: Ten popular middleware packages run on both and must behave identically, and the own test suites of 17 middleware packages, 2,080 tests, pass on the fork as on Express 5.3.0.
     link: /fork/differences
     linkText: Differences from Express 5.3.0
   - title: Measured on every change

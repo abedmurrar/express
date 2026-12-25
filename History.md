@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## ✨ Additions
+
+* `app.serverOptions()` returns the `IncomingMessage` and `ServerResponse` classes `app.listen()` gives its server, for `http.createServer(app.serverOptions(), app)` and `https.createServer({ ...tls, ...app.serverOptions() }, app)`. The server then makes `req` and `res` with the app's prototypes, so the app no longer changes them on every request, which on `http.createServer(app)` costs about as much as the rest of a small request.
+
 ## 🐞 Bug fixes
 
 * `res.format` sends the parameters of the type it picked, as the key has them, without `q` (upstream PR #7638 by Mike Dabydeen). Express 5.3.0 sent the type alone, so a `'multipart/mixed; boundary=example'` handler answered `Content-Type: multipart/mixed`, which no client can split.

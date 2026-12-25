@@ -105,6 +105,30 @@ describe('docs/fork/new-apis.md', function () {
     })
   })
 
+  describe('app.serverOptions()', function () {
+    it("should make a server whose req and res have the app's prototypes", async function () {
+      // test only: an app, and what its first request saw
+      const app = express()
+      app.get('/', (req, res) => res.send('ok'))
+      let protos
+
+      const server = http.createServer(app.serverOptions(), app)
+      server.listen(0)
+
+      // test only: the prototypes before the app runs, then one request
+      server.prependListener('request', (req, res) => {
+        protos = [Object.getPrototypeOf(req), Object.getPrototypeOf(res)]
+      })
+      await once(server, 'listening')
+      try {
+        await request(server).get('/').expect(200, 'ok')
+      } finally {
+        server.close()
+      }
+      assert.deepStrictEqual(protos, [app.request, app.response])
+    })
+  })
+
   describe('req.originalRoute', function () {
     function createApp() {
       const app = express()

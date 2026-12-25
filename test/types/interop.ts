@@ -48,6 +48,9 @@ const ourRoutes: express.RouteInfo[] = app.listRoutes()
 const dtRoutes: express.RouteInfo[] = dtApp.listRoutes()
 void [ourRoutes, dtRoutes]
 
+// app.serverOptions() (a fork addition) too.
+void [app.serverOptions(), dtApp.serverOptions()]
+
 // Routers stay assignable both ways: express.Router has no error() or
 // listRoutes() in the types; only what express.Router() returns
 // (RouterWithErrorHandlers) does.

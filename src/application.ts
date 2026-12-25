@@ -75,6 +75,7 @@ const methods = (require('./utils') as typeof import('./utils')).methods as Http
 const compileETag = (require('./utils') as typeof import('./utils')).compileETag
 const compileQueryParser = (require('./utils') as typeof import('./utils')).compileQueryParser
 const compileTrust = (require('./utils') as typeof import('./utils')).compileTrust
+const withPrototype = (require('./utils') as typeof import('./utils')).withPrototype
 const resolve = (require('node:path') as typeof import('node:path')).resolve
 const Router = require('./router') as RouterConstructor
 const { withCode } = require('./error-code') as typeof import('./error-code')
@@ -138,6 +139,8 @@ export interface Application extends EventEmitter, Omit<HttpMethods<ApplicationM
   error(path: PathParams, ...handlers: HandlerList[]): this
   /** Not in Express 5.3.0: defined by `src/express` on each app, not on this prototype object. */
   listRoutes(): RouteInfo[]
+  /** Not in Express 5.3.0: defined by `src/express` on each app, not on this prototype object. */
+  serverOptions(): { IncomingMessage: typeof IncomingMessage; ServerResponse: typeof ServerResponse }
   route(path: PathParams): Route
   engine(ext: string, fn: Engine): this
   param(name: string | string[], fn: ParamCallback): this
@@ -845,8 +848,8 @@ app.render = function render(
  *      , express = require('express')
  *      , app = express();
  *
- *    http.createServer(app).listen(80);
- *    https.createServer({ ... }, app).listen(443);
+ *    http.createServer(app.serverOptions(), app).listen(80);
+ *    https.createServer({ ...app.serverOptions(), ... }, app).listen(443);
  *
  * A trailing callback is called once the server is listening, or with the
  * error when it fails to start. Later server errors are not passed to it.
@@ -882,31 +885,6 @@ app.listen = function listen(this: Application, ...args: unknown[]) {
     server.once('listening', onListening)
   }
   return server.listen.apply(server, args as Parameters<Server['listen']>)
-}
-
-/**
- * Return a constructor that makes `Base` objects whose prototype already is
- * `proto`, so app.handle() has no prototype to swap for requests on servers
- * made by app.listen(). Each object is checked as it's made: if `proto` no
- * longer inherits from `Base` (its chain was pointed somewhere else, as in
- * the "Prototype" section of the overriding guide), a plain `Base` object
- * is made and app.handle() swaps as before.
- *
- * Idea from upstream PR #7555 by Nigro Simone.
- *
- * @param {Function} Base
- * @param {Object} proto
- * @return {Function}
- * @private
- */
-
-function withPrototype<T extends Function>(Base: T, proto: object): T
-function withPrototype(Base: Function, proto: object): Function {
-  function WithPrototype() {
-    return Reflect.construct(Base, arguments, proto instanceof Base ? WithPrototype : Base)
-  }
-  WithPrototype.prototype = proto
-  return WithPrototype
 }
 
 /**

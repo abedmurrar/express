@@ -582,3 +582,28 @@ function decodeQueryComponent(str: string): string {
     return spaced
   }
 }
+
+/**
+ * Return a constructor that makes `Base` objects whose prototype already is
+ * `proto`, so app.handle() has no prototype to swap for requests on servers
+ * made by app.listen() or with app.serverOptions(). Each object is checked as it's made: if `proto` no
+ * longer inherits from `Base` (its chain was pointed somewhere else, as in
+ * the "Prototype" section of the overriding guide), a plain `Base` object
+ * is made and app.handle() swaps as before.
+ *
+ * Idea from upstream PR #7555 by Nigro Simone.
+ *
+ * @param {Function} Base
+ * @param {Object} proto
+ * @return {Function}
+ * @private
+ */
+
+export function withPrototype<T extends Function>(Base: T, proto: object): T
+export function withPrototype(Base: Function, proto: object): Function {
+  function WithPrototype() {
+    return Reflect.construct(Base, arguments, proto instanceof Base ? WithPrototype : Base)
+  }
+  WithPrototype.prototype = proto
+  return WithPrototype
+}

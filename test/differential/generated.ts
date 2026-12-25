@@ -670,7 +670,9 @@ const CALLS: Record<string, any> = {
     ['dotfile allowed', ['.name', 'name', { root: FIXTURES, dotfiles: 'allow' }]],
     ['".." outside root', ['../fixtures/name.txt', { root: FIXTURES }]],
     ['percent in name', [file('% of dogs.txt')]],
-    ['lastModified false', [file('name.txt'), { lastModified: false, etag: false }]]
+    ['lastModified false', [file('name.txt'), { lastModified: false, etag: false }]],
+    ['empty path', ['']],
+    ['options then null', [file('name.txt'), { maxAge: 1000 }, null]]
   ]
     .map(function (d) {
       return [
@@ -1039,6 +1041,10 @@ const allowed = {
     'fixed in the fork: `sendFile` ignores a per-call `etag: false` (the app setting is now only the default)',
   'res.download lastModified false':
     'fixed in the fork: `sendFile` ignores a per-call `etag: false` (the app setting is now only the default)',
+  'res.download empty path':
+    'fixed in the fork: `res.download` with an empty path falls through to the next handler (it now throws, as `res.sendFile` does)',
+  'res.download options then null':
+    'fixed in the fork: `res.download(path, options, null)` throws a TypeError (null in the third place is now no options)',
   'res.send Float64Array': BINARY,
   'res.send ArrayBuffer': BINARY,
   'res.send DataView': BINARY,

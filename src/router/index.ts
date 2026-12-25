@@ -289,7 +289,11 @@ proto.handle = function handleRequest(req, res, callback) {
     }
   }
 
-  if (debug.enabled) debug('dispatching %s %s', req.method, req.url)
+  // Not in router 2.2.0: whether the `router` namespace is enabled, read
+  // once per request. debug's `enabled` is a getter, and trimPrefix() would
+  // otherwise run it for every middleware.
+  const debugging = debug.enabled
+  if (debugging) debug('dispatching %s %s', req.method, req.url)
 
   let entered: MatchRecord | undefined
   let idx = 0
@@ -572,7 +576,7 @@ proto.handle = function handleRequest(req, res, callback) {
 
       // Trim off the part of the url that matches the route
       // middleware (.use stuff) needs to have the path stripped
-      if (debug.enabled) debug('trim prefix (%s) from url %s', layerPath, req.url)
+      if (debugging) debug('trim prefix (%s) from url %s', layerPath, req.url)
       removed = layerPath
       req.url = protohost + req.url.slice(protohost.length + removed.length)
 
@@ -601,7 +605,7 @@ proto.handle = function handleRequest(req, res, callback) {
       ;(req as RouterRequest & MatchedRequest)[mountMatch] = entered
     }
 
-    if (debug.enabled) debug('%s %s : %s', layer.name, layerPath, req.originalUrl)
+    if (debugging) debug('%s %s : %s', layer.name, layerPath, req.originalUrl)
 
     // Not in router 2.2.0 or 2.3.0: traced, the layer's tracing methods run
     // it, with its pattern (see setMatchedRoute)

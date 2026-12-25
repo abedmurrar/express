@@ -249,6 +249,16 @@ describe('regressions: response', function () {
     assert.strictEqual(r.headers['content-disposition'], 'attachment; filename=user.html')
   })
 
+  it('PR #7639 res.clearCookie with signed: true clears the cookie without a secret', async function () {
+    const app = express()
+    app.get('/', function (req, res) {
+      res.clearCookie('sid', { path: '/admin', signed: true }).end()
+    })
+    const r = await request(app)
+    assert.strictEqual(r.status, 200)
+    assert.deepStrictEqual(r.headers['set-cookie'], ['sid=; Path=/admin; Expires=Thu, 01 Jan 1970 00:00:00 GMT'])
+  })
+
   it('PR #7332 res.append keeps an existing empty header value', async function () {
     const app = express()
     app.get('/', function (req, res) {

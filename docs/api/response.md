@@ -296,7 +296,7 @@ about available `options`, see [res.cookie()](#rescookie).
 
 ::: danger
 
-The `expires` and `maxAge` options are being ignored completely.
+The `expires` and `maxAge` options are being ignored completely, and so is `signed`: the cleared cookie is empty, so clearing a signed cookie needs no cookie secret. Express 5.3.0 signed the empty value, and threw without a secret.
 
 :::
 

@@ -1032,6 +1032,9 @@ res.clearCookie = function clearCookie(this: ExpressResponse, name: string, opti
     const opts = { path: '/', ...options, expires: new Date(1) }
     // ensure maxAge is not passed
     delete opts.maxAge
+    // Not in Express 5.3.0: nor `signed`, so the cleared cookie is empty, and
+    // clearing a signed cookie needs no cookie secret
+    delete opts.signed
 
     return this.cookie(name, '', opts)
   } catch (err) {

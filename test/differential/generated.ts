@@ -1050,6 +1050,10 @@ const allowed = {
   'res.send DataView': BINARY,
   'res.redirect 999, "/foo"':
     'fixed in the fork: `res.redirect` body says `undefined` for non-standard status codes (it now says 999)',
+  'res.clearCookie "sid", {"signed":true}':
+    'fixed in the fork: `res.clearCookie` with `signed: true` throws without a cookie secret (the cleared cookie is now empty, not signed)',
+  'res.clearCookie signed with a secret':
+    'fixed in the fork: `res.clearCookie` with `signed: true` signs the empty value (the cleared cookie is now empty, not signed)',
   'res.links {}':
     'fixed in the fork: `res.links` with empty values (an empty object leaves the header alone, so no empty Link)',
   'res.links {"next":"http://x/2","first":null}':

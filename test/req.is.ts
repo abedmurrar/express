@@ -14,6 +14,17 @@ describe('req.is()', function () {
     request(app).get('/').type('application/json').expect(200, 'null', done)
   })
 
+  it('should accept the types as separate arguments', function (done) {
+    const app = express()
+
+    app.use(function (req, res) {
+      // @ts-expect-error separate arguments, which Express accepts and the types leave out
+      res.json(req.is('text/html', 'application/json'))
+    })
+
+    request(app).post('/').type('application/json').send('{}').expect(200, '"application/json"', done)
+  })
+
   describe('when given a mime type', function () {
     it('should return the type when matching', function (done) {
       const app = express()

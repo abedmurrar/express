@@ -30,6 +30,14 @@ describe('req', function () {
 
         request(app).get('/?user.name=tj').expect(200, '{"user.name":"tj"}', done)
       })
+
+      it('should keep nested keys named like Object.prototype properties', function (done) {
+        const app = createApp('extended')
+
+        request(app)
+          .get('/?hasOwnProperty[a]=yes&toString[b]=1')
+          .expect(200, '{"hasOwnProperty":{"a":"yes"},"toString":{"b":"1"}}', done)
+      })
     })
 
     describe('when "query parser" is simple', function () {

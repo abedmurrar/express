@@ -298,7 +298,9 @@ proto.handle = function handleRequest(req, res, callback) {
   let slashAdded = false
   let slashMarked = false
   let sync = 0
-  const paramcalled: Record<string, ParamCalled> = {}
+  // made for the first layer with params (not in router 2.2.0, which makes
+  // it for every request): processParams() reads it only for such a layer
+  let paramcalled: Record<string, ParamCalled> | undefined
 
   // middleware and routes
   const stack = this.stack
@@ -306,7 +308,7 @@ proto.handle = function handleRequest(req, res, callback) {
   // manage inter-router variables
   const parentParams = req.params
   const parentUrl = req.baseUrl || ''
-  let done = restore(callback, req, 'baseUrl', 'next', 'params')
+  let done = restoreRequest(callback, req)
 
   // Not in router 2.2.0 or 2.3.0: whether the tracing channel (lib/tracing)
   // has subscribers, checked once here rather than for every layer. Only a
@@ -490,18 +492,29 @@ proto.handle = function handleRequest(req, res, callback) {
     req.params = self.mergeParams ? mergeParams(layerParams, parentParams) : layerParams
 
     // this should be done for the layer
-    processParams(self.params, layer, layerKeys, path, paramcalled, req, res, function (err) {
-      if (err) {
-        next(layerError || err)
-      } else if (route) {
-        // a route's own layer: route.dispatch traces its handlers
-        layer.handleRequest(req, res, next)
-      } else {
-        trimPrefix(layer, layerError, layerPath, path)
-      }
+    if (layerKeys.length !== 0 && paramcalled === undefined) paramcalled = {}
 
-      sync = 0
-    })
+    processParams(
+      self.params,
+      layer,
+      layerKeys,
+      path,
+      paramcalled as Record<string, ParamCalled>,
+      req,
+      res,
+      function (err) {
+        if (err) {
+          next(layerError || err)
+        } else if (route) {
+          // a route's own layer: route.dispatch traces its handlers
+          layer.handleRequest(req, res, next)
+        } else {
+          trimPrefix(layer, layerError, layerPath, path)
+        }
+
+        sync = 0
+      }
+    )
   }
 
   function trimPrefix(layer: LayerInstance, layerError: unknown, layerPath: string, path: string) {
@@ -1049,6 +1062,33 @@ function runParams(
   }
 
   nextParam()
+}
+
+/**
+ * restore(fn, req, 'baseUrl', 'next', 'params'), for the three properties
+ * every request restores: the same values put back in the same order, then
+ * `fn` called with the same `this` and arguments. Not in router 2.2.0, which
+ * makes two arrays for the property names and their values on each request.
+ *
+ * @param {function} fn
+ * @param {object} req
+ * @return {function}
+ * @private
+ */
+
+function restoreRequest(fn: NextFunction, req: RouterRequest): NextFunction {
+  const baseUrl = req.baseUrl
+  const next = req.next
+  const params = req.params
+
+  return function (this: unknown): unknown {
+    // restore vals
+    req.baseUrl = baseUrl
+    req.next = next
+    req.params = params
+
+    return fn.apply(this, arguments as unknown as Parameters<NextFunction>)
+  } as NextFunction
 }
 
 /**

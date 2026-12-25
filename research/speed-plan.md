@@ -95,18 +95,40 @@ Each item is one pull request. Each PR shows CI's instruction-count table, and m
    - **Constraint:** `req` and `res` must still have the app's prototypes, because middleware relies on them.
    - **Done ([#203](https://github.com/abedmurrar/express/pull/203)):** the swap itself is the cost, not what follows it. Timed on its own (Node 24.17.0), making a `req` and `res` pair takes about 0.8 µs and swapping both adds about 1.9 µs: 0.75 µs for `req` and 1.15 µs for `res`, the same ratio as their own properties (27 and 42), and the same whatever prototype they're swapped to. The objects keep fast properties, objects swapped to the same prototype share a map, and a server's deopts and inline-cache transitions are the same with and without the swap (`--trace-deopt`, `--log-ic`). So V8 moves every property on each swap, and no cheaper swap exists. `app.serverOptions()` gives a server made with `http.createServer()` the classes `app.listen()` uses, which removes the swap there; `http.createServer(app)` and supertest suites that pass the app keep it.
 2. **Cut the router's per-layer cost.** It saves up to 41k with 100 routes, and about 1.7k per middleware.
-   - A fast path for middleware mounted at `/`, which matches every path without running a regular expression.
-   - An index of static path prefixes that narrows down which layers to try. It must keep the order layers were added in, which decides which handler runs. See the static-route index of the fork described in [forks.md](forks.md).
+   - A fast path for middleware mounted at `/`, which matches every path without running a regular expression. **Already there:** router 2.2.0's `layer.slash`, which the fork keeps.
+   - An index of static path prefixes that narrows down which layers to try. It must keep the order layers were added in, which decides which handler runs. See the static-route index of the fork described in [forks.md](forks.md). **Done on 6.x** ([#166](https://github.com/abedmurrar/express/pull/166)), on path-to-regexp 9: 100 routes -27.3% instructions.
+   - **Measured on 2026-12-23** (Node 24.17.0, `layer.match()` timed on its own, each case in a fresh process): a layer that doesn't match costs about 16 ns, nearly all of it the regular expression. One that matches costs about 94 ns for a static path and 197 ns with a param. Of those, `Object.keys(match.params)` takes about 70 ns, because path-to-regexp's params object has a null prototype, which V8 keeps in dictionary mode (`%HasFastProperties` is false). A static path or a mount path has no params, so [#205](https://github.com/abedmurrar/express/pull/205) skips the call for them.
+   - **A literal-prefix check before each expression, again:** removed in #59 because the instruction counts went up (100 routes +12%). Timed per request with this version (`String.prototype.startsWith`, then a case-folding loop only when that fails), 100 routes went from about 13.7 µs to 11.4 µs a request. Timing and the instruction count disagree, so it's in a draft PR for CI to count, and is merged only if the count goes down.
 3. **Fewer header calls in `res.send` and `res.json`.**
    - `req.fresh` checks the request's conditional headers first, and reads the response's headers only when there are some.
    - Read `ETag` once.
    - `res.json` stops setting and reading `Content-Type` twice.
 
    That's three to five header calls fewer per response.
+
+   **Done for the first bullet** ([#207](https://github.com/abedmurrar/express/pull/207)): `req.fresh` takes about 3 ns instead of 94 ns for a request without a conditional header. The other two would drop calls an app's override of `res.get` or `res.set` sees, as upstream PR 7516 did, which the roadmap declines: `res.json`'s first `res.set` is in Express 5.3.0, and `req.fresh` asks `res.get` for the `ETag` whenever the request is conditional.
 4. **A cheaper 404.** Build finalhandler's page with less work, and look at the header removal. The status, headers and body must stay byte for byte the same.
+
+   **Measured on 2026-12-23** (Node 24.17.0, in process, each piece timed on its own): a 404 takes about 10.2 µs a request against 8.3 µs for a 200.
+   - The four `setHeader` calls the page needs take about 820 ns, most of it Node checking each name and value; the three `removeHeader` calls take about 55 ns. Both stay.
+   - The two `replaceAll()` calls on the message take about 70 ns each when they find nothing, which is almost always: `includes()` first takes about 10 ns. Prepared in our finalhandler fork, not pushed yet.
+   - `encodeUrl()` of the path takes about 135 ns: two replacements that find nothing. A test that the URL has nothing to encode first brings it to about 26 ns, with the same results on every UTF-16 code unit and 300,000 random URLs. Prepared in our encodeurl fork, not pushed yet. It also speeds up `res.location` and `res.redirect`.
+   - The rest is the wait: a request with no body is still readable when finalhandler runs, so every 404 is written in the request's `'end'` event, after `onFinished()` attaches its listeners. Writing at once saves about 1.3 µs, but it changes the order of events, so it is a 6.x row in the roadmap.
 5. **The body path in `express.json()`.** Profile `post-json` on its own, and compare raw-body and type-is with Fastify's content-type parser for a small JSON body.
+
+   **Measured on 2026-12-23**, a 39-byte JSON body, in process: about 9.6 µs a request without a body parser, 12.5 µs with a minimal one (`'data'` and `'end'` listeners, `Buffer.concat`, `JSON.parse`), and 14.5 µs with `express.json()`. So reading the stream costs about 2.9 µs whatever parses it, and body-parser adds about 2.3 µs. Its profile is spread out: `JSON.parse` in `json.js`, type-is and content-type parsing the `Content-Type`, raw-body's listeners, `TextDecoder`, and `debug()` calls. body-parser is vendored from npm, not from a fork, so the work starts with forking it (decided on 2026-12-22: fork all 7 of the packages not yet vendored from a fork).
 6. **The ETag.** It must keep its value, so the only options are hashing less often (a cache for a repeated body) or hashing faster. Measure whether either is worth it; it may not be.
+
+   **Measured on 2026-12-23: not worth it.** The ETag is 7.4% of a hello request's profile on a server made with `app.serverOptions()`. The SHA-1 is already Node's one-shot `crypto.hash()`. A cache would be keyed by the body's bytes, since `res.send` hands the ETag function a Buffer: a hit saves 145 to 215 ns and a miss costs as much more, so it helps only when most bodies repeat. A won't-do row in the roadmap has the numbers.
 7. **Allocations.** Look at what each request allocates once the items above are done; garbage collection is 4–5% today.
+
+   **Measured on 2026-12-23** with V8's sampling heap profiler, counting objects already collected (`HeapProfiler.startSampling` with `includeObjectsCollectedByMinorGC` and `includeObjectsCollectedByMajorGC`, every 256 bytes), over 20,000 hello requests on a server made with `app.serverOptions()`: about 8.9 KB a request. About 2.6 KB of that is Express's own code:
+   - the router's `handle`, `handleRequest` and `next`: about 1.6 KB, the closures and their contexts that one request through the router makes;
+   - `res.set`: about 590 B;
+   - `generateETag`: about 220 B, the tag's strings;
+   - `app.set` (through `app.get`), parseurl and `res.send`: about 340 B.
+
+   The rest is Node: making `req` and `res`, `_storeHeader`, `setHeader` and the socket's writes. [#209](https://github.com/abedmurrar/express/pull/209) takes about 240 bytes off the router's part: `restore()`'s two arrays, and the `router.param()` record a request without params never reads. The router's closures are the one large piece Express owns, and cutting them means moving the request's state into one object, a rewrite of the router's `handle`. A smaller idea doesn't pay: comparing the field's length before `toLowerCase()` in `res.set`, so `Content-Length` and `ETag` skip the lower-cased copy, takes 13.7 ns against 14.7 ns.
 
 ## Still to measure (run later)
 

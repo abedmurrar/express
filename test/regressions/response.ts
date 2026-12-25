@@ -213,6 +213,42 @@ describe('regressions: response', function () {
     assert.strictEqual(r.headers.link, '<http://example.com/2>; rel="next"')
   })
 
+  it('PR #7610 res.links leaves out a relation whose URL is null or undefined', async function () {
+    const app = express()
+    app.get('/', function (req, res) {
+      res.links({ next: 'http://example.com/2', prev: undefined, first: null }).end()
+    })
+    const r = await request(app)
+    assert.strictEqual(r.headers.link, '<http://example.com/2>; rel="next"')
+  })
+
+  it('PR #7646 res.download with an empty path throws, as res.sendFile does', async function () {
+    const app = express()
+    app.get('/', function (req, res) {
+      res.download('')
+    })
+    app.use(function (req, res) {
+      res.send('next handler')
+    })
+    app.use(function (err, req, res, next) {
+      res.status(500).send(err.code)
+    })
+    const r = await request(app)
+    assert.strictEqual(r.status, 500)
+    assert.strictEqual(r.body.toString(), 'EXPRESS_ERR_SENDFILE_PATH_REQUIRED')
+  })
+
+  it('PR #7646 res.download(path, options, null) uses the options', async function () {
+    const app = express()
+    app.get('/', function (req, res) {
+      res.download('test/fixtures/user.html', { maxAge: '4h' }, null)
+    })
+    const r = await request(app)
+    assert.strictEqual(r.status, 200)
+    assert.strictEqual(r.headers['cache-control'], 'public, max-age=14400')
+    assert.strictEqual(r.headers['content-disposition'], 'attachment; filename=user.html')
+  })
+
   it('PR #7332 res.append keeps an existing empty header value', async function () {
     const app = express()
     app.get('/', function (req, res) {

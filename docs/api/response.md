@@ -452,7 +452,7 @@ Later, you may access this value through the [req.signedCookies](/api/request#re
 
 - **`path`** · `String`
 
-  The path to the file to transfer. If relative, it is resolved against the current working directory or the `root` option.
+  The path to the file to transfer. If relative, it is resolved against the current working directory or the `root` option. An empty path throws, as it does for `res.sendFile()`; Express 5.3.0 resolved it to the working directory and passed the error to the next handler.
 
 - **`filename`** · `String` · optional
 
@@ -460,7 +460,7 @@ Later, you may access this value through the [req.signedCookies](/api/request#re
 
 - **`options`** · `Object` · optional
 
-  Options forwarded to [res.sendFile()](#ressendfile).
+  Options forwarded to [res.sendFile()](#ressendfile). Given in place of `filename`, the third argument can be a callback, `undefined` or `null`.
 
   - **`maxAge`** · `Number | String` · default: `0`
 
@@ -724,8 +724,8 @@ res.status(500).jsonp({ error: 'message' });
 
 Joins the `links` provided as properties of the parameter to populate the response's
 `Link` HTTP header field. Each call adds to an existing `Link` header. A relation whose value is
-an empty array adds nothing, and a call with nothing to add (such as `res.links({})`) leaves the
-header as it is.
+an empty array, `null` or `undefined` adds nothing (so does a `null` or `undefined` in an array),
+and a call with nothing to add (such as `res.links({})`) leaves the header as it is.
 
 For example, the following call:
 

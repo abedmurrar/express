@@ -298,12 +298,13 @@ res.links = function (this: ExpressResponse, links: Record<string, string | stri
     const values: string[] = []
     Object.keys(links).forEach(function (rel) {
       const targets = links[rel]
-      // Allow multiple links if links[rel] is an array
+      // Allow multiple links if links[rel] is an array. Not in Express 5.3.0:
+      // a null or undefined URL is left out, where it sent `<undefined>`
       if (Array.isArray(targets)) {
         targets.forEach(function (target) {
-          values.push(`<${target}>; rel="${rel}"`)
+          if (target != null) values.push(`<${target}>; rel="${rel}"`)
         })
-      } else {
+      } else if (targets != null) {
         values.push(`<${targets}>; rel="${rel}"`)
       }
     })
@@ -730,8 +731,9 @@ res.download = function download(
     opts = null
   }
 
-  // support optional filename, where options may be in its place
-  if (typeof filename === 'object' && (typeof options === 'function' || options === undefined)) {
+  // support optional filename, where options may be in its place. Not in
+  // Express 5.3.0: a null in the third place is no options, as undefined is
+  if (typeof filename === 'object' && (typeof options === 'function' || options == null)) {
     name = null
     opts = filename
   }
@@ -759,8 +761,10 @@ res.download = function download(
   opts = Object.create(opts) as SendFileOptions
   opts.headers = headers
 
-  // Resolve the full path for sendFile
-  const fullPath = !opts.root ? resolve(path) : path
+  // Resolve the full path for sendFile. Not in Express 5.3.0: an empty path
+  // stays empty, so sendFile throws for it, rather than resolving to the
+  // working directory and passing the EISDIR to next()
+  const fullPath = !opts.root && path ? resolve(path) : path
 
   // send file
   return this.sendFile(fullPath, opts, done)

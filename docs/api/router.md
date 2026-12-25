@@ -296,7 +296,7 @@ where METHOD is one of the HTTP methods, such as GET, PUT, POST, and so on,
 in lowercase. Thus, the actual methods are `router.get()`, `router.post()`,
 `router.put()`, and so on. They exist for the methods listed in [Routing methods](/api/application#routing-methods): `delete`, `get`, `head`, `options`, `patch`, `post`, `put`, `query` and `trace`.
 
-Any other method Node supports goes through `router.method(method, path, callback [, callback ...])`, with the method in either case: `router.method('PROPFIND', '/files', handler)`. A route has the same: `router.route('/files').method('PROPFIND', handler)`. Express 5 had a routing method for every method Node supports (6.x, [pillarjs/router#129](https://github.com/pillarjs/router/issues/129)).
+Any other method Node supports goes through `router.method(method, path, callback [, callback ...])`, with the method in any letter case: `router.method('PROPFIND', '/files', handler)`. A route has the same: `router.route('/files').method('PROPFIND', handler)`. Express 5 had a routing method for every method Node supports (6.x, [pillarjs/router#129](https://github.com/pillarjs/router/issues/129)).
 
 ::: info
 

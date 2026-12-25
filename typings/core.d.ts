@@ -417,10 +417,22 @@ type LowerCaseHttpMethod =
   | 'unsubscribe'
 
 /**
- * A method `method()` takes: one Node supports (`http.METHODS`), in lower or
- * upper case (a fork addition, 6.x).
+ * A method Node supports (`http.METHODS`), in lower or upper case (a fork
+ * addition, 6.x). `method()` takes any letter case: see `AnyCaseHttpMethod`.
  */
 export type HttpMethodName = LowerCaseHttpMethod | Uppercase<LowerCaseHttpMethod>
+
+/**
+ * The method name `method()` is given, `M`, when in lower case it is a method
+ * Node supports, as `method()` checks it at run time; otherwise
+ * `HttpMethodName`, which a name of any other case or spelling (or a plain
+ * `string`) doesn't match, so the error names the methods. `M` is the last
+ * type parameter of each `method()` signature, defaulting to
+ * `HttpMethodName`, so a call with explicit type arguments
+ * (`route.method<Params>('LOCK', ...)`) takes upper or lower case as before.
+ * A fork addition, 6.x.
+ */
+export type AnyCaseHttpMethod<M extends string> = Lowercase<M> extends LowerCaseHttpMethod ? M : HttpMethodName
 
 /**
  * `app.method(method, path, ...handlers)` and `router.method()`: a route for
@@ -433,9 +445,10 @@ export interface IRouterMethodMatcher<T> {
     ResBody = any,
     ReqBody = any,
     ReqQuery = ParsedQs,
-    LocalsObj extends Record<string, any> = Record<string, any>
+    LocalsObj extends Record<string, any> = Record<string, any>,
+    M extends string = HttpMethodName
   >(
-    method: HttpMethodName,
+    method: AnyCaseHttpMethod<M>,
     path: Route,
     ...handlers: Array<RequestHandler<P, ResBody, ReqBody, ReqQuery, LocalsObj>>
   ): T
@@ -445,9 +458,10 @@ export interface IRouterMethodMatcher<T> {
     ResBody = any,
     ReqBody = any,
     ReqQuery = ParsedQs,
-    LocalsObj extends Record<string, any> = Record<string, any>
+    LocalsObj extends Record<string, any> = Record<string, any>,
+    M extends string = HttpMethodName
   >(
-    method: HttpMethodName,
+    method: AnyCaseHttpMethod<M>,
     path: Path,
     ...handlers: Array<RequestHandlerParams<P, ResBody, ReqBody, ReqQuery, LocalsObj>>
   ): T
@@ -456,9 +470,10 @@ export interface IRouterMethodMatcher<T> {
     ResBody = any,
     ReqBody = any,
     ReqQuery = ParsedQs,
-    LocalsObj extends Record<string, any> = Record<string, any>
+    LocalsObj extends Record<string, any> = Record<string, any>,
+    M extends string = HttpMethodName
   >(
-    method: HttpMethodName,
+    method: AnyCaseHttpMethod<M>,
     path: PathParams,
     ...handlers: Array<RequestHandlerParams<P, ResBody, ReqBody, ReqQuery, LocalsObj>>
   ): T
@@ -466,16 +481,23 @@ export interface IRouterMethodMatcher<T> {
 
 /** `route.method(method, ...handlers)`: handlers for any method Node supports (a fork addition, 6.x). */
 export interface IRouteMethodHandler<T, Route extends string | RegExp = string> {
-  (method: HttpMethodName, ...handlers: Array<RequestHandler<RouteParameters<Route>>>): T
-  (method: HttpMethodName, ...handlers: Array<RequestHandlerParams<RouteParameters<Route>>>): T
+  <M extends string = HttpMethodName>(
+    method: AnyCaseHttpMethod<M>,
+    ...handlers: Array<RequestHandler<RouteParameters<Route>>>
+  ): T
+  <M extends string = HttpMethodName>(
+    method: AnyCaseHttpMethod<M>,
+    ...handlers: Array<RequestHandlerParams<RouteParameters<Route>>>
+  ): T
   <
     P = RouteParameters<Route>,
     ResBody = any,
     ReqBody = any,
     ReqQuery = ParsedQs,
-    LocalsObj extends Record<string, any> = Record<string, any>
+    LocalsObj extends Record<string, any> = Record<string, any>,
+    M extends string = HttpMethodName
   >(
-    method: HttpMethodName,
+    method: AnyCaseHttpMethod<M>,
     ...handlers: Array<RequestHandlerParams<P, ResBody, ReqBody, ReqQuery, LocalsObj>>
   ): T
 }

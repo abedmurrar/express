@@ -227,8 +227,31 @@ const methodNames: core.HttpMethodName[] = ['PROPFIND', 'm-search']
 // @ts-expect-error: either case, not a mix
 const mixedCase: core.HttpMethodName = 'Propfind'
 void [methodNames, mixedCase]
+// core's own declaration: the name given, when in lower case it is a method
+const coreAnyCase: core.AnyCaseHttpMethod<'M-Search'> = 'M-Search'
+// @ts-expect-error: not a method, so HttpMethodName, which it doesn't match
+const coreNotAnyCase: core.AnyCaseHttpMethod<'Gte'> = 'Gte'
+void [coreAnyCase, coreNotAnyCase]
 // @ts-expect-error: not a method Node supports
 app.method('GTE', '/x', handler)
+// method() itself takes any letter case, as at run time
+exactly<core.Express>()(app.method('Propfind', '/x', handler).method('M-Search', '/x', handler))
+app.method('Report', '/users/:id', (req, res) => void [exactly<string>()(req.params.id), res])
+exactly<core.RouterWithErrorHandlers>()(router.method('MkCol', '/x', handler))
+declare const someMethods: 'Get' | 'propFind'
+app.method(someMethods, '/x', handler)
+declare const anyString: string
+// @ts-expect-error: a plain string may be any name
+app.method(anyString, '/x', handler)
+declare const oneUnknown: 'Get' | 'Gte'
+// @ts-expect-error: every name must be a method
+app.method(oneUnknown, '/x', handler)
+// the names, from express itself
+const fromExpress: express.HttpMethodName[] = ['GET', 'propfind']
+const anyCase: express.AnyCaseHttpMethod<'Propfind'> = 'Propfind'
+// @ts-expect-error: not a method, so HttpMethodName, which it doesn't match
+const notAnyCase: express.AnyCaseHttpMethod<'Gte'> = 'Gte'
+void [fromExpress, anyCase, notAnyCase]
 
 const route = app.route('/:id')
 exactly<core.IRoute<'/:id'>>()(route)
@@ -241,6 +264,7 @@ route.all(handler).get(handler).post(handler).put(handler).delete(handler).patch
 route.head(handler).trace(handler).query?.(handler)
 exactly<core.IRoute<'/:id'> | undefined>()(route.method?.('LOCK', handler).method?.('unlock', handler, onError))
 route.method?.('copy', (req, res) => void [exactly<string>()(req.params.id), res])
+route.method?.('Copy', handler).method?.('UnLock', handler, onError)
 // @ts-expect-error: not a method Node supports
 route.method?.('GTE', handler)
 void route.lock

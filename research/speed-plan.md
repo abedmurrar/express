@@ -132,7 +132,7 @@ Each item is one pull request. Each PR shows CI's instruction-count table, and m
    - `generateETag`: about 220 B, the tag's strings;
    - `app.set` (through `app.get`), parseurl and `res.send`: about 340 B.
 
-   The rest is Node: making `req` and `res`, `_storeHeader`, `setHeader` and the socket's writes. The router's closures are the one large piece Express owns, and cutting them means moving the request's state into one object, a rewrite of the router's `handle`. A smaller idea doesn't pay: comparing the field's length before `toLowerCase()` in `res.set`, so `Content-Length` and `ETag` skip the lower-cased copy, takes 13.7 ns against 14.7 ns.
+   The rest is Node: making `req` and `res`, `_storeHeader`, `setHeader` and the socket's writes. [#209](https://github.com/abedmurrar/express/pull/209) takes about 240 bytes off the router's part: `restore()`'s two arrays, and the `router.param()` record a request without params never reads. The router's closures are the one large piece Express owns, and cutting them means moving the request's state into one object, a rewrite of the router's `handle`. A smaller idea doesn't pay: comparing the field's length before `toLowerCase()` in `res.set`, so `Content-Length` and `ETag` skip the lower-cased copy, takes 13.7 ns against 14.7 ns.
 
 ## Still to measure (run later)
 

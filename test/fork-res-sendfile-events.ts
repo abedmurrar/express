@@ -40,7 +40,8 @@ describe('res.sendFile() after HEAD', function () {
   })
 
   it('calls back with no error for an index file', async function () {
-    const { app: server, result } = app(path.join(FIXTURES, 'blog') + path.sep, {})
+    // send looks for an index only after a "/", on Windows too
+    const { app: server, result } = app(path.join(FIXTURES, 'blog') + '/', {})
     await request(server).head('/').expect(200)
     assert.strictEqual(await result, undefined)
   })

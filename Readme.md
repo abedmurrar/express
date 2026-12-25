@@ -40,7 +40,7 @@ The full plan, with a decision for every open upstream issue and pull request, i
 * **Opt-in additions**, such as `req.signal`, `req.originalRoute`, `app.error()`, error codes and diagnostics channels. An app that doesn't use them behaves as on Express 5.3.0.
 * **A security test suite** that checks auth guards against path tricks (case, slashes, encoding, RegExp paths), header injection, redirect targets, prototype pollution and path traversal. Each check was shown to fail when its guard is broken on purpose.
 * **A benchmark on every PR** against Express 5.3.0, Fastify, Koa, Hono, polka and plain `node:http`. It runs in CI, and the results are in [benchmarks/results](benchmarks/results).
-* **Our own copies of the 29 packages Express 5.3.0 installs that we change or replace** (30 on the 6.x line, with `http-errors`), each with our fork of it (`abedmurrar/<package>`), listed in [VENDORED.md](VENDORED.md), so their bugs can be fixed here.
+* **Our own copies of the 30 packages Express 5.3.0 installs that we change or replace** (on the 6.x line, `http-errors` in place of `statuses`), each with our fork of it (`abedmurrar/<package>`), listed in [VENDORED.md](VENDORED.md), so their bugs can be fixed here.
 * **Strict TypeScript sources**, compiled to the CommonJS in `lib/` that is published.
 * **Leaner tooling:** Biome for linting and formatting, V8 coverage, and fewer installed packages.
 * **Built-in TypeScript types and an ES module entry** (see [TypeScript and ES modules](#typescript-and-es-modules)), checked by type tests and [`attw`](https://github.com/arethetypeswrong/arethetypeswrong.github.io).

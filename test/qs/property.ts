@@ -578,6 +578,18 @@ const piece = fc.oneof(
 )
 const queryString = fc.array(piece, { maxLength: 24 }).map((pieces) => pieces.join(''))
 
+// Strings with several `+`, with and without a `%`: decode() has a path
+// for each, and replacing only the first `+` on either path passed every
+// other test (queryString rarely has two `+` in one string, and then
+// nearly always a `%` too).
+const plusString = fc.oneof(
+  fc.string({
+    unit: fc.constantFrom('+', '+', '+', 'a', ' ', 'é', '%', '2', 'B', '%2B', '%20', '%E9', '%zz'),
+    maxLength: 16
+  }),
+  fc.constantFrom('a+b+c', '++', 'a+b+c%20d', '%2B+%2B+', '+%+', 'a++b')
+)
+
 // Pairs whose keys repeat, so arrays reach arrayLimit and duplicates combine.
 const repeatedKeys = fc
   .array(
@@ -771,6 +783,15 @@ describe('qs matches qs 6.17.1', () => {
     )
   })
 
+  it('parse(string) on keys and values with several `+`', () => {
+    check(
+      fc.property(plusString, plusString, optionsSpec(parseFields), (k, v, spec) => {
+        const str = k + '=' + v + '&' + v + '=' + k
+        same([str], (impl, [input], log) => impl.index.parse(input, buildOptions(spec, log, impl)))
+      })
+    )
+  })
+
   it('parse(string) with the options Express and body-parser set', () => {
     check(
       fc.property(
@@ -852,6 +873,36 @@ describe('qs matches qs 6.17.1', () => {
         }),
         (value, spec) => {
           same([value], (impl, [input], log) => impl.stringify(input, buildOptions(spec, log, impl)))
+        }
+      )
+    )
+  })
+
+  // Empty arrays with `arrayFormat: 'comma'`, `commaRoundTrip` and
+  // `allowEmptyArrays` all set: the random options above meet all three only
+  // once in 32 cases, and the tree rarely holds an empty array then, so a
+  // change to how commaRoundTrip treats an empty array (`length <= 1` for
+  // `length === 1`) passed every other test.
+  it('stringify(value) with empty arrays, comma format, commaRoundTrip and allowEmptyArrays', () => {
+    const withEmptyArrays = fc.dictionary(
+      key,
+      fc.oneof(fc.constant([]), fc.constant([[]]), fc.constant({ x: [] }), leaf, tree.array),
+      { minKeys: 1, maxKeys: 4 }
+    )
+    check(
+      fc.property(
+        withEmptyArrays,
+        fc.record({
+          allowDots: fc.boolean(),
+          encodeDotInKeys: fc.boolean(),
+          encodeValuesOnly: fc.boolean(),
+          format: fc.constantFrom('RFC1738', 'RFC3986', 'WHATWG'),
+          skipNulls: fc.boolean(),
+          strictNullHandling: fc.boolean()
+        }),
+        (value, spec) => {
+          const options = { ...spec, arrayFormat: 'comma', commaRoundTrip: true, allowEmptyArrays: true }
+          same([value], (impl, [input], log) => impl.stringify(input, buildOptions(options, log, impl)))
         }
       )
     )
@@ -947,7 +998,7 @@ describe('utils matches qs 6.17.1', () => {
   it('decode(string, decoder, charset)', () => {
     check(
       fc.property(
-        fc.oneof(queryString, fc.string({ unit: 'binary', maxLength: 12 })),
+        fc.oneof(queryString, fc.string({ unit: 'binary', maxLength: 12 }), plusString),
         fc.constantFrom('utf-8', 'iso-8859-1', undefined),
         (str, charset) => {
           same([str], (impl, [input]) => impl.utils.decode(input, undefined, charset))

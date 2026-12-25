@@ -8,6 +8,7 @@
 
 'use strict'
 
+import type { CreateHttpErrorModule } from './http-errors'
 import type { Accepts } from './accepts'
 import type { IncomingMessage } from 'node:http'
 import type { Socket } from 'node:net'
@@ -40,7 +41,7 @@ const parseRange = require('./range-parser') as typeof import('./range-parser')
 const parse = require('./parseurl') as typeof import('./parseurl')
 const proxyaddr = require('./proxy-addr') as typeof import('./proxy-addr')
 const { withCode } = require('./error-code') as typeof import('./error-code')
-const createError = require('http-errors') as typeof import('http-errors')
+const createError = require('./http-errors') as CreateHttpErrorModule
 
 /**
  * How many "&"-separated parts the built-in query parsers read: qs's

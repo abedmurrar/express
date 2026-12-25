@@ -16,7 +16,7 @@
  */
 
 const Buffer = (require('node:buffer') as typeof import('node:buffer')).Buffer
-const createError = require('http-errors') as typeof import('http-errors')
+const createError = require('../http-errors') as CreateHttpErrorModule
 const debug = (require('node:util') as typeof import('node:util')).debuglog('send')
 const encodeUrl = require('../encodeurl') as typeof import('../encodeurl')
 const escapeHtml = require('../escape-html') as typeof import('../escape-html')
@@ -33,6 +33,7 @@ const Stream = require('stream') as typeof import('stream')
 const util = require('util') as typeof import('util')
 const withCode = (require('../error-code') as typeof import('../error-code')).withCode
 
+import type { CreateHttpErrorModule } from '../http-errors'
 import type { EventEmitter } from 'node:events'
 import type { Stats } from 'node:fs'
 import type { IncomingMessage, OutgoingHttpHeader, OutgoingHttpHeaders, ServerResponse } from 'node:http'

@@ -28,7 +28,7 @@ const withCode = (require('../error-code') as typeof import('../error-code')).wi
 import type { Stats } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Url } from 'node:url'
-import type { HttpError } from 'http-errors'
+import type { HttpError } from '../http-errors'
 import type { SendFunction, SendOptions, SendStream } from '../send'
 
 /**

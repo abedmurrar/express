@@ -32,6 +32,7 @@ for (const dir of [
   'finalhandler',
   'forwarded',
   'fresh',
+  'http-errors',
   'ipaddr',
   'media-typer',
   'mime-types',

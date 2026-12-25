@@ -176,6 +176,7 @@ export const layer: Differences<core.ILayer, Layer, typeof Surface.layer> = {
   match: privateMember,
   matchers: privateMember,
   method: "other type: undefined for layers that aren't a route's, but a string as in @types/express",
+  paramless: privateMember,
   rawMatchers: privateMember,
   rawPath: privateMember,
   regexp: 'only in typings: an Express 4 member, deprecated there',

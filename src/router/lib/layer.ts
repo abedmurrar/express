@@ -65,6 +65,7 @@ export interface Layer {
   path: string | undefined
   slash: boolean
   matchers: Array<MatchFunction<Params>>
+  paramless: boolean[] // per matcher: it can match with no params only
   rawPath: string | RegExp | Array<string | RegExp> // the path it was registered with, arrays flattened
   rawMatchers: Array<MatchFunction<Params>> // one per rawPath entry
   method?: string | undefined // set by the route
@@ -172,6 +173,17 @@ function Layer(this: Layer, path: PathParams, options: LayerOptions | undefined,
     return fn
   }
   this.matchers = Array.isArray(path) ? path.map(matcher) : [matcher(path)]
+
+  // Not in router 2.2.0: whether each matcher's pattern has params, so
+  // match() can skip Object.keys() where it would return []. In
+  // path-to-regexp's syntax a param starts with `:` or `*`, so a string with
+  // neither has none. One with only an escaped `\:` counts as having some,
+  // which costs just the Object.keys() call. Read from the string, so
+  // registering a route doesn't parse its path. A path that isn't a string
+  // (a RegExp, a nested array) may have them.
+  this.paramless = (Array.isArray(path) ? path : [path]).map(function (p) {
+    return typeof p === 'string' && !/[:*]/.test(p)
+  })
 
   // Not in router 2.2.0: the path as registered, which req.originalRoute
   // reads. rawPath is router 2.3.0's (pillarjs/router#174), with its comment:
@@ -418,6 +430,15 @@ proto.match = function match(path) {
       // match the path
       match = (this.matchers[i] as MatchFunction<Params>)(path)
       i++
+    }
+
+    // a path with no params can only match with none (not in router 2.2.0,
+    // which reads them with Object.keys(), slow on their null prototype)
+    if (match && this.paramless[i - 1]) {
+      this.params = match.params
+      this.path = match.path
+      this.keys = []
+      return true
     }
   }
 

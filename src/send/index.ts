@@ -351,13 +351,19 @@ proto.isPreconditionFailure = function isPreconditionFailure() {
   // if-match
   const match = req.headers['if-match']
   if (match) {
+    // "*" matches any current representation, with or without an ETag. Not
+    // in send 1.2.1, which failed it without one: pillarjs/send 4d246b34
+    // (#317), unreleased upstream
+    if (match === '*') {
+      return false
+    }
+
     const etag = res.getHeader('ETag')
     return (
       !etag ||
-      (match !== '*' &&
-        parseTokenList(match).every(function (match) {
-          return match !== etag && match !== 'W/' + etag && 'W/' + match !== etag
-        }))
+      parseTokenList(match).every(function (match) {
+        return match !== etag && match !== 'W/' + etag && 'W/' + match !== etag
+      })
     )
   }
 

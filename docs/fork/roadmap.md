@@ -10,7 +10,7 @@ The full plan is [ROADMAP.md](https://github.com/abedmurrar/express/blob/master/
 ## Two lines
 
 - **`master`, the compatible line:** a drop-in replacement for Express 5.3.0 on Node.js 22, 24 and 26 (see the [compatibility promise](./compatibility)). Upstream `master` gets merged in regularly.
-- **`6.x`, the next major:** holds the breaking changes, and `master` gets merged into it.
+- **`6.x`, the next major:** holds the breaking changes, needs Node.js 24 or 26, and `master` gets merged into it. [MIGRATING-6.md](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md) lists each change and what to change in an app.
 
 ## Releases
 
@@ -25,6 +25,10 @@ The first npm release is `@abedmurrar/express` 5.4.0, from `master`. `6.x` is pu
 5. **Our 6.0, then HTTP/2.**
 
 Docs ride along with each item.
+
+## Keeping up with what we vendor
+
+The packages Express needs are vendored or forked (see [VENDORED.md](https://github.com/abedmurrar/express/blob/master/VENDORED.md)), so their upstream fixes don't arrive through `npm update`. Each package is checked against its upstream repository for fixes after the release we vendor, released or not. A fix goes into our fork first, with upstream's tests, and then into Express.
 
 ## Rules every change follows
 

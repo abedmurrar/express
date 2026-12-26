@@ -586,6 +586,26 @@
       "decision": "roadmap",
       "item": "With `view cache` on, a cached view keeps its old engine after `app.engine()` replaces it, and its old file after `views` changes",
       "note": "Cached view keeps its old engine. The issue's script prints first, second, second on the fork (first, first, second on 5.3.0)."
+    },
+    "7658": {
+      "decision": "roadmap",
+      "item": "`req.get` gives undefined for a missing header named after an `Object.prototype` property",
+      "note": "req.get('constructor') and req.get('__proto__') return Object.prototype's when the header is missing."
+    },
+    "7660": {
+      "decision": "roadmap",
+      "item": "`res.redirect` sets no headers before throwing for a bad status",
+      "note": "res.redirect sets Location, Vary and Content-Type before throwing for a bad status."
+    },
+    "7662": {
+      "decision": "roadmap",
+      "item": "`res.format` passes a callback's rejected promise to `next(err)`",
+      "note": "res.format drops an async callback's rejection; the request hangs."
+    },
+    "7664": {
+      "decision": "already-fixed",
+      "evidence": "Not reproduced on master: an invalid options.headers value in res.sendFile reaches the error handler as a 500 with ERR_INVALID_CHAR, with no uncaught exception.",
+      "note": "res.sendFile options.headers with an invalid value crashes the process."
     }
   },
   "prs": {
@@ -1124,11 +1144,6 @@
       "milestone": "Docs",
       "note": "Fixes JSDoc typos; approved upstream."
     },
-    "7392": {
-      "decision": "duplicate",
-      "of": 7351,
-      "note": "View names ending in a dot; same as 7351."
-    },
     "7395": {
       "decision": "wont-do",
       "reason": "Node documents headers as lowercase; Express shouldn't patch over code that breaks that (Won't do table).",
@@ -1460,6 +1475,91 @@
       "line": "master",
       "milestone": "Bug fixes on the compatible line",
       "note": "Guards an empty path and null options in res.download. Reproduced on the fork: an empty path falls through to the next handler, null as the third argument answers 500."
+    },
+    "7648": {
+      "decision": "already-fixed",
+      "evidence": "qs is vendored from our fork at 6.17.1 (src/qs), past the 6.16.1 minimum.",
+      "note": "Raise the qs minimum to 6.16.1."
+    },
+    "7649": {
+      "decision": "already-fixed",
+      "evidence": "qs is vendored from our fork at 6.17.1 (src/qs), past 6.16.1.",
+      "note": "Pin qs to ~6.16.1."
+    },
+    "7650": {
+      "decision": "cherry-pick",
+      "item": "Upstream's test and example fixes of 2026-12-22 to 25",
+      "note": "Calls toUTCString() in the If-Modified-Since tests, and adds the stale-date test."
+    },
+    "7653": {
+      "decision": "cherry-pick",
+      "item": "Upstream's test and example fixes of 2026-12-22 to 25",
+      "note": "assert.throws given a pattern instead of a message."
+    },
+    "7654": {
+      "decision": "cherry-pick",
+      "item": "Upstream's test and example fixes of 2026-12-22 to 25",
+      "note": "Removes an unused .set() argument in a req.ip test."
+    },
+    "7655": {
+      "decision": "already-fixed",
+      "evidence": "examples/web-service already looks the user up with Object.hasOwn.",
+      "note": "Own-property check in the web-service example."
+    },
+    "7656": {
+      "decision": "already-fixed",
+      "evidence": "examples/resource already accepts digits only as a user id.",
+      "note": "Numeric id check in the resource example."
+    },
+    "7657": {
+      "decision": "cherry-pick",
+      "item": "Upstream's test and example fixes of 2026-12-22 to 25",
+      "note": "The view-constructor example passes request errors to the render callback."
+    },
+    "7659": {
+      "decision": "cherry-pick",
+      "item": "`req.get` gives undefined for a missing header named after an `Object.prototype` property",
+      "note": "Own-property check in req.get."
+    },
+    "7661": {
+      "decision": "cherry-pick",
+      "item": "`res.redirect` sets no headers before throwing for a bad status",
+      "note": "Checks the status before setting the redirect headers."
+    },
+    "7663": {
+      "decision": "cherry-pick",
+      "item": "`res.format` passes a callback's rejected promise to `next(err)`",
+      "note": "Forwards a format callback's rejected promise to next."
+    },
+    "7665": {
+      "decision": "already-fixed",
+      "evidence": "Issue 7664 does not reproduce on master: the invalid header reaches next(err) as a 500.",
+      "note": "Validates options.headers in res.sendFile."
+    },
+    "7666": {
+      "decision": "already-fixed",
+      "evidence": "res.sendFile's comment already uses res.status(403).send() (the JSDoc row under Docs).",
+      "note": "res.sendFile comment example uses res.status()."
+    },
+    "7667": {
+      "decision": "wont-do",
+      "reason": "The route is in a commented-out block, and ours already has Express 5 syntax there ('/api/*splat').",
+      "note": "Express 5 wildcard in the view-locals example."
+    },
+    "7668": {
+      "decision": "cherry-pick",
+      "item": "Upstream's test and example fixes of 2026-12-22 to 25",
+      "note": "Clearer res.render comment about who sends the response."
+    },
+    "7669": {
+      "decision": "already-fixed",
+      "evidence": "examples/search has no /client.js route; its client script is served from public/.",
+      "note": "Removes the /client.js route from the search example."
+    },
+    "7670": {
+      "decision": "already-fixed",
+      "evidence": "examples/session has no Redis setup lines.",
+      "note": "Removes the Redis instructions from the session example."
     }
   }
 }

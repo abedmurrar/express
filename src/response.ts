@@ -365,8 +365,9 @@ res.links = function (this: ExpressResponse, links: Record<string, string | stri
  * res.send. Not in res.send, for V8: inlining res.type('html') there used up
  * the inlining budget of res.send (920 bytes of bytecode in all), so the ETag
  * functions, which run on every response, were left as calls. V8 doesn't
- * inline this function into res.send, and inlines those instead: 0.4% fewer
- * instructions per request for a handler that sends a string.
+ * inline this function into res.send, and inlines those instead: 0.2% to
+ * 0.3% fewer instructions per request for a handler that sends a string, for
+ * one call more when the Content-Type is set already (res.json).
  * @private
  */
 

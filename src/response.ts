@@ -31,7 +31,8 @@ const encodeUrl = require('./encodeurl') as typeof import('./encodeurl')
 const escapeHtml = require('./escape-html') as typeof import('./escape-html')
 const http = require('node:http') as typeof import('node:http')
 const isAnyArrayBuffer = (require('node:util') as typeof import('node:util')).types.isAnyArrayBuffer
-const isPromise = require('is-promise') as typeof import('is-promise').default
+// 6.x: native promises only, as the router waits for (MIGRATING-6.md)
+const { isPromise } = require('./router/lib/promise') as typeof import('./router/lib/promise')
 const onFinished = require('./on-finished') as OnFinished
 const path = require('node:path') as typeof import('node:path')
 const pathIsAbsolute = (require('node:path') as typeof import('node:path')).isAbsolute

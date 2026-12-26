@@ -39,10 +39,7 @@ describe('req', function () {
             res.send(req.ip)
           })
 
-          request(app)
-            .get('/')
-            .set('X-Forwarded-For', '10.0.0.2, 10.0.0.3, 10.0.0.1', '10.0.0.4')
-            .expect('10.0.0.3', done)
+          request(app).get('/').set('X-Forwarded-For', '10.0.0.2, 10.0.0.3, 10.0.0.1').expect('10.0.0.3', done)
         })
 
         it('should return the addr after trusted proxy, from sub app', function (done) {

@@ -111,8 +111,8 @@ Each item is one pull request. Each PR shows CI's instruction-count table, and m
 
    **Measured on 2026-12-23** (Node 24.17.0, in process, each piece timed on its own): a 404 takes about 10.2 µs a request against 8.3 µs for a 200.
    - The four `setHeader` calls the page needs take about 820 ns, most of it Node checking each name and value; the three `removeHeader` calls take about 55 ns. Both stay.
-   - The two `replaceAll()` calls on the message take about 70 ns each when they find nothing, which is almost always: `includes()` first takes about 10 ns. Prepared in our finalhandler fork, not pushed yet.
-   - `encodeUrl()` of the path takes about 135 ns: two replacements that find nothing. A test that the URL has nothing to encode first brings it to about 26 ns, with the same results on every UTF-16 code unit and 300,000 random URLs. Prepared in our encodeurl fork, not pushed yet. It also speeds up `res.location` and `res.redirect`.
+   - The two `replaceAll()` calls on the message take about 70 ns each when they find nothing, which is almost always: `includes()` first takes about 10 ns. Merged from our finalhandler fork ([#213](https://github.com/abedmurrar/express/pull/213)).
+   - `encodeUrl()` of the path takes about 135 ns: two replacements that find nothing. A test that the URL has nothing to encode first brings it to about 26 ns, with the same results on every UTF-16 code unit and 300,000 random URLs. Merged from our encodeurl fork ([#213](https://github.com/abedmurrar/express/pull/213)). It also speeds up `res.location` and `res.redirect`.
    - The rest is the wait: a request with no body is still readable when finalhandler runs, so every 404 is written in the request's `'end'` event, after `onFinished()` attaches its listeners. Writing at once saves about 1.3 µs, but it changes the order of events, so it is a 6.x row in the roadmap.
 5. **The body path in `express.json()`.** Profile `post-json` on its own, and compare raw-body and type-is with Fastify's content-type parser for a small JSON body.
 

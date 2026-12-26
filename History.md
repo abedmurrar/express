@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* The router goes on to a middleware, or a route without parameters, without first making the callback that waits for parameter callbacks, which such a layer never has (router 2.2.0's `processParams` made it for every layer, then found no parameters). Measured on 2026-12-26 with the count worker's apps: about 2 to 4% less time through ten middleware, and no change with a route parameter.
 ## 🚀 Improvements
 
 * The docs say what `http.createServer(app)` costs, as measured: about 13% of a small request (400,000 "Hello World!" requests in 3.5 s, against 3.05 s), for changing the prototypes of each `req` and `res`, which `app.listen()` and `app.serverOptions()` avoid. The `app.listen()` examples that make their own HTTP and HTTPS servers pass `app.serverOptions()`, and its "convenience method for" snippet shows the server it really makes.

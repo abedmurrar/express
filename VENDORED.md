@@ -205,6 +205,7 @@ Why these thirty: most of the routing bugs and routing performance work are in `
   - The directory listeners: `function notFound(this: SendStream)` and `function redirect(this: SendStream, res: ServerResponse)`, because `send` calls them with the stream as `this`. `redirect` reads `parseUrl.original(this.req) as Url`.
   - Every other line gained parameter and return types only.
   - Comments that are ours: the note under "Module dependencies" on how they are loaded (the same as in `send`), the one above the `Object.defineProperty` line, and the doc comments on the exported types. The compiled file otherwise matches upstream's `index.js` statement for statement (checked by diffing both after formatting them with Biome).
+- `src/serve-static/index.ts`: the directory redirect builds its URL from a copy of what `parseUrl.original(req)` returns. Upstream changes that object, which `parseurl` keeps on the request, so code that parsed the URL afterwards got a `null` path. The bug and its tests are from expressjs/serve-static#255 (open upstream), with a spread in place of its `Object.assign`; `path` isn't set on the copy, because `url.format()` doesn't read it. In the fork: abedmurrar/serve-static#2.
 - Error codes (expressjs/express#6951), with the same `withCode` helper (`const withCode = (require('../error-code') as typeof import('../error-code')).withCode`, after the other `require` lines). Not in upstream. The three option errors: `EXPRESS_ERR_STATIC_ROOT_REQUIRED`, `EXPRESS_ERR_STATIC_ROOT_NOT_STRING` and `EXPRESS_ERR_STATIC_SET_HEADERS_NOT_FUNCTION`. The two directory listeners' `this.error(404)` calls pass `undefined, 'EXPRESS_ERR_SEND_IS_DIRECTORY'` to send's `error` (see the `send` edits above).
 
 ### serve-static tests
@@ -212,6 +213,7 @@ Why these thirty: most of the routing bugs and routing performance work are in `
 - `test/serve-static/test.ts` is upstream's `test/test.js`. `require('..')` changed to `require('../../lib/serve-static')`, and `const { Buffer } = require('node:buffer')` is added, for the same lint rule.
 - The fixtures are copied unchanged into `test/serve-static/fixtures/`, including `.hidden` and `snow ☃/.gitkeep`. Upstream's `test/.eslintrc` (which only sets mocha's environment) is not copied.
 - The same 92 tests pass against the vendored copy and against the npm `serve-static` 2.2.1.
+- Two tests that a redirect leaves the parsed URL on the request alone, from expressjs/serve-static#255. The npm 2.2.1 fails both.
 
 ### send tests
 

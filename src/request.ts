@@ -176,8 +176,14 @@ function header(this: Request, name: string): string | string[] | undefined {
       // 6.x: Referer, the header's standard name, first (#3951; upstream PR
       // #6993 by Sebastian Beltran; MIGRATING-6.md)
       return this.headers.referer || this.headers.referrer
-    default:
-      return this.headers[lc]
+    default: {
+      const value = this.headers[lc]
+      // Not in Express 5.3.0, which gave Object.prototype's own for a missing
+      // "constructor" or "__proto__" header (upstream issue 7658): Node's
+      // headers object has Object.prototype. A string, the usual value, is
+      // always the header's own.
+      return typeof value === 'string' || Object.hasOwn(this.headers, lc) ? value : undefined
+    }
   }
 }
 

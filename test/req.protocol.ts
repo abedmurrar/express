@@ -26,6 +26,20 @@ describe('req', function () {
         request(app).get('/').set('X-Forwarded-Proto', 'https').expect('https', done)
       })
 
+      it('should trim the first X-Forwarded-Proto value', function (done) {
+        const app = express()
+
+        app.enable('trust proxy')
+
+        app.use(function (req, res) {
+          res.end('[' + req.protocol + ']')
+        })
+
+        // 6.x: the value the socket's proxy appended, the last one with no
+        // X-Forwarded-For (#6541; MIGRATING-6.md)
+        request(app).get('/').set('X-Forwarded-Proto', 'http,  https  ').expect('[https]', done)
+      })
+
       it('should default to the socket addr if X-Forwarded-Proto not present', function (done) {
         const app = express()
 

@@ -35,11 +35,12 @@ The full plan, with a decision for every open upstream issue and pull request, i
   * a differential check that sends the same requests to this fork and to Express 5.3.0 and requires identical responses;
   * the same check with popular middleware (body-parser, cors, helmet, morgan, cookie-parser, express-session, compression, multer, passport, express-rate-limit);
   * a fuzzer that builds random apps and requests and runs that check on each, and property tests that check query parsing, routing, content negotiation, cookies, ranges, ETags and freshness on random inputs;
+  * mutation testing, which makes small changes to Express's own code, one at a time, and fails when the tests miss too many of them (a minimum score of 90; the first full run scored 92.04);
   * a 100% coverage gate.
 * **Bug fixes**, each with a regression test. They are listed in [Differences from Express 5.3.0](https://abedmurrar.github.io/express/fork/differences).
 * **Opt-in additions**, such as `req.signal`, `req.originalRoute`, `app.error()`, error codes and diagnostics channels. An app that doesn't use them behaves as on Express 5.3.0.
 * **A security test suite** that checks auth guards against path tricks (case, slashes, encoding, RegExp paths), header injection, redirect targets, prototype pollution and path traversal. Each check was shown to fail when its guard is broken on purpose.
-* **A benchmark on every PR** against Express 5.3.0, Fastify, Koa, Hono, polka and plain `node:http`. It runs in CI, and the results are in [benchmarks/results](benchmarks/results).
+* **A benchmark on every PR** against Express 5.3.0, Fastify, Koa, Hono, polka and plain `node:http`. It runs in CI, and the results are in [benchmarks/results](benchmarks/results). Each PR that changes the code also counts the CPU instructions per request in nine scenarios against its base branch, and fails when one costs more than 1% more.
 * **Our own copies of the 30 packages Express 5.3.0 installs that we change or replace** (on the 6.x line, `http-errors` in place of `statuses`), each with our fork of it (`abedmurrar/<package>`), listed in [VENDORED.md](VENDORED.md), so their bugs can be fixed here.
 * **Strict TypeScript sources**, compiled to the CommonJS in `lib/` that is published.
 * **Leaner tooling:** Biome for linting and formatting, V8 coverage, and fewer installed packages.

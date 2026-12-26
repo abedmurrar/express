@@ -1,0 +1,129 @@
+name: mutation
+
+# Mutation testing with Stryker (stryker.config.js) on Express's own code in
+# src/ (with the vendored router and send). Stryker mutates the sources in its
+# sandbox and compiles them there, so the tests run against a lib/ built from
+# the mutants. Pull requests run incrementally: only mutants whose code or
+# covering tests changed since the last run are tested again. The weekly and
+# manual runs test every mutant and refresh the incremental file that pull
+# requests start from. reports/mutation-baseline.md has the scores.
+#
+# A full run is longer than one job may be, so it runs as parallel jobs, one
+# per shard of the files (stryker.config.js). Each shard has its own
+# incremental file and report, and no minimum score of its own; the last job
+# adds up the shards' reports (scripts/mutation-report.js) and fails below
+# the minimum.
+on:
+  pull_request:
+    paths:
+      - 'src/*.ts'
+      - 'src/router/**'
+      - 'src/send/**'
+      - 'test/**'
+      - 'package.json'
+      - 'tsconfig.build.json'
+      - 'scripts/build.js'
+      - 'vitest.config.js'
+      - 'stryker.config.js'
+      - 'scripts/mutation-report.js'
+      - '.github/workflows/mutation.yml'
+  schedule:
+    # Mondays at 03:00 UTC
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }} ✨ ${{ github.event.pull_request.head.label || github.head_ref || github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  stryker:
+    name: Stryker (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [router, send-response, core]
+    env:
+      STRYKER_SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm install --ignore-scripts --include=dev
+
+      # Stryker's sandbox copies this lib/ (with the licences and codes.json
+      # the build copies) and recompiles the mutated sources over it. It also
+      # fails fast on a build error before the long run.
+      - name: Build
+        run: npm run build
+
+      - name: Restore the incremental file
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: reports/${{ matrix.shard }}/stryker-incremental.json
+          key: stryker-incremental-${{ matrix.shard }}-${{ github.run_id }}
+          restore-keys: stryker-incremental-${{ matrix.shard }}-
+
+      - name: Run Stryker
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            npx stryker run
+          else
+            npx stryker run --force
+          fi
+
+      - name: Save the incremental file
+        if: always() && hashFiles(format('reports/{0}/stryker-incremental.json', matrix.shard)) != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: reports/${{ matrix.shard }}/stryker-incremental.json
+          key: stryker-incremental-${{ matrix.shard }}-${{ github.run_id }}
+
+      - name: Upload the mutation report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report-${{ matrix.shard }}
+          path: reports/${{ matrix.shard }}/
+          retention-days: 30
+
+  score:
+    name: Mutation score
+    needs: stryker
+    # a shard that failed or timed out has no report, and the check fails
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Download the shards' reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutation-report-*
+          path: reports
+
+      - name: Check the total score
+        run: node scripts/mutation-report.js check reports/mutation-report-router/mutation/mutation.json reports/mutation-report-send-response/mutation/mutation.json reports/mutation-report-core/mutation/mutation.json

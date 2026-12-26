@@ -40,6 +40,42 @@ describe('req', function () {
         .expect('http://example.com http://example.com', done)
     })
 
+    // Not in Express 5.3.0, which gave Object.prototype's (upstream issue 7658)
+    it('should return undefined for a missing header named after an Object.prototype property', function (done) {
+      const app = express()
+
+      app.use(function (req, res) {
+        const names = ['constructor', 'Constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']
+        res.json(
+          names.map(function (name) {
+            return req.get(name) === undefined
+          })
+        )
+      })
+
+      request(app).get('/').expect(200, [true, true, true, true, true, true], done)
+    })
+
+    it('should return a header named after an Object.prototype property when it is sent', function (done) {
+      const app = express()
+
+      app.use(function (req, res) {
+        res.json([req.get('constructor'), req.get('ToString')])
+      })
+
+      request(app).get('/').set('Constructor', 'yes').set('toString', 'also').expect(200, ['yes', 'also'], done)
+    })
+
+    it('should return set-cookie as an array', function (done) {
+      const app = express()
+
+      app.use(function (req, res) {
+        res.json(req.get('Set-Cookie'))
+      })
+
+      request(app).get('/').set('Set-Cookie', ['a=1', 'b=2']).expect(200, ['a=1', 'b=2'], done)
+    })
+
     it('should throw missing header name', function (done) {
       const app = express()
 

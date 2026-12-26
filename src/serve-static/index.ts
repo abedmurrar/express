@@ -120,11 +120,11 @@ function createServeStatic(root: string, options?: ServeStaticOptions): ServeSta
     }
 
     let forwardError = !fallthrough
-    const originalUrl = parseUrl.original(req) as Url
     let path = (parseUrl(req) as Url).pathname as string
 
-    // make sure redirect occurs at mount
-    if (path === '/' && (originalUrl.pathname as string).substr(-1) !== '/') {
+    // make sure redirect occurs at mount. Not in serve-static 2.2.1: the
+    // original URL is parsed only here, where it's read, not on every request
+    if (path === '/' && ((parseUrl.original(req) as Url).pathname as string).substr(-1) !== '/') {
       path = ''
     }
 

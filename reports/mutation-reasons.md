@@ -30,9 +30,12 @@
 
 ### `src/response.ts`
 
+- 97: the Content-Type cache never read: the same type is worked out again each time.
 - 105 and 106: the Content-Type cache's bound and its writes: memory and speed only.
+- 412: `''` for `'utf8'`: Node reads an empty encoding as UTF-8.
 - 422 and 440: `this.type('')` for `this.type('bin')`: `''` has no known type, so `res.type` falls back to `application/octet-stream`, which is the type of `bin` too.
 - 432: a Buffer wrapped again: a new Buffer over the same memory has the same bytes.
+- 466: a Buffer taken as if it weren't one: it is copied, or measured with `Buffer.byteLength`, and either gives the same bytes and length.
 - 469: which small bodies are measured without a copy: converting to a Buffer first gives the same bytes and length.
 - 610: `typeof body === 'string'` in `res.jsonp`: a body here is a string or undefined, and undefined was handled just before. #262 removes the check.
 - 1159: `!isNaN(maxAge)` forced true: the cookie module throws the same `option maxAge is invalid` for NaN, and checks `maxAge` before `expires`.
@@ -91,7 +94,9 @@ Every survivor here changes how much the index skips, never which layer runs: th
 
 ### `src/router/lib/warnings.ts`
 
+- 42: the shortcut while the warnings are off, forced past: the paths are checked for nothing, since `warn()` prints nothing while they're off. The path was compiled just before, so parsing it again can't throw.
 - 48: one step past the paths: the extra entry is undefined, which is neither a string nor a regular expression, so it isn't checked.
+- 68: a route tracked while the warnings are off: if they are turned on later, a method added to that route can be reported as a duplicate. Only debug output changes, and the tracking doesn't keep the route in memory (a `WeakMap`).
 - 91: the space between the method and the path key: the key starts with "s", "r" or "a", and no method name is another method name followed by one of those letters.
 - 127 and 130: the "r" and "a" prefixes: a regular expression's text starts with "/", and an array key with "[", while a string key always starts with "s", so none of them can meet another kind's key. The "s" prefix and the regular expression check are tested.
 - 190: the empty catch around `encodeURIComponent`: `encoded` stays undefined either way.

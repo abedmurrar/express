@@ -255,6 +255,16 @@ describe('res.send with binary bodies (fork)', function () {
   })
 })
 
+describe('res.type with a String object (fork)', function () {
+  it('sets a type that has a slash, as Express 5.3.0 does', function (done) {
+    const app = express()
+    app.use(function (req, res) {
+      res.type(new String('text/html')).end('<p>hello</p>')
+    })
+    request(app).get('/').expect('Content-Type', 'text/html; charset=utf-8').expect(200, done)
+  })
+})
+
 describe('res.set with an unknown Content-Type (fork)', function () {
   function appWith(fn) {
     const app = express()
@@ -491,6 +501,13 @@ describe('a server with rejectNonStandardBodyWrites (fork)', function () {
       res.status(204).send('dropped')
     })
     request(server).get('/').expect(204, '', done)
+  })
+
+  it('takes res.send with a body for a HEAD request', function (done) {
+    const server = serverFor(function (req, res) {
+      res.send('dropped')
+    })
+    request(server).head('/').expect('Content-Length', '7').expect(200, done)
   })
 
   it('takes res.redirect for a HEAD request', function (done) {

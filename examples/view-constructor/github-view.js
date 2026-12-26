@@ -42,16 +42,27 @@ GithubView.prototype.render = function (options, fn) {
     method: 'GET'
   }
 
-  https
-    .request(opts, function (res) {
-      let buf = ''
-      res.setEncoding('utf8')
-      res.on('data', function (str) {
-        buf += str
-      })
-      res.on('end', function () {
-        self.engine(buf, options, fn)
-      })
+  // a failed request goes to the render callback, once, rather than being an
+  // uncaught 'error' event (upstream PR 7657)
+  let called = false
+  function callback(err, str) {
+    if (called) return
+    called = true
+    fn(err, str)
+  }
+
+  const req = https.request(opts, function (res) {
+    let buf = ''
+    res.setEncoding('utf8')
+    res.on('data', function (str) {
+      buf += str
     })
-    .end()
+    res.on('error', callback)
+    res.on('end', function () {
+      self.engine(buf, options, callback)
+    })
+  })
+
+  req.on('error', callback)
+  req.end()
 }

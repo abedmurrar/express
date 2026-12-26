@@ -161,4 +161,17 @@ const QUERY_CHARS = URL_CHARS.filter(function (ch) {
 const rawQuery = fc.string({ unit: fc.constantFrom.apply(fc, QUERY_CHARS), maxLength: 40 })
 const queryString = fc.oneof(structuredQuery, rawQuery)
 
-export { check, timeout, listen, PROPERTY, FUZZ, URL_CHARS, QUERY_CHARS, queryString }
+// Whether qs 6.17.2 parses `str` differently from qs 6.17.1, the version the
+// Express 5.3.0 baseline pins: a "&"-separated part with "%5B" or "%5D" after
+// its first "=" now splits at that "=" ("a=%5D=" is { a: ']=' }, where 6.17.1
+// gave { 'a=]': '' }; qs's "split on the first `=` when encoded brackets come
+// after it"). Some such parts parse the same in both; comparisons with the
+// baseline skip them all, and the comparisons with qs 6.17.2 still cover them.
+function qsSplitChanged(str: string): boolean {
+  return str.split('&').some(function (part) {
+    const eq = part.indexOf('=')
+    return eq !== -1 && /%5[bd]/i.test(part.slice(eq + 1))
+  })
+}
+
+export { check, timeout, listen, PROPERTY, FUZZ, URL_CHARS, QUERY_CHARS, queryString, qsSplitChanged }

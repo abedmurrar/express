@@ -76,6 +76,10 @@ module.exports = {
   // test failing. Endless loops don't wait for this limit: Stryker counts how
   // often a mutant runs.
   timeoutFactor: 4,
+  // Loading the test files, 55 to 80 seconds in the first run, isn't in the
+  // factor and is slower with four mutants at a time too: with Stryker's
+  // default of 5 seconds, 37 mutants still ran out of time in the next full run.
+  timeoutMS: 300000,
   incremental: true,
   incrementalFile: reports + '/stryker-incremental.json',
   reporters: ['clear-text', 'progress', 'html', 'json'],

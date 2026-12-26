@@ -167,6 +167,36 @@ describe('coverage gaps', function () {
       })
     }
 
+    // 6.x: res.format() callbacks follow the same rule (MIGRATING-6.md)
+    it('does not wait for a Promise-like value from a res.format() callback', function (done) {
+      const app = express()
+      let called = 0
+      app.get('/', function (req, res, next) {
+        res.format({
+          text: function () {
+            res.send('sent')
+            return {
+              then: function (resolve, reject) {
+                called++
+                reject(new Error('from thenable'))
+              }
+            }
+          }
+        })
+      })
+      app.use(function (err, req, res, next) {
+        next(err)
+      })
+      request(app)
+        .get('/')
+        .set('Accept', 'text/plain')
+        .expect(200, 'sent', function (err) {
+          if (err) return done(err)
+          assert.strictEqual(called, 0, 'then() was called')
+          done()
+        })
+    })
+
     it('waits for a native promise from another realm', function (done) {
       const vm = require('node:vm')
       const app = express()

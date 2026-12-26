@@ -605,11 +605,10 @@ res.jsonp = function jsonp(this: ExpressResponse, obj?: unknown) {
       if (body === undefined) {
         // empty argument
         body = ''
-        // JSON.stringify gives a string or undefined, so the check is always true
-        /* c8 ignore start */
-      } else if (typeof body === 'string') {
-        /* c8 ignore stop */
-        // replace chars not allowed in JavaScript that are in JSON
+      } else {
+        // replace chars not allowed in JavaScript that are in JSON. Express
+        // 5.3.0 checked for a string here; JSON.stringify gives a string or
+        // undefined, so it always was one
         body = body.replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
       }
 

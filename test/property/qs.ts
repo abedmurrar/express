@@ -1,11 +1,11 @@
-// Differential properties for the vendored qs (lib/qs): parse and stringify
-// must give what npm qs 6.17.2 gives, value for value (prototypes and array
+// Differential properties for the vendored qs (lib/qs): parse must give
+// what npm qs 6.17.2 gives, value for value (prototypes and array
 // holes included), and throw the same error class with the same message.
 // Parse runs with the options Express (allowPrototypes) and body-parser's
 // extended urlencoded parser (allowPrototypes, arrayLimit, depth,
 // parameterLimit, charset, charsetSentinel, interpretNumericEntities,
-// strictDepth) set; stringify runs on random values, with shared references
-// and cycles.
+// strictDepth) set, and on objects. Express's copy has no stringify, which
+// Express never calls.
 
 import assert from 'node:assert'
 import { Buffer } from 'node:buffer'
@@ -110,7 +110,7 @@ const parseOptions = fc.record(
   { requiredKeys: [] }
 )
 
-// Values to stringify: nested objects and arrays (some with a null
+// Values for parse(object): nested objects and arrays (some with a null
 // prototype or holes) of strings, numbers, booleans, null, undefined, dates,
 // bigints, symbols and Buffers.
 const leaf = fc.oneof(
@@ -165,40 +165,6 @@ const linked = fc.tuple(tree, fc.nat(), fc.nat(), stringKey, fc.boolean()).map(f
   return value
 })
 
-const stringifyOptions = fc.record(
-  {
-    addQueryPrefix: fc.boolean(),
-    allowDots: fc.boolean(),
-    allowEmptyArrays: fc.boolean(),
-    arrayFormat: fc.constantFrom('brackets', 'comma', 'indices', 'repeat'),
-    charset: fc.constantFrom('utf-8', 'iso-8859-1'),
-    charsetSentinel: fc.boolean(),
-    commaRoundTrip: fc.boolean(),
-    depth: fc.integer({ min: 0, max: 6 }),
-    encode: fc.boolean(),
-    encodeDotInKeys: fc.boolean(),
-    encodeValuesOnly: fc.boolean(),
-    format: fc.constantFrom('RFC1738', 'RFC3986', 'WHATWG'),
-    skipNulls: fc.boolean(),
-    strictNullHandling: fc.boolean()
-  },
-  { requiredKeys: [] }
-)
-
-// A filter that turns every string value equal to `from` into an object
-// whose properties hold `from` again, up to a depth: the channel then sees
-// primitives as keys, which is why stringify's channels are Maps.
-const expandingFilter = fc.tuple(fc.constantFrom('', 'a', 'x', '0'), fc.integer({ min: 1, max: 6 })).map(function (t) {
-  const from = t[0]
-  const maxDepth = t[1]
-  return function filter(prefix, value) {
-    if (value === from && prefix.split('[').length <= maxDepth) {
-      return { k: from, l: [from, 1] }
-    }
-    return value
-  }
-})
-
 describe('property: vendored qs matches npm qs 6.17.2', function () {
   this.timeout(timeout(PROPERTY.numRuns, 4))
 
@@ -228,40 +194,6 @@ describe('property: vendored qs matches npm qs 6.17.2', function () {
         same(function (qs) {
           return qs.parse(value, Object.assign({}, options))
         })
-      })
-    )
-  })
-
-  it('stringify(value, options) is the same, with shared references and cycles', function () {
-    check(
-      fc.property(linked, stringifyOptions, function (value, options) {
-        same(function (qs) {
-          return qs.stringify(value, Object.assign({}, options))
-        })
-      })
-    )
-  })
-
-  it('stringify(value) is the same with a filter that turns primitives into objects', function () {
-    check(
-      fc.property(linked, expandingFilter, stringifyOptions, function (value, filter, options) {
-        same(function (qs) {
-          return qs.stringify(value, Object.assign({}, options, { filter: filter }))
-        })
-      })
-    )
-  })
-
-  it('a cycle throws the same RangeError', function () {
-    check(
-      fc.property(tree, stringKey, function (value, k) {
-        value[k] = value
-        same(function (qs) {
-          return qs.stringify({ root: value })
-        })
-        assert.throws(function () {
-          ours.stringify({ root: value })
-        }, /^RangeError: Cyclic object value$/)
       })
     )
   })

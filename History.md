@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.1 / 2026-12-26
+==================
+
 ## 🐞 Bug fixes
 
 * `express.json`, `express.raw`, `express.text` and `express.urlencoded` answer a gzip, deflate, brotli or zstd request that closes before its body arrived with a 400 `request.aborted` error, as they answer an uncompressed one (body-parser's upstream PR 781 by Phillip Barta, unreleased upstream; synced from abedmurrar/body-parser#3). Express 5.3.0 never called the next handler, so the request waited forever.

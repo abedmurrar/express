@@ -53,9 +53,19 @@ jobs:
             echo "The tag $GITHUB_REF_NAME doesn't match the version $version in package.json."
             exit 1
           fi
+          # A prerelease goes to "next". A release of an older line (a 5.x
+          # patch once 6.x is "latest") goes to "latest-<major>", so it
+          # doesn't take "latest" back from the newer line.
           case "$version" in
             *-*) echo "dist-tag=next" >> "$GITHUB_OUTPUT"; echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
-            *) echo "dist-tag=latest" >> "$GITHUB_OUTPUT"; echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+            *)
+              latest="$(npm view "$name" dist-tags.latest 2>/dev/null || true)"
+              if [ -n "$latest" ] && [ "${version%%.*}" -lt "${latest%%.*}" ]; then
+                echo "dist-tag=latest-${version%%.*}" >> "$GITHUB_OUTPUT"
+              else
+                echo "dist-tag=latest" >> "$GITHUB_OUTPUT"
+              fi
+              echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
           esac
           echo "version=$version" >> "$GITHUB_OUTPUT"
 

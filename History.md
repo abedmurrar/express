@@ -36,6 +36,9 @@ See MIGRATING-6.md for what to change in an app.
 
 * Types (6.x): `method()` on apps, routers and routes takes a method name in any letter case, as it does at run time (`app.method('Propfind', ...)` was a type error), and a name that isn't a method is still one, with an error that suggests the lower-case name. `HttpMethodName` and `AnyCaseHttpMethod` are exported from `express`, not only from `express-serve-static-core`'s types. Calls with explicit type arguments, such as `route.method<Params>('LOCK', ...)`, keep working.
 
+5.5.1 / 2026-12-26
+==================
+
 ## 🐞 Bug fixes
 
 * `express.json`, `express.raw`, `express.text` and `express.urlencoded` answer a gzip, deflate, brotli or zstd request that closes before its body arrived with a 400 `request.aborted` error, as they answer an uncompressed one (body-parser's upstream PR 781 by Phillip Barta, unreleased upstream; synced from abedmurrar/body-parser#3). Express 5.3.0 never called the next handler, so the request waited forever.
@@ -51,6 +54,8 @@ See MIGRATING-6.md for what to change in an app.
 
 ## 🚀 Improvements
 
+* Releases come from two lines: `npm run release` runs on `master` for 5.x and on `6.x` for 6.x, and refuses a version of the other line. The release workflow publishes a release of an older line as `latest-<major>`, so a 5.x patch after 6.0.0 doesn't take npm's `latest` back (RELEASING.md).
+* Tests for the mutants that survived the first full mutation run, each checked by planting its mutant: `req`'s and `res`'s once-per-process deprecations (seen even when another test file triggered them first, through `test/support/deprecations.ts`), three `Host` cases, a string `maxAge` in `res.cookie`, `res.sendFile`'s errors and events, `app.render()` with a synchronous engine and a changing view cache, the extended parser dropping an empty name, send's edge cases, and the router's promise-like returns, warnings, edge cases and the error a traced handler reports first.
 * Tests from upstream's pull requests: the `If-Modified-Since` tests send a date, not the `toUTCString` function, plus a stale-date test (upstream PR #7650 by hvboq); `assert.throws` gets a pattern where it was given only a message, so it checked nothing (upstream PR #7653 by hvboq); an unused `.set()` argument is gone (upstream PR #7654 by hvboq). `res.render`'s comment says who sends the response (upstream PR #7668 by noritaka1166).
 * The ROADMAP appendix has a decision for each of the 21 issues and pull requests opened upstream from 2026-12-22 to 2026-12-25, and a new section of work. `research/build-appendix.js` reads rows marked "won't do" too, which decisions point to, and a stray empty cell in one row is gone: the script had stopped passing.
 * Mutation testing with Stryker on Express's own code, `src/*.ts`, `src/router` and `src/send` (`npx stryker run` after `npm run build`). The mutation workflow runs every mutant weekly and on demand and only the changed ones on pull requests, in three parallel jobs by file (a full run in one job took 288 of its 330 minutes), and fails when their total score, from `scripts/mutation-report.js`, is below 90. A full run scored 92.04 over 4,436 mutants; `reports/mutation-baseline.md` has the scores and lists the surviving mutants. New tests catch changes that the first run's tests missed: 100 as the lowest status code, `app.render()` with several view directories, a trimmed `X-Forwarded-Proto`, an IPv6 `Host` ending in `::`, and send's error-page and redirect headers, `Content-Encoding` removal, cacheability and `If-Match`.

@@ -42,6 +42,8 @@ describe('fork: request getters', function () {
       ['evil.example:x@good.example:3000', 'good.example:3000', 'good.example'],
       ['admin.example:x@public.example', 'public.example', 'public.example'],
       ['user@example.com', 'example.com', 'example.com'],
+      // the "@" at index 1
+      ['u@example.com', 'example.com', 'example.com'],
       ['user:pass@example.com:8080', 'example.com:8080', 'example.com'],
       ['a@b@example.com', 'example.com', 'example.com'],
       ['a@b:c@d.example:80', 'd.example:80', 'd.example'],
@@ -49,6 +51,9 @@ describe('fork: request getters', function () {
       ['[::1]@evil.example', 'evil.example', 'evil.example'],
       ['a:[b@c.example:80', 'c.example:80', 'c.example'],
       ['user@[::1]:8080', '[::1]:8080', '[::1]'],
+      ['[::]:3000', '[::]:3000', '[::]'],
+      // a "]" with no "[" before it: the port is "1]"
+      ['a:1]', null, null],
       ['evil.example@[::1]', '[::1]', '[::1]'],
       ['user@', null, null],
       ['@', null, null]

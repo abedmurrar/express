@@ -26,6 +26,10 @@ The first npm release is `@abedmurrar/express` 5.4.0, from `master`. `6.x` is pu
 
 Docs ride along with each item.
 
+## Keeping up with what we vendor
+
+The packages Express needs are vendored or forked (see [VENDORED.md](https://github.com/abedmurrar/express/blob/master/VENDORED.md)), so their upstream fixes don't arrive through `npm update`. Each package is checked against its upstream repository for fixes after the release we vendor, released or not. A fix goes into our fork first, with upstream's tests, and then into Express.
+
 ## Rules every change follows
 
 - Tests for the change, and a regression test that fails before and passes after for any bug.

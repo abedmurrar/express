@@ -7,6 +7,7 @@ Unreleased (fork)
 * `res.redirect` sets no headers before throwing for a bad status (upstream issue #7660, upstream PR #7661 by rohan-bhau). For `res.redirect(9999, url)`, `302.5` or `'301'`, Express 5.3.0 set `Location`, `Vary` and `Content-Type`, then threw, so the error handler's response carried them. The error and its stack frames are unchanged.
 * `req.get` gives `undefined` for a missing header named after an `Object.prototype` property (upstream issue #7658, upstream PR #7659 by rohan-bhau). Express 5.3.0 gave `Object` for `req.get('constructor')` and `Object.prototype` for `req.get('__proto__')`, because Node's headers object inherits from it.
 * The view-constructor example passes a failed request to GitHub to the render callback, once, instead of throwing an uncaught `'error'` (upstream PR #7657 by hvboq).
+* `If-Match: *` is satisfied by a file sent without an ETag: `res.sendFile`, `res.download` and `express.static` with ETags off answer 200, where Express 5.3.0 answered 412 Precondition Failed. RFC 9110 has `*` match any current representation. From send's fix on upstream `master`, not yet released (pillarjs/send 4d246b34 by yash, send PR 317).
 
 ## 🚀 Improvements
 

@@ -111,6 +111,7 @@ const values = {
   hasSymbols: hasSymbols(),
   nonStrings: [].concat(nullPrimitives, booleans, numbers, symbols, objects, bigints),
   nullPrimitives: nullPrimitives,
+  objects: objects,
   primitives: [].concat(nullPrimitives, nonNullPrimitives)
 }
 

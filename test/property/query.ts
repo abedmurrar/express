@@ -7,7 +7,7 @@ import fc from 'fast-check'
 import qs from 'qs'
 import express from '../../'
 import baseline from 'express-baseline'
-import { check, timeout, listen, PROPERTY, QUERY_CHARS, URL_CHARS, queryString } from './support'
+import { check, timeout, listen, PROPERTY, QUERY_CHARS, URL_CHARS, queryString, qsSplitChanged } from './support'
 import { parserCalls, shape, QS_OPTIONS, QS_OPTIONS_5 } from '../support/query-fast-path'
 
 // Start an app whose only route records req.query.
@@ -163,10 +163,13 @@ function assertLikeQs(str) {
   const expected = qsParse(str)
   assert.deepStrictEqual(actual, expected)
   assert.deepStrictEqual(shape(actual), shape(expected))
-  if (util.isDeepStrictEqual(shape(expected), shape(qs.parse(str, QS_OPTIONS_5)))) {
-    assert.deepStrictEqual(shape(actual), shape(extendedBaseline(str)))
-  } else {
-    assert.notDeepStrictEqual(shape(actual), shape(extendedBaseline(str)))
+  // the baseline pins qs 6.17.1 (see qsSplitChanged)
+  if (!qsSplitChanged(str)) {
+    if (util.isDeepStrictEqual(shape(expected), shape(qs.parse(str, QS_OPTIONS_5)))) {
+      assert.deepStrictEqual(shape(actual), shape(extendedBaseline(str)))
+    } else {
+      assert.notDeepStrictEqual(shape(actual), shape(extendedBaseline(str)))
+    }
   }
   return used
 }

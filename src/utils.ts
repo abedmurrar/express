@@ -576,7 +576,7 @@ const QS_ARRAY_LIMIT = 1000
  * arrayLimit: 1000 })` does. A key can't have more values than there are
  * parts, so every repeated key stays an array, as in qs.
  *
- * As in qs 6.17.1 (lib/parse.js): only the first 1,000 "&"-separated parts
+ * As in qs 6.17.2 (lib/parse.js): only the first 1,000 "&"-separated parts
  * count, including empty ones; a pair splits at its first "="; a part with
  * no "=" has the value ""; keys and values are decoded the same way; an empty
  * key and a `__proto__` key are dropped; a repeated key collects its values

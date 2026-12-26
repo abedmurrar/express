@@ -12,7 +12,7 @@ import baseline from 'express-baseline'
 import ours from '../..'
 import http from 'node:http'
 import { onSixX, request, close } from '../differential/support'
-import { FUZZ, URL_CHARS, queryString, timeout } from './support'
+import { FUZZ, URL_CHARS, queryString, qsSplitChanged, timeout } from './support'
 
 // Route tables
 
@@ -131,13 +131,17 @@ const requestPath = fc.oneof(
   },
   { weight: 1, arbitrary: fc.constantFrom('http://example.com/a/b', 'http://example.com', '//a/b', '/a?#x', '*') }
 )
+
+// A query string that qs 6.17.2 parses differently from the baseline's qs
+// 6.17.1 is left out (see qsSplitChanged in ./support); test/qs and
+// test/property/query.ts compare those with qs 6.17.2.
+const query = queryString.filter(function (q) {
+  return !qsSplitChanged(q)
+})
+
 const fragment = fc.string({ unit: fc.constantFrom.apply(fc, URL_CHARS), maxLength: 6 }).map((f) => '#' + f)
 const target = fc
-  .tuple(
-    requestPath,
-    fc.option(queryString, { nil: undefined, freq: 2 }),
-    fc.option(fragment, { nil: undefined, freq: 8 })
-  )
+  .tuple(requestPath, fc.option(query, { nil: undefined, freq: 2 }), fc.option(fragment, { nil: undefined, freq: 8 }))
   .map((t) => t[0] + (t[1] === undefined ? '' : '?' + t[1]) + (t[2] === undefined ? '' : t[2]))
 
 // (An empty Host is left out: Node's client replaces it with the server's
@@ -225,7 +229,7 @@ function aimedAt(entries) {
       picks: fc.array(fc.nat(), { minLength: 1, maxLength: 8 }),
       upper: fc.constantFrom(false, false, false, true),
       slash: fc.constantFrom(false, false, true),
-      query: fc.option(queryString, { nil: undefined, freq: 2 }),
+      query: fc.option(query, { nil: undefined, freq: 2 }),
       method: fc.constantFrom('GET', 'GET', 'HEAD', 'POST', 'OPTIONS', 'PUT'),
       headers: headers
     })

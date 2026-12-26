@@ -223,7 +223,9 @@ function getErrorMessage(err: ErrorLike, status: number, env: unknown): unknown 
     }
   }
 
-  return msg || STATUS_CODES[status]
+  // Not in finalhandler 2.1.1, which sent "undefined" for an error status with
+  // no name, such as 499: pillarjs/finalhandler 55e9f2c9 (#170), unreleased
+  return msg || STATUS_CODES[status] || String(status)
 }
 
 /**

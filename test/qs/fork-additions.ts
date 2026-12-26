@@ -2,7 +2,7 @@
 // WeakMaps, because a `filter` can turn a primitive into an object, and the
 // primitive is then a channel key (side-channel kept those in a Map). These
 // cases throw "Invalid value used as weak map key" with a WeakMap; each must
-// give what npm qs 6.17.1 gives.
+// give what npm qs 6.17.2 gives.
 
 import assert from 'node:assert'
 import upstream from 'qs'

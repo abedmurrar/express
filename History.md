@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🚀 Improvements
+
+* The instruction-count gate no longer flags a change that only moves when V8 compiles a function. V8 waits longer before optimizing a longer function, and with its default thresholds the router's `next()` was compiled at request 29,450 of the 30,000-request warm-up in `not-found`: a change that made it longer moved the compile into the measured window, which counted it as 2% more instructions per request. The harness now lowers V8's tier-up thresholds to a tenth, so every scenario is done compiling by 28,000 requests; the optimized code, and the time per request after the warm-up, are the same.
+
 5.5.1 / 2026-12-26
 ==================
 

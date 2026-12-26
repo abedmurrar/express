@@ -10,6 +10,7 @@
 //   node benchmarks/count/run.ts --against master --max-change 1
 //   node benchmarks/count/run.ts --baseline ../other-checkout --scenarios hello,json
 //   node benchmarks/count/run.ts --counter valgrind --runs 1 --jobs 4
+//   node benchmarks/count/run.ts --counter time --runs 5 --target 3e9   # nanoseconds, on a quiet machine
 //
 // The head is this working tree, uncommitted changes included. The baseline is
 // a temporary git worktree at `git merge-base HEAD <--against>`, so the two
@@ -19,14 +20,15 @@
 // Each scenario runs `--warmup` and `--warmup` + `requests` requests, each in a
 // new process, and the difference divided by `requests` is the count per
 // request, without Node's startup and the warm-up. The number of requests is
-// chosen per scenario for about `--target` instructions, and both checkouts
-// send the same number.
+// chosen per scenario for about `--target` instructions (nanoseconds with
+// `--counter time`), and both checkouts send the same number.
 //
-// The warm-up is a fixed 30,000 requests, not a share of the measured ones: V8
-// keeps compiling Express's request path to optimized code until about 20,000
-// requests (31,000 for post-json, with a few single functions later), and
-// compiling one function costs as much as dozens of requests. A measured window
-// that still contains compiling counts a moving target.
+// The warm-up is a fixed 30,000 requests, not a share of the measured ones:
+// compiling one function to optimized code costs as much as dozens of
+// requests, so a measured window that still contains compiling counts a moving
+// target. With V8's default tier-up thresholds, it kept compiling until 42,500
+// to 57,500 requests (2026-12-26, Node 24.17), so the thresholds are lowered
+// (see NODE_FLAGS) and it is done by 28,000.
 //
 // With `--max-change`, it exits with 1 when a scenario executes more than that
 // many percent more instructions per request than the baseline. A scenario
@@ -76,7 +78,10 @@ for (const scenario of scenarios) {
 interface Counter {
   command: string
   args: string[]
-  parse(stderr: string): number
+  /** What it counts, for the report. */
+  unit: string
+  /** The count, from the counter's stderr or the process's wall time in nanoseconds. */
+  parse(stderr: string, ns: number): number
 }
 
 const COUNTERS: Record<string, Counter> = {
@@ -84,6 +89,7 @@ const COUNTERS: Record<string, Counter> = {
   perf: {
     command: 'perf',
     args: ['stat', '-x,', '-e', 'instructions:u'],
+    unit: 'instructions',
     // A line `<count>,,instructions:u,...`.
     parse(stderr) {
       const line = stderr.split('\n').find((l) => l.includes('instructions:u'))
@@ -95,10 +101,25 @@ const COUNTERS: Record<string, Counter> = {
   valgrind: {
     command: 'valgrind',
     args: ['--tool=cachegrind', '--cache-sim=no', '--cachegrind-out-file=/dev/null'],
+    unit: 'instructions',
     // A line `==<pid>== I refs:   874,179,742`.
     parse(stderr) {
       const match = /I\s+refs:\s+([\d,]+)/.exec(stderr)
       return match?.[1] === undefined ? Number.NaN : Number(match[1].replaceAll(',', ''))
+    }
+  },
+  // Wall time, for what instructions don't show (cache misses, a slower
+  // builtin, waiting) and for comparing with a benchmark. Each process's time
+  // from start to exit, so warm-up + requests minus warm-up is the time of the
+  // requests alone, as with the instruction counters. It varies with the
+  // machine's load: run it on a CI runner (the Measure workflow), with --runs
+  // 5 or more and --jobs 1.
+  time: {
+    command: 'env',
+    args: [],
+    unit: 'ns',
+    parse(_stderr, ns) {
+      return ns
     }
   }
 }
@@ -132,7 +153,21 @@ const NODE_FLAGS = [
   // scenarios by 7-15% without them. The young generation is left to V8: fixing
   // its size made small operations count 28-43% more instructions there.
   '--initial-old-space-size=512',
-  '--no-allocation-site-pretenuring'
+  '--no-allocation-site-pretenuring',
+  // Tier-up done well inside the warm-up. V8 optimizes a function once it has
+  // run about this many times its own bytecode length, so a function that runs
+  // only part of its body per request (the router's next() in not-found runs
+  // its first lines and returns) gets there late, and later still when a
+  // change makes it longer: with the defaults (3,000 and 400), next() was
+  // compiled at request 29,450 on master, and a pull request that added a
+  // block further down moved it to 30,650, inside the measured window, where
+  // the compile counted as 2% more instructions per request in a scenario that
+  // never ran the new block. A tenth of each finishes every scenario's
+  // compiling by 28,000 requests (most by 12,000; the last is Node's Buffer
+  // pool). The optimized code is the same: 200,000 requests after the warm-up
+  // took the same time with either setting.
+  '--invocation-count-for-turbofan=300',
+  '--invocation-count-for-maglev=40'
 ]
 
 function count(scenario: Scenario, dir: string, requests: number): Promise<number> {
@@ -146,6 +181,7 @@ function count(scenario: Scenario, dir: string, requests: number): Promise<numbe
     String(requests)
   ]
   return new Promise((resolve, reject) => {
+    const start = process.hrtime.bigint()
     const proc = spawn(counter.command, argv, { stdio: ['ignore', 'ignore', 'pipe'] })
     let stderr = ''
     // The counter prints its count, and the worker its errors, to stderr.
@@ -155,7 +191,7 @@ function count(scenario: Scenario, dir: string, requests: number): Promise<numbe
     })
     proc.on('error', reject)
     proc.on('close', (status) => {
-      const value = counter.parse(stderr)
+      const value = counter.parse(stderr, Number(process.hrtime.bigint() - start))
       if (status !== 0 || Number.isNaN(value)) reject(new Error(`${scenario} in ${dir} failed:\n${stderr}`))
       else resolve(value)
     })
@@ -204,7 +240,7 @@ async function measure(scenario: Scenario, baseline: string): Promise<Result> {
   const after = await perRequest(scenario, repo, requests)
   const list = (values: number[]): string => (values.length > 1 ? ` [${values.map(format).join(', ')}]` : '')
   console.error(
-    `${scenario}: ${format(median(before))}${list(before)} -> ${format(median(after))}${list(after)} instructions/request (${requests} requests)`
+    `${scenario}: ${format(median(before))}${list(before)} -> ${format(median(after))}${list(after)} ${counter.unit}/request (${requests} requests)`
   )
   return { scenario, before: median(before), after: median(after) }
 }
@@ -304,7 +340,7 @@ async function main(): Promise<void> {
   const base = baseline
   build(repo)
   const head = `HEAD ${git('rev-parse', '--short=8', 'HEAD')}${git('status', '--porcelain', '--', 'src', 'lib', 'index.js', 'package.json') === '' ? '' : ' + changes'}`
-  console.error(`Counting instructions with ${args.counter}: ${baseName} -> ${head}`)
+  console.error(`Counting ${counter.unit} with ${args.counter}: ${baseName} -> ${head}`)
 
   let results: Result[]
   try {
@@ -337,8 +373,9 @@ async function main(): Promise<void> {
     ])
   }
 
+  const title = counter.unit === 'ns' ? 'Time' : 'Instructions'
   const report = [
-    `Instructions per request (user space, ${args.counter}): ${baseName} -> ${head}`,
+    `${title} per request (${counter.unit === 'ns' ? 'wall time, nanoseconds' : 'user space'}, ${args.counter}): ${baseName} -> ${head}`,
     '',
     table(rows),
     '',
@@ -346,11 +383,11 @@ async function main(): Promise<void> {
       ? maxChange === undefined
         ? 'No limit was checked.'
         : `Every scenario is within ${maxChange}%.`
-      : `More instructions than allowed${args['report-only'] ? ' (report only, not failing)' : ''}:\n\n${tooSlow.map((l) => `- ${l}`).join('\n')}`
+      : `More ${counter.unit} than allowed${args['report-only'] ? ' (report only, not failing)' : ''}:\n\n${tooSlow.map((l) => `- ${l}`).join('\n')}`
   ].join('\n')
   console.log(`\n${report}`)
   if (process.env.GITHUB_STEP_SUMMARY)
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Instruction count\n\n${report}\n`)
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## ${title} per request\n\n${report}\n`)
   if (tooSlow.length > 0 && !args['report-only']) process.exitCode = 1
 }
 

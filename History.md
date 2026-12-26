@@ -3,6 +3,9 @@ Unreleased (fork)
 
 ## 🚀 Improvements
 
+* The docs say what `http.createServer(app)` costs, as measured: about 13% of a small request (400,000 "Hello World!" requests in 3.5 s, against 3.05 s), for changing the prototypes of each `req` and `res`, which `app.listen()` and `app.serverOptions()` avoid. The `app.listen()` examples that make their own HTTP and HTTPS servers pass `app.serverOptions()`, and its "convenience method for" snippet shows the server it really makes.
+* A manual workflow, `measure.yml`, times each count scenario against the merge-base (`benchmarks/count/run.ts --counter time`), profiles them (`benchmarks/count/profile.ts`, with the `.cpuprofile` files as an artifact), or runs given test files, on a CI runner rather than a busy development machine.
+* The instruction-count gate no longer flags a change that only moves when V8 compiles a function. V8 waits longer before optimizing a longer function, and with its default thresholds the router's `next()` was compiled at request 29,450 of the 30,000-request warm-up in `not-found`: a change that made it longer moved the compile into the measured window, which counted it as 2% more instructions per request. The harness now lowers V8's tier-up thresholds to a tenth, so every scenario is done compiling by 28,000 requests; the optimized code, and the time per request after the warm-up, are the same.
 * The docs site has a [Changelog](https://abedmurrar.github.io/express/fork/changelog) page: this file, built into the site whenever it changes (the docs workflow now runs for History.md too). An upstream 0.x note's `<root>/public` is in backticks, so GitHub shows it and the site's build reads it as text, not an HTML tag.
 
 5.5.1 / 2026-12-26

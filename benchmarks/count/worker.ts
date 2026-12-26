@@ -10,9 +10,11 @@
 // in-memory socket that throws the bytes away. So the counts don't depend on
 // the kernel, the loopback interface or how the bytes arrive, and every run
 // does the same work. Only Node's HTTP parser is left out, which Express
-// doesn't change.
+// doesn't change. For the same reason `static` reads its file without the
+// thread pool (see readWithoutThreads).
 
 import { Buffer } from 'node:buffer'
+import fs from 'node:fs'
 import { IncomingMessage, ServerResponse } from 'node:http'
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -71,6 +73,36 @@ function send(app: App, request: Request): Promise<void> {
   })
 }
 
+// Node does fs.stat() and a file stream's open, read and close on its thread
+// pool, and how the threads and the event loop take turns differs from run to
+// run: two counts of the same build were 4% apart. These do the same calls on
+// the main thread and call back on the next tick. Express and Node's streams
+// look the functions up on this object, so they run the code they always run.
+function readWithoutThreads(): void {
+  const { statSync, openSync, readSync, closeSync } = fs
+  type Callback = (err: unknown, ...results: unknown[]) => void
+  const later = (args: unknown[], call: () => unknown[]): void => {
+    const callback = args[args.length - 1] as Callback
+    let results: unknown[]
+    try {
+      results = [null, ...call()]
+    } catch (err) {
+      results = [err]
+    }
+    process.nextTick(callback, ...results)
+  }
+  Object.assign(fs, {
+    stat: (...args: unknown[]) => later(args, () => [statSync(args[0] as string)]),
+    open: (...args: unknown[]) => later(args, () => [openSync(args[0] as string, args[1] as string)]),
+    read: (...args: unknown[]) =>
+      later(args, () => {
+        const [fd, buffer, offset, length, position] = args as [number, Buffer, number, number, number | null]
+        return [readSync(fd, buffer, offset, length, position), buffer]
+      }),
+    close: (...args: unknown[]) => later(args, () => [closeSync(args[0] as number)])
+  })
+}
+
 function check(scenario: Scenario, request: Request, bytes: Buffer[]): void {
   const response = Buffer.concat(bytes).toString('utf8')
   const end = response.indexOf('\r\n\r\n')
@@ -88,6 +120,7 @@ async function main(): Promise<void> {
   }
   const name = scenario as Scenario
   const request = REQUESTS[name]
+  if (name === 'static') readWithoutThreads()
   const express = createRequire(import.meta.url)(path.resolve(dir)) as ExpressModule
   const app = createApp(express, name)
   const n = Number(count)

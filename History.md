@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+6.0.0-rc.0 / 2026-12-26
+=======================
+
 ## ⚠️ Breaking changes (6.x)
 
 See MIGRATING-6.md for what to change in an app.

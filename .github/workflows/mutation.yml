@@ -70,13 +70,15 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The config's hash is in the cache's name, so results from another
+      # configuration, such as a shorter time limit, are never reused.
       - name: Restore the incremental file
         if: github.event_name == 'pull_request'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: reports/${{ matrix.shard }}/stryker-incremental.json
-          key: stryker-incremental-${{ matrix.shard }}-${{ github.run_id }}
-          restore-keys: stryker-incremental-${{ matrix.shard }}-
+          key: stryker-incremental-${{ matrix.shard }}-${{ hashFiles('stryker.config.js') }}-${{ github.run_id }}
+          restore-keys: stryker-incremental-${{ matrix.shard }}-${{ hashFiles('stryker.config.js') }}-
 
       - name: Run Stryker
         shell: bash
@@ -94,7 +96,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: reports/${{ matrix.shard }}/stryker-incremental.json
-          key: stryker-incremental-${{ matrix.shard }}-${{ github.run_id }}
+          key: stryker-incremental-${{ matrix.shard }}-${{ hashFiles('stryker.config.js') }}-${{ github.run_id }}
 
       - name: Upload the mutation report
         if: always()

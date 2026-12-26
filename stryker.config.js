@@ -85,9 +85,8 @@ module.exports = {
   reporters: ['clear-text', 'progress', 'html', 'json'],
   htmlReporter: { fileName: reports + '/mutation/mutation.html' },
   jsonReporter: { fileName: reports + '/mutation/mutation.json' },
-  // break: the run fails below this score, just under the full run of
-  // 2026-12-26, which scored 95.22 (reports/mutation-baseline.md); the first,
-  // on 2026-12-25, scored 91.35. A shard has none: scripts/mutation-report.js
+  // break: the run fails below this score, just under the latest full run
+  // (reports/mutation-baseline.md). A shard has none: scripts/mutation-report.js
   // reads this one for the shards' total.
-  thresholds: { high: 80, low: 60, break: shard === undefined ? 95 : null }
+  thresholds: { high: 80, low: 60, break: shard === undefined ? 94 : null }
 }

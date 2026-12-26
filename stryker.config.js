@@ -14,11 +14,8 @@
 // reports and fails below the minimum score; a shard alone has no minimum.
 // Without STRYKER_SHARD, Stryker mutates every file and checks the minimum.
 //
-// Most of a run is waiting: a mutant that makes an endless loop is tested until
-// Stryker's time limit, up to about three minutes, and a pull request that
-// changes tests tries most of those again. So the files with the most of them
-// are spread over the shards. The two "rest" shards take every file the
-// others don't name, so a new file is always in one.
+// The two "rest" shards take every file the others don't name, so a new file is
+// always in one.
 const ROUTER_LAYER = ['src/router/lib/layer.ts', 'src/router/lib/route.ts']
 const APP = ['src/application.ts', 'src/express.ts', 'src/view.ts']
 const SHARDS = {
@@ -71,6 +68,13 @@ module.exports = {
   // starts with a dot as a dotfile, so every res.sendFile test answered 404
   // inside a dot folder.
   tempDirName: 'stryker-tmp',
+  // A mutant in code that also runs when a file loads is tested with the whole
+  // suite, and its time limit is this factor times the suite's time in the
+  // first run, which has the machine to itself. The mutants run four at a time
+  // and are slower: at the default 1.5, 136 of them ran out of time in the full
+  // run of 2026-12-26 and counted as detected with no test failing. Endless
+  // loops don't wait for this limit: Stryker counts how often a mutant runs.
+  timeoutFactor: 4,
   incremental: true,
   incrementalFile: reports + '/stryker-incremental.json',
   reporters: ['clear-text', 'progress', 'html', 'json'],

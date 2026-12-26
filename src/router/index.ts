@@ -533,42 +533,49 @@ proto.handle = function handleRequest(req, res, callback) {
     )
   }
 
+  // Not in router 2.2.0 or 2.3.0, which did this inside trimPrefix: trim a
+  // mount path off req.url, or give false when the path doesn't match it at a
+  // "/". Apart, trimPrefix stays under V8's inlining limit (460 bytes of
+  // bytecode); a "/" mount, the usual case, never calls it.
+  function trimMountPath(layerPath: string, path: string): boolean {
+    // Validate path is a prefix match
+    if (layerPath !== path.substring(0, layerPath.length)) {
+      return false
+    }
+
+    // Validate path breaks on a path separator
+    const c = path[layerPath.length]
+    if (c && c !== '/') {
+      return false
+    }
+
+    // Trim off the part of the url that matches the route
+    // middleware (.use stuff) needs to have the path stripped
+    if (debugging) debug('trim prefix (%s) from url %s', layerPath, req.url)
+    removed = layerPath
+    req.url = protohost + req.url.slice(protohost.length + removed.length)
+
+    // Ensure leading slash
+    if (!protohost && req.url[0] !== '/') {
+      req.url = '/' + req.url
+      slashAdded = true
+
+      // the request had no slash after the mount path (see addedSlashUrl)
+      if (removed[removed.length - 1] !== '/') {
+        addedSlashUrl.set(req, req.url)
+        slashMarked = true
+      }
+    }
+
+    // Setup base URL (no trailing slash)
+    req.baseUrl = parentUrl + (removed[removed.length - 1] === '/' ? removed.substring(0, removed.length - 1) : removed)
+    return true
+  }
+
   function trimPrefix(layer: LayerInstance, layerError: unknown, layerPath: string, path: string) {
-    if (layerPath.length !== 0) {
-      // Validate path is a prefix match
-      if (layerPath !== path.substring(0, layerPath.length)) {
-        next(layerError)
-        return
-      }
-
-      // Validate path breaks on a path separator
-      const c = path[layerPath.length]
-      if (c && c !== '/') {
-        next(layerError)
-        return
-      }
-
-      // Trim off the part of the url that matches the route
-      // middleware (.use stuff) needs to have the path stripped
-      if (debugging) debug('trim prefix (%s) from url %s', layerPath, req.url)
-      removed = layerPath
-      req.url = protohost + req.url.slice(protohost.length + removed.length)
-
-      // Ensure leading slash
-      if (!protohost && req.url[0] !== '/') {
-        req.url = '/' + req.url
-        slashAdded = true
-
-        // the request had no slash after the mount path (see addedSlashUrl)
-        if (removed[removed.length - 1] !== '/') {
-          addedSlashUrl.set(req, req.url)
-          slashMarked = true
-        }
-      }
-
-      // Setup base URL (no trailing slash)
-      req.baseUrl =
-        parentUrl + (removed[removed.length - 1] === '/' ? removed.substring(0, removed.length - 1) : removed)
+    if (layerPath.length !== 0 && !trimMountPath(layerPath, path)) {
+      next(layerError)
+      return
     }
 
     // Not in upstream (router 2.2.0, 2.3.0): record the mount the request

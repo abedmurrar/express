@@ -442,7 +442,7 @@ Modelled on the objection fork's release flow. Publishing itself waits for your 
 |---|---|---|---|---|
 | [x] | An `Unreleased (fork)` section in History.md, and `npm run release -- patch\|minor`, which dates that section, bumps the version, commits and tags (and refuses an empty Unreleased section) | master | a dry run | [#25](https://github.com/abedmurrar/express/pull/25) |
 | [x] | `release.yml` on `v*` tags: runs the tests, checks the tag matches `package.json`, publishes with `npm publish --provenance` (trusted publishing rather than a stored token), and creates the GitHub release from the changelog | master | a dry run on a test tag | [#25](https://github.com/abedmurrar/express/pull/25) |
-| [ ] | A patch or minor release for every merge that changes `lib/`, once publishing is approved; anything breaking only on the `6.x` line. Approved on 2026-12-22: the first release is `@abedmurrar/express` 5.4.0 from `master`; `6.x` is published once 6.0.0 is ready | both | | |
+| [ ] | A patch or minor release for every merge that changes `lib/`, once publishing is approved; anything breaking only on the `6.x` line. Approved on 2026-12-22: the first release is `@abedmurrar/express` 5.4.0 from `master`; `6.x` is published once 6.0.0 is ready. Decided on 2026-12-26: release `6.x`, starting with `6.0.0-rc.0` on npm's `next` tag, and put new work on 6.x first, while `master` keeps 5.x releases going (fixes and upstream syncs); the release script and workflow handle both lines (RELEASING.md) | both | | |
 
 ## Later, with your go-ahead
 

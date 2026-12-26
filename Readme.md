@@ -46,6 +46,8 @@ The full plan, with a decision for every open upstream issue and pull request, i
 * **Leaner tooling:** Biome for linting and formatting, V8 coverage, and fewer installed packages.
 * **Built-in TypeScript types and an ES module entry** (see [TypeScript and ES modules](#typescript-and-es-modules)), checked by type tests and [`attw`](https://github.com/arethetypeswrong/arethetypeswrong.github.io).
 
+What changed in each release is in [History.md](History.md), which the website shows as its [Changelog](https://abedmurrar.github.io/express/fork/changelog) page.
+
 ## The 6.x line
 
 The breaking line, `6.x`, is out as a release candidate on npm's `next` tag. It needs Node.js 24 or 26, and [MIGRATING-6.md](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md) lists each change and what to change in an app:

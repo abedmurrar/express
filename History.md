@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🚀 Improvements
+
+* The mutation workflow runs in six parallel jobs instead of three. Most of its time went to mutants that loop until Stryker's time limit, up to three minutes each: in one pull request's router job, at least 64 of the 75 mutants it tested, which took 42 minutes. Those are now spread over the jobs. Every mutant is still tested, with the same time limit.
+
 5.5.1 / 2026-12-26
 ==================
 

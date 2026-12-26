@@ -13,10 +13,21 @@
 // incremental file and report. scripts/mutation-report.js adds up the shards'
 // reports and fails below the minimum score; a shard alone has no minimum.
 // Without STRYKER_SHARD, Stryker mutates every file and checks the minimum.
+//
+// Most of a run is waiting: a mutant that makes an endless loop is tested until
+// Stryker's time limit, up to about three minutes, and a pull request that
+// changes tests tries most of those again. So the files with the most of them
+// are spread over the shards. The two "rest" shards take every file the
+// others don't name, so a new file is always in one.
+const ROUTER_LAYER = ['src/router/lib/layer.ts', 'src/router/lib/route.ts']
+const APP = ['src/application.ts', 'src/express.ts', 'src/view.ts']
 const SHARDS = {
-  router: ['src/router/**/*.ts'],
+  'router-index': ['src/router/index.ts'],
+  'router-layer': ROUTER_LAYER,
+  'router-rest': ['src/router/**/*.ts', '!src/router/index.ts', ...ROUTER_LAYER.map((file) => '!' + file)],
   'send-response': ['src/send/**/*.ts', 'src/response.ts'],
-  core: ['src/*.ts', '!src/response.ts']
+  app: APP,
+  'core-rest': ['src/*.ts', '!src/response.ts', ...APP.map((file) => '!' + file)]
 }
 
 const shard = process.env.STRYKER_SHARD

@@ -142,8 +142,21 @@ function run(module, spec) {
   }
 }
 
+// A tab is optional whitespace, as a space is (upstream's unreleased fix,
+// upstream PR 49), where 0.2.0 kept it in the address. So for a header with
+// tabs, the fork gives 0.2.0's result for the header with spaces in their
+// place, with any tab inside an address kept as it is.
 function same(spec) {
-  assert.deepStrictEqual(run(fork, spec), run(reference, spec))
+  const ours = run(fork, spec)
+  if (typeof spec.header === 'string' && spec.header.includes('\t')) {
+    const spaced = run(reference, { ...spec, header: spec.header.replaceAll('\t', ' ') })
+    const untabbed = ours.result
+      ? { ...ours, result: ours.result.map((x) => (typeof x === 'string' ? x.replaceAll('\t', ' ') : x)) }
+      : ours
+    assert.deepStrictEqual(untabbed, spaced)
+    return
+  }
+  assert.deepStrictEqual(ours, run(reference, spec))
 }
 
 // --- the properties ----------------------------------------------------------

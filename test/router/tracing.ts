@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import http from 'node:http'
 import path from 'node:path'
 import Router from '../../lib/router'
 import * as utils from './support/utils'
@@ -489,6 +490,64 @@ describeTracing('TracingChannel', function () {
           done()
         })
     })
+  })
+
+  // A layer's trace keeps the first error it reported. An async handler that
+  // calls next(err) and then rejects has the rejection forwarded too, but an
+  // error another router already reported on the request is not published
+  // again, nor put in place of the first. (test/router/fork-edge-cases.ts has
+  // the sync throw.) The server's own callback, not finalhandler, ends the
+  // request, since the layer calls next twice.
+  it('should keep the first error when an async layer reports one and then rejects with one already reported', function (done) {
+    const first = new Error('first')
+    const reported = new Error('reported')
+    const other = new Router()
+    other.use(function (req, res, next) {
+      next(reported)
+    })
+    const router = new Router()
+    router.use(function report(req, res, next) {
+      other.handle(req, res, function () {})
+      next()
+    })
+    router.use(async function rejectTwice(req, res, next) {
+      next(first)
+      throw reported
+    })
+    dc.tracingChannel(CHANNEL).subscribe(handlers)
+
+    const server = http.createServer(function (req, res) {
+      router(req, res, function (err) {
+        if (res.headersSent) return
+        res.statusCode = err ? 500 : 404
+        res.end()
+      })
+    })
+
+    request(server)
+      .get('/')
+      .expect(500, function (err) {
+        if (err) return done(err)
+
+        const asyncEnd = events.find(function (e) {
+          return e.phase === 'asyncEnd' && e.ctx.layer && e.ctx.layer.name === 'rejectTwice'
+        })
+        assert.ok(asyncEnd, 'the layer settles')
+        assert.strictEqual(asyncEnd.ctx.error, first, 'the trace keeps the first error')
+        assert.deepStrictEqual(
+          events
+            .filter(function (e) {
+              return e.phase === 'error' && e.ctx.layer && e.ctx.layer.name === 'rejectTwice'
+            })
+            .map(function (e) {
+              return e.ctx.error
+            }),
+          [first],
+          'the layer publishes only the first error'
+        )
+
+        done()
+      })
   })
 
   describe('error channel', function () {

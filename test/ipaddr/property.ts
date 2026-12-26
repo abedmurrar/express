@@ -29,10 +29,63 @@ import vm from 'node:vm'
 import fc from 'fast-check'
 import fork from '../../lib/ipaddr'
 // @ts-expect-error 1.9.1's typings declare an ambient module "ipaddr.js", not a module file
-import reference from 'ipaddr.js-1.9.1'
+import reference1_9_1 from 'ipaddr.js-1.9.1'
 
 // Express's shared property settings (PROPERTY_RUNS, PROPERTY_SEED)
 import { PROPERTY } from '../property/support'
+
+// What the fork gives: 1.9.1's results, except that the dotted part of a
+// transitional IPv6 address is plain decimal, as for inet_pton(AF_INET6)
+// (upstream's unreleased fix on its 2.x line, commit 97f20854). 1.9.1 read
+// ::ffff:0x7f.0.0.1 as ::ffff:127.0.0.1 and ::ffff:0177.0.0.1 as
+// ::ffff:177.0.0.1. So the reference is 1.9.1 with such an address, wherever
+// a string goes in, replaced by one 1.9.1 rejects on the same path: the same
+// text with its dots as "!", which no regex of 1.9.1's takes.
+const V4_PART = '(0?\\d+|0x[a-f0-9]+)'
+const V4_DECIMAL = '(0|[1-9]\\d*)'
+const V6_PART = '(?:[0-9a-f]+::?)+'
+const transitional = (part) =>
+  new RegExp(
+    '^((?:' + V6_PART + ')|(?:::)(?:' + V6_PART + ')?)' + [part, part, part, part].join('\\.') + '(%[0-9a-z]{1,})?$',
+    'i'
+  )
+const TRANSITIONAL_1_9_1 = transitional(V4_PART)
+const TRANSITIONAL_DECIMAL = transitional(V4_DECIMAL)
+
+function notDecimal(address) {
+  return TRANSITIONAL_1_9_1.test(address) && !TRANSITIONAL_DECIMAL.test(address)
+}
+
+function rejected(arg) {
+  if (typeof arg !== 'string') return arg
+  const slash = arg.lastIndexOf('/')
+  const address = slash === -1 ? arg : arg.slice(0, slash)
+  return notDecimal(address) ? address.replaceAll('.', '!') + arg.slice(address.length) : arg
+}
+
+function withDecimalParts(fn) {
+  return function (...args) {
+    return fn.apply(this, args.map(rejected))
+  }
+}
+
+// the class itself, for instanceof and its prototype, with its parsers wrapped
+function wrapClass(cls) {
+  return new Proxy(cls, {
+    get(target, key, receiver) {
+      const value = Reflect.get(target, key, receiver)
+      return typeof value === 'function' && Object.hasOwn(target, key) ? withDecimalParts(value) : value
+    }
+  })
+}
+
+const reference = new Proxy(reference1_9_1, {
+  get(target, key, receiver) {
+    const value = Reflect.get(target, key, receiver)
+    if (key === 'IPv4' || key === 'IPv6') return wrapClass(value)
+    return typeof value === 'function' ? withDecimalParts(value) : value
+  }
+})
 
 const SEED = PROPERTY.seed
 const RUNS = PROPERTY.numRuns
@@ -440,6 +493,10 @@ describe('addresses', () => {
           const addr = m.fromByteArray(logged('bytes', b.slice(), log))
           const methods = addr.kind() === 'ipv4' ? IPV4_METHODS : IPV6_METHODS
           return methods.map((method) => {
+            // an octet given as a string such as '0x10' prints as it is, and
+            // toIPv4MappedAddress() parses "::ffff:" and the address, which is
+            // then not decimal: checked on its own below
+            if (method === 'toIPv4MappedAddress' && notDecimal('::ffff:' + addr.toString())) return 'not decimal'
             try {
               return show(addr[method](), m)
             } catch (err) {
@@ -447,6 +504,15 @@ describe('addresses', () => {
             }
           })
         })
+        let addr
+        try {
+          addr = fork.fromByteArray(b.slice())
+        } catch {
+          return
+        }
+        if (addr.kind() === 'ipv4' && notDecimal('::ffff:' + addr.toString())) {
+          assert.throws(() => addr.toIPv4MappedAddress(), TypeError)
+        }
       })
     )
   })
@@ -583,7 +649,7 @@ describe('strict mode', () => {
   // 1.9.1 is sloppy-mode code; the fork is strict. They differ only here,
   // on misuse that already fails in 1.9.1, and on two function properties.
   it('throws a TypeError, as 1.9.1 does, for a static method called on its own', () => {
-    for (const module of [fork, reference]) {
+    for (const module of [fork, reference1_9_1]) {
       const { parse, parseCIDR } = module.IPv4
       const { process } = module
       assert.throws(() => parse('1.2.3.4'), TypeError)
@@ -608,7 +674,7 @@ describe('strict mode', () => {
 
   it('throws a TypeError for a detached IPv4() without new, where 1.9.1 sets globalThis.octets', () => {
     const { IPv4: ours } = fork
-    const { IPv4: theirs } = reference
+    const { IPv4: theirs } = reference1_9_1
     assert.throws(() => ours([1, 2, 3, 4]), TypeError)
     assert.strictEqual(theirs([1, 2, 3, 4]), undefined)
     assert.deepStrictEqual(globalThis.octets, [1, 2, 3, 4])
@@ -663,7 +729,7 @@ describe('module', () => {
   }
 
   it('has 1.9.1 exports, statics, prototypes and special ranges', () => {
-    assert.deepStrictEqual(shape(fork), shape(reference))
+    assert.deepStrictEqual(shape(fork), shape(reference1_9_1))
   })
 
   // Node.js 22's import lists no `module.exports` name, so the two are

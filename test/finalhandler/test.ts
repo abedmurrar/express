@@ -411,6 +411,20 @@ const topDescribe = function (type, createServer) {
       ).expect(501, /<pre>Not Implemented<\/pre>/, done)
     })
 
+    // pillarjs/finalhandler 55e9f2c9 (#170)
+    it('should send status code when production and no status code name', function (done) {
+      const err = createError('boom!', {
+        status: 499
+      })
+      wrapper(
+        request(
+          createServer(err, {
+            env: 'production'
+          })
+        ).get('/foo')
+      ).expect(499, /<pre>499<\/pre>/, done)
+    })
+
     describe('when there is a request body', function () {
       it('should not hang/error when unread', function (done) {
         const buf = Buffer.alloc(1024 * 16, '.')

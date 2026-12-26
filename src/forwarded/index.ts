@@ -69,6 +69,9 @@ function parse(header: string): string[] {
   for (let i = header.length - 1; i >= 0; i--) {
     switch (header.charCodeAt(i)) {
       case 0x20 /*   */:
+      // Not in forwarded 0.2.0: HTAB is optional whitespace too (RFC 9110),
+      // from jshttp/forwarded c46311fa (#49), unreleased
+      case 0x09 /* \t */:
         if (start === end) {
           start = end = i
         }

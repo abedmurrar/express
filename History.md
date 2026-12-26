@@ -4,6 +4,15 @@ Unreleased (fork)
 ## 🚀 Improvements
 
 * Dead code removed. The vendored qs leaves out `stringify` and what only it used (`formats`, and `utils`' `encode`, `toCoercible`, `isBuffer` and `assign`): Express parses query strings but never writes one, so 875 lines of source that nothing could call are gone. `parse` is unchanged, still checked against npm qs 6.17.2 by the property tests. `res.jsonp` no longer checks that `JSON.stringify` gave a string, which it always does there.
+## ⚡ Performance
+
+* The router goes on to a middleware, or a route without parameters, without first making the callback that waits for parameter callbacks, which such a layer never has (router 2.2.0's `processParams` made it for every layer, then found no parameters). Measured on 2026-12-26 with the count worker's apps: about 2 to 4% less time through ten middleware, and no change with a route parameter.
+## 🚀 Improvements
+
+* The docs say what `http.createServer(app)` costs, as measured: about 13% of a small request (400,000 "Hello World!" requests in 3.5 s, against 3.05 s), for changing the prototypes of each `req` and `res`, which `app.listen()` and `app.serverOptions()` avoid. The `app.listen()` examples that make their own HTTP and HTTPS servers pass `app.serverOptions()`, and its "convenience method for" snippet shows the server it really makes.
+* A manual workflow, `measure.yml`, times each count scenario against the merge-base (`benchmarks/count/run.ts --counter time`), profiles them (`benchmarks/count/profile.ts`, with the `.cpuprofile` files as an artifact), or runs given test files, on a CI runner rather than a busy development machine.
+* The instruction-count gate no longer flags a change that only moves when V8 compiles a function. V8 waits longer before optimizing a longer function, and with its default thresholds the router's `next()` was compiled at request 29,450 of the 30,000-request warm-up in `not-found`: a change that made it longer moved the compile into the measured window, which counted it as 2% more instructions per request. The harness now lowers V8's tier-up thresholds to a tenth, so every scenario is done compiling by 28,000 requests; the optimized code, and the time per request after the warm-up, are the same.
+* The docs site has a [Changelog](https://abedmurrar.github.io/express/fork/changelog) page: this file, built into the site whenever it changes (the docs workflow now runs for History.md too). An upstream 0.x note's `<root>/public` is in backticks, so GitHub shows it and the site's build reads it as text, not an HTML tag.
 
 5.5.1 / 2026-12-26
 ==================
@@ -24,6 +33,7 @@ Unreleased (fork)
 ## 🚀 Improvements
 
 * Releases come from two lines: `npm run release` runs on `master` for 5.x and on `6.x` for 6.x, and refuses a version of the other line. The release workflow publishes a release of an older line as `latest-<major>`, so a 5.x patch after 6.0.0 doesn't take npm's `latest` back (RELEASING.md).
+* The Readme and the docs say how to install the 6.x line (`npm install express@npm:@abedmurrar/express@next`), what it needs, and which release line to pick.
 * Tests for the mutants that survived the first full mutation run, each checked by planting its mutant: `req`'s and `res`'s once-per-process deprecations (seen even when another test file triggered them first, through `test/support/deprecations.ts`), three `Host` cases, a string `maxAge` in `res.cookie`, `res.sendFile`'s errors and events, `app.render()` with a synchronous engine and a changing view cache, the extended parser dropping an empty name, send's edge cases, and the router's promise-like returns, warnings, edge cases and the error a traced handler reports first.
 * Tests from upstream's pull requests: the `If-Modified-Since` tests send a date, not the `toUTCString` function, plus a stale-date test (upstream PR #7650 by hvboq); `assert.throws` gets a pattern where it was given only a message, so it checked nothing (upstream PR #7653 by hvboq); an unused `.set()` argument is gone (upstream PR #7654 by hvboq). `res.render`'s comment says who sends the response (upstream PR #7668 by noritaka1166).
 * The ROADMAP appendix has a decision for each of the 21 issues and pull requests opened upstream from 2026-12-22 to 2026-12-25, and a new section of work. `research/build-appendix.js` reads rows marked "won't do" too, which decisions point to, and a stray empty cell in one row is gone: the script had stopped passing.
@@ -3999,7 +4009,7 @@ Shaw]
   * Added Request#isXHR. Closes #229
   * Added `make install` (for the executable)
   * Added `express` executable for setting up simple app templates
-  * Added "GET /public/*" to Static plugin, defaulting to <root>/public
+  * Added "GET /public/*" to Static plugin, defaulting to `<root>/public`
   * Added Static plugin
   * Fixed; Request#render() only calls cache.get() once
   * Fixed; Namespacing View caches with "view:"

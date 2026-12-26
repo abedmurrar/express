@@ -88,7 +88,8 @@ describe('regressions: request, app and routing', function () {
     }
     assert.strictEqual(r.status, 499)
     assert.match(r.body.toString(), /<pre>499<\/pre>/)
-    assert.deepStrictEqual(logged, [err])
+    // 6.x: the default logger leaves out a client error (4xx), as 499 is
+    assert.deepStrictEqual(logged, [])
   })
 
   it('PR #7501 app.listen removes its startup error listener', function (done) {

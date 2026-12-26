@@ -140,6 +140,7 @@ Every survivor here changes how much the index skips, never which layer runs: th
 - 122, 124, 128, 131 and 161: `acceptParams` and `paramEnd` bounds: the same parameters by a longer scan.
 - 305: which trust lists are remembered: remembering gives the same decision for an address, and an empty list trusts none.
 - 328, 330, 333, 369, 371, 373, 413, 414 and 416: cache bounds and cache writes: memory only.
+- 392: the remembered Content-Type never used: the same type is worked out again each time.
 - 436 and 437: the UTF-8 string shortcut for the ETag: the Buffer path hashes the same bytes, and `''` as an encoding is UTF-8.
 - 458: the empty-body shortcut: the SHA-1 of an empty body, computed.
 - 484: `typeof str === 'string'` forced true: a query that isn't a string (null, for a URL with no `?`) returns `{}` just before, and parseurl gives only strings or null.

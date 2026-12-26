@@ -580,6 +580,8 @@ Performs content-negotiation on the `Accept` HTTP header on the request object, 
 It uses [req.accepts()](/api/request#reqaccepts) to select a handler for the request, based on the acceptable
 types ordered by their quality values. If the header is not specified, the first callback is invoked.
 When no match is found, the server responds with 406 "Not Acceptable", or invokes the `default` callback.
+A callback may be `async`: if its promise rejects, the error goes to `next(err)`, as from a route handler.
+(Express 5.3.0 left the request hanging.)
 
 The `Content-Type` response header is set when a callback is selected, to the key's type with its
 parameters as written, except `q`: a `'multipart/mixed; boundary=example'` key sends

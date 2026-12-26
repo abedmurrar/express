@@ -45,6 +45,37 @@ describe('res', function () {
 
       request(app).get('/').expect('Location', 'http://google.com').expect(303, done)
     })
+
+    // Not in Express 5.3.0, which set them before throwing (upstream issue 7660)
+    describe('with a status Node cannot send', function () {
+      function check(status, code) {
+        return function (done) {
+          const app = express()
+
+          app.use(function (req, res) {
+            res.redirect(status, 'http://google.com')
+          })
+
+          app.use(function (err, req, res, next) {
+            res.status(500).json({
+              code: err.code,
+              location: res.get('Location') ?? null,
+              vary: res.get('Vary') ?? null,
+              type: res.get('Content-Type') ?? null
+            })
+          })
+
+          request(app)
+            .get('/')
+            .set('Accept', 'text/html')
+            .expect(500, { code, location: null, vary: null, type: null }, done)
+        }
+      }
+
+      it('should set no headers for a status above 999', check(9999, 'EXPRESS_ERR_STATUS_CODE_OUT_OF_RANGE'))
+      it('should set no headers for a status that is not an integer', check(302.5, 'EXPRESS_ERR_INVALID_STATUS_CODE'))
+      it('should set no headers for a status given as a string', check('301', 'EXPRESS_ERR_INVALID_STATUS_CODE'))
+    })
   })
 
   describe('when the request method is HEAD', function () {

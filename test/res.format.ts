@@ -213,6 +213,62 @@ describe('res', function () {
 
       test(app)
     })
+
+    // Not in Express 5.3.0, where the request hung (upstream issue 7662)
+    describe('when a callback returns a rejected promise', function () {
+      function failing(format) {
+        const app = express()
+        app.get('/', function (req, res) {
+          res.format(format)
+        })
+        app.use(function (err, req, res, next) {
+          res.status(500).send(err.code ? err.message + ' ' + err.code : err.message)
+        })
+        return app
+      }
+
+      it("should pass the matched type's rejection to next(err)", function (done) {
+        const app = failing({
+          text: async function () {
+            throw new Error('boom')
+          }
+        })
+        request(app).get('/').set('Accept', 'text/plain').expect(500, 'boom', done)
+      })
+
+      it("should pass the default callback's rejection to next(err)", function (done) {
+        const app = failing({
+          text: function (req, res) {
+            res.send('text')
+          },
+          default: function () {
+            return Promise.reject(new Error('from default'))
+          }
+        })
+        request(app).get('/').set('Accept', 'image/png').expect(500, 'from default', done)
+      })
+
+      it('should give a rejection with no reason an error with a code', function (done) {
+        const app = failing({
+          text: function () {
+            return Promise.reject()
+          }
+        })
+        request(app)
+          .get('/')
+          .set('Accept', 'text/plain')
+          .expect(500, 'Rejected promise EXPRESS_ERR_REJECTED_PROMISE', done)
+      })
+
+      it('should leave a resolved promise alone', function (done) {
+        const app = failing({
+          text: async function (req, res) {
+            res.send('sent')
+          }
+        })
+        request(app).get('/').set('Accept', 'text/plain').expect(200, 'sent', done)
+      })
+    })
   })
 })
 

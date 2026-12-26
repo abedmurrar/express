@@ -24,10 +24,11 @@ var cut = roadmap.indexOf(HEADING)
 assert.ok(cut !== -1, 'appendix heading not found in ROADMAP.md')
 var body = roadmap.slice(0, cut)
 
-// Every "Item" cell of a status table row (rows that start with a status box).
+// Every "Item" cell of a status table row (rows that start with a status box,
+// or with "won't do", which a decision can point to as well).
 var titles = new Set()
 body.split('\n').forEach(function (line) {
-  var m = /^\| \[[ x~]\] \| (.+?) \| /.exec(line)
+  var m = /^\| (?:\[[ x~]\]|won't do) \| (.+?) \| /.exec(line)
   if (m) titles.add(m[1])
 })
 

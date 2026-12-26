@@ -1,9 +1,10 @@
 // The Express apps that the instruction counter drives, one per scenario.
 // They match the Express servers in benchmarks/compare/servers.ts, so both
 // benchmarks measure the same work: the throughput one over real sockets,
-// this one in-process (see worker.ts). `format` is only counted here: it
-// measures content negotiation (`res.format` on a browser's Accept header),
-// which the other frameworks there don't have built in.
+// this one in-process (see worker.ts). Two are only counted here: `format`,
+// content negotiation (`res.format` on a browser's Accept header), which the
+// other frameworks there don't have built in, and `post-form`, a flat form
+// body read with `express.urlencoded()`.
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
@@ -17,6 +18,7 @@ export type Scenario =
   | 'not-found'
   | 'query'
   | 'format'
+  | 'post-form'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -27,13 +29,16 @@ export const SCENARIOS: readonly Scenario[] = [
   'post-json',
   'not-found',
   'query',
-  'format'
+  'format',
+  'post-form'
 ]
 
 export interface Request {
   method: 'GET' | 'POST'
   path: string
   body?: string
+  // the body's Content-Type, application/json when not given
+  type?: string
   // more request headers, besides Host
   headers?: Record<string, string>
   // what the first response must look like, so a scenario that answers
@@ -47,6 +52,15 @@ const POST_BODY = JSON.stringify({ user: 'tobi', tags: ['a', 'b'], n: 7 })
 // a flat query string, read with the extended ("qs") query parser
 export const QUERY = 'q=express+router&page=2&sort=desc&limit=20&tag=a&tag=b'
 export const QUERY_RESULT = { q: 'express router', page: '2', sort: 'desc', limit: '20', tag: ['a', 'b'] }
+// a contact form, as a browser sends it
+const FORM = 'name=Tobi+Ferret&email=tobi%40example.com&message=hello+there&subscribe=on&tag=a&tag=b'
+const FORM_RESULT = {
+  name: 'Tobi Ferret',
+  email: 'tobi@example.com',
+  message: 'hello there',
+  subscribe: 'on',
+  tag: ['a', 'b']
+}
 // What Chrome sends for a page
 const BROWSER_ACCEPT =
   'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7'
@@ -60,7 +74,15 @@ export const REQUESTS: Record<Scenario, Request> = {
   'post-json': { method: 'POST', path: '/echo', body: POST_BODY, status: 200, text: POST_BODY },
   'not-found': { method: 'GET', path: '/nope', status: 404 },
   query: { method: 'GET', path: `/search?${QUERY}`, status: 200, text: JSON.stringify(QUERY_RESULT) },
-  format: { method: 'GET', path: '/', headers: { accept: BROWSER_ACCEPT }, status: 200, text: '<p>Hello World!</p>' }
+  format: { method: 'GET', path: '/', headers: { accept: BROWSER_ACCEPT }, status: 200, text: '<p>Hello World!</p>' },
+  'post-form': {
+    method: 'POST',
+    path: '/form',
+    body: FORM,
+    type: 'application/x-www-form-urlencoded',
+    status: 200,
+    text: JSON.stringify(FORM_RESULT)
+  }
 }
 
 // The parts of Express these apps use. The harness loads Express from a
@@ -91,6 +113,7 @@ export interface App {
 export interface ExpressModule {
   (): App
   json(): Handler
+  urlencoded(options: { extended: boolean }): Handler
 }
 
 const MIDDLEWARE = 10
@@ -125,6 +148,11 @@ export function createApp(express: ExpressModule, scenario: Scenario): App {
   }
   if (scenario === 'post-json') {
     app.post('/echo', express.json(), (req, res) => {
+      res.json(req.body)
+    })
+  }
+  if (scenario === 'post-form') {
+    app.post('/form', express.urlencoded({ extended: true }), (req, res) => {
       res.json(req.body)
     })
   }

@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* `express.urlencoded()` parses a flat form body (no `[`, `]`, `%5B` or `%5D`) without qs, with the parser the extended query parser has had since 5.4.0, now in `src/flat-query.ts`. The result is what qs gives, with `extended` true or false: repeated keys as arrays, `+` as a space, malformed escapes kept, empty and `__proto__` keys dropped. Bodies with brackets, in `iso-8859-1` or read with `charsetSentinel` still go to qs. The parser also looks for `%` and `+` in each key and value only when the whole string has one. The instruction count has a new scenario for it, `post-form`.
+
 5.5.1 / 2026-12-26
 ==================
 

@@ -49,9 +49,10 @@ function send(app: App, request: Request): Promise<void> {
   }
   if (request.body !== undefined) {
     const length = String(Buffer.byteLength(request.body))
-    req.headers['content-type'] = 'application/json'
+    const type = request.type ?? 'application/json'
+    req.headers['content-type'] = type
     req.headers['content-length'] = length
-    req.rawHeaders.push('Content-Type', 'application/json', 'Content-Length', length)
+    req.rawHeaders.push('Content-Type', type, 'Content-Length', length)
     req.push(request.body)
   }
   // What Node's parser does at the end of a message.

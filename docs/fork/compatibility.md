@@ -25,7 +25,7 @@ Every pull request has to pass all of these before it merges:
 | Memory check | Sends batches of requests for each benchmark scenario and checks that the heap, after a full garbage collection, does not grow from one batch to the next. It also checks that it fails when every request is kept on purpose. |
 | Coverage gate | 100% of statements, branches, functions and lines of `lib/`. |
 | Mutation testing | Stryker makes small changes to Express's own code (`src/*.ts`, the vendored `router` and `send`), one at a time, and runs the tests on each: a change no test notices is a gap in the tests. Pull requests that change the code or the tests test the changed mutants again, and a weekly run tests all of them. The score must stay at 90 or more; the first full run scored 92.04 over 4,436 mutants. |
-| Instruction count | Counts the CPU instructions per request, with valgrind, in nine scenarios, on the pull request and on its base branch. A scenario more than 1% above the base fails the pull request (counted three times first). Unlike timings, instruction counts don't depend on the machine's load. |
+| Instruction count | Counts the CPU instructions per request, with valgrind, in ten scenarios, on the pull request and on its base branch. A scenario more than 1% above the base fails the pull request (counted three times first). Unlike timings, instruction counts don't depend on the machine's load. |
 | Test matrix | The full test suite on Node.js 22, 24 and 26, on Linux and Windows. |
 
 Bug fixes are the one intended difference. Each fix comes with a regression test that fails before the change and passes after, and is listed in the changelog.

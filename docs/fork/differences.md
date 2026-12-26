@@ -124,5 +124,5 @@ The ones that can fire on every request print once per process, at the first cal
 - **Biome** is the only linter and formatter (no ESLint, no Prettier).
 - **No `var`:** Biome's `noVar` rule rejects it. The code, the vendored packages, the tests, the examples and the scripts use `const`, or `let` where a variable is assigned again.
 - **A benchmark on every PR** that changes code, against Express 5.3.0, Fastify, Koa, Hono, polka and plain `node:http`. See [Benchmarks](./benchmarks).
-- **An instruction count on every PR** that changes code: the CPU instructions per request in nine scenarios, counted with valgrind on the PR and on its base branch. A scenario more than 1% above the base fails the PR.
+- **An instruction count on every PR** that changes code: the CPU instructions per request in ten scenarios, counted with valgrind on the PR and on its base branch. A scenario more than 1% above the base fails the PR.
 - **Fewer installed packages** for development: V8 coverage replaces `nyc` (137 packages), and Biome replaces ESLint (63 packages).

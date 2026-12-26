@@ -225,6 +225,17 @@ const CASES: [
   ['EXPRESS_ERR_HANDLER_REQUIRED', 'router.use() without a handler', (lib) => thrown(() => lib.Router().use('/'))],
   ['EXPRESS_ERR_HANDLER_REQUIRED', 'route.all() without a handler', (lib) => thrown(() => lib().all('/'))],
   ['EXPRESS_ERR_HANDLER_REQUIRED', 'route.METHOD() without a handler', (lib) => thrown(() => lib().post('/'))],
+  // app.all() calls each method's function, so these call the route's all() itself
+  [
+    'EXPRESS_ERR_HANDLER_REQUIRED',
+    "a route's own all() without a handler",
+    (lib) => thrown(() => lib.Router().route('/').all())
+  ],
+  [
+    'EXPRESS_ERR_HANDLER_NOT_FUNCTION',
+    "a route's own all() with a handler that is not a function",
+    (lib) => thrown(() => lib.Router().route('/').all(42))
+  ],
   [
     'EXPRESS_ERR_HANDLER_NOT_FUNCTION',
     'router.use() with a handler that is not a function',

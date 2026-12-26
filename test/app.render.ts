@@ -6,6 +6,23 @@ import tmpl from './support/tmpl'
 
 describe('app', function () {
   describe('.render(name, fn)', function () {
+    it('should call back asynchronously for an engine that calls back synchronously', function (done) {
+      const app = express()
+      const order: string[] = []
+
+      app.engine('tmpl', function (path, options, callback) {
+        callback(null, 'rendered')
+      })
+
+      app.render(path.join(__dirname, 'fixtures', 'user.tmpl'), function (err, str) {
+        if (err) return done(err)
+        order.push(str as string)
+        assert.deepStrictEqual(order, ['after render', 'rendered'])
+        done()
+      })
+      order.push('after render')
+    })
+
     it('should support absolute paths', function (done) {
       const app = createApp()
 
@@ -516,6 +533,99 @@ describe('app', function () {
             done()
           })
         })
+      })
+
+      // Not in Express 5.3.0: the cases below come from mutation testing
+      function countingApp() {
+        const app = express()
+        const made = { count: 0 }
+
+        function View(name, options) {
+          this.name = name
+          this.path = 'fake'
+          made.count++
+        }
+
+        View.prototype.render = function (options, fn) {
+          fn(null, 'abstract engine')
+        }
+
+        app.set('view cache', true)
+        app.set('view', View)
+        return { app, made }
+      }
+
+      function renderTwice(app, between, second, done, check) {
+        app.render('something', function (err) {
+          if (err) return done(err)
+          between()
+          app.render('something', second, function (err) {
+            if (err) return done(err)
+            check()
+            done()
+          })
+        })
+      }
+
+      it('should look the view up again when the render turns the cache off', function (done) {
+        const { app, made } = countingApp()
+        renderTwice(
+          app,
+          function () {},
+          { cache: false },
+          done,
+          function () {
+            assert.strictEqual(made.count, 2)
+          }
+        )
+      })
+
+      it('should look the view up again when a folder is added to the "views" list', function (done) {
+        const { app, made } = countingApp()
+        app.set('views', ['/a'])
+        renderTwice(
+          app,
+          function () {
+            app.set('views', ['/a', '/b'])
+          },
+          {},
+          done,
+          function () {
+            assert.strictEqual(made.count, 2)
+          }
+        )
+      })
+
+      it('should look the view up again when a later folder of the "views" list changes', function (done) {
+        const { app, made } = countingApp()
+        app.set('views', ['/a', '/b'])
+        renderTwice(
+          app,
+          function () {
+            app.set('views', ['/a', '/c'])
+          },
+          {},
+          done,
+          function () {
+            assert.strictEqual(made.count, 2)
+          }
+        )
+      })
+
+      it('should keep the cached view for an equal "views" list', function (done) {
+        const { app, made } = countingApp()
+        app.set('views', ['/a', '/b'])
+        renderTwice(
+          app,
+          function () {
+            app.set('views', ['/a', '/b'])
+          },
+          {},
+          done,
+          function () {
+            assert.strictEqual(made.count, 1)
+          }
+        )
       })
     })
   })

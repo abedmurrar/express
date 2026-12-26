@@ -44,13 +44,21 @@ Snapshot: upstream `master` at `43fca52d` (Express 5.3.0), 2026-11-21.
 
 **Commits:** only the GitHub noreply email, and no `Co-Authored-By` lines. The versioned hooks in `.githooks/` enforce this and lint staged files; enable them once per clone with `git config core.hooksPath .githooks`. When an upstream PR is ported by hand instead of cherry-picked, its author is credited by name in the commit message.
 
-## Order of work
+## Where we are (2026-12-26)
 
-1. **Foundation:** vendoring, the differential harness, the benchmark harness.
-2. **Tests:** the safety net comes before the riskiest change.
-3. **TypeScript and dependencies:** converting every file, proven by the tests and the harness. The dependency forks (below) are converted in the same way, starting with the ones Express calls most.
-4. **Bug fixes**, then **performance**, then **additions**, on the compatible line.
-5. **Our 6.0**, then **HTTP/2**.
+- **5.x, `master`:** 5.5.1 is on npm as `latest`. Speed, the mutation survivors, upstream's fixes and patch releases land here first, and stay supported.
+- **6.x:** 6.0.0-rc.0 goes on npm's `next` tag. Bringing it out of release candidates, to 6.0.0, is a priority, with no date: the rc gets time to be tried, and `master` keeps being merged into it, so every 5.x speed-up and fix reaches 6.x too.
+- **Middleware:** the 6.x breaking changes are to an app's own code (MIGRATING-6.md). The middleware suites run on PRs to both lines, so no change that fails a community package's tests merges on either.
+
+## Order of work (from 2026-12-26)
+
+1. **Release 6.0.0-rc.0:** merge master into 6.x (two PRs), publish the rc on `next`, then the 6.x install docs and the generator's `--express 5|6`.
+2. **5.x speed:** the rows of "Next: 5.x speed, from the profile of 2026-12-26", one PR each, then merged into 6.x.
+3. **Mutation testing:** the baseline report from the full run that includes the survivors' tests, then the minimum score raised to it.
+4. **Upstream:** Express's new issues and pull requests, and fixes in the packages we vendor, as they come; a patch release when lib changes.
+5. **6.0.0:** what the release candidates turn up, worked alongside 5.x, and 6.0.0 when nothing is left; no fixed date.
+
+The first plan's order (foundation, tests, TypeScript and dependencies, bug fixes, performance, additions, our 6.0, HTTP/2) is done; each section below records it.
 
 Docs ride along with each item.
 
@@ -395,6 +403,17 @@ Built on 2026-12-25, when every earlier row was done or ongoing. The first rows 
 | [x] | Upstream's test and example fixes of 2026-12-22 to 25 | PRs #7650, #7653, #7654, #7657, #7668 | master | Small | the If-Modified-Since test sent the `toUTCString` function, `assert.throws` was given a message where it needs a pattern, `.set()` had an unused argument; the view-constructor example's failed request is now passed to the render callback once (its new test fails before); `res.render`'s comment says who sends the response | [#240](https://github.com/abedmurrar/express/pull/240) |
 | [ ] | Mutation testing: raise the minimum score to what a full run reaches with the survivors' tests | | master | Small | the next full run after the survivors' tests merge; the minimum in `stryker.config.js` then sits just under its total | |
 | [x] | Tracing: a test for a handler that passes one error to `next()` and then throws or rejects with an error already reported | | master | Small | the one surviving tracing mutant with no test and no equivalent reason (`src/router/lib/tracing.ts`, `recordThrown`): the trace should keep the first error | #246, #253 |
+
+## Next: 5.x speed, from the profile of 2026-12-26
+
+Profiled on 2026-12-26 (Node 24.17.0, `--cpu-prof` on the count worker at master ae56aac4, 300,000 requests per scenario, requests built as `app.listen()` builds them). Express's own functions are 16% of `hello`, 19% of `params` and 25% of `mw10` and `routes100`. The rest is Node's HTTP code (about 35%), the SHA-1 of the ETag (6 to 7%), garbage collection (about 6%) and the harness. So even an Express that cost nothing would be at most 1.2 to 1.3 times faster; Fastify is 1.1 to 2.1 times faster today. Most of the rest of that gap is how the headers are written and the ETag Express 5.3.0 sends by default (both rows on skipping or remembering it are won't do, measured).
+
+| Status | Item | Upstream | Line | Size | Proof | PR |
+|---|---|---|---|---|---|---|
+| [ ] | Router `next`: less work for each layer it passes (11% of `mw10`): the URL restore checks and the path read again for every layer | | master | Medium | the instruction-count table, `mw10` and `hello` down, nothing up; the differential harness unchanged | |
+| [ ] | Path index: check the layers it skips more cheaply (6.5% of `routes100`), keeping the guarantee that a changed layer is never skipped: one identity check per skipped layer, and a change counter for rebuilt matchers and a replaced `match` | | master | Medium | the instruction-count table, `routes100` down; the path-index tests that change a layer in place, rebuild its matchers or replace `match` still pass | |
+| [ ] | `res.send`: fewer `setHeader` and `getHeader` calls for Content-Type, ETag and Content-Length (Node's header code is about 10% of a small response), only if middleware that hooks `writeHead` (compression, on-headers) sees the same headers | | master | Medium | measured first; the ecosystem suites and the differential harness unchanged | |
+| [ ] | Docs: `http.createServer(app)` pays about 13% of `hello` for swapping the prototypes of `req` and `res`, which `app.listen()` and `app.serverOptions()` avoid. `docs/fork/new-apis.md` says the swap costs more than the rest of a small request; say what was measured, and show `app.serverOptions()` where apps create their own server | | master | Small | the page | |
 
 ## Next: upstream fixes in the packages we vendor, since our forks
 

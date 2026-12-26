@@ -37,11 +37,26 @@ valgrind, as in CI (no hardware counters needed, about 30 to 60 seconds per proc
 node benchmarks/count/run.ts --counter valgrind --runs 1 --jobs 4 --max-change 1
 ```
 
-Options: `--against <ref>` (`origin/master`), `--baseline <dir>` (instead of the merge-base), `--scenarios a,b`, `--counter perf|valgrind`, `--runs` (2; each checkout is counted this many times and the median taken), `--target` instructions per measurement (1e9), `--warmup` requests (30000), `--max-change <percent>`, `--report-only` (list the scenarios over `--max-change` but exit with 0), `--jobs` (scenarios at once; doesn't change the counts), `--keep-base`.
+Options: `--against <ref>` (`origin/master`), `--baseline <dir>` (instead of the merge-base), `--scenarios a,b`, `--counter perf|valgrind|time` (`time`: wall nanoseconds per request; noisy on a busy machine, see below), `--runs` (2; each checkout is counted this many times and the median taken), `--target` instructions per measurement (1e9), `--warmup` requests (30000), `--max-change <percent>`, `--report-only` (list the scenarios over `--max-change` but exit with 0), `--jobs` (scenarios at once; doesn't change the counts), `--keep-base`.
 
 Comparing a checkout with itself (`--baseline .`) shows the run-to-run noise; with `--runs` above 1, every run's count is printed.
 
 The harness is strict TypeScript that Node 24 runs directly. Type-check it with `npm --prefix benchmarks/count install` and `npm --prefix benchmarks/count run typecheck` (CI does both). The gate itself needs nothing beyond Express's own dependencies and a counter.
+
+## Measuring on a CI runner (the Measure workflow)
+
+A developer's machine running other work makes timings and profiles noisy, so `.github/workflows/measure.yml` runs them on a GitHub runner, by hand. The workflow must be on the branch it runs on (merge `master` into an older branch first). The results go to the run's summary:
+
+```sh
+gh workflow run measure.yml --ref my-branch -f task=time                          # ns per request, every scenario, against master's merge-base
+gh workflow run measure.yml --ref my-branch -f task=time -f scenarios=format -f runs=9
+gh workflow run measure.yml --ref my-branch -f task=profile -f scenarios=hello,mw10
+gh workflow run measure.yml --ref my-branch -f task=test -f tests="test/req.accepts.ts test/res.format.ts"
+```
+
+- `time` runs `run.ts --counter time --jobs 1`: the same warm-up, request counts and medians as the instruction count, in wall time.
+- `profile` runs `profile.ts` against the merge-base: for each scenario, the shares of Express's code, Node.js, dependencies and V8, and the functions with the most self time, the baseline next to the head. The `.cpuprofile` files are an artifact (`cpu-profiles`), for Chrome DevTools.
+- `test` runs the given test files on the branch as it is. A planted bug, to show that a test catches it, is a throwaway branch with the bug committed, run the same way.
 
 ## Noise and proof
 

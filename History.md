@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🚀 Improvements
+
+* A manual workflow, `measure.yml`, times each count scenario against the merge-base (`benchmarks/count/run.ts --counter time`), profiles them (`benchmarks/count/profile.ts`, with the `.cpuprofile` files as an artifact), or runs given test files, on a CI runner rather than a busy development machine.
+
 5.5.1 / 2026-12-26
 ==================
 

@@ -13,6 +13,10 @@ Unreleased (fork)
 ## ⚡ Performance
 
 * The router goes on to a middleware, or a route without parameters, without first making the callback that waits for parameter callbacks, which such a layer never has (router 2.2.0's `processParams` made it for every layer, then found no parameters). Measured on 2026-12-26 with the count worker's apps: about 2 to 4% less time through ten middleware, and no change with a route parameter.
+## 🐞 Bug fixes
+
+* `express.static`'s redirect of a folder to its path with a `/` no longer changes the parsed URL that `parseurl` keeps on the request. A logger that parsed `req.originalUrl` with it after the redirect got `null` for the path and a pathname with the added slash; it now gets the request's own. The redirect is the same. From expressjs/serve-static#255, which is still open there.
+
 ## 🚀 Improvements
 
 * The docs say what `http.createServer(app)` costs, as measured: about 13% of a small request (400,000 "Hello World!" requests in 3.5 s, against 3.05 s), for changing the prototypes of each `req` and `res`, which `app.listen()` and `app.serverOptions()` avoid. The `app.listen()` examples that make their own HTTP and HTTPS servers pass `app.serverOptions()`, and its "convenience method for" snippet shows the server it really makes.

@@ -399,7 +399,7 @@ export function mimeContentType(value: string): string | false {
 
 /**
  * The memo caches for setCharset and mimeContentType, ported from upstream
- * PR #7481 (Nigro Simone). setCharset keeps one map of type to result per
+ * PR #7481 (Nigro Simone), also used by req.accepts. setCharset keeps one map of type to result per
  * charset, since a key joining the two strings would be hashed again on
  * every call. Each map holds at most CACHE_LIMIT entries and is emptied when
  * full, so types taken from requests can't grow them without bound.
@@ -410,7 +410,7 @@ const CACHE_LIMIT = 100
 const setCharsetCache = new Map<string, Map<string, string>>()
 const mimeContentTypeCache = new Map<string, string | false>()
 
-function remember<V>(cache: Map<string, V>, key: string, value: V): V {
+export function remember<V>(cache: Map<string, V>, key: string, value: V): V {
   if (cache.size >= CACHE_LIMIT) {
     cache.clear()
   }

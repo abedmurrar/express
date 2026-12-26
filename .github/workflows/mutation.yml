@@ -47,7 +47,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [router, send-response, core]
+        # the names in stryker.config.js, and in the score job below
+        shard: [router-index, router-layer, router-rest, send-response, app, core-rest]
     env:
       STRYKER_SHARD: ${{ matrix.shard }}
     steps:
@@ -126,4 +127,11 @@ jobs:
           path: reports
 
       - name: Check the total score
-        run: node scripts/mutation-report.js check reports/mutation-report-router/mutation/mutation.json reports/mutation-report-send-response/mutation/mutation.json reports/mutation-report-core/mutation/mutation.json
+        # each shard by name, so a missing report fails the check
+        shell: bash
+        run: |
+          reports=()
+          for shard in router-index router-layer router-rest send-response app core-rest; do
+            reports+=("reports/mutation-report-$shard/mutation/mutation.json")
+          done
+          node scripts/mutation-report.js check "${reports[@]}"

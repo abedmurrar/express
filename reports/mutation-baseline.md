@@ -1,31 +1,31 @@
 # Mutation testing baseline
 
-From the mutation workflow's run 51795588161 on commit b7323202 (Stryker 10 with the Vitest runner), which ran every mutant, 4,436, in 288 minutes in one job. The first full run, 51769265448 on dea387e4, before master's path index arrived, scored 91.35 over 4,222. The workflow fails below a score of 90 (`stryker.config.js`). Written by `node scripts/mutation-report.js baseline` from the shards' JSON reports.
+From the mutation workflow's run 51934841821 on commit a40fd545 (Stryker 10 with the Vitest runner), which ran every mutant in three parallel jobs, the longest 102 minutes. The first full run, 51769265448 on dea387e4, scored 91.35 over 4,222 mutants, and the second, 51795588161 on b7323202, 92.04 over 4,436. The workflow fails below a score of 95 (`stryker.config.js`). Written by `node scripts/mutation-report.js baseline` from the shards' JSON reports.
 
-A mutant is one small change Stryker makes to the source, such as `<` to `<=`, a removed call or an emptied string. A mutant is killed when a test fails on it, and survives when none does: either a test is missing, or the change can't alter behaviour (an equivalent mutant). The ROADMAP row "Mutation testing: a test or a written reason for every surviving mutant" works through the list below.
+A mutant is one small change Stryker makes to the source, such as `<` to `<=`, a removed call or an emptied string. A mutant is killed when a test fails on it, and survives when none does: either a test is missing, or the change can't alter behaviour (an equivalent mutant). `mutation-reasons.md` has the reason for each one below that can't.
 
 ## Scores
 
 | File | Score | Killed | Timed out | Survived | No test |
 |---|---|---|---|---|---|
-| `src/application.ts` | 96.10 | 323 | 22 | 14 | 0 |
-| `src/charset.ts` | 92.79 | 101 | 2 | 8 | 0 |
+| `src/application.ts` | 99.72 | 322 | 36 | 1 | 0 |
+| `src/charset.ts` | 93.69 | 103 | 1 | 7 | 0 |
 | `src/error-code.ts` | 100.00 | 5 | 0 | 0 | 0 |
 | `src/express.ts` | 100.00 | 33 | 7 | 0 | 0 |
-| `src/request.ts` | 83.14 | 274 | 7 | 49 | 8 |
-| `src/response.ts` | 92.44 | 687 | 10 | 56 | 1 |
-| `src/router/index.ts` | 94.98 | 585 | 39 | 33 | 0 |
-| `src/router/lib/layer.ts` | 96.06 | 248 | 20 | 11 | 0 |
+| `src/request.ts` | 97.97 | 333 | 5 | 7 | 0 |
+| `src/response.ts` | 96.41 | 745 | 7 | 27 | 1 |
+| `src/router/index.ts` | 96.53 | 596 | 44 | 23 | 0 |
+| `src/router/lib/layer.ts` | 99.27 | 257 | 16 | 2 | 0 |
 | `src/router/lib/list-routes.ts` | 94.29 | 33 | 0 | 2 | 0 |
 | `src/router/lib/original-route.ts` | 100.00 | 43 | 0 | 0 | 0 |
-| `src/router/lib/path-index.ts` | 86.67 | 157 | 12 | 26 | 0 |
-| `src/router/lib/route.ts` | 97.09 | 154 | 13 | 5 | 0 |
-| `src/router/lib/tracing.ts` | 92.48 | 123 | 0 | 10 | 0 |
-| `src/router/lib/warnings.ts` | 94.33 | 127 | 6 | 8 | 0 |
-| `src/send/index.ts` | 91.58 | 620 | 11 | 58 | 0 |
-| `src/utils.ts` | 85.55 | 274 | 16 | 49 | 0 |
-| `src/view.ts` | 89.73 | 130 | 1 | 15 | 0 |
-| All | 92.04 | 3917 | 166 | 344 | 9 |
+| `src/router/lib/path-index.ts` | 86.22 | 157 | 12 | 27 | 0 |
+| `src/router/lib/route.ts` | 98.26 | 154 | 15 | 3 | 0 |
+| `src/router/lib/tracing.ts` | 99.25 | 132 | 0 | 1 | 0 |
+| `src/router/lib/warnings.ts` | 95.04 | 121 | 13 | 7 | 0 |
+| `src/send/index.ts` | 93.33 | 636 | 8 | 46 | 0 |
+| `src/utils.ts` | 85.84 | 273 | 18 | 48 | 0 |
+| `src/view.ts` | 91.78 | 133 | 1 | 12 | 0 |
+| All | 95.22 | 4076 | 183 | 213 | 1 |
 
 ## Surviving mutants
 
@@ -35,20 +35,7 @@ By file and line. "No test" means no test runs that line. The replacement is sho
 
 | Line | Mutator | Replacement | Status |
 |---|---|---|---|
-| 573 | BlockStatement | `{}` | survived |
-| 575 | StringLiteral | `""` | survived |
-| 575 | StringLiteral | `""` | survived |
-| 752 | ConditionalExpression | `true` | survived |
-| 807 | ConditionalExpression | `true` | survived |
-| 807 | ConditionalExpression | `false` | survived |
-| 807 | EqualityOperator | `opts._locals !== undefined` | survived |
-| 807 | BlockStatement | `{}` | survived |
-| 809 | StringLiteral | `""` | survived |
-| 811 | BlockStatement | `{}` | survived |
-| 812 | BooleanLiteral | `false` | survived |
 | 897 | LogicalOperator | `!Array.isArray(found) && !Array.isArray(root)` | survived |
-| 898 | ConditionalExpression | `true` | survived |
-| 898 | MethodExpression | `found.some((dir, i) => dir === root[i])` | survived |
 
 ### `src/charset.ts`
 
@@ -61,185 +48,86 @@ By file and line. "No test" means no test runs that line. The replacement is sho
 | 156 | ArrayDeclaration | `["Stryker was here"]` | survived |
 | 157 | ConditionalExpression | `false` | survived |
 | 158 | ConditionalExpression | `false` | survived |
-| 189 | ConditionalExpression | `true` | survived |
 
 ### `src/request.ts`
 
 | Line | Mutator | Replacement | Status |
 |---|---|---|---|
-| 180 | ConditionalExpression | `true` | survived |
-| 180 | CallExpression | `;` | survived |
-| 410 | ConditionalExpression | `false` | survived |
-| 410 | ConditionalExpression | `true` | survived |
-| 410 | EqualityOperator | `querystring.length > 1000` | survived |
-| 410 | EqualityOperator | `querystring.length < 1000` | survived |
-| 410 | CallExpression | `;` | survived |
-| 422 | BlockStatement | `{}` | survived |
-| 423 | ConditionalExpression | `true` | survived |
-| 423 | ConditionalExpression | `false` | survived |
-| 423 | LogicalOperator | `(warnedReferrer \|\| !referer) && referrer === referer` | survived |
-| 423 | ConditionalExpression | `false` | survived |
-| 423 | LogicalOperator | `warnedReferrer && !referer` | survived |
-| 423 | BooleanLiteral | `referer` | survived |
-| 423 | ConditionalExpression | `false` | no test |
-| 423 | EqualityOperator | `referrer !== referer` | no test |
-| 424 | BooleanLiteral | `false` | no test |
-| 426 | StringLiteral | `""` | no test |
-| 428 | StringLiteral | `""` | no test |
-| 440 | BlockStatement | `{}` | survived |
-| 441 | ConditionalExpression | `false` | survived |
-| 441 | ConditionalExpression | `true` | survived |
-| 442 | StringLiteral | `""` | survived |
-| 443 | ConditionalExpression | `false` | survived |
-| 443 | ConditionalExpression | `true` | survived |
-| 443 | LogicalOperator | `setting !== 'simple' && setting !== 'extended' \|\| setting !== true` | survived |
-| 443 | ConditionalExpression | `true` | survived |
-| 443 | LogicalOperator | `setting !== 'simple' \|\| setting !== 'extended'` | survived |
-| 443 | EqualityOperator | `setting === 'simple'` | survived |
-| 443 | ConditionalExpression | `true` | survived |
-| 443 | StringLiteral | `""` | survived |
-| 443 | ConditionalExpression | `true` | survived |
-| 443 | EqualityOperator | `setting === 'extended'` | survived |
-| 443 | StringLiteral | `""` | survived |
-| 443 | ConditionalExpression | `true` | no test |
-| 443 | EqualityOperator | `setting === true` | no test |
-| 443 | BooleanLiteral | `false` | no test |
-| 446 | StringLiteral | `""` | survived |
-| 446 | EqualityOperator | `i === -1` | survived |
-| 446 | ConditionalExpression | `false` | survived |
-| 446 | UnaryOperator | `+1` | survived |
-| 446 | StringLiteral | `""` | survived |
-| 446 | ArithmeticOperator | `i - 1` | survived |
-| 446 | BlockStatement | `{}` | survived |
-| 447 | ConditionalExpression | `true` | survived |
-| 447 | ConditionalExpression | `false` | survived |
-| 447 | UpdateOperator | `--count` | survived |
-| 447 | EqualityOperator | `++count !== 1000` | survived |
-| 447 | BlockStatement | `{}` | survived |
-| 448 | BooleanLiteral | `false` | survived |
-| 450 | StringLiteral | `""` | survived |
-| 532 | MethodExpression | `header` | survived |
-| 665 | ConditionalExpression | `true` | survived |
-| 665 | UnaryOperator | `+1` | survived |
-| 669 | ConditionalExpression | `true` | survived |
-| 693 | ConditionalExpression | `true` | survived |
-| 755 | StringLiteral | `"Stryker was here!"` | survived |
+| 190 | ConditionalExpression | `false` | survived |
+| 190 | StringLiteral | `""` | survived |
+| 416 | ConditionalExpression | `true` | survived |
+| 538 | MethodExpression | `header` | survived |
+| 671 | ConditionalExpression | `true` | survived |
+| 699 | ConditionalExpression | `true` | survived |
+| 761 | StringLiteral | `"Stryker was here!"` | survived |
 
 ### `src/response.ts`
 
 | Line | Mutator | Replacement | Status |
 |---|---|---|---|
-| 73 | BlockStatement | `{}` | survived |
-| 74 | BooleanLiteral | `false` | survived |
-| 75 | StringLiteral | `""` | survived |
-| 75 | StringLiteral | `""` | survived |
-| 75 | StringLiteral | `""` | survived |
-| 99 | ConditionalExpression | `false` | survived |
-| 99 | LogicalOperator | `type && !warnedSetTypeShorthand \|\| value.indexOf('/') === -1` | survived |
-| 99 | ConditionalExpression | `true` | survived |
-| 99 | ConditionalExpression | `true` | survived |
-| 99 | LogicalOperator | `type \|\| !warnedSetTypeShorthand` | survived |
-| 99 | BooleanLiteral | `warnedSetTypeShorthand` | survived |
-| 99 | ConditionalExpression | `true` | survived |
-| 99 | EqualityOperator | `value.indexOf('/') !== -1` | survived |
-| 99 | StringLiteral | `""` | survived |
-| 99 | UnaryOperator | `+1` | survived |
-| 99 | BlockStatement | `{}` | survived |
-| 100 | BooleanLiteral | `false` | survived |
-| 101 | StringLiteral | `""` | survived |
-| 101 | StringLiteral | `""` | survived |
-| 101 | StringLiteral | `""` | survived |
-| 104 | ConditionalExpression | `true` | survived |
-| 104 | ConditionalExpression | `false` | survived |
-| 104 | EqualityOperator | `setContentTypeCache.size > 100` | survived |
-| 104 | EqualityOperator | `setContentTypeCache.size < 100` | survived |
-| 104 | CallExpression | `;` | no test |
-| 105 | CallExpression | `;` | survived |
-| 368 | StringLiteral | `""` | survived |
-| 378 | ConditionalExpression | `true` | survived |
-| 386 | StringLiteral | `""` | survived |
-| 415 | EqualityOperator | `(chunk as { length: number; }).length <= 1000` | survived |
-| 415 | EqualityOperator | `(chunk as { length: number; }).length >= 1000` | survived |
-| 450 | StringLiteral | `"Stryker was here!"` | survived |
-| 556 | ConditionalExpression | `true` | survived |
-| 692 | ConditionalExpression | `true` | survived |
-| 692 | StringLiteral | `""` | survived |
-| 740 | ConditionalExpression | `true` | survived |
-| 1101 | ArithmeticOperator | `opts.maxAge + 0` | survived |
-| 1103 | ConditionalExpression | `true` | survived |
-| 1175 | ConditionalExpression | `true` | survived |
-| 1179 | ConditionalExpression | `true` | survived |
-| 1179 | StringLiteral | `""` | survived |
-| 1183 | ConditionalExpression | `true` | survived |
-| 1183 | StringLiteral | `""` | survived |
-| 1226 | ConditionalExpression | `false` | survived |
-| 1226 | StringLiteral | `""` | survived |
-| 1314 | ConditionalExpression | `true` | survived |
-| 1314 | ConditionalExpression | `false` | survived |
-| 1314 | EqualityOperator | `(opts as Record<symbol, unknown>)[RENDER_CALLBACK_THREW] !== true` | survived |
-| 1314 | BooleanLiteral | `false` | survived |
-| 1314 | BlockStatement | `{}` | survived |
-| 1315 | StringLiteral | `""` | survived |
-| 1329 | BooleanLiteral | `false` | survived |
-| 1331 | StringLiteral | `""` | survived |
-| 1341 | ConditionalExpression | `false` | survived |
-| 1344 | StringLiteral | `""` | survived |
-| 1372 | ConditionalExpression | `false` | survived |
-| 1381 | BooleanLiteral | `false` | survived |
+| 105 | ConditionalExpression | `true` | survived |
+| 105 | ConditionalExpression | `false` | survived |
+| 105 | EqualityOperator | `setContentTypeCache.size > 100` | survived |
+| 105 | EqualityOperator | `setContentTypeCache.size < 100` | survived |
+| 105 | CallExpression | `;` | no test |
+| 106 | CallExpression | `;` | survived |
+| 422 | StringLiteral | `""` | survived |
+| 432 | ConditionalExpression | `true` | survived |
+| 440 | StringLiteral | `""` | survived |
+| 469 | EqualityOperator | `(chunk as { length: number; }).length <= 1000` | survived |
+| 469 | EqualityOperator | `(chunk as { length: number; }).length >= 1000` | survived |
+| 504 | StringLiteral | `"Stryker was here!"` | survived |
+| 610 | ConditionalExpression | `true` | survived |
+| 746 | ConditionalExpression | `true` | survived |
+| 746 | StringLiteral | `""` | survived |
+| 794 | ConditionalExpression | `true` | survived |
+| 1159 | ConditionalExpression | `true` | survived |
+| 1246 | ConditionalExpression | `true` | survived |
+| 1246 | ConditionalExpression | `false` | survived |
+| 1246 | EqualityOperator | `status <= 100` | survived |
+| 1246 | EqualityOperator | `status >= 100` | survived |
+| 1246 | EqualityOperator | `status >= 999` | survived |
+| 1287 | ConditionalExpression | `false` | survived |
+| 1287 | StringLiteral | `""` | survived |
+| 1390 | BooleanLiteral | `false` | survived |
+| 1402 | ConditionalExpression | `false` | survived |
+| 1433 | ConditionalExpression | `false` | survived |
+| 1442 | BooleanLiteral | `false` | survived |
 
 ### `src/router/index.ts`
 
 | Line | Mutator | Replacement | Status |
 |---|---|---|---|
 | 368 | BooleanLiteral | `true` | survived |
-| 391 | BlockStatement | `{}` | survived |
-| 404 | BlockStatement | `{}` | survived |
 | 472 | ConditionalExpression | `true` | survived |
-| 553 | ConditionalExpression | `true` | survived |
-| 577 | ConditionalExpression | `true` | survived |
-| 578 | BooleanLiteral | `true` | survived |
-| 582 | ConditionalExpression | `true` | survived |
-| 587 | BooleanLiteral | `true` | survived |
-| 826 | BlockStatement | `{}` | survived |
-| 844 | ConditionalExpression | `false` | survived |
-| 845 | MethodExpression | `url` | survived |
-| 847 | ConditionalExpression | `true` | survived |
-| 847 | UnaryOperator | `+1` | survived |
-| 874 | ConditionalExpression | `false` | survived |
-| 874 | LogicalOperator | `typeof parent !== 'object' && !parent` | survived |
-| 874 | ConditionalExpression | `false` | survived |
-| 874 | BlockStatement | `{}` | survived |
-| 882 | ConditionalExpression | `false` | survived |
-| 882 | LogicalOperator | `!(0 in params) && !(0 in parent)` | survived |
-| 882 | BlockStatement | `{}` | survived |
-| 904 | ConditionalExpression | `true` | survived |
-| 904 | EqualityOperator | `i <= o` | survived |
-| 925 | BlockStatement | `{}` | survived |
-| 1000 | EqualityOperator | `i > keys.length` | survived |
-| 1010 | ConditionalExpression | `false` | survived |
-| 1015 | ConditionalExpression | `false` | survived |
-| 1054 | BooleanLiteral | `true` | survived |
-| 1075 | ConditionalExpression | `true` | survived |
-| 1126 | ArrayDeclaration | `new Array()` | survived |
-| 1128 | EqualityOperator | `i <= props.length` | survived |
-| 1134 | EqualityOperator | `i <= props.length` | survived |
-| 1153 | BooleanLiteral | `false` | survived |
+| 554 | ConditionalExpression | `true` | survived |
+| 585 | BooleanLiteral | `true` | survived |
+| 589 | ConditionalExpression | `true` | survived |
+| 594 | BooleanLiteral | `true` | survived |
+| 833 | BlockStatement | `{}` | survived |
+| 851 | ConditionalExpression | `false` | survived |
+| 852 | MethodExpression | `url` | survived |
+| 854 | ConditionalExpression | `true` | survived |
+| 881 | LogicalOperator | `typeof parent !== 'object' && !parent` | survived |
+| 881 | ConditionalExpression | `false` | survived |
+| 889 | ConditionalExpression | `false` | survived |
+| 889 | LogicalOperator | `!(0 in params) && !(0 in parent)` | survived |
+| 889 | BlockStatement | `{}` | survived |
+| 911 | ConditionalExpression | `true` | survived |
+| 911 | EqualityOperator | `i <= o` | survived |
+| 932 | BlockStatement | `{}` | survived |
+| 1007 | EqualityOperator | `i > keys.length` | survived |
+| 1061 | BooleanLiteral | `true` | survived |
+| 1133 | ArrayDeclaration | `new Array()` | survived |
+| 1135 | EqualityOperator | `i <= props.length` | survived |
+| 1160 | BooleanLiteral | `false` | survived |
 
 ### `src/router/lib/layer.ts`
 
 | Line | Mutator | Replacement | Status |
 |---|---|---|---|
 | 139 | ConditionalExpression | `true` | survived |
-| 238 | ConditionalExpression | `true` | survived |
-| 274 | ConditionalExpression | `true` | survived |
-| 368 | BooleanLiteral | `ret instanceof Promise` | survived |
-| 368 | ConditionalExpression | `true` | survived |
-| 368 | ConditionalExpression | `false` | survived |
-| 368 | BlockStatement | `{}` | survived |
-| 369 | StringLiteral | `""` | survived |
-| 385 | ConditionalExpression | `true` | survived |
-| 400 | StringLiteral | `""` | survived |
-| 482 | ConditionalExpression | `false` | survived |
+| 493 | ConditionalExpression | `false` | survived |
 
 ### `src/router/lib/list-routes.ts`
 
@@ -268,6 +156,7 @@ By file and line. "No test" means no test runs that line. The replacement is sho
 | 199 | MethodExpression | `text.startsWith('/')` | survived |
 | 199 | StringLiteral | `""` | survived |
 | 202 | StringLiteral | `""` | survived |
+| 213 | BitwiseOperator | `low + high >> 1` | survived |
 | 217 | ConditionalExpression | `true` | survived |
 | 217 | EqualityOperator | `low <= bucket.length` | survived |
 | 217 | EqualityOperator | `bucket[low] as number <= best` | survived |
@@ -286,32 +175,20 @@ By file and line. "No test" means no test runs that line. The replacement is sho
 | 190 | BlockStatement | `{}` | survived |
 | 221 | BlockStatement | `{}` | survived |
 | 226 | BlockStatement | `{}` | survived |
-| 289 | StringLiteral | `""` | survived |
-| 296 | StringLiteral | `""` | survived |
 
 ### `src/router/lib/tracing.ts`
 
 | Line | Mutator | Replacement | Status |
 |---|---|---|---|
-| 114 | ConditionalExpression | `true` | survived |
-| 114 | StringLiteral | `""` | survived |
 | 129 | ConditionalExpression | `true` | survived |
-| 205 | ConditionalExpression | `false` | survived |
-| 249 | BooleanLiteral | `ret instanceof Promise` | survived |
-| 249 | ConditionalExpression | `true` | survived |
-| 249 | ConditionalExpression | `false` | survived |
-| 249 | BlockStatement | `{}` | survived |
-| 250 | StringLiteral | `""` | survived |
-| 255 | StringLiteral | `""` | survived |
 
 ### `src/router/lib/warnings.ts`
 
 | Line | Mutator | Replacement | Status |
 |---|---|---|---|
 | 48 | EqualityOperator | `i <= paths.length` | survived |
+| 80 | ConditionalExpression | `false` | survived |
 | 91 | StringLiteral | `""` | survived |
-| 123 | StringLiteral | `""` | survived |
-| 126 | ConditionalExpression | `true` | survived |
 | 127 | StringLiteral | `""` | survived |
 | 130 | StringLiteral | `""` | survived |
 | 147 | StringLiteral | `""` | survived |
@@ -321,70 +198,57 @@ By file and line. "No test" means no test runs that line. The replacement is sho
 
 | Line | Mutator | Replacement | Status |
 |---|---|---|---|
+| 20 | StringLiteral | `""` | survived |
+| 172 | Regex | `/ *bytes=/` | survived |
 | 219 | CallExpression | `;` | survived |
 | 243 | ConditionalExpression | `true` | survived |
 | 245 | ArrayDeclaration | `["Stryker was here"]` | survived |
 | 247 | ConditionalExpression | `true` | survived |
 | 333 | ConditionalExpression | `true` | survived |
-| 398 | StringLiteral | `""` | survived |
-| 412 | StringLiteral | `""` | survived |
-| 426 | ConditionalExpression | `true` | survived |
-| 558 | StringLiteral | `""` | survived |
-| 571 | StringLiteral | `""` | survived |
-| 585 | StringLiteral | `""` | survived |
-| 592 | StringLiteral | `""` | survived |
-| 645 | StringLiteral | `""` | survived |
-| 663 | ConditionalExpression | `true` | survived |
-| 677 | ConditionalExpression | `true` | survived |
-| 679 | EqualityOperator | `len >= bytes` | survived |
-| 692 | StringLiteral | `""` | survived |
-| 693 | UnaryOperator | `+2` | survived |
+| 404 | StringLiteral | `""` | survived |
+| 418 | StringLiteral | `""` | survived |
+| 432 | ConditionalExpression | `true` | survived |
+| 564 | StringLiteral | `""` | survived |
+| 577 | StringLiteral | `""` | survived |
+| 591 | StringLiteral | `""` | survived |
+| 598 | StringLiteral | `""` | survived |
+| 651 | StringLiteral | `""` | survived |
+| 669 | ConditionalExpression | `true` | survived |
+| 683 | ConditionalExpression | `true` | survived |
+| 685 | EqualityOperator | `len >= bytes` | survived |
 | 698 | StringLiteral | `""` | survived |
-| 714 | ConditionalExpression | `true` | survived |
-| 714 | UnaryOperator | `+2` | survived |
-| 715 | StringLiteral | `""` | survived |
-| 747 | ConditionalExpression | `false` | survived |
-| 747 | StringLiteral | `""` | survived |
-| 747 | BlockStatement | `{}` | survived |
-| 765 | StringLiteral | `""` | survived |
-| 768 | ConditionalExpression | `true` | survived |
-| 786 | StringLiteral | `""` | survived |
-| 790 | StringLiteral | `""` | survived |
-| 814 | StringLiteral | `""` | survived |
-| 818 | StringLiteral | `""` | survived |
-| 854 | CallExpression | `;` | survived |
-| 882 | StringLiteral | `""` | survived |
-| 900 | StringLiteral | `""` | survived |
-| 901 | StringLiteral | `""` | survived |
-| 912 | StringLiteral | `""` | survived |
-| 916 | StringLiteral | `""` | survived |
+| 699 | UnaryOperator | `+2` | survived |
+| 704 | StringLiteral | `""` | survived |
+| 720 | ConditionalExpression | `true` | survived |
+| 720 | UnaryOperator | `+2` | survived |
+| 721 | StringLiteral | `""` | survived |
+| 753 | ConditionalExpression | `false` | survived |
+| 753 | StringLiteral | `""` | survived |
+| 753 | BlockStatement | `{}` | survived |
+| 771 | StringLiteral | `""` | survived |
+| 774 | ConditionalExpression | `true` | survived |
+| 792 | StringLiteral | `""` | survived |
+| 820 | StringLiteral | `""` | survived |
+| 860 | CallExpression | `;` | survived |
+| 888 | StringLiteral | `""` | survived |
+| 907 | StringLiteral | `""` | survived |
 | 918 | StringLiteral | `""` | survived |
 | 924 | StringLiteral | `""` | survived |
-| 950 | EqualityOperator | `i <= str.length` | survived |
-| 956 | ConditionalExpression | `true` | survived |
-| 956 | EqualityOperator | `i >= 1` | survived |
-| 1025 | ConditionalExpression | `false` | survived |
-| 1025 | BlockStatement | `{}` | survived |
-| 1026 | ObjectLiteral | `{}` | survived |
-| 1062 | BooleanLiteral | `true` | survived |
-| 1119 | ConditionalExpression | `true` | survived |
-| 1131 | ArrayDeclaration | `["Stryker was here"]` | survived |
-| 1135 | EqualityOperator | `i <= len` | survived |
-| 1137 | ConditionalExpression | `case 0x20 /* */:` | survived |
-| 1138 | ConditionalExpression | `true` | survived |
-| 1143 | ConditionalExpression | `true` | survived |
-| 1143 | ConditionalExpression | `false` | survived |
-| 1143 | EqualityOperator | `start === end` | survived |
-| 1143 | BlockStatement | `{}` | survived |
-| 1144 | MethodExpression | `str` | survived |
-| 1146 | ArithmeticOperator | `i - 1` | survived |
-| 1155 | ConditionalExpression | `true` | survived |
+| 930 | StringLiteral | `""` | survived |
+| 956 | EqualityOperator | `i <= str.length` | survived |
+| 962 | ConditionalExpression | `true` | survived |
+| 962 | EqualityOperator | `i >= 1` | survived |
+| 1068 | BooleanLiteral | `true` | survived |
+| 1137 | ArrayDeclaration | `["Stryker was here"]` | survived |
+| 1141 | EqualityOperator | `i <= len` | survived |
+| 1143 | ConditionalExpression | `case 0x20 /* */:` | survived |
+| 1149 | ConditionalExpression | `true` | survived |
+| 1161 | ConditionalExpression | `true` | survived |
 
 ### `src/utils.ts`
 
 | Line | Mutator | Replacement | Status |
 |---|---|---|---|
-| 62 | ObjectLiteral | `{}` | survived |
 | 122 | UnaryOperator | `+1` | survived |
 | 124 | EqualityOperator | `index <= length` | survived |
 | 128 | ConditionalExpression | `true` | survived |
@@ -392,8 +256,8 @@ By file and line. "No test" means no test runs that line. The replacement is sho
 | 131 | EqualityOperator | `splitIndex >= index` | survived |
 | 161 | EqualityOperator | `i <= str.length` | survived |
 | 328 | ConditionalExpression | `true` | survived |
-| 330 | ConditionalExpression | `false` | survived |
 | 330 | ConditionalExpression | `true` | survived |
+| 330 | ConditionalExpression | `false` | survived |
 | 330 | EqualityOperator | `decisions.size > TRUST_CACHE_LIMIT` | survived |
 | 330 | EqualityOperator | `decisions.size < TRUST_CACHE_LIMIT` | survived |
 | 333 | CallExpression | `;` | survived |
@@ -401,8 +265,8 @@ By file and line. "No test" means no test runs that line. The replacement is sho
 | 371 | CallExpression | `;` | survived |
 | 373 | CallExpression | `;` | survived |
 | 413 | ConditionalExpression | `true` | survived |
-| 413 | ConditionalExpression | `false` | survived |
 | 413 | EqualityOperator | `cache.size > CACHE_LIMIT` | survived |
+| 413 | ConditionalExpression | `false` | survived |
 | 413 | EqualityOperator | `cache.size < CACHE_LIMIT` | survived |
 | 413 | BlockStatement | `{}` | survived |
 | 414 | CallExpression | `;` | survived |
@@ -440,10 +304,7 @@ By file and line. "No test" means no test runs that line. The replacement is sho
 |---|---|---|---|
 | 19 | StringLiteral | `""` | survived |
 | 171 | StringLiteral | `""` | survived |
-| 197 | BooleanLiteral | `false` | survived |
 | 199 | StringLiteral | `""` | survived |
-| 203 | BooleanLiteral | `sync` | survived |
-| 203 | ConditionalExpression | `true` | survived |
 | 203 | ConditionalExpression | `false` | survived |
 | 203 | BlockStatement | `{}` | survived |
 | 216 | BooleanLiteral | `true` | survived |

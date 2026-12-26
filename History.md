@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🚀 Improvements
+
+* A test or a written reason for every mutant that survived the full mutation run of 2026-12-26, which scored 95.22 over Express's own code (the first scored 91.35). `reports/mutation-reasons.md` has the 194 reasons, by file and line. The other 20 were missing tests, among them a `Range` whose unit only ends in "bytes", `res.redirect` with a status below 100, `res.sendFile`'s callback after the client went away, `res.download`'s options after a null filename, and an `If-Match` tag with a space. The mutation workflow's minimum score goes from 90 to 95.
+
 5.5.1 / 2026-12-26
 ==================
 

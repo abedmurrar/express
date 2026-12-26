@@ -4,8 +4,8 @@
 // it in CI). Stryker makes one small change to the source at a time (a
 // mutant) and runs the tests that cover it; a mutant no test catches is a
 // missing assertion or a change that can't alter behaviour.
-// reports/mutation-baseline.md has the scores and a reason or a test for
-// every surviving mutant.
+// reports/mutation-baseline.md has the scores and the surviving mutants, and
+// reports/mutation-reasons.md the reason each one can stay.
 
 // A full run takes longer than one CI job may (288 of 330 minutes on
 // 2026-12-25), so the mutation workflow runs it in parallel jobs, one per
@@ -65,8 +65,9 @@ module.exports = {
   reporters: ['clear-text', 'progress', 'html', 'json'],
   htmlReporter: { fileName: reports + '/mutation/mutation.html' },
   jsonReporter: { fileName: reports + '/mutation/mutation.json' },
-  // break: the run fails below this score. The full runs of 2026-12-25
-  // scored 91.35 and 92.04 (reports/mutation-baseline.md). A shard has none:
-  // scripts/mutation-report.js reads this one for the shards' total.
-  thresholds: { high: 80, low: 60, break: shard === undefined ? 90 : null }
+  // break: the run fails below this score, just under the full run of
+  // 2026-12-26, which scored 95.22 (reports/mutation-baseline.md); the first,
+  // on 2026-12-25, scored 91.35. A shard has none: scripts/mutation-report.js
+  // reads this one for the shards' total.
+  thresholds: { high: 80, low: 60, break: shard === undefined ? 95 : null }
 }

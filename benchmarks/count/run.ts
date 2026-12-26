@@ -23,11 +23,12 @@
 // chosen per scenario for about `--target` instructions (nanoseconds with
 // `--counter time`), and both checkouts send the same number.
 //
-// The warm-up is a fixed 30,000 requests, not a share of the measured ones: V8
-// keeps compiling Express's request path to optimized code until about 20,000
-// requests (31,000 for post-json, with a few single functions later), and
-// compiling one function costs as much as dozens of requests. A measured window
-// that still contains compiling counts a moving target.
+// The warm-up is a fixed 30,000 requests, not a share of the measured ones:
+// compiling one function to optimized code costs as much as dozens of
+// requests, so a measured window that still contains compiling counts a moving
+// target. With V8's default tier-up thresholds, it kept compiling until 42,500
+// to 57,500 requests (2026-12-26, Node 24.17), so the thresholds are lowered
+// (see NODE_FLAGS) and it is done by 28,000.
 //
 // With `--max-change`, it exits with 1 when a scenario executes more than that
 // many percent more instructions per request than the baseline. A scenario
@@ -152,7 +153,21 @@ const NODE_FLAGS = [
   // scenarios by 7-15% without them. The young generation is left to V8: fixing
   // its size made small operations count 28-43% more instructions there.
   '--initial-old-space-size=512',
-  '--no-allocation-site-pretenuring'
+  '--no-allocation-site-pretenuring',
+  // Tier-up done well inside the warm-up. V8 optimizes a function once it has
+  // run about this many times its own bytecode length, so a function that runs
+  // only part of its body per request (the router's next() in not-found runs
+  // its first lines and returns) gets there late, and later still when a
+  // change makes it longer: with the defaults (3,000 and 400), next() was
+  // compiled at request 29,450 on master, and a pull request that added a
+  // block further down moved it to 30,650, inside the measured window, where
+  // the compile counted as 2% more instructions per request in a scenario that
+  // never ran the new block. A tenth of each finishes every scenario's
+  // compiling by 28,000 requests (most by 12,000; the last is Node's Buffer
+  // pool). The optimized code is the same: 200,000 requests after the warm-up
+  // took the same time with either setting.
+  '--invocation-count-for-turbofan=300',
+  '--invocation-count-for-maglev=40'
 ]
 
 function count(scenario: Scenario, dir: string, requests: number): Promise<number> {

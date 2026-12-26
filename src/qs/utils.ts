@@ -11,7 +11,16 @@
 import formats = require('./formats')
 const defineProperty = Object.defineProperty
 
-import type { DecodeFunction, EncodeFunction, FormatName, MergeOptions, QsRecord } from './types'
+import type { DecodeFunction, EncodeFunction, FormatName, MergeChannel, MergeOptions, QsRecord } from './types'
+
+/** `merge`, passed to the helpers that call it back (they are defined before it). */
+type MergeFunction = (
+  target: unknown,
+  source: unknown,
+  options?: MergeOptions,
+  merging?: MergeChannel | null,
+  entered?: boolean
+) => unknown
 
 interface QueueItem {
   obj: QsRecord
@@ -23,6 +32,7 @@ type BufferLike = { constructor: { isBuffer: (obj: unknown) => unknown } }
 
 const has = Object.prototype.hasOwnProperty
 const isArray = Array.isArray as (value: unknown) => value is unknown[]
+const objectToString = Object.prototype.toString
 
 // Track objects created from arrayLimit overflow using side-channel
 // Stores the current max numeric index for O(1) lookup
@@ -62,6 +72,18 @@ const getConflictIndex = function getConflictIndex(obj: object): number {
   return conflictChannel.get(obj) as number
 }
 
+// an overflow object that began as an object, or that holds a named key, is an object past `arrayLimit`, not a stand-in for an array
+const namedOverflowChannel = new WeakMap<object, boolean>()
+
+const markNamedOverflow = function markNamedOverflow(obj: object): void {
+  namedOverflowChannel.set(obj, true)
+}
+
+const isIndexKey = function isIndexKey(key: string): boolean {
+  const index = parseInt(key, 10)
+  return String(index) === key && index >= 0
+}
+
 const hexTable = (function () {
   const array: string[] = []
   for (let i = 0; i < 256; ++i) {
@@ -71,6 +93,20 @@ const hexTable = (function () {
   return array
 })()
 
+// parsed arrays stay sparse until `compact`, and `a[n]` alone yields one element with `n` holes before it,
+// so walk the indices that hold elements rather than every index below `length`
+const arrayIndices = function arrayIndices(arr: ArrayLike<unknown>): number[] {
+  const keys = Object.keys(arr)
+  const indices: number[] = []
+  for (let i = 0; i < keys.length; ++i) {
+    const index = parseInt(keys[i] as string, 10)
+    if (String(index) === keys[i] && index >= 0 && index < arr.length) {
+      indices[indices.length] = index
+    }
+  }
+  return indices
+}
+
 const compactQueue = function compactQueue(queue: QueueItem[]): void {
   while (queue.length > 1) {
     const item = queue.pop() as QueueItem
@@ -78,10 +114,11 @@ const compactQueue = function compactQueue(queue: QueueItem[]): void {
 
     if (isArray(obj)) {
       const compacted: unknown[] = []
+      const indices = arrayIndices(obj)
 
-      for (let j = 0; j < obj.length; ++j) {
-        if (typeof obj[j] !== 'undefined') {
-          compacted[compacted.length] = obj[j]
+      for (let j = 0; j < indices.length; ++j) {
+        if (typeof obj[indices[j] as number] !== 'undefined') {
+          compacted[compacted.length] = obj[indices[j] as number]
         }
       }
 
@@ -92,9 +129,10 @@ const compactQueue = function compactQueue(queue: QueueItem[]): void {
 
 const arrayToObject = function arrayToObject(source: ArrayLike<unknown>, options?: MergeOptions): QsRecord {
   const obj: QsRecord = options && options.plainObjects ? { __proto__: null } : {}
-  for (let i = 0; i < source.length; ++i) {
-    if (typeof source[i] !== 'undefined') {
-      obj[i] = source[i]
+  const indices = arrayIndices(source)
+  for (let i = 0; i < indices.length; ++i) {
+    if (typeof source[indices[i] as number] !== 'undefined') {
+      obj[indices[i] as number] = source[indices[i] as number]
     }
   }
 
@@ -159,16 +197,106 @@ const limitedPair = function limitedPair(
   return pair
 }
 
-const merge = function merge(target: unknown, source: unknown, options?: MergeOptions): unknown {
+// a Date, a RegExp, a Buffer, or another built-in object is a value, like a primitive: `merge` neither merges into it nor reads its keys
+const isOpaqueObject = function isOpaqueObject(value: unknown): boolean {
+  return !!value && typeof value === 'object' && !isArray(value) && objectToString.call(value) !== '[object Object]'
+}
+
+// an overflow object stands for an array past `arrayLimit`, so an array (or overflow) merges into it the way an array merges into an array:
+// a free index takes the value, two objects at the same index merge, and any other value at a taken index is appended after the highest one
+const mergeIntoOverflow = function mergeIntoOverflow(
+  merge: MergeFunction,
+  target: QsRecord,
+  source: object,
+  options: MergeOptions | undefined,
+  merging: MergeChannel | null | undefined
+): QsRecord {
+  const keys = Object.keys(source)
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i] as string
+    const item = (source as QsRecord)[key]
+    if (has.call(target, key)) {
+      const targetItem = target[key]
+      if (targetItem && typeof targetItem === 'object' && item && typeof item === 'object') {
+        setProperty(target, key, merge(targetItem, item, options, merging))
+      } else {
+        const next = getMaxIndex(target) + 1
+        target[next] = item
+        setMaxIndex(target, next)
+      }
+    } else {
+      setProperty(target, key, item)
+      if (!isIndexKey(key)) {
+        markNamedOverflow(target)
+      } else if (parseInt(key, 10) > getMaxIndex(target)) {
+        setMaxIndex(target, parseInt(key, 10))
+      }
+    }
+  }
+  return target
+}
+
+// an array, or an overflow object that stands for one, merged into another is merged as an array (see `mergeIntoOverflow`),
+// so this returns the overflow object to merge into, converting an array target, or nothing when the pair is not two arrays
+const arrayLikeOverflowTarget = function arrayLikeOverflowTarget(
+  target: object,
+  source: object,
+  options?: MergeOptions
+): QsRecord | undefined {
+  if (!isArray(source)) {
+    if (!isOverflow(source) || isConflict(target)) {
+      return void undefined
+    }
+    if (isArray(target)) {
+      return markOverflow(arrayToObject(target, options), target.length - 1)
+    }
+  }
+  return isOverflow(target) && !namedOverflowChannel.has(target) ? target : void undefined
+}
+
+// cyclic object input can bring the same pair back while it is still being merged, so that pair is skipped
+const mergeOnce = function mergeOnce(
+  merge: MergeFunction,
+  target: object,
+  source: object,
+  options: MergeOptions | undefined,
+  merging: MergeChannel
+): unknown {
+  const inProgress = merging.get(target) || []
+  for (let i = 0; i < inProgress.length; i++) {
+    if (inProgress[i] === source) {
+      return target
+    }
+  }
+  inProgress[inProgress.length] = source
+  merging.set(target, inProgress)
+  const merged = merge(target, source, options, merging, true)
+  inProgress.length -= 1
+  return merged
+}
+
+const merge = function merge(
+  target: unknown,
+  source: unknown,
+  options?: MergeOptions,
+  merging?: MergeChannel | null,
+  entered?: boolean
+): unknown {
   /* eslint no-param-reassign: 0 */
-  if (!source) {
+  if (typeof source === 'undefined') {
     return target
   }
 
-  if (typeof source !== 'object' && typeof source !== 'function') {
+  // `null`, like `''`, `0`, and `false`, is a value to merge, not the absence of one
+  if (source === null || (typeof source !== 'object' && typeof source !== 'function') || isOpaqueObject(source)) {
     if (isArray(target)) {
       const nextIndex = target.length
-      if (options && typeof options.arrayLimit === 'number' && countElements(target) >= options.arrayLimit) {
+      if (
+        options &&
+        typeof options.arrayLimit === 'number' &&
+        target.length >= options.arrayLimit &&
+        countElements(target) >= options.arrayLimit
+      ) {
         if (options.throwOnLimitExceeded) {
           throw new RangeError(
             'Array limit exceeded. Only ' +
@@ -181,7 +309,7 @@ const merge = function merge(target: unknown, source: unknown, options?: MergeOp
         return markOverflow(arrayToObject(target.concat(source), options), nextIndex)
       }
       target[nextIndex] = source
-    } else if (target && typeof target === 'object') {
+    } else if (target && typeof target === 'object' && !isOpaqueObject(target)) {
       if (isOverflow(target)) {
         // Add at next numeric index for overflow objects
         const newIndex = getMaxIndex(target) + 1
@@ -207,9 +335,13 @@ const merge = function merge(target: unknown, source: unknown, options?: MergeOp
       } else if (options && options.strictMerge) {
         const conflict = limitedPair(target, source, options)
         return isArray(conflict) ? markConflict(conflict, 1) : conflict
+      } else if (isOpaqueObject(source)) {
+        return limitedPair(target, source, options)
       } else if (
-        (options && (options.plainObjects || options.allowPrototypes)) ||
-        !has.call(Object.prototype, source as PropertyKey)
+        source !== null &&
+        source !== '' &&
+        ((options && (options.plainObjects || options.allowPrototypes)) ||
+          !has.call(Object.prototype, source as PropertyKey))
       ) {
         ;(target as QsRecord)[source as PropertyKey] = true
       }
@@ -220,19 +352,21 @@ const merge = function merge(target: unknown, source: unknown, options?: MergeOp
     return target
   }
 
-  if (!target || typeof target !== 'object') {
+  if (!target || typeof target !== 'object' || isOpaqueObject(target)) {
     if (isOverflow(source)) {
-      // Create new object with target at 0, source values shifted by 1
+      // the target goes at 0; a source that already holds 0 is an appended list and shifts by 1,
+      // but one without 0 (like `a[20]` past `arrayLimit`) keeps the indices it was given
+      const shift = has.call(source, 0) ? 1 : 0
       const sourceKeys = Object.keys(source)
       const result: QsRecord = options && options.plainObjects ? { __proto__: null, 0: target } : { 0: target }
       for (let m = 0; m < sourceKeys.length; m++) {
         const oldKey = parseInt(sourceKeys[m] as string, 10)
-        result[oldKey + 1] = source[sourceKeys[m] as string]
+        result[oldKey + shift] = source[sourceKeys[m] as string]
       }
-      return markOverflow(result, getMaxIndex(source) + 1)
+      return markOverflow(result, getMaxIndex(source) + shift)
     }
     const combined = [target].concat(source)
-    if (options && typeof options.arrayLimit === 'number' && combined.length > options.arrayLimit) {
+    if (options && typeof options.arrayLimit === 'number' && countElements(combined) > options.arrayLimit) {
       if (options.throwOnLimitExceeded) {
         throw new RangeError(
           'Array limit exceeded. Only ' +
@@ -244,32 +378,47 @@ const merge = function merge(target: unknown, source: unknown, options?: MergeOp
       }
       return markOverflow(arrayToObject(combined, options), combined.length - 1)
     }
+    if (options && options.strictMerge && !isArray(source)) {
+      markConflict(combined, combined.length - 1)
+    }
     return combined
   }
 
-  let mergeTarget = target as QsRecord
-  if (isArray(target) && !isArray(source)) {
-    mergeTarget = arrayToObject(target, options)
-    if (isConflict(target)) {
-      // the array may have grown past its last conflict, so continue after its last index
-      markConflict(mergeTarget, target.length - 1)
-    }
+  if (merging && !entered) {
+    return mergeOnce(merge, target, source, options, merging)
+  }
+
+  const overflowTarget = arrayLikeOverflowTarget(target, source, options)
+  if (overflowTarget) {
+    return mergeIntoOverflow(merge, overflowTarget, source, options, merging)
+  }
+
+  const mergeTarget = isArray(target) && !isArray(source) ? arrayToObject(target, options) : (target as QsRecord)
+  if (mergeTarget !== target && isConflict(target)) {
+    // the array may have grown past its last conflict, so continue after its last index
+    markConflict(mergeTarget, (target as unknown[]).length - 1)
   }
 
   if (isArray(target) && isArray(source)) {
-    source.forEach(function (item: unknown, i: number): void {
+    Object.keys(source).forEach(function (i: string): void {
+      const item = (source as unknown as QsRecord)[i]
       if (has.call(target, i)) {
-        const targetItem = target[i]
+        const targetItem = (target as unknown as QsRecord)[i]
         if (targetItem && typeof targetItem === 'object' && item && typeof item === 'object') {
-          target[i] = merge(targetItem, item, options)
+          ;(target as unknown as QsRecord)[i] = merge(targetItem, item, options, merging)
         } else {
           target[target.length] = item
         }
       } else {
-        target[i] = item
+        ;(target as unknown as QsRecord)[i] = item
       }
     })
-    if (options && typeof options.arrayLimit === 'number' && countElements(target) > options.arrayLimit) {
+    if (
+      options &&
+      typeof options.arrayLimit === 'number' &&
+      target.length > options.arrayLimit &&
+      countElements(target) > options.arrayLimit
+    ) {
       if (options.throwOnLimitExceeded) {
         throw new RangeError(
           'Array limit exceeded. Only ' +
@@ -288,7 +437,7 @@ const merge = function merge(target: unknown, source: unknown, options?: MergeOp
     const value = (source as QsRecord)[key]
 
     if (has.call(acc, key)) {
-      setProperty(acc, key, merge(acc[key], value, options))
+      setProperty(acc, key, merge(acc[key], value, options, merging))
     } else {
       setProperty(acc, key, value)
     }
@@ -297,9 +446,9 @@ const merge = function merge(target: unknown, source: unknown, options?: MergeOp
       markOverflow(acc, maxNumericIndex(acc, getMaxIndex(source)))
     }
     if (isOverflow(acc)) {
-      const keyNum = parseInt(key, 10)
-      if (String(keyNum) === key && keyNum >= 0 && keyNum > getMaxIndex(acc)) {
-        setMaxIndex(acc, keyNum)
+      markNamedOverflow(acc)
+      if (isIndexKey(key) && parseInt(key, 10) > getMaxIndex(acc)) {
+        setMaxIndex(acc, parseInt(key, 10))
       }
     }
     if (isConflict(acc)) {
@@ -344,12 +493,14 @@ const decode = function (str: string, defaultDecoder?: unknown, charset?: string
 const hasToPrimitive = typeof Symbol === 'function' && typeof Symbol.toPrimitive === 'symbol'
 const arrayJoin = Array.prototype.join
 const arrayToString = Array.prototype.toString
-const objectToString = Object.prototype.toString
 
 // an object with no callable toString (eg, from JSON, or null-prototype) would make String() or join() throw,
 // so it becomes its primitive valueOf or else Object.prototype.toString; arrays are walked like join walks them,
 // copied only once an element changes, with an array already being joined becoming '' as engines do for cycles
 const toCoercible = function toCoercible(value: unknown, joining?: WeakMap<object, boolean>): unknown {
+  if (typeof value === 'symbol') {
+    return Symbol.prototype.toString.call(value)
+  }
   if (!value || (typeof value !== 'object' && typeof value !== 'function')) {
     return value
   }
@@ -394,6 +545,20 @@ const toCoercible = function toCoercible(value: unknown, joining?: WeakMap<objec
 
 const limit = 1024
 
+// `[A-Za-z0-9_.-]` is left as-is by every format
+const reservedChar = /[^\w.-]/
+
+const isUnreserved = function isUnreserved(c: number): boolean {
+  return (
+    (c >= 0x61 && c <= 0x7a) ||
+    (c >= 0x41 && c <= 0x5a) ||
+    (c >= 0x30 && c <= 0x39) ||
+    c === 0x2d ||
+    c === 0x2e ||
+    c === 0x5f
+  )
+}
+
 /* eslint operator-linebreak: [2, "before"] */
 
 const encode = function encode(
@@ -405,7 +570,7 @@ const encode = function encode(
 ): unknown {
   // This code was originally written by Brian White (mscdex) for the io.js core querystring library.
   // It has been adapted here for stricter adherence to RFC 3986
-  if ((str as { length?: unknown }).length === 0) {
+  if ((str as { length?: unknown }).length === 0 && (typeof str === 'string' || isArray(str))) {
     return str
   }
 
@@ -419,16 +584,46 @@ const encode = function encode(
   if (charset === 'iso-8859-1') {
     // `escape` leaves `+` untouched, but a literal `+` is decoded back to a space,
     // so it must be percent-encoded to round-trip (the utf-8 path already does this).
+    // `escape` writes each UTF-16 code unit outside latin1 as `%uXXXX`. Browsers write one numeric entity per
+    // code point instead, so a surrogate pair becomes a single entity, and a lone surrogate becomes U+FFFD.
     return escape(string)
-      .replace(/%u[0-9a-f]{4}/gi, function ($0: string): string {
-        return '%26%23' + parseInt($0.slice(2), 16) + '%3B'
-      })
+      .replace(
+        /%u(D[89AB][0-9A-F]{2})%u(D[C-F][0-9A-F]{2})|%u([0-9A-F]{4})/gi,
+        function ($0: string, high: string | undefined, low: string, unit: string): string {
+          let codePoint: number
+          if (high) {
+            codePoint = 0x10000 + ((parseInt(high, 16) - 0xd800) << 10) + (parseInt(low, 16) - 0xdc00)
+          } else {
+            codePoint = parseInt(unit, 16)
+            if (codePoint >= 0xd800 && codePoint <= 0xdfff) {
+              codePoint = 0xfffd
+            }
+          }
+          return '%26%23' + codePoint + '%3B'
+        }
+      )
       .replace(/\+/g, '%2B')
   }
 
-  let out = ''
-  for (let j = 0; j < string.length; j += limit) {
-    let segment = string.length >= limit ? string.slice(j, j + limit) : string
+  // a char loop is cheaper than a regex call on short values, the regex wins on long ones
+  let start = 0
+  if (string.length > 16) {
+    start = string.search(reservedChar)
+    if (start === -1) {
+      start = string.length
+    }
+  } else {
+    while (start < string.length && isUnreserved(string.charCodeAt(start))) {
+      start += 1
+    }
+  }
+  if (start === string.length) {
+    return string
+  }
+
+  let out = string.slice(0, start)
+  for (let j = start; j < string.length; j += limit) {
+    let segment = string.slice(j, j + limit)
     if (j + limit < string.length) {
       const last = segment.charCodeAt(segment.length - 1)
       if (last >= 0xd800 && last <= 0xdbff) {
@@ -436,10 +631,13 @@ const encode = function encode(
         j -= 1
       }
     }
-    const arr: string[] = []
+    // a string shorter than `limit` is one segment, so build it with `+=` and skip allocating an array;
+    // longer strings join each segment's pieces, which keeps the result flat instead of a deep rope of tiny strings
+    const arr: string[] | null = string.length >= limit ? [] : null
 
     for (let i = 0; i < segment.length; ++i) {
       let c = segment.charCodeAt(i)
+      let piece: string
       if (
         c === 0x2d || // -
         c === 0x2e || // .
@@ -451,43 +649,41 @@ const encode = function encode(
         (format === formats.RFC1738 && (c === 0x28 || c === 0x29)) || // ( )
         (format === formats.WHATWG && c === 0x2a) // *
       ) {
-        arr[arr.length] = segment.charAt(i)
-        continue
-      }
-
-      if (c < 0x80) {
-        arr[arr.length] = hexTable[c] as string
-        continue
-      }
-
-      if (c < 0x800) {
-        arr[arr.length] = (hexTable[0xc0 | (c >> 6)] as string) + hexTable[0x80 | (c & 0x3f)]
-        continue
-      }
-
-      if (c < 0xd800 || c >= 0xe000) {
-        arr[arr.length] =
+        piece = segment.charAt(i)
+      } else if (c < 0x80) {
+        piece = hexTable[c] as string
+      } else if (c < 0x800) {
+        piece = (hexTable[0xc0 | (c >> 6)] as string) + hexTable[0x80 | (c & 0x3f)]
+      } else if (c < 0xd800 || c >= 0xe000) {
+        piece =
           (hexTable[0xe0 | (c >> 12)] as string) + hexTable[0x80 | ((c >> 6) & 0x3f)] + hexTable[0x80 | (c & 0x3f)]
-        continue
+      } else {
+        const next = segment.charCodeAt(i + 1)
+        if (c <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
+          i += 1
+          c = 0x10000 + (((c & 0x3ff) << 10) | (next & 0x3ff))
+
+          piece =
+            (hexTable[0xf0 | (c >> 18)] as string) +
+            hexTable[0x80 | ((c >> 12) & 0x3f)] +
+            hexTable[0x80 | ((c >> 6) & 0x3f)] +
+            hexTable[0x80 | (c & 0x3f)]
+        } else {
+          // a lone surrogate has no UTF-8 encoding; like `URLSearchParams` and `TextEncoder`, emit U+FFFD
+          piece = '%EF%BF%BD'
+        }
       }
 
-      const next = segment.charCodeAt(i + 1)
-      if (c <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
-        i += 1
-        c = 0x10000 + (((c & 0x3ff) << 10) | (next & 0x3ff))
-
-        arr[arr.length] =
-          (hexTable[0xf0 | (c >> 18)] as string) +
-          hexTable[0x80 | ((c >> 12) & 0x3f)] +
-          hexTable[0x80 | ((c >> 6) & 0x3f)] +
-          hexTable[0x80 | (c & 0x3f)]
+      if (arr) {
+        arr[arr.length] = piece
       } else {
-        // a lone surrogate has no UTF-8 encoding; like `URLSearchParams` and `TextEncoder`, emit U+FFFD
-        arr[arr.length] = '%EF%BF%BD'
+        out += piece
       }
     }
 
-    out += arr.join('')
+    if (arr) {
+      out += arr.join('')
+    }
   }
 
   return out
@@ -533,6 +729,19 @@ const isBuffer = function isBuffer(obj: unknown): boolean {
   )
 }
 
+const isPrimitive = function isPrimitive(value: unknown): boolean {
+  return value === null || (typeof value !== 'object' && typeof value !== 'function')
+}
+
+// an overflow object stands for an array past `arrayLimit`, so append its values the way `concat` spreads an array
+const appendOverflow = function appendOverflow(target: QsRecord, offset: number, source: QsRecord): QsRecord {
+  const keys = Object.keys(source)
+  for (let i = 0; i < keys.length; ++i) {
+    target[offset + parseInt(keys[i] as string, 10)] = source[keys[i] as string]
+  }
+  return markOverflow(target, offset + getMaxIndex(source))
+}
+
 const combine = function combine(
   a: unknown,
   b: unknown,
@@ -551,6 +760,9 @@ const combine = function combine(
           ' allowed in an array.'
       )
     }
+    if (isOverflow(b)) {
+      return appendOverflow(a, getMaxIndex(a) + 1, b)
+    }
     // spread `b` one level, matching the `[].concat(a, b)` used below, so a
     // collection appended to an already-overflowed object is flattened
     // rather than nested under a single index
@@ -564,7 +776,13 @@ const combine = function combine(
     return a
   }
 
-  const result = ([] as unknown[]).concat(a, b)
+  if (isOverflow(b)) {
+    const head = ([] as unknown[]).concat(a)
+    return appendOverflow(arrayToObject(head, { plainObjects: plainObjects }), head.length, b)
+  }
+
+  // `concat` is slow, and two primitives leave it nothing to spread
+  const result = isPrimitive(a) && isPrimitive(b) ? [a, b] : ([] as unknown[]).concat(a, b)
   if (result.length > arrayLimit) {
     if (throwOnLimitExceeded) {
       throw new RangeError(
@@ -601,6 +819,7 @@ interface Utils {
   encode: EncodeFunction
   isBuffer: typeof isBuffer
   isOverflow: typeof isOverflow
+  isPrimitive: typeof isPrimitive
   isRegExp: typeof isRegExp
   markOverflow: typeof markOverflow
   maybeMap: typeof maybeMap
@@ -618,6 +837,7 @@ export = {
   encode: encode,
   isBuffer: isBuffer,
   isOverflow: isOverflow,
+  isPrimitive: isPrimitive,
   isRegExp: isRegExp,
   markOverflow: markOverflow,
   maybeMap: maybeMap,

@@ -1,5 +1,5 @@
-// The fork must give what qs 6.17.1 gives. `reference` is the npm package
-// itself, Express's dev dependency `qs` (6.17.1). From abedmurrar/qs's
+// The fork must give what qs 6.17.2 gives. `reference` is the npm package
+// itself, Express's dev dependency `qs` (6.17.2). From abedmurrar/qs's
 // test/property.js, with Express's shared property settings (PROPERTY_RUNS,
 // PROPERTY_SEED).
 //
@@ -31,6 +31,7 @@ import { Buffer } from 'node:buffer'
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { types } from 'node:util'
 import fc from 'fast-check'
 import oursIndex from '../../lib/qs'
 import oursFormats from '../../lib/qs/formats'
@@ -145,6 +146,12 @@ function copy(value, seen = new Map()) {
 const bufferHex = (buf) => Buffer.prototype.toString.call(buf, 'hex')
 const dateTime = (date) => Date.prototype.getTime.call(date)
 
+// In a result, tell a Buffer, Date or RegExp by its internal slots, not its
+// prototype chain: merging two arrays assigns the source's own keys, so a
+// source array's own `__proto__` key sets the target array's prototype (in
+// qs 6.17.2 too), and an array can then be `instanceof Buffer`.
+const isBuffer = (value) => types.isUint8Array(value) && Buffer.isBuffer(value)
+
 function errorOf(err) {
   if (err instanceof Error) {
     return { class: err.constructor.name, message: err.message }
@@ -161,10 +168,10 @@ function summary(value) {
   if (!value || (typeof value !== 'object' && typeof value !== 'function')) {
     return value
   }
-  if (Buffer.isBuffer(value)) {
+  if (isBuffer(value)) {
     return ['Buffer', bufferHex(value)]
   }
-  if (value instanceof Date) {
+  if (types.isDate(value)) {
     return ['Date', dateTime(value)]
   }
   return [
@@ -235,11 +242,11 @@ function canon(value, seen = new Map()) {
   seen.set(value, seen.size)
   const proto = Object.getPrototypeOf(value)
   const out = {
-    kind: Buffer.isBuffer(value)
+    kind: isBuffer(value)
       ? `Buffer ${bufferHex(value)}`
-      : value instanceof Date
+      : types.isDate(value)
         ? `Date ${dateTime(value)}`
-        : value instanceof RegExp
+        : types.isRegExp(value)
           ? `RegExp ${RegExp.prototype.toString.call(value)}`
           : typeof value === 'function'
             ? `function ${value.name}`
@@ -247,10 +254,18 @@ function canon(value, seen = new Map()) {
               ? `array ${value.length}`
               : 'object',
     proto:
-      proto === null ? null : proto === Object.prototype ? 'Object' : proto === Array.prototype ? 'Array' : 'other',
+      proto === null
+        ? null
+        : proto === Object.prototype
+          ? 'Object'
+          : proto === Array.prototype
+            ? 'Array'
+            : Array.isArray(value)
+              ? canon(proto, seen)
+              : 'other',
     entries: []
   }
-  if (!Buffer.isBuffer(value)) {
+  if (!isBuffer(value)) {
     for (const k of Object.keys(value)) {
       out.entries.push([k, canon(value[k], seen)])
     }
@@ -372,7 +387,18 @@ const stringifyFields = {
   encoder: option(['passthrough', 'tagged', 'odd', 'throws'], [undefined, null, 'not-a-function']),
   encodeValuesOnly: bool,
   filter: option(
-    ['identity', 'drop', 'expand', 'arrays', ['a', 'b'], [0, 1, 'a'], ['b', 'a', 'c', '0'], []],
+    [
+      'identity',
+      'drop',
+      'expand',
+      'arrays',
+      'replace',
+      ['a', 'b'],
+      [0, 1, 'a'],
+      ['b', 'a', 'c', '0'],
+      ['a', null, 0, undefined],
+      []
+    ],
     [undefined, null, 'a']
   ),
   format: option(['RFC1738', 'RFC3986', 'WHATWG'], [undefined, null, 'rfc1738', 'toString', '__proto__']),
@@ -438,6 +464,17 @@ const filters = {
       // filter again, at the same prefix)
       if (typeof value === 'string' && value.length > 1 && !value.includes(',')) return value.split('')
       if (value instanceof Date) return value.getTime()
+      return value
+    },
+  // an object whose key repeats its parent's key (`x[k][k]`) swapped for a
+  // fresh one, so stringify's cycle check sees an object it then doesn't
+  // recurse into, and can meet it again by another path (`x[k][j]`)
+  replace: (log) =>
+    function (prefix, value) {
+      log.push(['filter', prefix, summary(value)])
+      if (value && typeof value === 'object' && /\[([^[\]]*)\]\[\1\]$/.test(prefix)) {
+        return { r: 1 }
+      }
       return value
     }
 }
@@ -542,6 +579,7 @@ const piece = fc.oneof(
       '%2E',
       '%2e',
       '%252E',
+      '%252e',
       '%20',
       '%26',
       '%3D',
@@ -556,6 +594,9 @@ const piece = fc.oneof(
       '&#9786;',
       '&#128512;',
       '&#1114112;',
+      '&#55357;',
+      '&#56832;',
+      '&#55296;',
       '&#x41;',
       '__proto__',
       '%5F_proto__',
@@ -566,6 +607,8 @@ const piece = fc.oneof(
       'valueOf',
       'utf8=%E2%9C%93',
       'utf8=%26%2310003%3B',
+      'utf8=%e2%9c%93',
+      'utf8=%26%2310003%3b',
       'utf8=x',
       '\uD800',
       'é',
@@ -595,7 +638,7 @@ const repeatedKeys = fc
   .array(
     fc.tuple(
       fc.constantFrom('a', 'a[]', 'a[0]', 'a[1]', 'a[2]', 'a[20]', 'a[b]', 'a.b', 'a[][]', 'a%5B%5D', 'b', 'b[c]'),
-      fc.constantFrom('', '=', '=x', '=y,z', '=1', '=%2C', '=n', '=o')
+      fc.constantFrom('', '=', '=x', '=y,z', '=x,y,z', '=1', '=%2C', '=n', '=o')
     ),
     { maxLength: 30 }
   )
@@ -604,9 +647,42 @@ const repeatedKeys = fc
 // Whole key=value pairs: keys with brackets, dots and encoded dots at any
 // depth, values with commas, encoded non-ASCII and encoded numeric entities,
 // and the two charset sentinels, joined by & (or ;).
-const segment = fc.constantFrom('a', 'b', '0', '1', '21', '', 'b.c', 'b%2Ec', 'b%2ec', '__proto__', 'toString')
+const segment = fc.constantFrom(
+  'a',
+  'b',
+  '0',
+  '1',
+  '21',
+  '',
+  'b.c',
+  'b%2Ec',
+  'b%2ec',
+  'b%252Ec',
+  'b%252ec',
+  '__proto__',
+  'toString'
+)
 const pairKey = fc.oneof(
-  fc.constantFrom('a', 'a.b', 'a%2Eb', 'a.b.c', 'a..b', '.a', 'a[]', 'a[b.c]', '[a]', '[]', ']a', 'a]', '?a', 'utf8'),
+  fc.constantFrom(
+    'a',
+    'a.b',
+    'a%2Eb',
+    'a%252Eb',
+    'a%252eb',
+    'a.b.c',
+    'a..b',
+    '.a',
+    'a[]',
+    'a[b.c]',
+    '[a]',
+    '[]',
+    ']a',
+    'a]',
+    '?a',
+    'utf8',
+    '__proto__',
+    'toString'
+  ),
   fc
     .tuple(
       fc.constantFrom('a', 'b', 'a.b', ''),
@@ -631,6 +707,9 @@ const pairValue = fc.constantFrom(
   '%26%23128512%3B',
   '%26%231114111%3B',
   '%26%231114112%3B',
+  '%26%2355357%3B%26%2356832%3B',
+  '%26%2355296%3B',
+  '%26%2356832%3B',
   '%26%2365%3B,%26%2366%3B',
   'n',
   'o',
@@ -649,7 +728,17 @@ const pairs = fc
           arbitrary: fc.tuple(pairKey, fc.option(pairValue)).map(([k, v]) => (v === null ? k : `${k}=${v}`)),
           weight: 8
         },
-        { arbitrary: fc.constantFrom('utf8=%E2%9C%93', 'utf8=%26%2310003%3B', 'utf8=x', ''), weight: 1 }
+        {
+          arbitrary: fc.constantFrom(
+            'utf8=%E2%9C%93',
+            'utf8=%26%2310003%3B',
+            'utf8=%e2%9c%93',
+            'utf8=%26%2310003%3b',
+            'utf8=x',
+            ''
+          ),
+          weight: 1
+        }
       ),
       { maxLength: 12 }
     ),
@@ -682,7 +771,9 @@ const key = fc.oneof(
       'é',
       '__proto__',
       'constructor',
-      'toString'
+      'toString',
+      'null',
+      'undefined'
     ),
     weight: 5
   },
@@ -772,9 +863,34 @@ const linked = fc.tuple(tree.object, fc.nat(), fc.nat(), key, fc.boolean()).map(
 
 const stringifyInput = fc.oneof({ arbitrary: linked, weight: 8 }, tree.array, leaf)
 
+// An object that holds itself at two keys, so it is reached again by
+// another path after the `replace` filter swaps an inner occurrence of it;
+// `linked` makes one link only.
+const twoPaths = fc.tuple(tree.object, key, key).map(([value, first, second]) => {
+  define(value, first, value)
+  define(value, second, value)
+  return value
+})
+
+// Object input whose cyclic values meet in a merge: two values that each
+// hold themselves at the same key, or one such value twice, merged at one
+// index by a bracket key next to them. `linked` makes one link only, so
+// merge never met the same pair again while merging it there.
+const meetingCycles = fc
+  .tuple(tree.object, tree.object, key, fc.boolean(), fc.constantFrom('a[0]', 'a[1]', 'a[]', 'a[b]', 'a'), fc.boolean())
+  .map(([first, second, k, twice, bracketKey, bracketFirst]) => {
+    define(first, k, first)
+    const other = twice ? first : define(second, k, second)
+    const input = {}
+    if (bracketFirst) define(input, bracketKey, 'x')
+    define(input, 'a', [first, other])
+    if (!bracketFirst) define(input, bracketKey, 'x')
+    return input
+  })
+
 // --- the properties ------------------------------------------------------------------
 
-describe('qs matches qs 6.17.1', () => {
+describe('qs matches qs 6.17.2', () => {
   it('parse(string, options)', () => {
     check(
       fc.property(parseInput, optionsSpec(parseFields), (str, spec) => {
@@ -817,9 +933,45 @@ describe('qs matches qs 6.17.1', () => {
     )
   })
 
+  // Keys that differ only in the hex case of an escape that decodeDotInKeys
+  // decodes later (`a%252eb` and `a%252Eb`) are one key for `duplicates`:
+  // the random strings above hold both spellings with decodeDotInKeys and
+  // `duplicates: 'first'` or `'last'` too rarely to notice a change there.
+  it('parse(string) with decodeDotInKeys and duplicates, on keys whose escapes differ in case', () => {
+    const dotPairs = fc
+      .array(
+        fc.tuple(
+          fc.constantFrom('a%252eb', 'a%252Eb', 'a.b', 'a%2Eb', 'a[b%252ec]', 'a[b%252Ec]', 'a[b.c]', 'a%252e'),
+          fc.constantFrom('', '=x', '=y', '=y,z')
+        ),
+        { minLength: 1, maxLength: 6 }
+      )
+      .map((list) => list.map(([k, v]) => k + v).join('&'))
+    check(
+      fc.property(
+        dotPairs,
+        fc.record({
+          allowDots: fc.boolean(),
+          comma: fc.boolean(),
+          decodeDotInKeys: fc.constant(true),
+          duplicates: fc.constantFrom('combine', 'first', 'last'),
+          strictMerge: fc.boolean()
+        }),
+        (str, spec) => {
+          same([str], (impl, [input], log) => impl.parse(input, buildOptions(spec, log, impl)))
+        }
+      )
+    )
+  })
+
   it('parse(object, options)', () => {
     check(
       fc.property(linked, optionsSpec(parseFields), (value, spec) => {
+        same([value], (impl, [input], log) => impl.index.parse(input, buildOptions(spec, log, impl)))
+      })
+    )
+    check(
+      fc.property(meetingCycles, optionsSpec(parseFields), (value, spec) => {
         same([value], (impl, [input], log) => impl.index.parse(input, buildOptions(spec, log, impl)))
       })
     )
@@ -919,12 +1071,40 @@ describe('qs matches qs 6.17.1', () => {
     )
   })
 
+  it('stringify(value) where a filter swaps an occurrence of an object reached by two paths', () => {
+    check(
+      fc.property(
+        twoPaths,
+        fc.record({
+          allowDots: fc.boolean(),
+          arrayFormat: fc.constantFrom('brackets', 'comma', 'indices', 'repeat'),
+          depth: fc.constantFrom(3, 5, Infinity),
+          filter: fc.constant('replace'),
+          skipNulls: fc.boolean()
+        }),
+        (value, spec) => {
+          same([{ x: value }], (impl, [input], log) => impl.stringify(input, buildOptions(spec, log, impl)))
+        }
+      )
+    )
+  })
+
+  // The error must be the cycle's whenever the value stringifies without the
+  // cycle: an invalid Date met before the cycle throws its own RangeError.
   it('a cycle throws the same RangeError', () => {
     check(
       fc.property(tree.object, key, (value, k) => {
+        let acyclic = true
+        try {
+          fork.stringify({ root: value })
+        } catch {
+          acyclic = false
+        }
         define(value, k, value)
         same([value], (impl, [input]) => impl.stringify({ root: input }))
-        assert.throws(() => fork.stringify({ root: value }), /^RangeError: Cyclic object value$/)
+        if (acyclic) {
+          assert.throws(() => fork.stringify({ root: value }), /^RangeError: Cyclic object value$/)
+        }
       })
     )
   })
@@ -962,7 +1142,7 @@ const encodeInput = fc.oneof(
   fc.constantFrom(undefined, null, '', [], ['a', ['b', 'c']], "~*()!'", 'a b+c', '~a*b(c)')
 )
 
-describe('utils matches qs 6.17.1', () => {
+describe('utils matches qs 6.17.2', () => {
   it('merge(target, source, options), and with parse results that went over arrayLimit', () => {
     check(
       fc.property(anyValue, anyValue, mergeOptions, (target, source, options) => {
@@ -1032,7 +1212,7 @@ describe('utils matches qs 6.17.1', () => {
     )
   })
 
-  it('toCoercible, isBuffer, isRegExp, isOverflow and setProperty', () => {
+  it('toCoercible, isBuffer, isPrimitive, isRegExp, isOverflow and setProperty', () => {
     const fakeBuffers = fc.constantFrom(
       { constructor: { isBuffer: () => true } },
       { constructor: { isBuffer: () => 1 } },
@@ -1049,6 +1229,7 @@ describe('utils matches qs 6.17.1', () => {
         })
         same([value], (impl, [input]) => [
           impl.utils.isBuffer(input),
+          impl.utils.isPrimitive(input),
           impl.utils.isRegExp(input),
           impl.utils.isOverflow(input)
         ])
@@ -1067,7 +1248,7 @@ describe('utils matches qs 6.17.1', () => {
 
 // --- the modules ---------------------------------------------------------------------
 
-describe('the modules are shaped as in 6.17.1', () => {
+describe('the modules are shaped as in 6.17.2', () => {
   function shape(value, seen = new Set()) {
     if (typeof value === 'function') {
       return { name: value.name, length: value.length, own: Object.getOwnPropertyNames(value).sort() }
@@ -1097,7 +1278,7 @@ describe('the modules are shaped as in 6.17.1', () => {
 
   // Node.js 22's import lists no `module.exports` name, so the two are
   // compared with each other only.
-  it('import sees the names it sees in 6.17.1', () => {
+  it('import sees the names it sees in 6.17.2', () => {
     const script = [
       "import { pathToFileURL } from 'node:url'",
       'const out = []',
@@ -1118,7 +1299,7 @@ describe('the modules are shaped as in 6.17.1', () => {
 
 // --- where the fork differs ----------------------------------------------------------
 
-// 6.17.1 keeps the arrays that went over arrayLimit in a side-channel, which
+// 6.17.2 keeps the arrays that went over arrayLimit in a side-channel, which
 // stores a primitive in a module-wide list for the life of the process. So
 // `utils.markOverflow('a', 3)` (qs itself only marks objects) makes every
 // later parse treat the string 'a' as such an array: `parse('x=a&x=b')`
@@ -1127,7 +1308,7 @@ describe('the modules are shaped as in 6.17.1', () => {
 // later parses are unaffected. Run in a child process, so this process's
 // qs stays as it was.
 describe('utils.markOverflow with a primitive', () => {
-  it('6.17.1 keeps it for every later parse; the fork throws and keeps nothing', () => {
+  it('6.17.2 keeps it for every later parse; the fork throws and keeps nothing', () => {
     const script = [
       'const [dir] = process.argv.slice(1)',
       "const utils = require(dir + '/utils.js')",

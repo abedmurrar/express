@@ -234,9 +234,7 @@ proto.handleError = function handleError(error, req, res, next) {
 
     // wait for returned promise
     if (isPromise(ret)) {
-      ret.then(null, function (error: unknown) {
-        next(error || withCode(new Error('Rejected promise'), 'EXPRESS_ERR_REJECTED_PROMISE'))
-      })
+      passRejection(ret, next)
     }
   } catch (err) {
     next(err)
@@ -266,13 +264,26 @@ proto.handleRequest = function handleRequest(req, res, next) {
 
     // wait for returned promise
     if (isPromise(ret)) {
-      ret.then(null, function (error: unknown) {
-        next(error || withCode(new Error('Rejected promise'), 'EXPRESS_ERR_REJECTED_PROMISE'))
-      })
+      passRejection(ret, next)
     }
   } catch (err) {
     next(err)
   }
+}
+
+/**
+ * Pass a returned promise's rejection to `next`, with router 2.2.0's
+ * `then(null, ...)` and error. Not in router 2.2.0, which wrote this inside
+ * `handleError` and `handleRequest`: there the callback's closure over `next`
+ * made V8 allocate a context on every call, and took `handleRequest` past
+ * V8's inlining limit (460 bytes of bytecode, at 521).
+ * @private
+ */
+
+function passRejection(ret: PromiseLike<unknown>, next: (err?: unknown) => void): void {
+  ret.then(null, function (error: unknown) {
+    next(error || withCode(new Error('Rejected promise'), 'EXPRESS_ERR_REJECTED_PROMISE'))
+  })
 }
 
 /**

@@ -1,7 +1,7 @@
 // The types the files of src/ share. A .d.ts, so tsc emits nothing for it:
 // each file loads it with `import type`, which compiles away, and has a
 // single `export =`, so the compiled file has no `__esModule` marker and
-// `import` lists the names it lists in qs 6.17.1. The public types are
+// `import` lists the names it lists in qs 6.17.2. The public types are
 // lib/index.d.ts (test/types.ts checks the two agree).
 
 /** A `format` option: which characters a key or value keeps unencoded, and how a space is written. */
@@ -24,6 +24,13 @@ export interface MergeOptions {
   strictMerge?: boolean | undefined
   throwOnLimitExceeded?: boolean | undefined
 }
+
+/**
+ * The pairs `merge` is merging for one `parse()` of object input, by target:
+ * cyclic input can bring a pair back while it is still being merged
+ * (`side-channel` in qs 6.17.2; every key is an object).
+ */
+export type MergeChannel = WeakMap<object, unknown[]>
 
 /** The default encoder's signature, which custom encoders share. */
 export type EncodeFunction = (

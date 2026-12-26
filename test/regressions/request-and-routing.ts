@@ -65,6 +65,33 @@ describe('regressions: request, app and routing', function () {
     assert.deepStrictEqual(JSON.parse(r.body), ['https', true])
   })
 
+  it('the production error page for a status with no name shows the status code', async function () {
+    // Express 5.3.0 (finalhandler 2.1.1) sent <pre>undefined</pre> for a 499
+    const app = express()
+    const err = Object.assign(new Error('boom!'), { status: 499 })
+    app.set('env', 'production')
+    app.get('/', function (req, res, next) {
+      next(err)
+    })
+    const logged = []
+    const consoleError = console.error
+    console.error = function (e) {
+      logged.push(e)
+    }
+    let r
+    try {
+      r = await request(app)
+      // finalhandler calls onerror (which logs) on setImmediate
+      await new Promise((resolve) => setImmediate(resolve))
+    } finally {
+      console.error = consoleError
+    }
+    assert.strictEqual(r.status, 499)
+    assert.match(r.body.toString(), /<pre>499<\/pre>/)
+    // 6.x: the default logger leaves out a client error (4xx), as 499 is
+    assert.deepStrictEqual(logged, [])
+  })
+
   it('PR #7501 app.listen removes its startup error listener', function (done) {
     const app = express()
     const server = app.listen(0, '127.0.0.1', function () {

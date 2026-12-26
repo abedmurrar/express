@@ -520,6 +520,12 @@ const ipv6Part = '(?:[0-9a-f]+::?)+'
 
 const zoneIndex = '%[0-9a-z]{1,}'
 
+// Not in ipaddr.js 1.9.1: like inet_pton(AF_INET6), the dotted part of a
+// transitional address is plain decimal, without the octal and hexadecimal
+// forms IPv4 addresses accept. From whitequark/ipaddr.js 97f20854,
+// unreleased, on its 2.x line.
+const ipv4DecimalPart = '(0|[1-9]\\d*)'
+
 const ipv6Regexes = {
   zoneIndex: new RegExp(zoneIndex, 'i'),
   native: new RegExp('^(::)?(' + ipv6Part + ')?([0-9a-f]+)?(::)?(' + zoneIndex + ')?$', 'i'),
@@ -529,7 +535,7 @@ const ipv6Regexes = {
       ')|(?:::)(?:' +
       ipv6Part +
       ')?)' +
-      (ipv4Part + '\\.' + ipv4Part + '\\.' + ipv4Part + '\\.' + ipv4Part) +
+      (ipv4DecimalPart + '\\.' + ipv4DecimalPart + '\\.' + ipv4DecimalPart + '\\.' + ipv4DecimalPart) +
       ('(' + zoneIndex + ')?$'),
     'i'
   )
@@ -593,10 +599,10 @@ IPv6.parser = function (string: string) {
     const addr = expandIPv6((match[1] as string).slice(0, -1) + zoneId, 6) as IPv6Parts
     const parts = addr.parts
     const octets = [
-      parseInt(match[2] as string),
-      parseInt(match[3] as string),
-      parseInt(match[4] as string),
-      parseInt(match[5] as string)
+      parseInt(match[2] as string, 10),
+      parseInt(match[3] as string, 10),
+      parseInt(match[4] as string, 10),
+      parseInt(match[5] as string, 10)
     ]
     for (let k = 0, len = octets.length; k < len; k++) {
       const octet = octets[k] as number

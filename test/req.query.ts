@@ -30,6 +30,12 @@ describe('req', function () {
 
         request(app).get('/?user.name=tj').expect(200, '{"user.name":"tj"}', done)
       })
+
+      it('should drop a parameter with an empty name, as qs does', function (done) {
+        const app = createApp('extended')
+
+        request(app).get('/?=1&a=2&=3&b=4').expect(200, '{"a":"2","b":"4"}', done)
+      })
     })
 
     describe('when "query parser" is simple', function () {

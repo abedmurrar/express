@@ -81,6 +81,22 @@ describe('res', function () {
     })
 
     describe('maxAge', function () {
+      it('should read a numeric string as milliseconds', function (done) {
+        const app = express()
+
+        app.use(function (req, res) {
+          // the types take a number; JavaScript callers may pass a string
+          // @ts-expect-error
+          res.cookie('name', 'tobi', { maxAge: '1000' })
+          res.end()
+        })
+
+        request(app)
+          .get('/')
+          .expect('Set-Cookie', /name=tobi; Max-Age=1; Path=\/; Expires=/)
+          .expect(200, done)
+      })
+
       it('should expire immediately when maxAge is zero', function (done) {
         const app = express()
 

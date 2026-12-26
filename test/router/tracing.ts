@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import http from 'node:http'
 import path from 'node:path'
 import Router from '../../lib/router'
 import * as utils from './support/utils'
@@ -484,6 +485,106 @@ describeTracing('TracingChannel', function () {
             errorEvents.length,
             1,
             'exactly one error event fires, on the origin layer that called next(err)'
+          )
+
+          done()
+        })
+    })
+  })
+
+  // A layer's trace keeps the first error it reported. A throw or rejection
+  // after next(err) is forwarded too, but an error already reported is not
+  // published again, nor put in place of the first. Here the thrown error is
+  // marked reported through the set that separately installed copies of
+  // router share. The server's own callback, not finalhandler, ends the
+  // request, since the layer calls next twice.
+  describe('a layer that reports an error, then throws one already reported', function () {
+    function markReported(req, err) {
+      const key = Symbol.for('router.tracing.publishedErrors')
+      if (!req[key]) req[key] = new Set()
+      req[key].add(err)
+    }
+
+    function plainServer(router) {
+      return http.createServer(function (req, res) {
+        router(req, res, function (err) {
+          if (res.headersSent) return
+          res.statusCode = err ? 500 : 404
+          res.end()
+        })
+      })
+    }
+
+    function layerEvents(name) {
+      return events.filter(function (e) {
+        return e.ctx.layer && e.ctx.layer.name === name
+      })
+    }
+
+    it('should keep the first error when the layer throws', function (done) {
+      const router = new Router()
+      const first = new Error('first')
+      const reported = new Error('reported')
+
+      router.use(function report(req, res, next) {
+        markReported(req, reported)
+        next()
+      })
+      router.use(function failTwice(req, res, next) {
+        next(first)
+        throw reported
+      })
+      dc.tracingChannel(CHANNEL).subscribe(handlers)
+
+      request(plainServer(router))
+        .get('/')
+        .expect(500, function (err) {
+          if (err) return done(err)
+
+          const end = layerEvents('failTwice').find(byPhase('end'))
+          assert.ok(end, 'the layer ends')
+          assert.strictEqual(end.ctx.error, first, 'the trace keeps the first error')
+          assert.deepStrictEqual(
+            events.filter(byPhase('error')).map(function (e) {
+              return e.ctx.error
+            }),
+            [first],
+            'only the first error is published'
+          )
+
+          done()
+        })
+    })
+
+    it('should keep the first error when the layer rejects', function (done) {
+      const router = new Router()
+      const first = new Error('first')
+      const reported = new Error('reported')
+
+      router.use(function report(req, res, next) {
+        markReported(req, reported)
+        next()
+      })
+      router.use(async function rejectTwice(req, res, next) {
+        next(first)
+        throw reported
+      })
+      dc.tracingChannel(CHANNEL).subscribe(handlers)
+
+      request(plainServer(router))
+        .get('/')
+        .expect(500, function (err) {
+          if (err) return done(err)
+
+          const asyncEnd = layerEvents('rejectTwice').find(byPhase('asyncEnd'))
+          assert.ok(asyncEnd, 'the layer settles')
+          assert.strictEqual(asyncEnd.ctx.error, first, 'the trace keeps the first error')
+          assert.deepStrictEqual(
+            events.filter(byPhase('error')).map(function (e) {
+              return e.ctx.error
+            }),
+            [first],
+            'only the first error is published'
           )
 
           done()

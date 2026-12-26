@@ -46,6 +46,8 @@ The full plan, with a decision for every open upstream issue and pull request, i
 * **Leaner tooling:** Biome for linting and formatting, V8 coverage, and fewer installed packages.
 * **Built-in TypeScript types and an ES module entry** (see [TypeScript and ES modules](#typescript-and-es-modules)), checked by type tests and [`attw`](https://github.com/arethetypeswrong/arethetypeswrong.github.io).
 
+What changed in each release is in [History.md](History.md), which the website shows as its [Changelog](https://abedmurrar.github.io/express/fork/changelog) page.
+
 Coming next: the rest of the drop-in line, then the breaking changes on `6.x`. See [ROADMAP.md](ROADMAP.md).
 
 ## Installation

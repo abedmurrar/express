@@ -16,6 +16,7 @@ The rest of this site is the Express 5.x documentation from [expressjs.com](http
 - [Compatibility promise](./compatibility): what "drop-in" means and how each change is checked.
 - [Benchmarks](./benchmarks): how fast the fork is compared with Express 5.3.0 and other frameworks.
 - [Roadmap](./roadmap): what comes next.
+- [Changelog](./changelog): what changed in each release.
 - [Install the fork](./install): how to try it in your app.
 - [Use the fork with TypeScript](./typescript): typing handlers, route parameters, error handlers, routers and the fork's own APIs, and running `.ts` files with Node.js.
 

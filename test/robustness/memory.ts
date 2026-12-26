@@ -52,6 +52,7 @@ const SCENARIOS = [
   'query',
   'format',
   'post-form',
+  'static',
   'signal'
 ]
 

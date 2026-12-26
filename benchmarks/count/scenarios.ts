@@ -1,12 +1,14 @@
 // The Express apps that the instruction counter drives, one per scenario.
 // They match the Express servers in benchmarks/compare/servers.ts, so both
 // benchmarks measure the same work: the throughput one over real sockets,
-// this one in-process (see worker.ts). Two are only counted here: `format`,
+// this one in-process (see worker.ts). Three are only counted here: `format`,
 // content negotiation (`res.format` on a browser's Accept header), which the
-// other frameworks there don't have built in, and `post-form`, a flat form
-// body read with `express.urlencoded()`.
+// other frameworks there don't have built in, `post-form`, a flat form body
+// read with `express.urlencoded()`, and `static`, a 12-byte file sent by
+// `express.static()`.
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import path from 'node:path'
 
 export type Scenario =
   | 'hello'
@@ -19,6 +21,7 @@ export type Scenario =
   | 'query'
   | 'format'
   | 'post-form'
+  | 'static'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -30,7 +33,8 @@ export const SCENARIOS: readonly Scenario[] = [
   'not-found',
   'query',
   'format',
-  'post-form'
+  'post-form',
+  'static'
 ]
 
 export interface Request {
@@ -82,7 +86,8 @@ export const REQUESTS: Record<Scenario, Request> = {
     type: 'application/x-www-form-urlencoded',
     status: 200,
     text: JSON.stringify(FORM_RESULT)
-  }
+  },
+  static: { method: 'GET', path: '/hello.txt', status: 200, text: 'Hello World!' }
 }
 
 // The parts of Express these apps use. The harness loads Express from a
@@ -114,6 +119,7 @@ export interface ExpressModule {
   (): App
   json(): Handler
   urlencoded(options: { extended: boolean }): Handler
+  static(root: string): Handler
 }
 
 const MIDDLEWARE = 10
@@ -155,6 +161,9 @@ export function createApp(express: ExpressModule, scenario: Scenario): App {
     app.post('/form', express.urlencoded({ extended: true }), (req, res) => {
       res.json(req.body)
     })
+  }
+  if (scenario === 'static') {
+    app.use(express.static(path.join(import.meta.dirname, 'public')))
   }
   if (scenario === 'query') {
     app.set('query parser', 'extended')

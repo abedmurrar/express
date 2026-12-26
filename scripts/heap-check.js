@@ -170,7 +170,11 @@ async function main() {
     }
     return app
   }
-  const wrapped = Object.assign(createExpress, { json: express.json, urlencoded: express.urlencoded })
+  const wrapped = Object.assign(createExpress, {
+    json: express.json,
+    urlencoded: express.urlencoded,
+    static: express.static
+  })
 
   const runs = scenarios.SCENARIOS.map(function (name) {
     return { name: name, app: scenarios.createApp(wrapped, name), request: scenarios.REQUESTS[name] }

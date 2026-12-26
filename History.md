@@ -7,6 +7,7 @@ Unreleased (fork)
 
 ## 🚀 Improvements
 
+* The instruction count and the heap check have a `static` scenario: a small file sent by `express.static()`.
 * The docs site has a [Changelog](https://abedmurrar.github.io/express/fork/changelog) page: this file, built into the site whenever it changes (the docs workflow now runs for History.md too). An upstream 0.x note's `<root>/public` is in backticks, so GitHub shows it and the site's build reads it as text, not an HTML tag.
 
 5.5.1 / 2026-12-26

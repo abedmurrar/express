@@ -1,29 +1,25 @@
 Unreleased (fork)
 =================
 
-## ⚡ Performance
-
-* `express.static` takes 7.4% fewer instructions for a small file (187.46k to 173.51k on CI's count). `send` resolved the root folder again for every request, though `express.static` had already done it once, and normalized the file's path twice; and `express.static` parsed the original URL of every request, though it reads it only for a request to the mount path itself. `res.sendFile` and `res.download` with a `root` normalize once too. No response changes.
-* `express.urlencoded()` parses a flat form body (no `[`, `]`, `%5B` or `%5D`) without qs, with the parser the extended query parser has had since 5.4.0, now in `src/flat-query.ts`. The result is what qs gives, with `extended` true or false: repeated keys as arrays, `+` as a space, malformed escapes kept, empty and `__proto__` keys dropped. Bodies with brackets, in `iso-8859-1` or read with `charsetSentinel` still go to qs. The parser also looks for `%` and `+` in each key and value only when the whole string has one. The instruction count has a new scenario for it, `post-form`, a form with six fields: 158.0k instructions per request before, 120.5k after (-23.75%). The `query` scenario takes 1.2% fewer.
-
-## 🚀 Improvements
-
-* The instruction count and the heap check have a `static` scenario: a small file sent by `express.static()`.
-* Dead code removed. The vendored qs leaves out `stringify` and what only it used (`formats`, and `utils`' `encode`, `toCoercible`, `isBuffer` and `assign`): Express parses query strings but never writes one, so 875 lines of source that nothing could call are gone. `parse` is unchanged, still checked against npm qs 6.17.2 by the property tests. `res.jsonp` no longer checks that `JSON.stringify` gave a string, which it always does there.
-## ⚡ Performance
-
-* The router goes on to a middleware, or a route without parameters, without first making the callback that waits for parameter callbacks, which such a layer never has (router 2.2.0's `processParams` made it for every layer, then found no parameters). Measured on 2026-12-26 with the count worker's apps: about 2 to 4% less time through ten middleware, and no change with a route parameter.
 ## 🐞 Bug fixes
 
 * `express.static`'s redirect of a folder to its path with a `/` no longer changes the parsed URL that `parseurl` keeps on the request. A logger that parsed `req.originalUrl` with it after the redirect got `null` for the path and a pathname with the added slash; it now gets the request's own. The redirect is the same. From expressjs/serve-static#255, which is still open there.
 
 ## 🚀 Improvements
 
+* The instruction count and the heap check have a `static` scenario: a small file sent by `express.static()`.
+* Dead code removed. The vendored qs leaves out `stringify` and what only it used (`formats`, and `utils`' `encode`, `toCoercible`, `isBuffer` and `assign`): Express parses query strings but never writes one, so 875 lines of source that nothing could call are gone. `parse` is unchanged, still checked against npm qs 6.17.2 by the property tests. `res.jsonp` no longer checks that `JSON.stringify` gave a string, which it always does there.
 * The docs say what `http.createServer(app)` costs, as measured: about 13% of a small request (400,000 "Hello World!" requests in 3.5 s, against 3.05 s), for changing the prototypes of each `req` and `res`, which `app.listen()` and `app.serverOptions()` avoid. The `app.listen()` examples that make their own HTTP and HTTPS servers pass `app.serverOptions()`, and its "convenience method for" snippet shows the server it really makes.
 * A manual workflow, `measure.yml`, times each count scenario against the merge-base (`benchmarks/count/run.ts --counter time`), profiles them (`benchmarks/count/profile.ts`, with the `.cpuprofile` files as an artifact), or runs given test files, on a CI runner rather than a busy development machine.
 * The instruction-count gate no longer flags a change that only moves when V8 compiles a function. V8 waits longer before optimizing a longer function, and with its default thresholds the router's `next()` was compiled at request 29,450 of the 30,000-request warm-up in `not-found`: a change that made it longer moved the compile into the measured window, which counted it as 2% more instructions per request. The harness now lowers V8's tier-up thresholds to a tenth, so every scenario is done compiling by 28,000 requests; the optimized code, and the time per request after the warm-up, are the same.
 * The docs site has a [Changelog](https://abedmurrar.github.io/express/fork/changelog) page: this file, built into the site whenever it changes (the docs workflow now runs for History.md too). An upstream 0.x note's `<root>/public` is in backticks, so GitHub shows it and the site's build reads it as text, not an HTML tag.
-* `req.accepts()` remembers its answer for an Accept header and a list of types, so `res.format()` negotiates a browser's Accept header once rather than on every request: negotiating was about a quarter of a `res.format()` request, and 200,000 of them took 2.1 to 2.3 s against 2.8 to 3.0 s. The answers are the same; each map holds at most 100 entries, and a header over 1,024 characters isn't kept. A list with a type that isn't a string, or has a NUL in it, and `req.accepts()` with no types are negotiated every time.
+
+## ⚡ Performance
+
+* `express.static` takes 7.4% fewer instructions for a small file (187.46k to 173.51k on CI's count). `send` resolved the root folder again for every request, though `express.static` had already done it once, and normalized the file's path twice; and `express.static` parsed the original URL of every request, though it reads it only for a request to the mount path itself. `res.sendFile` and `res.download` with a `root` normalize once too. No response changes.
+* `express.urlencoded()` parses a flat form body (no `[`, `]`, `%5B` or `%5D`) without qs, with the parser the extended query parser has had since 5.4.0, now in `src/flat-query.ts`. The result is what qs gives, with `extended` true or false: repeated keys as arrays, `+` as a space, malformed escapes kept, empty and `__proto__` keys dropped. Bodies with brackets, in `iso-8859-1` or read with `charsetSentinel` still go to qs. The parser also looks for `%` and `+` in each key and value only when the whole string has one. The instruction count has a new scenario for it, `post-form`, a form with six fields: 158.0k instructions per request before, 120.5k after (-23.75%). The `query` scenario takes 1.2% fewer.
+* The router goes on to a middleware, or a route without parameters, without first making the callback that waits for parameter callbacks, which such a layer never has (router 2.2.0's `processParams` made it for every layer, then found no parameters). On CI's count, ten middleware take 2.24% fewer instructions, and a route with a parameter the same.
+* `req.accepts()` remembers its answer for an Accept header and a list of types, so `res.format()` negotiates a browser's Accept header once rather than on every request: on a CI runner a `res.format()` request takes 10.44 µs against 14.66 µs, 28.8% less. The answers are the same; each map holds at most 100 entries, and a header over 1,024 characters isn't kept. A list with a type that isn't a string, or has a NUL in it, and `req.accepts()` with no types are negotiated every time.
 
 5.5.1 / 2026-12-26
 ==================

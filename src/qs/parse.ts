@@ -4,13 +4,13 @@
  * Module dependencies.
  *
  * `side-channel` is replaced by `WeakMap` (`copyInput` only keys it by
- * arrays and plain objects).
+ * arrays and plain objects, and `merge` by the objects it merges into).
  * @private
  */
 
 import utils = require('./utils')
 
-import type { Decoder, ParsedQs, ParseOptions, QsRecord } from './types'
+import type { Decoder, MergeChannel, ParsedQs, ParseOptions, QsRecord } from './types'
 
 /** The options once `normalizeParseOptions` has filled in the defaults. */
 interface NormalizedParseOptions {
@@ -59,17 +59,17 @@ const isPlainContainer = function isPlainContainer(value: unknown): value is unk
   return proto === Object.prototype || proto === null
 }
 
-const emptyCopyOf = function emptyCopyOf(value: object): unknown[] | QsRecord {
+const emptyCopyOf = function emptyCopyOf(value: object, options: NormalizedParseOptions): unknown[] | QsRecord {
   if (isArray(value)) {
     const arr: unknown[] = []
     arr.length = value.length
     return arr
   }
-  return getPrototypeOf(value) === null ? { __proto__: null } : {}
+  return options.plainObjects || getPrototypeOf(value) === null ? { __proto__: null } : {}
 }
 
 // `merge` and `compact` modify the containers they are given, so copy the caller's arrays and plain objects first
-const copyInput = function copyInput(input: object): QsRecord {
+const copyInput = function copyInput(input: object, options: NormalizedParseOptions): QsRecord {
   const copies = new WeakMap<object, unknown[] | QsRecord>()
   const result: QsRecord = {}
   const queue: CopyItem[] = [{ source: input, target: result }]
@@ -83,7 +83,7 @@ const copyInput = function copyInput(input: object): QsRecord {
       // `target[key] =` would invoke the `__proto__` setter. `setProperty` stores that key as data.
       if (isPlainContainer(value)) {
         if (!copies.has(value)) {
-          const copy = emptyCopyOf(value)
+          const copy = emptyCopyOf(value, options)
           copies.set(value, copy)
           queue[queue.length] = { source: value, target: copy }
         }
@@ -123,15 +123,37 @@ const defaults: NormalizedParseOptions = {
 }
 
 const interpretNumericEntities = function (str: string): string {
-  return str.replace(/&#(\d+);/g, function ($0: string, numberStr: string): string {
-    let c = parseInt(numberStr, 10)
-    if (c > 0xffff && c <= 0x10ffff) {
-      // `String.fromCodePoint` is not available in every supported engine, so build the surrogate pair by hand
-      c -= 0x10000
-      return fromCharCode(0xd800 | (c >> 10), 0xdc00 | (c & 0x3ff))
+  let skipLowSurrogate = false
+  return str.replace(
+    /&#(\d+);(?=(?:&#(\d+);)?)/g,
+    function ($0: string, numberStr: string, nextStr: string | undefined): string {
+      if (skipLowSurrogate) {
+        skipLowSurrogate = false
+        return ''
+      }
+      let c = parseInt(numberStr, 10)
+      if (c > 0x10ffff) {
+        // not a code point; `fromCharCode` would keep only the low 16 bits (`&#1114172;` -> `<`), so emit U+FFFD as HTML does
+        return '\uFFFD'
+      }
+      if (c > 0xffff) {
+        // `String.fromCodePoint` is not available in every supported engine, so build the surrogate pair by hand
+        c -= 0x10000
+        return fromCharCode(0xd800 | (c >> 10), 0xdc00 | (c & 0x3ff))
+      }
+      if (c >= 0xd800 && c <= 0xdfff) {
+        const next = nextStr ? parseInt(nextStr, 10) : 0
+        if (c <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
+          // older iso-8859-1 `stringify` output wrote an astral character as two surrogate-half entities
+          skipLowSurrogate = true
+          return fromCharCode(c, next)
+        }
+        // a lone surrogate half is not a character, so emit U+FFFD as HTML does
+        return '�'
+      }
+      return fromCharCode(c)
     }
-    return fromCharCode(c)
-  })
+  )
 }
 
 const parseArrayValue = function (val: unknown, options: NormalizedParseOptions, currentArrayLength: number): unknown {
@@ -169,183 +191,37 @@ const parseArrayValue = function (val: unknown, options: NormalizedParseOptions,
   return val
 }
 
+// `utils.combine` copies its first argument, so folding every duplicate of a key through it is quadratic.
+// `own` means `existing` is the array it returned for this key earlier in this parse, which nothing else references.
+const combineDuplicate = function combineDuplicate(
+  existing: unknown,
+  val: unknown,
+  own: boolean,
+  options: NormalizedParseOptions
+): unknown[] | QsRecord {
+  const values = isArray(val) ? val : [val]
+  if (own && isArray(existing) && !utils.isOverflow(val) && existing.length + values.length <= options.arrayLimit) {
+    const offset = existing.length
+    for (let i = 0; i < values.length; ++i) {
+      if (has.call(values, i)) {
+        existing[offset + i] = values[i] // eslint-disable-line no-param-reassign
+      }
+    }
+    existing.length = offset + values.length // eslint-disable-line no-param-reassign
+    return existing
+  }
+  return utils.combine(existing, val, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded)
+}
+
 // This is what browsers will submit when the ✓ character occurs in an
 // application/x-www-form-urlencoded body and the encoding of the page containing
 // the form is iso-8859-1, or when the submitted form has an accept-charset
 // attribute of iso-8859-1. Presumably also with other charsets that do not contain
 // the ✓ character, such as us-ascii.
-const isoSentinel = 'utf8=%26%2310003%3B' // encodeURIComponent('&#10003;')
+const isoSentinel = 'utf8=%26%2310003%3b' // encodeURIComponent('&#10003;'), lowercased
 
 // These are the percent-encoded utf-8 octets representing a checkmark, indicating that the request actually is utf-8 encoded.
-const charsetSentinel = 'utf8=%E2%9C%93' // encodeURIComponent('✓')
-
-const parseValues = function parseQueryStringValues(str: string, options: NormalizedParseOptions): QsRecord {
-  const obj: QsRecord = { __proto__: null }
-
-  let cleanStr = options.ignoreQueryPrefix ? str.replace(/^\?/, '') : str
-  cleanStr = cleanStr.replace(/%5B/gi, '[').replace(/%5D/gi, ']')
-
-  const limit = options.parameterLimit === Infinity ? void undefined : options.parameterLimit
-  const parts = cleanStr.split(
-    options.delimiter,
-    options.throwOnLimitExceeded && typeof limit !== 'undefined' ? limit + 1 : limit
-  )
-
-  if (options.throwOnLimitExceeded && typeof limit !== 'undefined' && parts.length > limit) {
-    throw new RangeError(
-      'Parameter limit exceeded. Only ' + limit + ' parameter' + (limit === 1 ? '' : 's') + ' allowed.'
-    )
-  }
-
-  let skipIndex = -1 // Keep track of where the utf8 sentinel was found
-  let i: number
-
-  let charset = options.charset
-  if (options.charsetSentinel) {
-    for (i = 0; i < parts.length; ++i) {
-      if ((parts[i] as string).indexOf('utf8=') === 0) {
-        if (parts[i] === charsetSentinel) {
-          charset = 'utf-8'
-        } else if (parts[i] === isoSentinel) {
-          charset = 'iso-8859-1'
-        }
-        skipIndex = i
-        i = parts.length // The eslint settings do not allow break;
-      }
-    }
-  }
-
-  for (i = 0; i < parts.length; ++i) {
-    if (i === skipIndex) {
-      continue
-    }
-    const part = parts[i] as string
-
-    const bracketEqualsPos = part.indexOf(']=')
-    const pos = bracketEqualsPos === -1 ? part.indexOf('=') : bracketEqualsPos + 1
-
-    // `[]` belongs to the key, so look for it at the split point, not anywhere in the part
-    const isEmptyBracketKey = pos > 1 && part.slice(pos - 2, pos) === '[]'
-
-    let key: PropertyKey | null
-    let val: unknown
-    if (pos === -1) {
-      key = options.decoder(part, defaults.decoder, charset, 'key') as PropertyKey | null
-      val = options.strictNullHandling ? null : ''
-    } else {
-      key = options.decoder(part.slice(0, pos), defaults.decoder, charset, 'key') as PropertyKey | null
-
-      if (key !== null) {
-        val = utils.maybeMap(
-          parseArrayValue(
-            part.slice(pos + 1),
-            options,
-            isArray(obj[key]) && (options.duplicates === 'combine' || isEmptyBracketKey)
-              ? (obj[key] as unknown[]).length
-              : 0
-          ),
-          function (encodedVal: unknown): unknown {
-            return options.decoder(encodedVal as string, defaults.decoder, charset, 'value')
-          }
-        )
-      }
-    }
-
-    if (val && options.interpretNumericEntities && charset === 'iso-8859-1') {
-      val = utils.maybeMap(val, function (value: unknown): unknown {
-        return value ? interpretNumericEntities(String(value)) : value
-      })
-    }
-
-    if (isEmptyBracketKey) {
-      val = isArray(val) ? [val] : val
-    }
-
-    if (options.comma && isArray(val) && val.length > options.arrayLimit) {
-      val = utils.combine([], val, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded)
-    }
-
-    if (key !== null) {
-      const existing = has.call(obj, key)
-      if (existing && (options.duplicates === 'combine' || isEmptyBracketKey)) {
-        obj[key] = utils.combine(obj[key], val, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded)
-      } else if (!existing || options.duplicates === 'last') {
-        obj[key] = val
-      }
-    }
-  }
-
-  return obj
-}
-
-const stripWrappingBrackets = function stripWrappingBrackets(key: string): string {
-  return key.charAt(0) === '[' && key.charAt(key.length - 1) === ']' ? key.slice(1, -1) : key
-}
-
-const parseObject = function (
-  chain: string[],
-  val: unknown,
-  options: NormalizedParseOptions,
-  valuesParsed: boolean
-): unknown {
-  let currentArrayLength = 0
-  if (chain.length > 0 && chain[chain.length - 1] === '[]') {
-    const parentKey = chain.slice(0, -1).join('')
-    currentArrayLength =
-      Array.isArray(val) && (val as unknown as QsRecord)[parentKey]
-        ? ((val as unknown as QsRecord)[parentKey] as unknown[]).length
-        : 0
-  }
-
-  let leaf = valuesParsed ? val : parseArrayValue(val, options, currentArrayLength)
-
-  for (let i = chain.length - 1; i >= 0; --i) {
-    let obj: QsRecord | unknown[]
-    const root = chain[i] as string
-
-    if (root === '[]' && options.parseArrays) {
-      if (utils.isOverflow(leaf)) {
-        // leaf is already an overflow object, preserve it
-        obj = leaf
-      } else {
-        obj =
-          options.allowEmptyArrays && (leaf === '' || (options.strictNullHandling && leaf === null))
-            ? []
-            : utils.combine([], leaf, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded)
-      }
-    } else {
-      obj = options.plainObjects ? { __proto__: null } : {}
-      const cleanRoot = stripWrappingBrackets(root)
-      const decodedRoot = options.decodeDotInKeys ? cleanRoot.replace(/%2E/gi, '.') : cleanRoot
-      const index = parseInt(decodedRoot, 10)
-      const isValidArrayIndex =
-        !isNaN(index) && root !== decodedRoot && String(index) === decodedRoot && index >= 0 && options.parseArrays
-      if (!options.parseArrays && decodedRoot === '') {
-        obj[0] = leaf
-      } else if (isValidArrayIndex && index < options.arrayLimit) {
-        obj = []
-        obj[index] = leaf
-      } else if (isValidArrayIndex && options.throwOnLimitExceeded) {
-        throw new RangeError(
-          'Array limit exceeded. Only ' +
-            options.arrayLimit +
-            ' element' +
-            (options.arrayLimit === 1 ? '' : 's') +
-            ' allowed in an array.'
-        )
-      } else if (isValidArrayIndex) {
-        obj[index] = leaf
-        utils.markOverflow(obj, index)
-      } else if (decodedRoot !== '__proto__') {
-        obj[decodedRoot] = leaf
-      }
-    }
-
-    leaf = obj
-  }
-
-  return leaf
-}
+const charsetSentinel = 'utf8=%e2%9c%93' // encodeURIComponent('✓'), lowercased
 
 // Behaves like `key.replace(/\.([^.[]+)/g, '[$1]')`, but only rewrites a dot
 // that sits at bracket depth 0. A literal dot already inside a `[...]` segment
@@ -384,6 +260,210 @@ const topLevelDotsToBrackets = function topLevelDotsToBrackets(key: string): str
     }
   }
   return result
+}
+
+const parseValues = function parseQueryStringValues(str: string, options: NormalizedParseOptions): QsRecord {
+  const obj: QsRecord = { __proto__: null }
+  const combined: QsRecord = { __proto__: null }
+
+  let cleanStr = options.ignoreQueryPrefix ? str.replace(/^\?/, '') : str
+  const rawStr = cleanStr
+  cleanStr = cleanStr.replace(/%5B/gi, '[').replace(/%5D/gi, ']')
+
+  const limit = options.parameterLimit === Infinity ? void undefined : options.parameterLimit
+  const splitLimit = options.throwOnLimitExceeded && typeof limit !== 'undefined' ? limit + 1 : limit
+  const parts = cleanStr.split(options.delimiter, splitLimit)
+
+  // only a literal `]=` still ends the key after the first `=`; splitting the raw string is deferred to the rare part that needs it
+  let rawParts: string[] | undefined
+  const hasLiteralBracketEquals = function (index: number): boolean {
+    if (!rawParts) {
+      rawParts = rawStr.split(options.delimiter, splitLimit)
+    }
+    return rawParts.length !== parts.length || (rawParts[index] as string).indexOf(']=') !== -1
+  }
+
+  if (options.throwOnLimitExceeded && typeof limit !== 'undefined' && parts.length > limit) {
+    throw new RangeError(
+      'Parameter limit exceeded. Only ' + limit + ' parameter' + (limit === 1 ? '' : 's') + ' allowed.'
+    )
+  }
+
+  let skipIndex = -1 // Keep track of where the utf8 sentinel was found
+  let i: number
+
+  let charset = options.charset
+  if (options.charsetSentinel) {
+    for (i = 0; i < parts.length; ++i) {
+      if ((parts[i] as string).indexOf('utf8=') === 0) {
+        // percent escapes are case-insensitive, so the sentinel matches in either hex case
+        const sentinel = (parts[i] as string).toLowerCase()
+        if (sentinel === charsetSentinel) {
+          charset = 'utf-8'
+        } else if (sentinel === isoSentinel) {
+          charset = 'iso-8859-1'
+        }
+        skipIndex = i
+        i = parts.length // The eslint settings do not allow break;
+      }
+    }
+  }
+
+  for (i = 0; i < parts.length; ++i) {
+    if (i === skipIndex) {
+      continue
+    }
+    const part = parts[i] as string
+
+    // `]=` lets a bracket group contain `=` (`a[>=]=23`), but only a group that opens before the first `=`
+    const equalsPos = part.indexOf('=')
+    const bracketEqualsPos = part.indexOf(']=')
+    const pos =
+      bracketEqualsPos === -1 ||
+      bracketEqualsPos + 1 === equalsPos ||
+      (part.lastIndexOf('[', equalsPos) === -1 && !hasLiteralBracketEquals(i))
+        ? equalsPos
+        : bracketEqualsPos + 1
+
+    // `[]` belongs to the key, so look for it at the split point, not anywhere in the part
+    const keyEnd = pos === -1 ? part.length : pos
+    const isEmptyBracketKey = keyEnd > 1 && part.slice(keyEnd - 2, keyEnd) === '[]'
+
+    let key: PropertyKey | null
+    let val: unknown
+    if (pos === -1) {
+      key = options.decoder(part, defaults.decoder, charset, 'key') as PropertyKey | null
+      if (key === null) {
+        continue
+      }
+      val = options.strictNullHandling ? null : ''
+    } else {
+      key = options.decoder(part.slice(0, pos), defaults.decoder, charset, 'key') as PropertyKey | null
+
+      if (key === null) {
+        continue
+      }
+    }
+
+    // these escapes are decoded case-insensitively later, so give each one a single spelling for `duplicates`
+    if (typeof key === 'string' && options.decodeDotInKeys) {
+      key = key.replace(/%2e/g, '%2E')
+    }
+
+    if (pos !== -1) {
+      val = utils.maybeMap(
+        parseArrayValue(
+          part.slice(pos + 1),
+          options,
+          isArray(obj[key]) && (options.duplicates === 'combine' || isEmptyBracketKey)
+            ? (obj[key] as unknown[]).length
+            : 0
+        ),
+        function (encodedVal: unknown): unknown {
+          return options.decoder(encodedVal as string, defaults.decoder, charset, 'value')
+        }
+      )
+    }
+
+    if (val && options.interpretNumericEntities && charset === 'iso-8859-1') {
+      val = utils.maybeMap(val, function (value: unknown): unknown {
+        return value ? interpretNumericEntities(String(value)) : value
+      })
+    }
+
+    if (isEmptyBracketKey) {
+      val = isArray(val) ? [val] : val
+    }
+
+    if (options.comma && isArray(val) && val.length > options.arrayLimit) {
+      val = utils.combine([], val, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded)
+    }
+
+    const existing = has.call(obj, key)
+    if (existing && (options.duplicates === 'combine' || isEmptyBracketKey)) {
+      obj[key] = combineDuplicate(obj[key], val, obj[key] === combined[key], options)
+      combined[key] = obj[key]
+    } else if (!existing || options.duplicates === 'last') {
+      obj[key] = val
+    }
+  }
+
+  return obj
+}
+
+const stripWrappingBrackets = function stripWrappingBrackets(key: string): string {
+  return key.charAt(0) === '[' && key.charAt(key.length - 1) === ']' ? key.slice(1, -1) : key
+}
+
+const parseObject = function (
+  chain: string[],
+  val: unknown,
+  options: NormalizedParseOptions,
+  valuesParsed: boolean
+): unknown {
+  let currentArrayLength = 0
+  if (chain.length > 0 && chain[chain.length - 1] === '[]') {
+    const parentKey = chain.slice(0, -1).join('')
+    currentArrayLength =
+      Array.isArray(val) && (val as unknown as QsRecord)[parentKey]
+        ? ((val as unknown as QsRecord)[parentKey] as unknown[]).length
+        : 0
+  }
+
+  let leaf = valuesParsed ? val : parseArrayValue(val, options, currentArrayLength)
+  if (leaf !== val && isArray(leaf) && leaf.length > options.arrayLimit) {
+    leaf = utils.combine([], leaf, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded)
+  }
+
+  for (let i = chain.length - 1; i >= 0; --i) {
+    let obj: QsRecord | unknown[]
+    const root = chain[i] as string
+
+    if (root === '[]' && options.parseArrays) {
+      if (utils.isOverflow(leaf)) {
+        // leaf is already an overflow object, preserve it
+        obj = leaf
+      } else {
+        obj =
+          options.allowEmptyArrays && (leaf === '' || (options.strictNullHandling && leaf === null))
+            ? []
+            : // `utils.combine([], leaf)` without its slow `concat`, when there is nothing to spread and no limit to hit
+              utils.isPrimitive(leaf) && options.arrayLimit >= 1
+              ? [leaf]
+              : utils.combine([], leaf, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded)
+      }
+    } else {
+      obj = options.plainObjects ? { __proto__: null } : {}
+      const cleanRoot = stripWrappingBrackets(root)
+      const decodedRoot = options.decodeDotInKeys ? cleanRoot.replace(/%2E/gi, '.') : cleanRoot
+      const index = parseInt(decodedRoot, 10)
+      const isValidArrayIndex =
+        !isNaN(index) && root !== decodedRoot && String(index) === decodedRoot && index >= 0 && options.parseArrays
+      if (!options.parseArrays && decodedRoot === '') {
+        obj[0] = leaf
+      } else if (isValidArrayIndex && index < options.arrayLimit) {
+        obj = []
+        obj[index] = leaf
+      } else if (isValidArrayIndex && options.throwOnLimitExceeded) {
+        throw new RangeError(
+          'Array limit exceeded. Only ' +
+            options.arrayLimit +
+            ' element' +
+            (options.arrayLimit === 1 ? '' : 's') +
+            ' allowed in an array.'
+        )
+      } else if (isValidArrayIndex) {
+        obj[index] = leaf
+        utils.markOverflow(obj, index)
+      } else if (decodedRoot !== '__proto__') {
+        obj[decodedRoot] = leaf
+      }
+    }
+
+    leaf = obj
+  }
+
+  return leaf
 }
 
 // Split a key like "a[b][c[]]" into ['a', '[b]', '[c[]]'] while preserving
@@ -476,6 +556,18 @@ const splitKeyIntoSegments = function splitKeyIntoSegments(
   }
 
   return segments
+}
+
+// a key that `parseKeys` would store unchanged at the top level, so it can skip splitting and merging
+const isFlatKey = function isFlatKey(key: string, options: NormalizedParseOptions): boolean {
+  return (
+    key !== '' &&
+    key !== '__proto__' &&
+    key.indexOf('[') === -1 &&
+    (!options.allowDots || key.indexOf('.') === -1) &&
+    (!options.decodeDotInKeys || key.indexOf('%') === -1) &&
+    (options.plainObjects || options.allowPrototypes || !has.call(Object.prototype, key))
+  )
 }
 
 const parseKeys = function parseQueryStringKeys(
@@ -576,16 +668,22 @@ export = function (str: string | object | null | undefined, opts?: ParseOptions)
     return options.plainObjects ? { __proto__: null } : {}
   }
 
-  const tempObj = typeof str === 'string' ? parseValues(str, options) : copyInput(str)
+  const isString = typeof str === 'string'
+  const tempObj = isString ? parseValues(str, options) : copyInput(str, options)
   let obj: QsRecord = options.plainObjects ? { __proto__: null } : {}
 
   // Iterate over the keys and setup the new object
 
+  // only object input can hold cycles, so string input skips tracking them
+  const merging: MergeChannel | null = isString ? null : new WeakMap<object, unknown[]>()
   const keys = Object.keys(tempObj)
   for (let i = 0; i < keys.length; ++i) {
     const key = keys[i] as string
-    const newObj = parseKeys(key, tempObj[key], options, typeof str === 'string')
-    obj = utils.merge(obj, newObj, options) as QsRecord
+    if (isString && isFlatKey(key, options)) {
+      obj[key] = has.call(obj, key) ? utils.merge(obj[key], tempObj[key], options) : tempObj[key]
+    } else {
+      obj = utils.merge(obj, parseKeys(key, tempObj[key], options, isString), options, merging) as QsRecord
+    }
   }
 
   if (options.allowSparse === true) {

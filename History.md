@@ -7,6 +7,7 @@ Unreleased (fork)
 * `res.redirect` sets no headers before throwing for a bad status (upstream issue #7660, upstream PR #7661 by rohan-bhau). For `res.redirect(9999, url)`, `302.5` or `'301'`, Express 5.3.0 set `Location`, `Vary` and `Content-Type`, then threw, so the error handler's response carried them. The error and its stack frames are unchanged.
 * `req.get` gives `undefined` for a missing header named after an `Object.prototype` property (upstream issue #7658, upstream PR #7659 by rohan-bhau). Express 5.3.0 gave `Object` for `req.get('constructor')` and `Object.prototype` for `req.get('__proto__')`, because Node's headers object inherits from it.
 * The view-constructor example passes a failed request to GitHub to the render callback, once, instead of throwing an uncaught `'error'` (upstream PR #7657 by hvboq).
+* `If-Match: *` is satisfied by a file sent without an ETag: `res.sendFile`, `res.download` and `express.static` with ETags off answer 200, where Express 5.3.0 answered 412 Precondition Failed. RFC 9110 has `*` match any current representation. From send's fix on upstream `master`, not yet released (pillarjs/send 4d246b34 by yash, send PR 317).
 
 ## 🚀 Improvements
 
@@ -20,10 +21,6 @@ Unreleased (fork)
 * The router skips the layers whose literal path a request can't match, without running their regexes, as on 6.x since #166. A layer is indexed by the text every path it matches must have: `/users` for `app.get('/users')` or `app.use('/users', ...)`, `/r42` for `app.get('/r42/:id')`. Runs of 8 or more indexed layers are looked up by the request path. The index only skips: every layer it names still runs its match, and every layer it skips is checked to be the one it indexed, with the same matchers, or the index is dropped, so a changed `router.stack` or replaced matchers can't make it skip a handler such as an auth check. Without `sensitive`, only ASCII paths are indexed, because the regex's `i` flag without `u` folds case differently from `toLowerCase()` outside ASCII. path-to-regexp 8.4.2, which master has, has the same path syntax, case folding and trailing slash as 6.x's 9.0.1, which the index was written for. After EriksRemess/express 51eb5cbb (Ēriks Remess).
 * The router reads whether its `debug` namespace is enabled once per request, where it read it for every middleware: `debug`'s `enabled` is a getter. Turning the namespace on in the middle of a request takes effect from the next request.
 * `res.format` builds the Content-Type in a helper, which keeps it small enough for V8 to inline into the route handler (it was 450 bytes of bytecode, near the 460-byte limit; the promise check above would have pushed it over): 2.9% fewer instructions per request on the `format` count, where the check alone added 1.7%.
-
-## 🐞 Bug fixes
-
-* `If-Match: *` is satisfied by a file sent without an ETag: `res.sendFile`, `res.download` and `express.static` with ETags off answer 200, where Express 5.3.0 answered 412 Precondition Failed. RFC 9110 has `*` match any current representation. From send's fix on upstream `master`, not yet released (pillarjs/send 4d246b34 by yash, send PR 317).
 
 5.5.0 / 2026-12-25
 ==================

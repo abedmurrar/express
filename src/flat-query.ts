@@ -70,7 +70,10 @@ export function parseFlatQuery(
 
     if (key !== '' && key !== '__proto__') {
       const value = pair ? decode(str.slice(eq + 1, end), escapes, pluses) : ''
-      const existing = Object.hasOwn(result, key) ? result[key] : undefined
+      let existing = result[key]
+      // a value that's there but not the result's own is Object.prototype's,
+      // for a key such as "constructor"; a new key skips this second lookup
+      if (existing !== undefined && !Object.hasOwn(result, key)) existing = undefined
 
       if (existing === undefined) {
         result[key] = value

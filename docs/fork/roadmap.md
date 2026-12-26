@@ -23,7 +23,7 @@ The first npm release was `@abedmurrar/express` 5.4.0, from `master`; the latest
 
 ## Order of work
 
-1. **Release 6.0.0-rc.0** on npm's `next` tag, with its install docs, and the generator's `--express 5` and `--express 6`.
+1. **6.0.0-rc.0** is on npm's `next` tag (see [Install the fork](./install)). Next: the generator's `--express 5` and `--express 6`.
 2. **5.x speed:** a profile of each benchmark scenario found where Express's own time goes (the router's `next`, the path index's safety check, how `res.send` writes headers); one PR each, with before and after numbers.
 3. **Mutation testing:** a test, or a written reason, for every surviving mutant, and a higher minimum score.
 4. **Upstream:** Express's new issues and pull requests, and fixes in the packages we vendor, as they come.

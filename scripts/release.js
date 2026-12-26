@@ -14,7 +14,9 @@ const path = require('node:path')
 const changelog = require('./changelog')
 
 const root = path.join(__dirname, '..')
-const RELEASE_BRANCH = 'master'
+// Each release line's branch and the major version it publishes: 5.x from
+// master, the breaking 6.x line from its own branch
+const RELEASE_LINES = { master: 5, '6.x': 6 }
 const INCREMENTS = ['patch', 'minor', 'major', 'prerelease', 'prepatch', 'preminor', 'premajor']
 
 function run(cmd, args, opts) {
@@ -48,8 +50,9 @@ function main() {
   }
 
   const branch = run('git', ['branch', '--show-current'])
-  if (branch !== RELEASE_BRANCH && !dryRun)
-    fail('releases are made from "' + RELEASE_BRANCH + '", not "' + branch + '"')
+  const major = RELEASE_LINES[branch]
+  if (major === undefined && !dryRun)
+    fail('releases are made from ' + Object.keys(RELEASE_LINES).join(' or ') + ', not "' + branch + '"')
   if (run('git', ['status', '--porcelain']) !== '' && !dryRun) fail('the working tree has uncommitted changes')
 
   const notes = changelog.unreleasedNotes(changelog.read())
@@ -59,6 +62,16 @@ function main() {
   // before it publishes, and publishes nothing if a check fails.
 
   const from = currentVersion()
+
+  // the major the release will have: an exact version's own, else the
+  // current one, one higher for major and premajor
+  const toMajor = INCREMENTS.includes(target)
+    ? Number(from.split('.')[0]) + (target === 'major' || target === 'premajor' ? 1 : 0)
+    : Number(target.split('.')[0])
+  if (major !== undefined && toMajor !== major) {
+    const hint = toMajor < major ? ' (give the version, as in "npm run release -- ' + major + '.0.0-rc.0")' : ''
+    fail('a ' + toMajor + '.x version is not released from "' + branch + '", which publishes ' + major + '.x' + hint)
+  }
   const versionArgs = ['version', target, '--no-git-tag-version', '--preid', preid(from)]
 
   if (dryRun) {
@@ -77,11 +90,11 @@ function main() {
   run('git', ['commit', '-m', 'Release v' + version])
   run('git', ['tag', '-a', 'v' + version, '-m', 'v' + version])
 
-  const distTag = version.includes('-') ? 'next' : 'latest'
+  const distTag = version.includes('-') ? 'next' : 'latest, or latest-' + major + " if npm's latest is a newer major"
   console.log(
     '\nCommitted and tagged v' + version + ' (' + from + ' -> ' + version + ', npm dist-tag "' + distTag + '").'
   )
-  console.log('Nothing was pushed. To publish:\n\n  git push origin ' + RELEASE_BRANCH + ' --follow-tags\n')
+  console.log('Nothing was pushed. To publish:\n\n  git push origin ' + branch + ' --follow-tags\n')
   console.log('To undo instead:\n\n  git tag -d v' + version + ' && git reset --hard HEAD~1')
 }
 

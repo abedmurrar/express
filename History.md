@@ -1,7 +1,7 @@
 Unreleased (fork)
 =================
 
-## 📚 Docs
+## 🚀 Improvements
 
 * The docs say what `http.createServer(app)` costs, as measured: about 13% of a small request (400,000 "Hello World!" requests in 3.5 s, against 3.05 s), for changing the prototypes of each `req` and `res`, which `app.listen()` and `app.serverOptions()` avoid. The `app.listen()` examples that make their own HTTP and HTTPS servers pass `app.serverOptions()`, and its "convenience method for" snippet shows the server it really makes.
 

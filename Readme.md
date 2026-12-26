@@ -48,7 +48,15 @@ The full plan, with a decision for every open upstream issue and pull request, i
 
 What changed in each release is in [History.md](History.md), which the website shows as its [Changelog](https://abedmurrar.github.io/express/fork/changelog) page.
 
-Coming next: the rest of the drop-in line, then the breaking changes on `6.x`. See [ROADMAP.md](ROADMAP.md).
+## The 6.x line
+
+The breaking line, `6.x`, is out as a release candidate on npm's `next` tag. It needs Node.js 24 or 26, and [MIGRATING-6.md](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md) lists each change and what to change in an app:
+
+```bash
+npm install express@npm:@abedmurrar/express@next
+```
+
+The plain install below stays on 5.x, the main line: new work and releases land there first, and `6.x` gets all of it by merging `master`. There is no date for 6.0.0. See [ROADMAP.md](ROADMAP.md).
 
 ## Installation
 

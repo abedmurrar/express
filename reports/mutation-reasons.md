@@ -11,10 +11,14 @@
 
 ### `src/application.ts`
 
+- 41, 259 and 396: the debug namespace and messages: debug is off in the tests, and the text changes no response.
+- 192: the name of the private setting that says "trust proxy" is still the default: any name no app sets works the same.
+- 366 and 369: `app.use`'s search for a path when the first argument is a function, and into an empty array: the loop finds the same first argument.
 - 897: `&&` in the array check: it differs only when the old "views" was an array and the new one a string whose length and characters equal the array's entries one by one (`['a', 'b']` then `'ab'`).
 
 ### `src/charset.ts`
 
+- 68: the `utf8` half of the check: `TextDecoder` reads `utf8` as UTF-8, so the general decoder gives the same text.
 - 136: the shortcut for a string chunk before any bytes: the decoder path returns the same string, and the decoder it starts has nothing left at the end.
 - 145 and 156: the chunks array left non-empty: once the decoder exists, or after `end()`, the chunks aren't read again.
 - 157 and 158: the shortcuts for no chunk and one chunk: `Buffer.concat` of none or one gives the same bytes.
@@ -48,8 +52,11 @@
 - 368: the flag after forgetting the added slash: left true, the next pass deletes a map entry that is already gone.
 - 472: `method === 'OPTIONS'` forced true: `methods` exists only for an OPTIONS request (line 334), so the condition's last part is false for any other.
 - 554: the `debugging` guard: debug is off in the tests, and with it off a debug call does nothing. The guard is there for speed (#235).
+- 584: a "/" mount recorded for `req.originalRoute`: its pattern without the trailing slash is empty, so it adds nothing to the route.
 - 585 and 594: `noSlash` true for a mount or middleware: it only makes an array path try "" first, and no mount or middleware pattern matches "" (`use(['/x', '/'])` gives the same `req.originalRoute` either way).
 - 589: the `debugging` guard: debug is off in the tests, and with it off a debug call does nothing. The guard is there for speed (#235).
+- 626 and 629: `router.use`'s search for a path when the first argument is a function, and into an empty array: the loop finds the same first argument.
+- 666: the debug message: debug is off in the tests, and the text changes no response.
 - 833: the empty catch in `getPathname`: an empty block returns undefined too.
 - 851, 852 and 854: the search for "://" (the query left in, or `fqdnIndex !== -1` forced true): it matters only for a URL with no leading slash that still matches a mount path, such as `x:/foo`. Node's HTTP parser refuses that URL, so only code that rewrites `req.url` could make one.
 - 881: the parent's type: the parent params are an object or undefined, and `!parent` alone covers undefined.
@@ -63,8 +70,11 @@
 
 ### `src/router/lib/layer.ts`
 
+- 20 and 107: the debug namespace and message: debug is off in the tests, and the text changes no response.
 - 139: the `lastIndex` reset forced for every regular expression: a regular expression without the g or y flag ignores `lastIndex`.
+- 173: a whole path indexed as if it were a mount's: the router tries more layers, and each one's own pattern still decides.
 - 493: `val.length === 0` forced false: an empty string has no "%" either, so the next check returns it.
+- 517: the shortcut for "/": without its trailing slash the path is empty, and `loose || str` gives "/" back.
 
 ### `src/router/lib/list-routes.ts`
 
@@ -85,8 +95,10 @@ Every survivor here changes how much the index skips, never which layer runs: th
 
 ### `src/router/lib/route.ts`
 
+- 18, 120 and 327: the debug namespace and messages: debug is off in the tests, and the text changes no response.
 - 190: the shortcut for a route with no handlers: such a route handles no method, so the router never sends it a request.
 - 221: `next('route')` passed on instead of ending: the router treats "route" from a route as no error.
+- 299 and 329: the "/" given to a handler's layer: a route runs its handlers in order and never matches their paths.
 
 ### `src/router/lib/tracing.ts`
 
@@ -124,7 +136,9 @@ Every survivor here changes how much the index skips, never which layer runs: th
 
 ### `src/utils.ts`
 
+- 62: `{}` for `{ weak: false }`: a missing `weak` is false too.
 - 122, 124, 128, 131 and 161: `acceptParams` and `paramEnd` bounds: the same parameters by a longer scan.
+- 305: which trust lists are remembered: remembering gives the same decision for an address, and an empty list trusts none.
 - 328, 330, 333, 369, 371, 373, 413, 414 and 416: cache bounds and cache writes: memory only.
 - 436 and 437: the UTF-8 string shortcut for the ETag: the Buffer path hashes the same bytes, and `''` as an encoding is UTF-8.
 - 458: the empty-body shortcut: the SHA-1 of an empty body, computed.

@@ -92,6 +92,19 @@ describe('Router with a stateful RegExp path (g or y flag)', function () {
     })
   })
 
+  it('takes a frozen RegExp without a g or y flag', function (done) {
+    const router = new Router()
+    router.use(Object.freeze(/^\/admin/), function (req, res) {
+      res.statusCode = 401
+      res.end('denied')
+    })
+    hits(router, '/admin/secret', 2, function (err, out) {
+      if (err) return done(err)
+      assert.deepStrictEqual(out, Array(2).fill('401 denied'))
+      done()
+    })
+  })
+
   it('keeps the y flag anchored at the start', function (done) {
     const router = new Router()
     router.use(/admin/y, function (req, res) {

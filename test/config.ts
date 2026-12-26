@@ -1,4 +1,5 @@
 import assert from 'node:assert'
+import path from 'node:path'
 import express from '..'
 
 describe('config', function () {
@@ -13,6 +14,10 @@ describe('config', function () {
       const app = express()
       app.set('hasOwnProperty', 42)
       assert.strictEqual(app.get('hasOwnProperty'), 42)
+    })
+
+    it('should default "views" to the views folder of the working directory', function () {
+      assert.strictEqual(express().get('views'), path.resolve('views'))
     })
 
     it('should return the app', function () {
@@ -116,6 +121,17 @@ describe('config', function () {
 
         assert.equal(blog.get('trust proxy'), fn)
         assert.equal(blog.get('trust proxy fn'), fn)
+      })
+
+      it('should keep the child "trust proxy" setting when the parent has no "trust proxy fn"', function () {
+        const app = express()
+        const blog = express()
+
+        app.set('trust proxy fn', undefined)
+        app.use(blog)
+
+        assert.strictEqual(blog.get('trust proxy'), false)
+        assert.strictEqual(typeof blog.get('trust proxy fn'), 'function')
       })
 
       it('should prefer child "trust proxy" setting', function () {

@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🚀 Improvements
+
+* The docs site has a [Changelog](https://abedmurrar.github.io/express/fork/changelog) page: this file, built into the site whenever it changes (the docs workflow now runs for History.md too). An upstream 0.x note's `<root>/public` is in backticks, so GitHub shows it and the site's build reads it as text, not an HTML tag.
+
 5.5.1 / 2026-12-26
 ==================
 
@@ -3995,7 +3999,7 @@ Shaw]
   * Added Request#isXHR. Closes #229
   * Added `make install` (for the executable)
   * Added `express` executable for setting up simple app templates
-  * Added "GET /public/*" to Static plugin, defaulting to <root>/public
+  * Added "GET /public/*" to Static plugin, defaulting to `<root>/public`
   * Added Static plugin
   * Fixed; Request#render() only calls cache.get() once
   * Fixed; Namespacing View caches with "view:"

@@ -2023,6 +2023,19 @@ scenarios.push({
   req: get('/')
 })
 
+// If-Match: * matches a file sent without an ETag (src/send, from
+// pillarjs/send 4d246b34), where 5.3.0 answered 412
+scenarios.push({
+  name: 'res.sendFile If-Match * with etag disabled',
+  setup: function (app) {
+    app.disable('etag')
+    route('get', '/', function (req, res) {
+      res.sendFile(path.join(FIXTURES, 'name.txt'))
+    })(app)
+  },
+  req: get('/', { 'if-match': '*' })
+})
+
 // Rendering fixes (src/response.ts render, src/view.ts), so these differ
 // from 5.3.0 on purpose too. res.render after another response was sent has
 // no scenario: on 5.3.0 it throws from a deferred callback and ends the
@@ -2772,6 +2785,8 @@ const allowed = {
     'fixed in the fork: a view name ending in `.` throws synchronously (it now gets the usual lookup error)',
   'res.sendFile etag false option':
     'fixed in the fork: `sendFile` ignores a per-call `etag: false` (the app setting is now only the default)',
+  'res.sendFile If-Match * with etag disabled':
+    'fixed in the fork: `If-Match: *` fails a file sent without an ETag (it now matches any current file, as RFC 9110 says)',
   'res.sendFile etag true option with etag disabled':
     'fixed in the fork: `sendFile` ignores a per-call `etag: false` (a per-call `etag: true` wins too)',
   'res.send ArrayBuffer':

@@ -116,6 +116,31 @@ describe('examples: output', function () {
   })
 })
 
+describe('examples: errors', function () {
+  it('view-constructor should pass a failed request to the render callback, once', function (done) {
+    const https = require('node:https')
+    const EventEmitter = require('node:events')
+    const original = https.request
+    // a request that fails twice, with no network involved
+    https.request = function () {
+      const req = new EventEmitter()
+      req.end = function () {
+        process.nextTick(function () {
+          req.emit('error', new Error('offline'))
+          req.emit('error', new Error('again'))
+        })
+      }
+      return req
+    }
+    request(load('view-constructor'))
+      .get('/')
+      .expect(500, function (err) {
+        https.request = original
+        done(err)
+      })
+  })
+})
+
 describe('examples: templates', function () {
   // the old expression needed over 20 seconds for these, past the test's 10
   const braces = '{'.repeat(200000)

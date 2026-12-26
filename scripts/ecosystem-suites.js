@@ -111,21 +111,34 @@ function installedVersion(name) {
   return JSON.parse(fs.readFileSync(path.join(root, 'node_modules', name, 'package.json'), 'utf8')).version
 }
 
+// Clone `url` at the release `version`: its tag, "v1.2.3" or "1.2.3". A
+// release published without a tag (express-openapi-validator 5.7.2 and 5.8.2)
+// is checked out at the commit that set package.json's version to it: the
+// oldest commit that adds or removes that "version" line.
+function cloneRelease(url, version, dir) {
+  for (const tag of ['v' + version, version]) {
+    try {
+      sh('git', ['-c', 'advice.detachedHead=false', 'clone', '-q', '--depth', '1', '--branch', tag, url, dir], root)
+      return
+    } catch {}
+  }
+  // the whole history: on a blobless clone, git log -S fetches each package.json
+  // one request at a time
+  sh('git', ['clone', '-q', '--no-checkout', url, dir], root)
+  const commits = sh('git', ['log', '--format=%H', '-S', '"version": "' + version + '"', '--', 'package.json'], dir)
+    .trim()
+    .split('\n')
+  const commit = commits[commits.length - 1]
+  if (!commit) throw new Error(url + ' has no tag and no package.json commit for ' + version)
+  sh('git', ['-c', 'advice.detachedHead=false', 'checkout', '-q', commit], dir)
+}
+
 function checkout(name, spec) {
   const version = installedVersion(name)
   const dir = path.join(cache, name + '-' + version)
   if (!fs.existsSync(path.join(dir, 'package.json'))) {
     fs.mkdirSync(cache, { recursive: true })
-    const url = 'https://github.com/' + spec.repo + '.git'
-    try {
-      sh(
-        'git',
-        ['-c', 'advice.detachedHead=false', 'clone', '-q', '--depth', '1', '--branch', 'v' + version, url, dir],
-        root
-      )
-    } catch {
-      sh('git', ['-c', 'advice.detachedHead=false', 'clone', '-q', '--depth', '1', '--branch', version, url, dir], root)
-    }
+    cloneRelease('https://github.com/' + spec.repo + '.git', version, dir)
     const install = spec.lockfile ? ['ci'] : ['install', '--no-package-lock']
     sh('npm', install.concat(['--ignore-scripts', '--no-audit', '--no-fund']), dir)
     if (spec.before) sh(spec.before[0], spec.before[1], dir)

@@ -71,9 +71,10 @@ module.exports = {
   // A mutant in code that also runs when a file loads is tested with the whole
   // suite, and its time limit is this factor times the suite's time in the
   // first run, which has the machine to itself. The mutants run four at a time
-  // and are slower: at the default 1.5, 136 of them ran out of time in the full
-  // run of 2026-12-26 and counted as detected with no test failing. Endless
-  // loops don't wait for this limit: Stryker counts how often a mutant runs.
+  // and are slower: at the default 1.5, 136 mutants (89 of them this kind) ran
+  // out of time in the full run of 2026-12-26 and counted as detected with no
+  // test failing. Endless loops don't wait for this limit: Stryker counts how
+  // often a mutant runs.
   timeoutFactor: 4,
   incremental: true,
   incrementalFile: reports + '/stryker-incremental.json',

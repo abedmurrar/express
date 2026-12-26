@@ -2343,9 +2343,9 @@ test('parse()', function (t) {
       }
     }
     st.deepEqual(qs.parse('a=1&a=x&a=2', options), { a: ['1', '2'] }, 'duplicate keys')
-    st.deepEqual(qs.parse('a=1,x,2', utils.assign({ comma: true }, options)), { a: ['1', '2'] }, 'comma')
+    st.deepEqual(qs.parse('a=1,x,2', Object.assign({ comma: true }, options)), { a: ['1', '2'] }, 'comma')
     st.deepEqual(
-      qs.parse('a=1&a=x&a=2', utils.assign({ allowSparse: true }, options)),
+      qs.parse('a=1&a=x&a=2', Object.assign({ allowSparse: true }, options)),
       { a: ['1', void undefined, '2'] },
       'allowSparse keeps them'
     )

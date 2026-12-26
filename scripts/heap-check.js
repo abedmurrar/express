@@ -90,9 +90,10 @@ function send(app, request) {
   }
   if (request.body !== undefined) {
     const length = String(Buffer.byteLength(request.body))
-    req.headers['content-type'] = 'application/json'
+    const type = request.type || 'application/json'
+    req.headers['content-type'] = type
     req.headers['content-length'] = length
-    req.rawHeaders.push('Content-Type', 'application/json', 'Content-Length', length)
+    req.rawHeaders.push('Content-Type', type, 'Content-Length', length)
     req.push(request.body)
   }
   req.complete = true
@@ -169,7 +170,11 @@ async function main() {
     }
     return app
   }
-  const wrapped = Object.assign(createExpress, { json: express.json })
+  const wrapped = Object.assign(createExpress, {
+    json: express.json,
+    urlencoded: express.urlencoded,
+    static: express.static
+  })
 
   const runs = scenarios.SCENARIOS.map(function (name) {
     return { name: name, app: scenarios.createApp(wrapped, name), request: scenarios.REQUESTS[name] }

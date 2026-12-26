@@ -8,10 +8,9 @@
  * @private
  */
 
-import formats = require('./formats')
 const defineProperty = Object.defineProperty
 
-import type { DecodeFunction, EncodeFunction, FormatName, MergeChannel, MergeOptions, QsRecord } from './types'
+import type { DecodeFunction, MergeChannel, MergeOptions, QsRecord } from './types'
 
 /** `merge`, passed to the helpers that call it back (they are defined before it). */
 type MergeFunction = (
@@ -26,9 +25,6 @@ interface QueueItem {
   obj: QsRecord
   prop: string
 }
-
-/** A value whose constructor may say whether it is a Buffer (`isBuffer` checks both at runtime). */
-type BufferLike = { constructor: { isBuffer: (obj: unknown) => unknown } }
 
 const has = Object.prototype.hasOwnProperty
 const isArray = Array.isArray as (value: unknown) => value is unknown[]
@@ -83,15 +79,6 @@ const isIndexKey = function isIndexKey(key: string): boolean {
   const index = parseInt(key, 10)
   return String(index) === key && index >= 0
 }
-
-const hexTable = (function () {
-  const array: string[] = []
-  for (let i = 0; i < 256; ++i) {
-    array[array.length] = '%' + ((i < 16 ? '0' : '') + i.toString(16)).toUpperCase()
-  }
-
-  return array
-})()
 
 // parsed arrays stay sparse until `compact`, and `a[n]` alone yields one element with `n` holes before it,
 // so walk the indices that hold elements rather than every index below `length`
@@ -462,13 +449,6 @@ const merge = function merge(
   }, mergeTarget)
 }
 
-const assign = function assignSingleSource<T extends object>(target: T, source: object): T {
-  return Object.keys(source).reduce(function (acc: T, key: string): T {
-    setProperty(acc, key, (source as QsRecord)[key])
-    return acc
-  }, target)
-}
-
 const decode = function (str: string, defaultDecoder?: unknown, charset?: string): string {
   // With no `%` there is no escape to expand, in either charset: `unescape` has
   // nothing to match, and `decodeURIComponent` is the identity on such a string
@@ -490,204 +470,7 @@ const decode = function (str: string, defaultDecoder?: unknown, charset?: string
   }
 }
 
-const hasToPrimitive = typeof Symbol === 'function' && typeof Symbol.toPrimitive === 'symbol'
-const arrayJoin = Array.prototype.join
-const arrayToString = Array.prototype.toString
-
-// an object with no callable toString (eg, from JSON, or null-prototype) would make String() or join() throw,
-// so it becomes its primitive valueOf or else Object.prototype.toString; arrays are walked like join walks them,
-// copied only once an element changes, with an array already being joined becoming '' as engines do for cycles
-const toCoercible = function toCoercible(value: unknown, joining?: WeakMap<object, boolean>): unknown {
-  if (typeof value === 'symbol') {
-    return Symbol.prototype.toString.call(value)
-  }
-  if (!value || (typeof value !== 'object' && typeof value !== 'function')) {
-    return value
-  }
-  if (hasToPrimitive && (value as { [Symbol.toPrimitive]?: unknown })[Symbol.toPrimitive] != null) {
-    return value
-  }
-  if (isArray(value) && value.toString === arrayToString && value.join === arrayJoin) {
-    const ancestors = joining || new WeakMap<object, boolean>()
-    if (ancestors.has(value)) {
-      return ''
-    }
-    ancestors.set(value, true)
-    let copy: unknown[] | undefined
-    for (let i = 0; i < value.length; i += 1) {
-      const item = value[i]
-      const coerced = toCoercible(item, ancestors)
-      if (!copy && coerced !== item) {
-        copy = []
-        for (let j = 0; j < i; j += 1) {
-          copy[j] = value[j]
-        }
-      }
-      if (copy) {
-        copy[i] = coerced
-      }
-    }
-    ancestors['delete'](value)
-    return copy || value
-  }
-  if (typeof value.toString === 'function') {
-    return value
-  }
-  const valueOf: unknown = value.valueOf
-  if (typeof valueOf === 'function') {
-    const primitive: unknown = valueOf.call(value)
-    if (!primitive || (typeof primitive !== 'object' && typeof primitive !== 'function')) {
-      return String(primitive)
-    }
-  }
-  return objectToString.call(value)
-}
-
-const limit = 1024
-
-// `[A-Za-z0-9_.-]` is left as-is by every format
-const reservedChar = /[^\w.-]/
-
-const isUnreserved = function isUnreserved(c: number): boolean {
-  return (
-    (c >= 0x61 && c <= 0x7a) ||
-    (c >= 0x41 && c <= 0x5a) ||
-    (c >= 0x30 && c <= 0x39) ||
-    c === 0x2d ||
-    c === 0x2e ||
-    c === 0x5f
-  )
-}
-
 /* eslint operator-linebreak: [2, "before"] */
-
-const encode = function encode(
-  str: unknown,
-  defaultEncoder?: unknown,
-  charset?: string,
-  kind?: 'key' | 'value',
-  format?: FormatName
-): unknown {
-  // This code was originally written by Brian White (mscdex) for the io.js core querystring library.
-  // It has been adapted here for stricter adherence to RFC 3986
-  if ((str as { length?: unknown }).length === 0 && (typeof str === 'string' || isArray(str))) {
-    return str
-  }
-
-  let string = str as string
-  if (typeof str === 'symbol') {
-    string = Symbol.prototype.toString.call(str)
-  } else if (typeof str !== 'string') {
-    string = String(toCoercible(str))
-  }
-
-  if (charset === 'iso-8859-1') {
-    // `escape` leaves `+` untouched, but a literal `+` is decoded back to a space,
-    // so it must be percent-encoded to round-trip (the utf-8 path already does this).
-    // `escape` writes each UTF-16 code unit outside latin1 as `%uXXXX`. Browsers write one numeric entity per
-    // code point instead, so a surrogate pair becomes a single entity, and a lone surrogate becomes U+FFFD.
-    return escape(string)
-      .replace(
-        /%u(D[89AB][0-9A-F]{2})%u(D[C-F][0-9A-F]{2})|%u([0-9A-F]{4})/gi,
-        function ($0: string, high: string | undefined, low: string, unit: string): string {
-          let codePoint: number
-          if (high) {
-            codePoint = 0x10000 + ((parseInt(high, 16) - 0xd800) << 10) + (parseInt(low, 16) - 0xdc00)
-          } else {
-            codePoint = parseInt(unit, 16)
-            if (codePoint >= 0xd800 && codePoint <= 0xdfff) {
-              codePoint = 0xfffd
-            }
-          }
-          return '%26%23' + codePoint + '%3B'
-        }
-      )
-      .replace(/\+/g, '%2B')
-  }
-
-  // a char loop is cheaper than a regex call on short values, the regex wins on long ones
-  let start = 0
-  if (string.length > 16) {
-    start = string.search(reservedChar)
-    if (start === -1) {
-      start = string.length
-    }
-  } else {
-    while (start < string.length && isUnreserved(string.charCodeAt(start))) {
-      start += 1
-    }
-  }
-  if (start === string.length) {
-    return string
-  }
-
-  let out = string.slice(0, start)
-  for (let j = start; j < string.length; j += limit) {
-    let segment = string.slice(j, j + limit)
-    if (j + limit < string.length) {
-      const last = segment.charCodeAt(segment.length - 1)
-      if (last >= 0xd800 && last <= 0xdbff) {
-        segment = segment.slice(0, -1)
-        j -= 1
-      }
-    }
-    // a string shorter than `limit` is one segment, so build it with `+=` and skip allocating an array;
-    // longer strings join each segment's pieces, which keeps the result flat instead of a deep rope of tiny strings
-    const arr: string[] | null = string.length >= limit ? [] : null
-
-    for (let i = 0; i < segment.length; ++i) {
-      let c = segment.charCodeAt(i)
-      let piece: string
-      if (
-        c === 0x2d || // -
-        c === 0x2e || // .
-        c === 0x5f || // _
-        (c === 0x7e && format !== formats.WHATWG) || // ~
-        (c >= 0x30 && c <= 0x39) || // 0-9
-        (c >= 0x41 && c <= 0x5a) || // a-z
-        (c >= 0x61 && c <= 0x7a) || // A-Z
-        (format === formats.RFC1738 && (c === 0x28 || c === 0x29)) || // ( )
-        (format === formats.WHATWG && c === 0x2a) // *
-      ) {
-        piece = segment.charAt(i)
-      } else if (c < 0x80) {
-        piece = hexTable[c] as string
-      } else if (c < 0x800) {
-        piece = (hexTable[0xc0 | (c >> 6)] as string) + hexTable[0x80 | (c & 0x3f)]
-      } else if (c < 0xd800 || c >= 0xe000) {
-        piece =
-          (hexTable[0xe0 | (c >> 12)] as string) + hexTable[0x80 | ((c >> 6) & 0x3f)] + hexTable[0x80 | (c & 0x3f)]
-      } else {
-        const next = segment.charCodeAt(i + 1)
-        if (c <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
-          i += 1
-          c = 0x10000 + (((c & 0x3ff) << 10) | (next & 0x3ff))
-
-          piece =
-            (hexTable[0xf0 | (c >> 18)] as string) +
-            hexTable[0x80 | ((c >> 12) & 0x3f)] +
-            hexTable[0x80 | ((c >> 6) & 0x3f)] +
-            hexTable[0x80 | (c & 0x3f)]
-        } else {
-          // a lone surrogate has no UTF-8 encoding; like `URLSearchParams` and `TextEncoder`, emit U+FFFD
-          piece = '%EF%BF%BD'
-        }
-      }
-
-      if (arr) {
-        arr[arr.length] = piece
-      } else {
-        out += piece
-      }
-    }
-
-    if (arr) {
-      out += arr.join('')
-    }
-  }
-
-  return out
-}
 
 const compact = function compact(value: unknown): unknown {
   const queue: QueueItem[] = [{ obj: { o: value }, prop: 'o' }]
@@ -715,18 +498,6 @@ const compact = function compact(value: unknown): unknown {
 
 const isRegExp = function isRegExp(obj: unknown): obj is RegExp {
   return Object.prototype.toString.call(obj) === '[object RegExp]'
-}
-
-const isBuffer = function isBuffer(obj: unknown): boolean {
-  if (!obj || typeof obj !== 'object') {
-    return false
-  }
-
-  return !!(
-    (obj as BufferLike).constructor &&
-    typeof (obj as BufferLike).constructor.isBuffer === 'function' &&
-    (obj as BufferLike).constructor.isBuffer(obj)
-  )
 }
 
 const isPrimitive = function isPrimitive(value: unknown): boolean {
@@ -812,12 +583,9 @@ const maybeMap = function maybeMap(val: unknown, fn: (value: unknown) => unknown
 /** What `require('./utils')` returns. */
 interface Utils {
   arrayToObject: typeof arrayToObject
-  assign: typeof assign
   combine: typeof combine
   compact: typeof compact
   decode: DecodeFunction
-  encode: EncodeFunction
-  isBuffer: typeof isBuffer
   isOverflow: typeof isOverflow
   isPrimitive: typeof isPrimitive
   isRegExp: typeof isRegExp
@@ -825,23 +593,18 @@ interface Utils {
   maybeMap: typeof maybeMap
   merge: typeof merge
   setProperty: typeof setProperty
-  toCoercible: typeof toCoercible
 }
 
 export = {
   arrayToObject: arrayToObject,
-  assign: assign,
   combine: combine,
   compact: compact,
   decode: decode,
-  encode: encode,
-  isBuffer: isBuffer,
   isOverflow: isOverflow,
   isPrimitive: isPrimitive,
   isRegExp: isRegExp,
   markOverflow: markOverflow,
   maybeMap: maybeMap,
   merge: merge,
-  setProperty: setProperty,
-  toCoercible: toCoercible
+  setProperty: setProperty
 } satisfies Utils

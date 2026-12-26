@@ -12,7 +12,9 @@
  *
  * Loaded with `require` and typed with `typeof import(...)` or the type the
  * file exports for its `module.exports`, so the compiled output calls them
- * directly, with no interop helpers in between. `qs` is our copy in `src/qs`.
+ * directly, with no interop helpers in between. `qs` is our copy in `src/qs`,
+ * and `flat-query` is what Express's extended query parser uses for flat
+ * strings.
  * @private
  */
 
@@ -20,6 +22,7 @@ const createError = require('http-errors') as typeof import('http-errors')
 const debug = (require('debug') as typeof import('debug'))('body-parser:urlencoded')
 const read = require('../read') as ReadFunction
 const qs = require('../../../qs') as typeof import('../../../qs')
+const { parseFlatQuery } = require('../../../flat-query') as typeof import('../../../flat-query')
 const { normalizeOptions } = require('../utils') as Utils
 
 import type { ParseOptions } from '../../../qs/types'
@@ -120,6 +123,16 @@ function createQueryParser(options?: UrlencodedOptions | null): (body: string, e
     // Not in body-parser 2.4.0: the debug calls every request makes are
     // behind debug.enabled, so their arguments aren't built with DEBUG off
     if (debug.enabled) debug('parse ' + (extended ? 'extended ' : '') + 'urlencoding')
+
+    // Not in body-parser 2.4.0: a flat UTF-8 body is parsed without qs, with
+    // the result qs gives. `depth` is only about brackets, which go to qs, and
+    // `arrayLimit` is at least the number of parameters, so no key has more
+    // values than it
+    if (encoding === 'utf-8' && !charsetSentinel) {
+      const flat = parseFlatQuery(body, parameterLimit, arrayLimit)
+      if (flat !== undefined) return flat
+    }
+
     try {
       return qs.parse(body, {
         allowPrototypes: true,

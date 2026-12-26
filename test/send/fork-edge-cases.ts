@@ -4,6 +4,8 @@
 // Kept apart from send's own test file so that file can be re-synced from
 // upstream unchanged.
 
+import assert from 'node:assert'
+import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import request from 'supertest'
@@ -75,6 +77,40 @@ describe('send (fork edge cases)', function () {
         .set('If-Match', '"other",' + etag)
         .expect(200, 'tobi')
       await request(app).get('/').set('If-Match', '"other" , "more"').expect(412)
+    })
+  })
+
+  // send remembers the last root that resolved to itself
+  describe('root', function () {
+    it('keeps two roots apart, whichever came last', async function () {
+      const pets = path.join(FIXTURES, 'pets')
+      const app = http.createServer(function (req, res) {
+        const [root, file] = req.url === '/pets' ? [pets, '/index.html'] : [FIXTURES, '/name.txt']
+        send(req, file, { root }).pipe(res)
+      })
+      const page = fs.readFileSync(path.join(pets, 'index.html'), 'utf8')
+
+      for (const url of ['/pets', '/pets', '/', '/', '/pets', '/']) {
+        const res = await request(app).get(url).expect(200)
+        assert.strictEqual(res.text, url === '/pets' ? page : 'tobi')
+      }
+    })
+
+    it('resolves a relative root from the working directory of each request', async function () {
+      const cwd = process.cwd
+      const app = server({ root: '.' }, '/name.txt')
+
+      try {
+        // process.chdir() isn't available in Vitest's worker threads
+        process.cwd = () => FIXTURES
+        await request(app).get('/').expect(200, 'tobi')
+        process.cwd = () => path.join(FIXTURES, 'pets')
+        await request(app).get('/').expect(404)
+        process.cwd = () => FIXTURES
+        await request(app).get('/').expect(200, 'tobi')
+      } finally {
+        process.cwd = cwd
+      }
     })
   })
 

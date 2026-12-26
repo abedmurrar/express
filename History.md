@@ -3,6 +3,7 @@ Unreleased (fork)
 
 ## ⚡ Performance
 
+* `express.static` takes 7.4% fewer instructions for a small file (187.46k to 173.51k on CI's count). `send` resolved the root folder again for every request, though `express.static` had already done it once, and normalized the file's path twice; and `express.static` parsed the original URL of every request, though it reads it only for a request to the mount path itself. `res.sendFile` and `res.download` with a `root` normalize once too. No response changes.
 * `express.urlencoded()` parses a flat form body (no `[`, `]`, `%5B` or `%5D`) without qs, with the parser the extended query parser has had since 5.4.0, now in `src/flat-query.ts`. The result is what qs gives, with `extended` true or false: repeated keys as arrays, `+` as a space, malformed escapes kept, empty and `__proto__` keys dropped. Bodies with brackets, in `iso-8859-1` or read with `charsetSentinel` still go to qs. The parser also looks for `%` and `+` in each key and value only when the whole string has one. The instruction count has a new scenario for it, `post-form`, a form with six fields: 158.0k instructions per request before, 120.5k after (-23.75%). The `query` scenario takes 1.2% fewer.
 
 ## 🚀 Improvements

@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* The router goes on to a middleware, or a route without parameters, without first making the callback that waits for parameter callbacks, which such a layer never has (router 2.2.0's `processParams` made it for every layer, then found no parameters). Measured on 2026-12-26 with the count worker's apps: about 2 to 4% less time through ten middleware, and no change with a route parameter.
+
 5.5.1 / 2026-12-26
 ==================
 

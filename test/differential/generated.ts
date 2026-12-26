@@ -1044,7 +1044,13 @@ const BINARY =
 // res.send makes no ETag for a 204, 205 or 304, whose body it drops
 const NO_BODY_ETAG =
   'fixed in the fork: res.send makes an ETag from the body it drops on a 204, 205 or 304 (it now makes none)'
+// res.redirect with a status res.status rejects (upstream issue 7660); the
+// default error page then carries the headers 5.3.0 set before throwing
+const REDIRECT_BAD_STATUS =
+  'fixed in the fork: `res.redirect` sets Location and Vary before throwing for a bad status (it now sets nothing first)'
 const allowed = {
+  'res.redirect "/foo", 301': REDIRECT_BAD_STATUS,
+  'res.redirect "301", "/foo"': REDIRECT_BAD_STATUS,
   'res.sendFile etag false':
     'fixed in the fork: `sendFile` ignores a per-call `etag: false` (the app setting is now only the default)',
   'res.download lastModified false':

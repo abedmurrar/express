@@ -121,6 +121,17 @@ describe('res', function () {
           .expect(500, /Invalid status code/, done)
       })
 
+      it('should accept 100, the lowest valid code', function (done) {
+        const app = express()
+
+        app.use(function (req, res) {
+          const code = res.status(100).statusCode
+          res.status(200).end(String(code))
+        })
+
+        request(app).get('/').expect(200, '100', done)
+      })
+
       it('should raise error for non-integer status codes', function (done) {
         const app = express()
 

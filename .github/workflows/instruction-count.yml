@@ -1,9 +1,8 @@
 name: instruction count
 
-# Reports, for a pull request, every benchmark scenario that runs more than 1%
-# more CPU instructions per request than the merge-base (report only for now,
-# see the last step). Instruction counts, unlike
-# times, don't depend on the runner's load. The setup follows the
+# Fails a pull request when a benchmark scenario runs more than 1% more CPU
+# instructions per request than the merge-base (see the last step).
+# Instruction counts, unlike times, don't depend on the runner's load. The setup follows the
 # compare-with-main job of the objection.js fork (abedmurrar/objection.js).
 # See benchmarks/count/README.md.
 

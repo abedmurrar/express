@@ -31,6 +31,7 @@ const encodeUrl = require('./encodeurl') as typeof import('./encodeurl')
 const escapeHtml = require('./escape-html') as typeof import('./escape-html')
 const http = require('node:http') as typeof import('node:http')
 const isAnyArrayBuffer = (require('node:util') as typeof import('node:util')).types.isAnyArrayBuffer
+const isPromise = require('is-promise') as typeof import('is-promise').default
 const onFinished = require('./on-finished') as OnFinished
 const path = require('node:path') as typeof import('node:path')
 const pathIsAbsolute = (require('node:path') as typeof import('node:path')).isAbsolute
@@ -223,6 +224,43 @@ function headersSent(err: unknown, method: string): unknown {
     err.message = message + ': ' + method + ' was called after the response headers were sent'
   }
   return err
+}
+
+/**
+ * The Content-Type for the `res.format` key `key`: its type and, not in
+ * Express 5.3.0, which sent the type alone, its parameters, such as a
+ * multipart boundary, as written, without `q`.
+ *
+ * This and `forwardRejection` are helpers to keep `res.format` under V8's
+ * inlining limit (460 bytes of bytecode): over it, the route handler that
+ * calls it no longer inlines it, and allocates the handlers object and its
+ * functions on every request (+1.7% instructions per request on the `format`
+ * count).
+ * @private
+ */
+
+function formatType(key: string): string {
+  const type = normalizeType(key)
+  let contentType = type.value
+  for (const name of Object.keys(type.params)) {
+    contentType += '; ' + name + '=' + type.params[name]
+  }
+  return contentType
+}
+
+/**
+ * Pass `promise`'s rejection to `next`, as the router does for a handler's
+ * returned promise. Also a helper so that `res.format` creates no closure
+ * over `next`, which would make V8 allocate a context for it on every call.
+ *
+ * Not in Express 5.3.0.
+ * @private
+ */
+
+function forwardRejection(promise: PromiseLike<unknown>, next: NextFunction): void {
+  promise.then(undefined, function (err: unknown) {
+    next(err || withCode(new Error('Rejected promise'), 'EXPRESS_ERR_REJECTED_PROMISE'))
+  })
 }
 
 /**
@@ -880,19 +918,14 @@ res.format = function (this: ExpressResponse, obj: Record<string, FormatHandler>
     throw headersSent(err, 'res.format()')
   }
 
+  let ret: unknown
+
   if (key) {
-    // Not in Express 5.3.0, which sent the type alone: the key's parameters
-    // too, such as a multipart boundary, as written, without `q`
-    const type = normalizeType(key)
-    let contentType = type.value
-    for (const name of Object.keys(type.params)) {
-      contentType += '; ' + name + '=' + type.params[name]
-    }
-    this.set('Content-Type', contentType)
+    this.set('Content-Type', formatType(key))
     // key is one of obj's own keys, picked by req.accepts
-    obj[key]!(req, this, next)
+    ret = obj[key]!(req, this, next)
   } else if (obj.default) {
-    obj.default(req, this, next)
+    ret = obj.default(req, this, next)
   } else {
     next(
       withCode(
@@ -904,6 +937,13 @@ res.format = function (this: ExpressResponse, obj: Record<string, FormatHandler>
         'EXPRESS_ERR_NOT_ACCEPTABLE'
       )
     )
+  }
+
+  // Not in Express 5.3.0, where the request hung and the rejection went
+  // unhandled (upstream issue 7662): a callback's rejected promise goes to
+  // next(err), as a route handler's does
+  if (isPromise(ret)) {
+    forwardRejection(ret, next)
   }
 
   return this
@@ -1184,6 +1224,11 @@ res.redirect = function redirect(this: ExpressResponse, url: unknown) {
       deprecate('Status must be a number')
     }
 
+    // Not in Express 5.3.0, which set Location, Vary and Content-Type before
+    // throwing for a bad status (upstream issue 7660): res.status throws for
+    // it first, with the same error, and nothing is set
+    if (!isInteger(status) || status < 100 || status > 999) this.status(status)
+
     // Set location header (a url that isn't a string only gets the warnings
     // above, and encodeurl turns it into a string)
     address = this.location(address as string).get('Location')
@@ -1254,8 +1299,8 @@ res.vary = function (this: ExpressResponse, field: string | string[]) {
 
 /**
  * Render `view` with the given `options` and optional callback `fn`.
- * When a callback function is given a response will _not_ be made
- * automatically, otherwise a response of _200_ and _text/html_ is given.
+ * Without a callback, Express sends the rendered HTML automatically.
+ * With a callback, the caller is responsible for sending the response.
  *
  * Options:
  *

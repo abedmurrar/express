@@ -1983,6 +1983,33 @@ scenarios.push(
   }
 )
 
+// Fixed from upstream's reports of 2026-12-25, so these differ from 5.3.0 on
+// purpose too: res.redirect sets no headers before throwing for a bad status
+// (upstream issue 7660), and req.get gives no Object.prototype property for a
+// missing header (upstream issue 7658). res.format's rejected promise (upstream
+// issue 7662) has no scenario: 5.3.0 never answers.
+scenarios.push(
+  {
+    name: 'res.redirect with status 9999, headers seen by the error handler',
+    setup: function (app) {
+      app.get('/', function (req, res) {
+        res.redirect(9999, '/moved')
+      })
+      app.use(function (err, req, res, next) {
+        res.status(500).json({ location: res.get('Location') ?? null, vary: res.get('Vary') ?? null })
+      })
+    },
+    req: get('/')
+  },
+  {
+    name: "req.get('constructor') with no such header",
+    setup: route('get', '/', function (req, res) {
+      res.json([typeof req.get('constructor'), typeof req.get('__proto__')])
+    }),
+    req: get('/')
+  }
+)
+
 // A per-call etag option wins over the app setting (src/response.ts,
 // sendFile), so this differs from 5.3.0 on purpose too.
 scenarios.push({
@@ -2826,7 +2853,11 @@ const allowed = {
     "fixed in the fork: `router.use(subApp)` restores req/res prototypes like `app.use` (the parent's req.app and trust proxy apply again)",
 
   'app.listen(): server error listeners after a successful start':
-    'fixed in the fork: app.listen() removes its startup error listener once the server listens, so a later error is not swallowed (upstream PR #7501)'
+    'fixed in the fork: app.listen() removes its startup error listener once the server listens, so a later error is not swallowed (upstream PR #7501)',
+  'res.redirect with status 9999, headers seen by the error handler':
+    'fixed in the fork: `res.redirect` set Location and Vary before throwing for a bad status (upstream issue 7660)',
+  "req.get('constructor') with no such header":
+    "fixed in the fork: `req.get` gave Object.prototype's `constructor` and `__proto__` for a missing header (upstream issue 7658)"
 }
 
 // res.send makes no ETag for a 204, 205 or 304, whose body it drops, and so

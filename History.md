@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🚀 Improvements
+
+* Dead code removed. The vendored qs leaves out `stringify` and what only it used (`formats`, and `utils`' `encode`, `toCoercible`, `isBuffer` and `assign`): Express parses query strings but never writes one, so 875 lines of source that nothing could call are gone. `parse` is unchanged, still checked against npm qs 6.17.2 by the property tests. `res.jsonp` no longer checks that `JSON.stringify` gave a string, which it always does there.
+
 5.5.1 / 2026-12-26
 ==================
 

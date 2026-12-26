@@ -55,6 +55,38 @@ describe('req', function () {
 
           request(app).get('/').set('X-Forwarded-For', 'client, p1, p2').expect(200, 'p1', done)
         })
+
+        it('should not trust an IPv4-mapped address whose dotted part is not decimal', function (done) {
+          // Express 5.3.0 (ipaddr.js 1.9.1) read ::ffff:0x7f.0.0.1 as
+          // ::ffff:127.0.0.1, a loopback address, and trusted it
+          const app = express()
+
+          app.set('trust proxy', 'loopback')
+
+          app.use(function (req, res, next) {
+            res.json([req.ip, req.ips])
+          })
+
+          request(app)
+            .get('/')
+            .set('X-Forwarded-For', 'client, ::ffff:0x7f.0.0.1')
+            .expect(200, '["::ffff:0x7f.0.0.1",["::ffff:0x7f.0.0.1"]]', done)
+        })
+
+        it('should trust an IPv4-mapped loopback address in decimal', function (done) {
+          const app = express()
+
+          app.set('trust proxy', 'loopback')
+
+          app.use(function (req, res, next) {
+            res.json([req.ip, req.ips])
+          })
+
+          request(app)
+            .get('/')
+            .set('X-Forwarded-For', 'client, ::ffff:127.0.0.1')
+            .expect(200, '["client",["client","::ffff:127.0.0.1"]]', done)
+        })
       })
 
       describe('when "trust proxy" is disabled', function () {

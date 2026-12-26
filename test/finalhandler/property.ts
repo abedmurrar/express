@@ -36,6 +36,7 @@ import net from 'node:net'
 import fc from 'fast-check'
 import fork from '../../lib/finalhandler'
 import reference from 'finalhandler-2.1.1'
+import statuses from 'statuses-2.0.2'
 
 // Express's shared property settings (PROPERTY_RUNS, PROPERTY_SEED)
 import { PROPERTY, timeout } from '../property/support'
@@ -368,6 +369,38 @@ async function observe(spec, finalhandler) {
   }
 }
 
+// For an error status with no name, such as 499 or 400.5, 2.1.1's page said
+// "undefined" where it had no message, and the fork's says the status
+// (upstream's unreleased fix, upstream PR 170). Gives 2.1.1's observation with
+// that change: the page's text and its Content-Length, in the calls and in
+// what was received (a HEAD response has the length without the page).
+// finalhandler 2.1.1's page with "undefined" as its message
+const PAGE_UNDEFINED =
+  '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n<body>\n<pre>undefined</pre>\n</body>\n</html>\n'
+
+function withStatusAsMessage(theirs) {
+  const head = theirs.log.find((entry) => entry.startsWith('writeHead | number:'))
+  if (!head) return theirs
+  const status = head.slice('writeHead | number:'.length)
+  if (statuses.message[status]) return theirs
+  const page = theirs.log.find((entry) => entry.startsWith('end | ') && entry.includes('<pre>undefined</pre>'))
+  // a HEAD response's end() gets no page, so tell it by the page's length
+  const sent = theirs.log.find((entry) => entry.startsWith('setHeader | string:"Content-Length" | number:'))
+  const headPage = !page && sent && Number(sent.split('number:')[1]) === Buffer.byteLength(PAGE_UNDEFINED)
+  if (!page && !headPage) return theirs
+  const change = status.length - 'undefined'.length
+  const pre = (text) => text.replace('<pre>undefined</pre>', '<pre>' + status + '</pre>')
+  const log = theirs.log.map((entry) => {
+    const length = /^(setHeader \| string:"Content-Length" \| number:)(\d+)$/.exec(entry)
+    if (length) return length[1] + (Number(length[2]) + change)
+    return entry === page ? pre(entry) : entry
+  })
+  const received = pre(
+    theirs.received.replace(/^Content-Length: (\d+)$/m, (_line, n) => 'Content-Length: ' + (Number(n) + change))
+  )
+  return { ...theirs, log, received }
+}
+
 // --- the properties ----------------------------------------------------------
 
 describe('finalhandler(req, res, options)(err)', () => {
@@ -377,7 +410,7 @@ describe('finalhandler(req, res, options)(err)', () => {
       fc.asyncProperty(caseSpec, async (spec) => {
         const ours = await observe(spec, fork)
         const theirs = await observe(spec, reference)
-        assert.deepStrictEqual(ours, theirs)
+        assert.deepStrictEqual(ours, withStatusAsMessage(theirs))
       }),
       { numRuns: RUNS, seed: SEED }
     )

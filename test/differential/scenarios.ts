@@ -845,6 +845,26 @@ const scenarios = [
     })
   },
   {
+    name: 'req.ips trusted X-Forwarded-For with tabs',
+    setup: function (app) {
+      app.set('trust proxy', true)
+      echo(function (req) {
+        return [req.ip, req.ips]
+      })(app)
+    },
+    req: get('/', { 'x-forwarded-for': '203.0.113.5\t,\t10.0.0.2' })
+  },
+  {
+    name: 'req.ip trust proxy loopback with a non-decimal IPv4-mapped X-Forwarded-For',
+    setup: function (app) {
+      app.set('trust proxy', 'loopback')
+      echo(function (req) {
+        return [req.ip, req.ips]
+      })(app)
+    },
+    req: get('/', { 'x-forwarded-for': '203.0.113.5, ::ffff:0x7f.0.0.1' })
+  },
+  {
     name: 'req.protocol uppercase forwarded',
     setup: function (app) {
       app.set('trust proxy', true)
@@ -1225,6 +1245,16 @@ const scenarios = [
       app.set('env', 'production')
       route('get', '/', function () {
         throw new Error('hidden')
+      })(app)
+    },
+    req: get('/')
+  },
+  {
+    name: 'production error page for a status with no name',
+    setup: function (app) {
+      app.set('env', 'production')
+      route('get', '/', function (req, res, next) {
+        next(Object.assign(new Error('hidden'), { status: 499 }))
       })(app)
     },
     req: get('/')
@@ -2801,6 +2831,12 @@ const allowed = {
     'fixed in the fork: userinfo is dropped from a trusted X-Forwarded-Host too, so req.host, req.hostname and req.subdomains come from tobi.ferrets.example.com:8443 (upstream PR #7317)',
   'req.host non-numeric port':
     'fixed in the fork: a Host whose port is not all digits (an encoded "@" here) gives no req.host or req.hostname, where 5.3.0 gave evil.example (upstream PR #7317)',
+  'production error page for a status with no name':
+    'fixed in the fork: the error page for an error status with no name, such as 499, says <pre>undefined</pre> (it now says the status code; finalhandler, upstream PR 170)',
+  'req.ips trusted X-Forwarded-For with tabs':
+    'fixed in the fork: tabs around an X-Forwarded-For address stay in req.ip and req.ips (they are now trimmed, as spaces are; forwarded, upstream PR 49)',
+  'req.ip trust proxy loopback with a non-decimal IPv4-mapped X-Forwarded-For':
+    'fixed in the fork: ::ffff:0x7f.0.0.1 is read as ::ffff:127.0.0.1 and trusted as loopback (the dotted part of an IPv6 address must now be decimal, so it is not an IP address; ipaddr.js, upstream commit 97f20854)',
   'req.protocol uppercase forwarded':
     'fixed in the fork: a trusted X-Forwarded-Proto is lowercased, so "HTTPS" gives req.protocol "https" and req.secure true (upstream PR #7330)',
   'req.subdomains IPv6 with dots':

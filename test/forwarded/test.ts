@@ -36,6 +36,14 @@ describe('forwarded(req)', () => {
     assert.deepStrictEqual(forwarded(req), ['127.0.0.1', '10.0.0.1', '10.0.0.2'])
   })
 
+  // jshttp/forwarded c46311fa (#49)
+  it('should trim HTAB OWS', () => {
+    const req = createReq('127.0.0.1', {
+      'x-forwarded-for': '\t10.0.0.2\t,\t10.0.0.1\t'
+    })
+    assert.deepStrictEqual(forwarded(req), ['127.0.0.1', '10.0.0.1', '10.0.0.2'])
+  })
+
   describe('socket address', () => {
     it('should begin with socket address', () => {
       const req = createReq('127.0.0.1')

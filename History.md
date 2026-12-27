@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.3 / 2026-12-27
+==================
+
 ## 🐞 Bug fixes
 
 * The default error page and 404 page are sent whatever headers the app or the error set before. A `Trailer` header, or one in `err.headers` that Node refuses (no value, or a line break in it), made the page throw where nothing catches it: the client got no answer and the process ended, as on Express 5.3.0. With `Transfer-Encoding: chunked`, which a handler that means to stream may set before it fails, the page also had a `Content-Length`, which clients refuse. The page now leaves these headers out.

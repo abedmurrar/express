@@ -1,8 +1,9 @@
 'use strict'
 
 // Runs an app of each framework that is built on Express (NestJS, the MCP SDK,
-// Apollo Server, tRPC, express-ws) on Express 5.3.0 and on this repository's
-// package, and fails if any status, header or body differs. They use more of
+// Apollo Server, tRPC, express-ws), and one behind the AWS Lambda adapters
+// (serverless-http, serverless-express), on Express 5.3.0 and on this
+// repository's package, and fails if any status, header or body differs. They use more of
 // Express than an app does: NestJS reads the router's stack and options, and
 // express-ws adds methods to routers.
 //
@@ -18,7 +19,7 @@ const { promisify } = require('node:util')
 const root = path.join(__dirname, '..')
 const source = path.join(root, 'test', 'frameworks')
 const major = Number.parseInt(require('../package.json').version, 10)
-const APPS = ['nest', 'mcp', 'apollo', 'trpc', 'express-ws']
+const APPS = ['nest', 'mcp', 'apollo', 'trpc', 'express-ws', 'lambda']
 
 // npm runs scripts with the path of its own cli.js, which needs no shell on Windows.
 const npmCli = process.env.npm_execpath
@@ -44,7 +45,8 @@ async function node(args, cwd) {
 // The frameworks with `express` as given, also for the ones that depend on it,
 // as docs/fork/install.md says to do it.
 async function install(folder, express) {
-  fs.cpSync(source, folder, { recursive: true })
+  // the same times, which the ETag of a file is made from
+  fs.cpSync(source, folder, { recursive: true, preserveTimestamps: true })
   const manifest = require(path.join(source, 'package.json'))
   const dependencies = Object.assign({ express }, manifest.dependencies)
   fs.writeFileSync(

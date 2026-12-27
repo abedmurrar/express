@@ -200,6 +200,11 @@ function attachFinishedListener(msg: MessageLike, callback: (err: Error | null) 
     if (finished) return
     if (eeMsg !== eeSocket) return
 
+    // Not in 2.4.2, which threw here: the request that an AWS Lambda adapter
+    // (@codegenie/serverless-express) makes has a plain object as its socket.
+    // It emits nothing, so the message's own events are all there is.
+    if (typeof socket.on !== 'function') return
+
     // finished on first socket event
     eeSocket = first([[socket, 'error', 'close']], onFinish)
   }

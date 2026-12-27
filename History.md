@@ -1,6 +1,14 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* On AWS Lambda behind `@codegenie/serverless-express`, a path no route matches gets its 404, and an error or a refused body its own status (such as 403 or 415). Express 5.3.0 answers each of these with an empty 500: the adapter's requests have a plain object as their socket, on which `on-finished` 2.4.2 called `socket.on()`.
+
+## 🧪 Tests
+
+* `npm run test:frameworks` runs an app of each of five frameworks built on Express (NestJS, the MCP SDK, Apollo Server, tRPC and express-ws), and one behind the AWS Lambda adapters `serverless-http` and `@codegenie/serverless-express`, on Express 5.3.0 and on the package as it is published. It requires the same status, headers and body for every request, and runs on every pull request that changes the code.
+
 5.5.5 / 2026-12-27
 ==================
 

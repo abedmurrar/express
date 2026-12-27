@@ -96,6 +96,49 @@ describe('res.sendFile() when the client goes away', function () {
       server.close()
     }
   })
+
+  // A client that resets the connection, as above, is an ECONNRESET. A
+  // connection closed without an error tells only by the `stream` event that
+  // the file wasn't sent whole.
+  it('calls back with ECONNABORTED when the connection closes without an error halfway', async function () {
+    let called: (err: unknown) => void = function () {}
+    const result = new Promise<unknown>(function (resolve) {
+      called = resolve
+    })
+    let close: () => void = function () {}
+    const app = express()
+    app.get('/', function (req, res) {
+      close = function () {
+        req.socket.destroy()
+      }
+      res.sendFile(big, function (err) {
+        called(err)
+      })
+    })
+
+    const server = app.listen(0)
+    try {
+      await new Promise<void>(function (resolve) {
+        server.once('listening', resolve)
+      })
+      const { port } = server.address() as AddressInfo
+      const req = http.get({ port, path: '/' }, function (res) {
+        res.on('error', function () {})
+        res.once('data', function () {
+          // the client reads no more, so the file can't be sent whole
+          res.pause()
+          close()
+        })
+      })
+      req.on('error', function () {})
+
+      const err = (await result) as NodeJS.ErrnoException
+      assert.ok(err)
+      assert.strictEqual(err.code, 'ECONNABORTED')
+    } finally {
+      server.close()
+    }
+  })
 })
 
 describe('res.sendFile() when the connection closes before the file is found', function () {

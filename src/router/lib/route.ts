@@ -104,6 +104,18 @@ const flatten = Array.prototype.flat
 const methods = METHODS.map((method) => method.toLowerCase()) as HttpMethod[]
 
 /**
+ * `method` in lower case. Not in router 2.2.0, which lower-cased it twice for
+ * every matched route: Node's methods are looked up, any other is lower-cased.
+ * @private
+ */
+
+const lowerCase = new Map<unknown, string>(METHODS.map((method) => [method, method.toLowerCase()]))
+
+function lowerMethod<T>(method: T): string | T {
+  return lowerCase.get(method) ?? (typeof method === 'string' ? method.toLowerCase() : method)
+}
+
+/**
  * Expose `Route`.
  */
 
@@ -142,7 +154,7 @@ proto._handlesMethod = function _handlesMethod(method) {
   }
 
   // normalize name
-  let name = typeof method === 'string' ? method.toLowerCase() : method
+  let name = lowerMethod(method)
 
   if (name === 'head' && !this.methods.head) {
     name = 'get'
@@ -191,7 +203,7 @@ proto.dispatch = function dispatch(req, res, done) {
     return done()
   }
 
-  let method = typeof req.method === 'string' ? req.method.toLowerCase() : req.method
+  let method = lowerMethod(req.method)
 
   if (method === 'head' && !this.methods.head) {
     method = 'get'

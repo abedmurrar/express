@@ -43,6 +43,30 @@ describe('req.accepts() remembered answers', function () {
     for (const got of all) assert.deepStrictEqual(got, ['html', 'json', 'json', 'html', 'xml'])
   })
 
+  it('negotiates a header and a list once', async function () {
+    const types = accepts.prototype.types
+    let calls = 0
+    const server = express()
+    server.use(function (req, res) {
+      res.json([req.accepts(['json', 'html']), req.accepts('json'), req.accepts('json', 'html')])
+    })
+    accepts.prototype.types = function () {
+      calls++
+      return types.apply(this, arguments)
+    }
+    try {
+      for (let i = 0; i < 3; i++) {
+        // a header no other test sends, so nothing is remembered for it yet
+        const accept = 'application/json;q=0.7, text/html;q=0.3'
+        await request(server).get('/').set('Accept', accept).expect(200, ['json', 'json', 'json'])
+      }
+    } finally {
+      accepts.prototype.types = types
+    }
+    // one for the two types, given as an array or as arguments, and one for the one
+    assert.strictEqual(calls, 2)
+  })
+
   it('gives each Accept header its own answer for the same list', async function () {
     const list = [['json', 'html']]
     assert.deepStrictEqual(await answers(list, 'application/json'), [['json'], ['json'], ['json']])
@@ -59,10 +83,22 @@ describe('req.accepts() remembered answers', function () {
     for (const got of all) assert.deepStrictEqual(got, ['application/json', false])
   })
 
+  it('gives lists whose types run together to the same text their own answers', async function () {
+    const all = await answers([[['html']], [['ht', 'ml']], [['html']]], 'text/html')
+    for (const got of all) assert.deepStrictEqual(got, ['html', false, 'html'])
+  })
+
   it('negotiates a String object, which joins as its text', async function () {
     // eslint-disable-next-line no-new-wrappers
     const all = await answers([['application/json'], [new String('application/json')]], 'application/json')
     for (const got of all) assert.deepStrictEqual(got, ['application/json', false])
+    // after another type, where the two lists would join to the same key
+    const second = await answers(
+      // eslint-disable-next-line no-new-wrappers
+      [[['text/html', 'application/json']], [['text/html', new String('application/json')]]],
+      'application/json'
+    )
+    for (const got of second) assert.deepStrictEqual(got, ['application/json', false])
   })
 
   it('answers a header longer than it keeps as negotiating does', async function () {
@@ -98,15 +134,18 @@ describe('req.accepts() remembered answers', function () {
     const server = express()
     server.use(function (req, res) {
       const errors = []
-      for (let i = 0; i < 2; i++) {
+      const accept = accepts(req)
+      for (const call of [accept.types.bind(accept), req.accepts.bind(req), req.accepts.bind(req)] as any[]) {
         try {
-          ;(req.accepts as any)(['html', 1])
+          call([1, 'html'])
         } catch (err) {
-          errors.push(err.constructor.name)
+          errors.push(err.constructor.name + ': ' + err.message)
         }
       }
       res.json(errors)
     })
-    await request(server).get('/').set('Accept', 'text/html').expect(200, ['TypeError', 'TypeError'])
+    const { body } = await request(server).get('/').set('Accept', 'text/html').expect(200)
+    assert.match(body[0], /^TypeError: /)
+    assert.deepStrictEqual(body, [body[0], body[0], body[0]])
   })
 })

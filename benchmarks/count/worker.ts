@@ -15,12 +15,11 @@
 
 import { Buffer } from 'node:buffer'
 import fs from 'node:fs'
-import { IncomingMessage, ServerResponse } from 'node:http'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { Duplex } from 'node:stream'
-import { createApp, REQUESTS, SCENARIOS } from './scenarios.ts'
-import type { App, ExpressModule, Request, Scenario } from './scenarios.ts'
+import { createApp, REQUESTS, SCENARIOS, serverClasses } from './scenarios.ts'
+import type { App, ExpressModule, Request, Scenario, ServerClasses } from './scenarios.ts'
 
 // The bytes of the first response, to check it.
 let written: Buffer[] | null = []
@@ -35,7 +34,7 @@ const socket = new Duplex({
   }
 })
 
-function send(app: App, request: Request): Promise<void> {
+function send(app: App, request: Request, { IncomingMessage, ServerResponse }: ServerClasses): Promise<void> {
   const req = new IncomingMessage(socket as never)
   req.method = request.method
   req.url = request.path
@@ -123,10 +122,11 @@ async function main(): Promise<void> {
   if (name === 'static') readWithoutThreads()
   const express = createRequire(import.meta.url)(path.resolve(dir)) as ExpressModule
   const app = createApp(express, name)
+  const classes = serverClasses(app, name)
   const n = Number(count)
 
   for (let i = 0; i < n; i++) {
-    await send(app, request)
+    await send(app, request, classes)
     if (written !== null) {
       check(name, request, written)
       written = null

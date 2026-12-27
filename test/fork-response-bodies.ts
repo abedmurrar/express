@@ -259,7 +259,8 @@ describe('res.type with a String object (fork)', function () {
   it('sets a type that has a slash, as Express 5.3.0 does', function (done) {
     const app = express()
     app.use(function (req, res) {
-      res.type(new String('text/html')).end('<p>hello</p>')
+      // the types take a string only
+      res.type(new String('text/html') as unknown as string).end('<p>hello</p>')
     })
     request(app).get('/').expect('Content-Type', 'text/html; charset=utf-8').expect(200, done)
   })

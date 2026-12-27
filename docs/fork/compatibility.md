@@ -47,3 +47,12 @@ Tools such as Sentry, Datadog, New Relic and OpenTelemetry patch Express while i
 - **Update from 5.4.0 to 5.5.4.** In those versions Sentry and Datadog didn't find the router: no route names and no middleware, and Sentry didn't report the errors that handlers threw. On a version you can't update, `Sentry.setupExpressErrorHandler(app)`, after your routes, brings the error reports back.
 - **New Relic** isn't in the automatic check. It was compared by hand on Node.js 22 and recorded the same as on Express 5.3.0.
 - **OpenTelemetry on 6.x.** Its Express instrumentation supports Express 4 and 5 only, so on the fork's 6.x it records the HTTP request without a route. The [diagnostics channels](/api/diagnostics) work on both lines.
+
+## Electron apps
+
+Packaging an Electron app with `electron-builder` or `@electron/packager` breaks version 5.5.5: the packaged app stops at start with `Cannot find module './node_modules/router'`. Since 5.5.5 the router is in a folder named `node_modules` inside the package, where the monitoring tools look for it, and both packagers leave out such a folder when it isn't a dependency. Until a release fixes this, do one of these:
+
+- **Bundle the main process**, with esbuild, webpack, Rollup or another bundler. A bundle has the router in it and needs no `node_modules`.
+- **Stay on 5.5.4**, which has no such folder: `npm install express@npm:@abedmurrar/express@5.5.4`. Sentry and Datadog see no routes there (above).
+
+Servers aren't affected. npm, pnpm and Yarn install 5.5.5 whole, and apps bundled with esbuild, webpack, Rollup, Rolldown or ncc, or traced with `@vercel/nft`, give the same answers as on Express 5.3.0.

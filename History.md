@@ -7,6 +7,7 @@ Unreleased (fork)
 
 ## 🚀 Improvements
 
+* The docs say how to install a release candidate next to middleware with a peer dependency on Express, such as `express-rate-limit`, which npm otherwise refuses with `ERESOLVE`: an override in `package.json` (6.x).
 * Everything in 5.5.2 (its section is further down): a faster `express.static`, `res.format` and form bodies, and the fix for `express.static`'s redirect of a folder.
 
 6.0.0-rc.0 / 2026-12-26

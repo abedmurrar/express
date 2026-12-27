@@ -66,6 +66,20 @@ The breaking line, `6.x`, is published as a release candidate on npm's `next` ta
 npm install express@npm:@abedmurrar/express@next
 ```
 
+npm counts a release candidate as outside a range such as `express >= 4.11`, so an install next to middleware with that peer dependency, such as `express-rate-limit`, stops with `ERESOLVE`. An override in `package.json` tells npm to use your Express for all of them:
+
+```json
+{
+  "dependencies": {
+    "express": "npm:@abedmurrar/express@next",
+    "express-rate-limit": "^8.0.0"
+  },
+  "overrides": {
+    "express": "$express"
+  }
+}
+```
+
 Before moving an app to it, read [MIGRATING-6.md](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md): it lists each breaking change and what to change. The plain install above stays on 5.x.
 
 | | 5.x | 6.x |

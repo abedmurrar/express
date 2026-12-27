@@ -149,8 +149,14 @@ function checkout(name, spec) {
 // Point the package's `express` at a directory (installed as a link, under the
 // name `express` whatever the directory's package is called).
 // With a lock file, npm keeps the locked versions of everything else.
+// A release candidate, such as 6.0.0-rc.0, is in no range that doesn't name
+// one, so npm refuses it next to a package with a peer dependency on
+// "express >= 4.11" (express-slow-down's express-rate-limit): `--force` makes
+// that a warning.
 function useExpress(dir, spec, expressDir) {
   const keep = spec.lockfile ? [] : ['--no-package-lock']
+  const { version } = JSON.parse(fs.readFileSync(path.join(expressDir, 'package.json'), 'utf8'))
+  if (version.includes('-')) keep.push('--force')
   sh(
     'npm',
     ['install', '--no-save', '--ignore-scripts', '--no-audit', '--no-fund'].concat(keep, [

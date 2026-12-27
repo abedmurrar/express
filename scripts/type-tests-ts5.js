@@ -23,8 +23,14 @@ const install = path.join(tests, 'ts5')
 const runs = {
   // The loose config needs `module: preserve`, which TypeScript 5.4 added, so
   // on 5.2 the loose tests run under the node10 config alone.
-  'typescript-5.2': ['tsconfig.json', 'tsconfig.node10.json', 'tsconfig.dt.json'],
-  'typescript-5.9': ['tsconfig.json', 'tsconfig.loose.json', 'tsconfig.node10.json', 'tsconfig.dt.json']
+  'typescript-5.2': ['tsconfig.json', 'tsconfig.node10.json', 'tsconfig.dt.json', 'tsconfig.augmented.json'],
+  'typescript-5.9': [
+    'tsconfig.json',
+    'tsconfig.loose.json',
+    'tsconfig.node10.json',
+    'tsconfig.dt.json',
+    'tsconfig.augmented.json'
+  ]
 }
 
 Object.keys(runs).forEach(function (name) {

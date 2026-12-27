@@ -210,7 +210,7 @@ app.error('/users/:id', (err, req, res) => {
 })
 ```
 
-`express.Router()` returns a `RouterWithErrorHandlers`: a `Router` that also has `error()` and `listRoutes()`. The `Router` type itself doesn't have them, so that routers typed with `@types/express-serve-static-core` still fit it. Let the type be inferred, or annotate with `RouterWithErrorHandlers`:
+`express.Router()` returns a `RouterWithErrorHandlers`: a `Router` that also has `error()` and `listRoutes()`. The `Router` type itself doesn't have them, so that routers typed with `@types/express-serve-static-core` still fit it. Let the type be inferred, or annotate with `RouterWithErrorHandlers`. `new express.Router()` has the type `Router`, so leave `new` out to use them:
 
 ```ts
 import express, { type ErrorRequestHandler, type Router, type RouterWithErrorHandlers } from 'express'

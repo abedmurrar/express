@@ -6,6 +6,7 @@ Unreleased (fork)
 * An Electron app packaged with `electron-builder` or `@electron/packager` starts again. Both leave out a `node_modules` folder inside a package, and 5.5.5 has its router in one, so the packaged app stopped with `Cannot find module './node_modules/router'`. The package now has a second copy of the router, in `lib/router/`, which Express loads when that folder is missing.
 * On AWS Lambda behind `@codegenie/serverless-express`, a path no route matches gets its 404, and an error or a refused body its own status (such as 403 or 415). Express 5.3.0 answers each of these with an empty 500: the adapter's requests have a plain object as their socket, on which `on-finished` 2.4.2 called `socket.on()`.
 * Under Jest, the "headers already sent" error names the method that was called (`res.json() was called after the response headers were sent`), as it does outside it. Jest runs Express in a context of its own, where Node's errors aren't instances of `Error`, and the name was only added to one that is.
+* Types: a package can add an overload to `express.Router()`, as `@types/express-ws` does, so `express.Router().ws(...)` compiles as it does with `@types/express`. It was an error, because `Router` was declared as a constant, which takes no overloads. It is now a function, and a class for `new express.Router()`, whose type is `Router`: leave `new` out to have `error()` and `listRoutes()`.
 
 ## 🧪 Tests
 

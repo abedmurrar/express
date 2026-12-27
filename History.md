@@ -1,6 +1,15 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* Monitoring tools see an app's routes again, as on Express 5.3.0. Sentry, Datadog and others find Express 5's router by its path, `node_modules/router/`, and patch it as it loads; this package has its own router, in `lib/router/`, where they didn't look. Since 5.4.0, and in the release candidates of 6.0.0, Sentry recorded no route names, no middleware and **no errors thrown in handlers**, and Datadog no route names and no middleware. The published package now has the router in `lib/node_modules/router/`, still with no dependency on `router`. `require('express/lib/router')`, which Express 5.3.0 doesn't have either, no longer works in the published package.
+* A tool that wraps the router's handlers can read which of a route's paths matched (`app.get(['/one', '/two/:x'], ...)`), and keeps working when something also subscribes to the `express.router.request` channel. In a trial with the router moved but without this change, Sentry recorded 32 of 55 spans with a subscriber, and Datadog no route for such a list of paths.
+
+## 🧪 Tests
+
+* `npm run test:monitoring` runs an app under Sentry and Datadog, on Express 5.3.0 and on the package as it is published, and requires them to record the same (OpenTelemetry too on 5.x; its Express instrumentation doesn't support Express 6). It runs on every pull request that changes the code, and the middleware suites now run on the published layout too.
+
 6.0.0-rc.2 / 2026-12-27
 =======================
 

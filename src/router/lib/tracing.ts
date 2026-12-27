@@ -73,6 +73,22 @@ interface TracedRequest {
 
 export const requestChannel = dc.tracingChannel<unknown, TraceContext>('express.router.request')
 
+/**
+ * Not in router 2.3.0: what ./layer shares with the router and the route.
+ *
+ * - `handleRequest` is the layer's method as ./layer defines it. A monitoring
+ *   tool that replaces it does so as that file loads, before the router reads
+ *   it, so another one on the prototype means there is such a tool.
+ * - `toTrace` is the layer whose next `handleRequest` or `handleError` call is
+ *   to be traced: set by the caller, taken by the method.
+ * @private
+ */
+
+export const handoff: { handleRequest: Layer['handleRequest'] | undefined; toTrace: Layer | undefined } = {
+  handleRequest: undefined,
+  toTrace: undefined
+}
+
 // Share error identity tracking across callbacks and router boundaries. Keep
 // the registered symbol compatible with separately installed copies of router.
 const seenErrors: unique symbol = Symbol.for('router.tracing.publishedErrors') as never

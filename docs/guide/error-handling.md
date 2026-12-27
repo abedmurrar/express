@@ -317,7 +317,18 @@ response:
 - The `res.statusMessage` is set according to the status code.
 - The body will be the HTML of the status code message when in production
   environment, otherwise will be `err.stack`.
-- Any headers specified in an `err.headers` object.
+- Any headers specified in an `err.headers` object. A header that Node.js
+  refuses, such as one with a line break in its value, is left out.
+- `Trailer` and `Transfer-Encoding` are removed, as the page is sent whole.
+
+The page is written once the request's body has arrived. If something else
+answers in the meantime, such as a timeout, that answer stands and the page
+is not written.
+
+An error of `res.sendFile()`, `res.download()` or `res.render()` that comes
+after the request has left the app, such as when a handler's slow work ends
+after a timeout called `next(err)`, goes to the default error handler too,
+which logs it.
 
 If you call `next()` with an error after you have started writing the
 response (for example, if you encounter an error while streaming the

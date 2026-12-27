@@ -209,7 +209,8 @@ function instrument(res, log) {
   for (const name of ['setHeader', 'removeHeader', 'write', 'end', 'writeHead']) {
     const original = res[name]
     res[name] = function (...args) {
-      log.push([name, ...args.map(show)])
+      // 2.1.1 also removes headers that aren't set, which changes nothing
+      if (name !== 'removeHeader' || this.hasHeader(args[0])) log.push([name, ...args.map(show)])
       return original.apply(this, args)
     }
   }

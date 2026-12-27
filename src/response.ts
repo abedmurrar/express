@@ -1054,6 +1054,14 @@ res.set = res.header = function header(this: ExpressResponse, field: string | Re
         if (Array.isArray(value)) {
           throw withCode(new TypeError('Content-Type cannot be set to an Array'), 'EXPRESS_ERR_CONTENT_TYPE_ARRAY')
         }
+        // No type, such as a header another server didn't send, or the false
+        // mime-types gives for an unknown extension: unset, so the methods that
+        // send a body use their default, as in Express 5.3.0
+        if (!val) {
+          this.removeHeader(field as string)
+          return this
+        }
+
         // mime.contentType gives false for a type it doesn't know, which Node
         // would write as "false"; keep the value as given instead
         value = setContentType(value) || value

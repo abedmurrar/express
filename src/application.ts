@@ -344,6 +344,13 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
     res.locals = Object.create(null)
   }
 
+  // Not in 5.3.0: the router gives req.next back as it was when the request
+  // leaves it, which was undefined. A handler that answers after that (its
+  // slow work ended after a timeout called next(err)) had no next for the
+  // error of res.sendFile, res.download or res.render: a TypeError where
+  // nothing catches it, which ends the process
+  if (!req.next) req.next = done
+
   this.router.handle(req, res, done)
 }
 

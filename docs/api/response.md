@@ -1186,6 +1186,9 @@ res.set({
 });
 ```
 
+A `Content-Type` with no value (`undefined`, `null`, `false` or `''`) is unset, so `res.send()`,
+`res.json()` and `res.sendFile()` use their default type.
+
 Aliased as `res.header(field [, value])`.
 
 ::: warning Deprecated in the fork

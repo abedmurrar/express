@@ -1,10 +1,26 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* The default error page and 404 page are sent whatever headers the app or the error set before. A `Trailer` header, or one in `err.headers` that Node refuses (no value, or a line break in it), made the page throw where nothing catches it: the client got no answer and the process ended, as on Express 5.3.0. With `Transfer-Encoding: chunked`, which a handler that means to stream may set before it fails, the page also had a `Content-Length`, which clients refuse. The page now leaves these headers out.
+* A client can't end the process with a slow request body when the app has a timeout. The default 404 and error pages wait for the request's body, and were written even if something else had answered by then, such as a timeout middleware: that threw `ERR_HTTP_HEADERS_SENT` where nothing catches it, as on Express 5.3.0. The earlier answer now stands (from the open pillarjs/finalhandler#163, by hata6502).
+* A handler that answers after a timeout did can't end the process. When the timeout calls `next(err)` and the handler's slow work ends later, the error of its `res.sendFile`, `res.download` or `res.render` had no `next` to go to: a `TypeError` where nothing catches it, as on Express 5.3.0. `req.next` is now the final handler when no router has the request, so that error is logged.
+* `res.set('Content-Type', value)` with no value (`undefined`, `null`, `false` or `''`) leaves the type unset, so `res.send`, `res.json` and `res.sendFile` use their default, as in Express 5.3.0. Since 5.4.0 they sent the word: a proxy that copies a header the other server left out, `res.set('Content-Type', upstream.headers['content-type']).json(data)`, sent `Content-Type: undefined`.
+* `req.accepts('')` gets a new array of every accepted type each time. 5.5.2 remembered the array, so a change to it was seen by later requests, and `req.accepts([''])` could get it instead of `false`.
+
 ## 🚀 Improvements
 
 * The docs say how to install a 6.x release candidate next to middleware with a peer dependency on Express, such as `express-rate-limit`, which npm otherwise refuses with `ERESOLVE`: an override in `package.json`.
 * The mutation reports are from a full run on the code of 5.5.2: 94.27 over 4,505 mutants. `reports/mutation-reasons.md` has the reason for each of the 258 survivors, by its line in that code.
+* A differential test calls every request, response and app method, body parser and static option with 58 unusual values on Express 5.3.0 and on the fork, about 8,000 calls, and compares what comes of each. The comparison that became this test found the problems above.
+* A second differential fuzz test sends random request bodies (JSON, forms, text and raw, compressed or cut short, in several charsets) and random `Accept*`, `Range` and conditional headers, many of them damaged, to Express 5.3.0 and to the fork, 3,000 requests of each kind, and requires the same answers.
+* A test damages every object a handler can get from `req.accepts*`, `req.range`, `req.query`, `req.params`, `req.body` and the like, and sends the same request again: the answer must not change. The fork remembers parsed headers, and in 5.5.2 one of those arrays reached later requests.
+
+## ⚡ Performance
+
+* The router looks a request's method up in lower case instead of lower-casing it twice for every route it matches: 0.5% to 0.8% fewer instructions per request on CI's count for the scenarios that reach a route, and 1.5% fewer on a server made by `app.listen()` (39.94k to 39.35k for "Hello World!").
+* The error page and the 404 page remove a header only when it is set. Node's `removeHeader()` deletes the property of one that isn't too, which costs more than asking.
 
 5.5.2 / 2026-12-27
 ==================

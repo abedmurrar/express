@@ -295,16 +295,25 @@ describe('res.set with an unknown Content-Type (fork)', function () {
       .expect(200, done)
   })
 
-  it('keeps an empty value as given', function (done) {
-    request(
-      appWith(function (req, res) {
-        res.set('Content-Type', '').end('x')
+  // such as a header another server didn't send, or mime.contentType()'s false
+  for (const none of [undefined, null, false, '']) {
+    it('uses the default type for ' + JSON.stringify(none) + ', as Express 5.3.0 does', async function () {
+      const app = express()
+      app.use(function (req, res, next) {
+        res.type('image/png').set('Content-Type', none as unknown as string)
+        next()
       })
-    )
-      .get('/')
-      .expect('Content-Type', '')
-      .expect(200, done)
-  })
+      app.get('/text', (req, res) => res.send('x'))
+      app.get('/json', (req, res) => res.json({}))
+      app.get('/object', (req, res) => res.set({ 'content-type': none as unknown as string }).json({}))
+      app.get('/end', (req, res) => res.end('x'))
+      await request(app).get('/text').expect('Content-Type', 'text/html; charset=utf-8').expect(200)
+      await request(app).get('/json').expect('Content-Type', 'application/json; charset=utf-8').expect(200)
+      await request(app).get('/object').expect('Content-Type', 'application/json; charset=utf-8').expect(200)
+      const { headers } = await request(app).get('/end').expect(200)
+      assert.ok(!('content-type' in headers))
+    })
+  }
 
   it('sends a string body with the value as given, adding no charset', function (done) {
     request(

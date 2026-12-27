@@ -6,6 +6,7 @@
 // logs it, as it logs any error that no handler takes.
 
 import assert from 'node:assert'
+import fs from 'node:fs'
 import path from 'node:path'
 import request from 'supertest'
 import express from '..'
@@ -51,6 +52,26 @@ async function lateAnswer(answer: (res: import('..').Response) => void): Promise
 }
 
 describe('an answer after the request has left the app', function () {
+  // For res.sendFile a finished response is an aborted request, whose error
+  // it drops, unless the file's stat answers within two turns of the event
+  // loop. Here it always does: which of the two is first isn't what these test
+  const { stat } = fs
+  before(function () {
+    fs.stat = function (file: string, callback: (err: unknown, stats?: unknown) => void) {
+      let stats: unknown
+      try {
+        stats = fs.statSync(file)
+      } catch (err) {
+        process.nextTick(callback, err)
+        return
+      }
+      process.nextTick(callback, null, stats)
+    } as typeof fs.stat
+  })
+  after(function () {
+    fs.stat = stat
+  })
+
   const answers: Record<string, [(res: import('..').Response) => void, RegExp]> = {
     'res.sendFile': [(res) => res.sendFile(FILE), /headers after they are sent/],
     'res.sendFile of a missing file': [(res) => res.sendFile(`${FILE}.nope`), /headers after they are sent|ENOENT/],

@@ -1,6 +1,14 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* An error after the response has ended, as in `res.send(data)` and then `next(err)`, no longer closes the connection. As on Express 5.3.0, that cut the rest of a large response (a 30 MB one stopped at 2.6 MB) or the client's next request on the same connection. A response that has started but not ended is still cut.
+
+## ⚡ Performance
+
+* A 304 for a file does the same for the five content headers it leaves out, of which only the type is set: about 1% fewer instructions. The instruction count has a new scenario for it, `static-304`.
+
 5.5.3 / 2026-12-27
 ==================
 
@@ -9,7 +17,6 @@ Unreleased (fork)
 * The default error page and 404 page are sent whatever headers the app or the error set before. A `Trailer` header, or one in `err.headers` that Node refuses (no value, or a line break in it), made the page throw where nothing catches it: the client got no answer and the process ended, as on Express 5.3.0. With `Transfer-Encoding: chunked`, which a handler that means to stream may set before it fails, the page also had a `Content-Length`, which clients refuse. The page now leaves these headers out.
 * A client can't end the process with a slow request body when the app has a timeout. The default 404 and error pages wait for the request's body, and were written even if something else had answered by then, such as a timeout middleware: that threw `ERR_HTTP_HEADERS_SENT` where nothing catches it, as on Express 5.3.0. The earlier answer now stands (from the open pillarjs/finalhandler#163, by hata6502).
 * A handler that answers after a timeout did can't end the process. When the timeout calls `next(err)` and the handler's slow work ends later, the error of its `res.sendFile`, `res.download` or `res.render` had no `next` to go to: a `TypeError` where nothing catches it, as on Express 5.3.0. `req.next` is now the final handler when no router has the request, so that error is logged.
-* An error after the response has ended, as in `res.send(data)` and then `next(err)`, no longer closes the connection. As on Express 5.3.0, that cut the rest of a large response (a 30 MB one stopped at 2.6 MB) or the client's next request on the same connection. A response that has started but not ended is still cut.
 * `res.set('Content-Type', value)` with no value (`undefined`, `null`, `false` or `''`) leaves the type unset, so `res.send`, `res.json` and `res.sendFile` use their default, as in Express 5.3.0. Since 5.4.0 they sent the word: a proxy that copies a header the other server left out, `res.set('Content-Type', upstream.headers['content-type']).json(data)`, sent `Content-Type: undefined`.
 * `req.accepts('')` gets a new array of every accepted type each time. 5.5.2 remembered the array, so a change to it was seen by later requests, and `req.accepts([''])` could get it instead of `false`.
 
@@ -25,7 +32,6 @@ Unreleased (fork)
 
 * The router looks a request's method up in lower case instead of lower-casing it twice for every route it matches: 0.5% to 0.8% fewer instructions per request on CI's count for the scenarios that reach a route, and 1.5% fewer on a server made by `app.listen()` (39.94k to 39.35k for "Hello World!").
 * The error page and the 404 page remove a header only when it is set. Node's `removeHeader()` deletes the property of one that isn't too, which costs more than asking.
-* A 304 for a file does the same for the five content headers it leaves out, of which only the type is set: about 1% fewer instructions. The instruction count has a new scenario for it, `static-304`.
 
 5.5.2 / 2026-12-27
 ==================

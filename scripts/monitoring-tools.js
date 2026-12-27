@@ -27,6 +27,13 @@ const SEEN = {
   opentelemetry: ['span GET /api/users/:id route /api/users/:id']
 }
 
+// How each tool's documentation starts it for an app that uses `import`.
+const HOOKS = {
+  sentry: [],
+  datadog: ['--import', 'dd-trace/register.js'],
+  opentelemetry: ['--experimental-loader', '@opentelemetry/instrumentation/hook.mjs']
+}
+
 // npm runs scripts with the path of its own cli.js, which needs no shell on Windows.
 const npmCli = process.env.npm_execpath
 if (!npmCli) {
@@ -45,13 +52,19 @@ function install(folder, spec) {
     JSON.stringify({ private: true, dependencies: { express: spec } })
   )
   npm(['install', '--ignore-scripts', '--no-audit', '--no-fund'], folder)
+  fs.copyFileSync(path.join(root, 'test', 'monitoring', 'app.mjs'), path.join(folder, 'app.mjs'))
 }
 
 const project = fs.mkdtempSync(path.join(os.tmpdir(), 'express-monitoring-'))
 
-function record(tool, folder, subscribe) {
-  const args = ['-r', './local-only.cjs', 'run.cjs', tool, path.join(project, folder)]
-  if (subscribe) args.push('subscribe')
+function record(tool, folder, how) {
+  const args = ['-r', './local-only.cjs']
+  if (how === 'import') {
+    args.push(...HOOKS[tool], '--import', './preload.mjs', path.join(folder, 'app.mjs'), tool)
+  } else {
+    args.push('run.cjs', tool, path.join(project, folder))
+    if (how === 'subscribe') args.push('subscribe')
+  }
   const out = execFileSync(process.execPath, args, { cwd: project, encoding: 'utf8', timeout: 60000 })
   // A layer has a `path` here, as in router 2.2.0; 2.3.0 has none.
   // OpenTelemetry adds it to a handler's name: `request handler - /users/:id`.
@@ -68,18 +81,16 @@ try {
 
   for (const tool of TOOLS) {
     // `subscribe`: with a subscriber to Express's own tracing channel as well
-    for (const subscribe of [false, true]) {
-      const original = record(tool, 'original', subscribe)
+    for (const how of ['require', 'subscribe', 'import']) {
+      const original = record(tool, 'original', how)
       for (const line of SEEN[tool]) {
         assert.ok(
           original.some((seen) => (typeof line === 'string' ? seen === line : line.test(seen))),
           tool + ' does not show on 5.3.0: ' + line
         )
       }
-      assert.deepStrictEqual(record(tool, 'fork', subscribe), original)
-      console.log(
-        'ok: ' + tool + (subscribe ? ' with a channel subscriber' : '') + ', the same ' + original.length + ' lines'
-      )
+      assert.deepStrictEqual(record(tool, 'fork', how), original)
+      console.log('ok: ' + tool + ' (' + how + '), the same ' + original.length + ' lines')
     }
   }
 } finally {

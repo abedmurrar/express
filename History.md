@@ -5,6 +5,10 @@ Unreleased (fork)
 
 * Types: a package can add an overload to `express.Router()`, as `@types/express-ws` does, so `express.Router().ws(...)` compiles as it does with `@types/express`. It was an error, because `Router` was declared as a constant, which takes no overloads. It is now a function, and a class for `new express.Router()`, whose type is `Router`: leave `new` out to have `error()` and `listRoutes()`.
 
+## 🧪 Tests
+
+* `npm run test:monitoring` also runs its app with `import`, started as each tool's documentation says for ES modules, and requires the same lines.
+
 ## 📝 Docs
 
 * The install page says how a framework that brings its own Express, such as NestJS, gets the fork, with npm and with pnpm, and which setting pnpm needs for types that extend Express's.

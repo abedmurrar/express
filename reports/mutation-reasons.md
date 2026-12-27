@@ -160,3 +160,28 @@ Every survivor here changes how much the index skips, never which layer runs: th
 - 272: one step past the extensions: it looks for the view's name followed by `undefined`, which is no file.
 - 367: the shortcut for a name with no extension: no engine and no listed extension is `''` (each has its dot), so the checks below answer false.
 - 420: the empty catch: an empty block returns undefined too.
+
+## Code that came after that run
+
+The faster `express.static`, `res.format` and form bodies (#273) were merged after the run above. The pull request's own run on them (52030978362, commit 07634853) left 36 new survivors. 10 were missing tests, all in the code that remembers `req.accepts()` answers, added since in `test/fork-req-accepts-remembered.ts`: that a header and a list are negotiated once, that `['html']` and `['ht', 'ml']` keep their own answers, and that a list with a number or a String object in it is negotiated every time. The other 26 are here, by line of that commit.
+
+### `src/flat-query.ts`
+
+- 55 and 56: the checks for an escape or a "+" anywhere in the string, forced true: they only save `decode` a search, which finds nothing.
+- 66: when to look for the next `=`: another search from the same place finds the same one, or none again.
+- 68: `eq <= end`: an `=` can't be where the `&` or the end of the string is.
+- 71: the `__proto__` half: assigning a string to `__proto__` on a plain object does nothing.
+- 106 and 107: the shortcuts in `decode`: replacing no "+", or decoding text with no `%`, gives the same text.
+
+### `src/request.ts`
+
+- 306: the text the key starts as: the first type replaces it.
+- 310: `i === 0` forced false: every key starts with a NUL, and two lists still can't have the same one.
+
+### `src/router/index.ts`
+
+- 515: the shortcut for a layer without parameters: `runParams` calls back at once when there are none, and the callback does the same.
+
+### `src/send/index.ts`
+
+- 277 and 280: the remembered root: without it the root is resolved again, to the same path.

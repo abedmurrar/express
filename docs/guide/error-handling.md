@@ -317,7 +317,9 @@ response:
 - The `res.statusMessage` is set according to the status code.
 - The body will be the HTML of the status code message when in production
   environment, otherwise will be `err.stack`.
-- Any headers specified in an `err.headers` object.
+- Any headers specified in an `err.headers` object. A header that Node.js
+  refuses, such as one with a line break in its value, is left out.
+- `Trailer` and `Transfer-Encoding` are removed, as the page is sent whole.
 
 If you call `next()` with an error after you have started writing the
 response (for example, if you encounter an error while streaming the

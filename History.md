@@ -1,10 +1,18 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* The default error page and 404 page are sent whatever headers the app or the error set before. A `Trailer` header, or one in `err.headers` that Node refuses (no value, or a line break in it), made the page throw where nothing catches it: the client got no answer and the process ended, as on Express 5.3.0. With `Transfer-Encoding: chunked`, which a handler that means to stream may set before it fails, the page also had a `Content-Length`, which clients refuse. The page now leaves these headers out.
+
 ## 🚀 Improvements
 
 * The docs say how to install a 6.x release candidate next to middleware with a peer dependency on Express, such as `express-rate-limit`, which npm otherwise refuses with `ERESOLVE`: an override in `package.json`.
 * The mutation reports are from a full run on the code of 5.5.2: 94.27 over 4,505 mutants. `reports/mutation-reasons.md` has the reason for each of the 258 survivors, by its line in that code.
+
+## ⚡ Performance
+
+* The router looks a request's method up in lower case instead of lower-casing it twice for every route it matches: 0.5% to 0.8% fewer instructions per request on CI's count for the scenarios that reach a route, and 1.5% fewer on a server made by `app.listen()` (39.94k to 39.35k for "Hello World!").
 
 5.5.2 / 2026-12-27
 ==================

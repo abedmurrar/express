@@ -316,10 +316,23 @@ function send(
     res.removeHeader('Content-Language')
     res.removeHeader('Content-Range')
 
-    // response headers
+    // response headers. Not in finalhandler 2.1.1: one that Node refuses (with
+    // no value, or a line break in it) is left out. It threw here, where no
+    // handler catches it, which ends the process
     for (const [key, value] of Object.entries(headers ?? {})) {
-      res.setHeader(key, value as string)
+      try {
+        res.setHeader(key, value as string)
+      } catch (err) {
+        debug('left out a header of the error: %s', err)
+      }
     }
+
+    // Not in finalhandler 2.1.1: the page is sent whole, with its length, so
+    // what the app or the error set for a chunked response goes. Node throws
+    // for a Trailer without chunks, and a client refuses a Content-Length
+    // with a Transfer-Encoding (RFC 9112 section 6.2)
+    res.removeHeader('Trailer')
+    res.removeHeader('Transfer-Encoding')
 
     // security headers
     res.setHeader('Content-Security-Policy', "default-src 'none'")

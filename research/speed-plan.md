@@ -148,6 +148,12 @@ Each item is one pull request. Each PR shows CI's instruction-count table, and m
 
    **Not taken:** `stat.mtimeMs` in place of `stat.mtime`, whose getter builds a Date and defines a property on the first read (2.6% of the samples). A `setHeaders` function is handed the same `stat` and can change `mtime`, which `Last-Modified` and the ETag then follow.
 
+11. **What is left on `app.listen()`.** Profiled on a CI runner on 2026-12-27 (`measure.yml`, at 5.5.2 and the docs merged after it), the `listen` scenario: Node's own code 50.7% of the samples (8.1% is the ETag's hash), Express's 23.6%, native code 15.2%, the harness 5.2%, garbage collection 4.0%. So if Express's code cost nothing, a "Hello World!" would be about 1.3 times as fast. No function stands out: making `req` and `res` with the app's prototypes 3.7%, the router's `handleRequest` 2.9% and `next` 2.5%, `res.send` 2.8%, `app.handle` 2.5%, `res.header` 2.4%, `_handlesMethod` 1.3%.
+
+   **Done:** the method is looked up in lower case, where `_handlesMethod()` and `dispatch()` each lower-cased it. CI's count: `listen` -1.47%, the scenarios that reach a route -0.47% to -0.81%, the others within 0.25%.
+
+   **Not taken:** building the final handler only when a request reaches it. Every scenario moved by at most 0.25%.
+
 ## Still to measure (run later)
 
 - The `query` scenario on the `app.listen()` path. Its run was stopped part way.

@@ -120,6 +120,43 @@ const topDescribe = function (type, createServer) {
         ).get('/')
       ).expect(500, done)
     })
+
+    // Not in finalhandler 2.1.1, which threw while it wrote the page
+    it('should leave out a header that Node refuses', function (done) {
+      wrapper(
+        request(
+          createServer(
+            createError('oops!', {
+              headers: { 'X-Line-Break': 'a\nb', 'X-None': undefined, 'not a name': 'x', 'Retry-After': '5' },
+              status: 503
+            })
+          )
+        ).get('/')
+      )
+        .expect(shouldNotHaveHeader('X-Line-Break'))
+        .expect(shouldNotHaveHeader('X-None'))
+        .expect('Retry-After', '5')
+        .expect(503, /oops!/, done)
+    })
+
+    // Not in finalhandler 2.1.1: Node throws for the first, and clients refuse
+    // a response with the second and a Content-Length
+    it('should leave out Trailer and Transfer-Encoding', function (done) {
+      wrapper(
+        request(
+          createServer(
+            createError('oops!', {
+              headers: { Trailer: 'X-Checksum', 'Transfer-Encoding': 'chunked' },
+              status: 503
+            })
+          )
+        ).get('/')
+      )
+        .expect(shouldNotHaveHeader('Trailer'))
+        .expect(shouldNotHaveHeader('Transfer-Encoding'))
+        .expect('Content-Length', /^\d+$/)
+        .expect(503, /oops!/, done)
+    })
   })
 
   describe('status code', function () {
@@ -583,6 +620,22 @@ const topDescribe = function (type, createServer) {
         .expect(shouldNotHaveHeader('Content-Language'))
         .expect(shouldNotHaveHeader('Content-Range'))
         .end(done)
+    })
+
+    // Not in finalhandler 2.1.1: a handler that fails before it streams
+    it('should remove Trailer and Transfer-Encoding', function (done) {
+      const server = createServer(function (req, res) {
+        const done = finalhandler(req, res)
+        res.setHeader('Trailer', 'X-Checksum')
+        res.setHeader('Transfer-Encoding', 'chunked')
+        done()
+      })
+
+      wrapper(request(server).get('/foo'))
+        .expect(shouldNotHaveHeader('Trailer'))
+        .expect(shouldNotHaveHeader('Transfer-Encoding'))
+        .expect('Content-Length', '142')
+        .expect(404, done)
     })
   })
 

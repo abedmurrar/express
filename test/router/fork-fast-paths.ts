@@ -60,6 +60,12 @@ describe('fork: routing fast paths', function () {
       }
     })
 
+    it('takes a method in any case', async function () {
+      assert.deepStrictEqual(ran(await same(app, 'Post', '/users/1')), ['mw', 'param', 'post-user'])
+      assert.deepStrictEqual(ran(await same(app, 'head', '/users/1')), ['mw', 'param', 'get-user'])
+      assert.deepStrictEqual(ran(await same(app, 'Brew', '/any/1')), ['mw', 'param', 'all'])
+    })
+
     it('lets HEAD run a GET route', async function () {
       assert.deepStrictEqual(ran(await same(app, 'HEAD', '/users/1')), ['mw', 'param', 'get-user'])
     })

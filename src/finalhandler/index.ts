@@ -33,11 +33,12 @@ const isFinished = onFinished.isFinished
  * (RFC 9113 section 8.2.2), with HTTP/1's upgrade request header, for which
  * Node throws when an HTTP/2 response is sent (`TE` unless it is "trailers",
  * which a response has no use for). `Connection` isn't one: Node drops it
- * with a warning when it is set.
+ * with a warning when it is set, and `Transfer-Encoding` never goes with the
+ * page, on HTTP/1 either.
  * @private
  */
 
-const HTTP1_ONLY = ['Keep-Alive', 'Proxy-Connection', 'Transfer-Encoding', 'Upgrade', 'HTTP2-Settings', 'TE']
+const HTTP1_ONLY = ['Keep-Alive', 'Proxy-Connection', 'Upgrade', 'HTTP2-Settings', 'TE']
 
 /**
  * An error, as this module reads it. 2.1.1 takes any value that is truthy
@@ -327,10 +328,23 @@ function send(
     res.removeHeader('Content-Language')
     res.removeHeader('Content-Range')
 
-    // response headers
+    // response headers. Not in finalhandler 2.1.1: one that Node refuses (with
+    // no value, or a line break in it) is left out. It threw here, where no
+    // handler catches it, which ends the process
     for (const [key, value] of Object.entries(headers ?? {})) {
-      res.setHeader(key, value as string)
+      try {
+        res.setHeader(key, value as string)
+      } catch (err) {
+        debug('left out a header of the error: %s', err)
+      }
     }
+
+    // Not in finalhandler 2.1.1: the page is sent whole, with its length, so
+    // what the app or the error set for a chunked response goes. Node throws
+    // for a Trailer without chunks, and a client refuses a Content-Length
+    // with a Transfer-Encoding (RFC 9112 section 6.2)
+    res.removeHeader('Trailer')
+    res.removeHeader('Transfer-Encoding')
 
     // Not in finalhandler 2.1.1: on HTTP/2, an HTTP/1 header the app or the
     // error set would make Node throw when the page is sent, here where no

@@ -130,6 +130,21 @@ describe('req.accepts() remembered answers', function () {
     }
   })
 
+  it('keeps no answer for an empty string, which gives every accepted type when it comes first', async function () {
+    const accept = 'text/html, application/json;q=0.9'
+    const every = ['text/html', 'application/json']
+    const all = await answers([[''], [['']], ['', 'html'], [['', 'html']], ['']], accept)
+    for (const got of all) assert.deepStrictEqual(got, [every, false, every, 'html', every])
+
+    const server = express()
+    server.use(function (req, res) {
+      const types = req.accepts('') as unknown as string[]
+      res.json(types.slice())
+      types.push('changed')
+    })
+    for (let i = 0; i < 2; i++) await request(server).get('/').set('Accept', accept).expect(200, every)
+  })
+
   it('throws for a list with a number in it, every time, as negotiating does', async function () {
     const server = express()
     server.use(function (req, res) {

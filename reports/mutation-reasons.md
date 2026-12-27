@@ -49,8 +49,14 @@
 
 ### `src/router/index.ts`
 
+- 296: the `debugging` guard: debug is off in the tests, and with it off a debug call does nothing. The guard is there for speed (#235).
+- 317: a small stack given an index too (and one of exactly `MIN_GROUP` layers left without one): the index only skips layers whose path can't match, so the same layers run.
+- 329 and 505: the traced route restored and set without tracing: only tracing reads that property, a private symbol.
+- 335: the OPTIONS responder added for every method: `methods` is filled only for an OPTIONS request (472), and with none it calls the next function as it is.
 - 368: the flag after forgetting the added slash: left true, the next pass deletes a map entry that is already gone.
+- 397: the break in a long synchronous run taken one layer sooner: the same layers in the same order.
 - 472: `method === 'OPTIONS'` forced true: `methods` exists only for an OPTIONS request (line 334), so the condition's last part is false for any other.
+- 511: the record of called parameters made for a layer that has none: nothing reads it until a layer has one.
 - 554: the `debugging` guard: debug is off in the tests, and with it off a debug call does nothing. The guard is there for speed (#235).
 - 584: a "/" mount recorded for `req.originalRoute`: its pattern without the trailing slash is empty, so it adds nothing to the route.
 - 585 and 594: `noSlash` true for a mount or middleware: it only makes an array path try "" first, and no mount or middleware pattern matches "" (`use(['/x', '/'])` gives the same `req.originalRoute` either way).
@@ -58,11 +64,13 @@
 - 626 and 629: `router.use`'s search for a path when the first argument is a function, and into an empty array: the loop finds the same first argument.
 - 666: the debug message: debug is off in the tests, and the text changes no response.
 - 833: the empty catch in `getPathname`: an empty block returns undefined too.
+- 846: `url.length === 0` forced false: an empty string has no first character and no "://", so the answer is undefined too.
 - 851, 852 and 854: the search for "://" (the query left in, or `fqdnIndex !== -1` forced true): it matters only for a URL with no leading slash that still matches a mount path, such as `x:/foo`. Node's HTTP parser refuses that URL, so only code that rewrites `req.url` could make one.
 - 881: the parent's type: the parent params are an object or undefined, and `!parent` alone covers undefined.
 - 889: the shortcut when either side has no numeric params: the numeric merge then moves nothing, and gives the same object.
 - 911: holes made for every moved index: going down from the top, an index at or above the parent's count is written again by a later step.
 - 932: the stop at a router already seen: `use()` refuses a mount that would close a cycle, so walking a router again ends, with the same answer.
+- 966: the shortcut for a layer without parameters: `runParams()` with no keys calls the same callback at once, and a matched layer's keys are always an array.
 - 1007: one step past the keys: the key is undefined, its value is undefined, and the next step ends.
 - 1061: `noSlash` true for a parameter's pattern: the path of a route's "" entry has no parameters, so the "" entry is never the one with the parameter.
 - 1133 and 1135: the saved values array (its length, one extra slot): restoring reads only the first `props.length` slots.
@@ -73,6 +81,7 @@
 - 20 and 107: the debug namespace and message: debug is off in the tests, and the text changes no response.
 - 139: the `lastIndex` reset forced for every regular expression: a regular expression without the g or y flag ignores `lastIndex`.
 - 173: a whole path indexed as if it were a mount's: the router tries more layers, and each one's own pattern still decides.
+- 460: the shortcut for a path without parameters (never taken, or its block empty): `Object.keys` of its params gives the same empty list.
 - 493: `val.length === 0` forced false: an empty string has no "%" either, so the next check returns it.
 - 517: the shortcut for "/": without its trailing slash the path is empty, and `loose || str` gives "/" back.
 

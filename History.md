@@ -1,6 +1,8 @@
 Unreleased (fork)
 =================
 
+5.5.3 was tagged but never published to npm: a timing race in one of its tests stopped the release. This version has everything in it, listed in its own section below.
+
 ## 🐞 Bug fixes
 
 * An error after the response has ended, as in `res.send(data)` and then `next(err)`, no longer closes the connection. As on Express 5.3.0, that cut the rest of a large response (a 30 MB one stopped at 2.6 MB) or the client's next request on the same connection. A response that has started but not ended is still cut.

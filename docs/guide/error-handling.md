@@ -328,7 +328,8 @@ is not written.
 An error of `res.sendFile()`, `res.download()` or `res.render()` that comes
 after the request has left the app, such as when a handler's slow work ends
 after a timeout called `next(err)`, goes to the default error handler too,
-which logs it.
+which logs it. The exception is a file for a response that has finished:
+Express can take that for an aborted request, whose error it drops.
 
 If you call `next()` with an error after you have started writing the
 response (for example, if you encounter an error while streaming the

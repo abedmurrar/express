@@ -28,7 +28,7 @@ function listOf(item, maxLength) {
 }
 
 // The value as it is, or with a few characters replaced by another
-function damaged(value) {
+function damaged(value: fc.Arbitrary<string>): fc.Arbitrary<string> {
   const damage = fc.constantFrom(' ', ';', ',', '=', '"', '\\', '/', '*', '-', '0', 'q', 'é', '%', '')
   return fc.oneof(
     { weight: 3, arbitrary: value },
@@ -72,7 +72,7 @@ const form = fc
   .map((pairs) => pairs.map((pair) => pair.join('=')).join('&'))
 const text = fc.constantFrom('', 'hello', 'é☃', '\ufeffx', 'a\0b', 'x'.repeat(400))
 
-function typed(content, ...types) {
+function typed(content: fc.Arbitrary<string>, ...types: string[]) {
   return fc.tuple(content, damaged(fc.constantFrom(...types)))
 }
 

@@ -44,9 +44,9 @@ Snapshot: upstream `master` at `43fca52d` (Express 5.3.0), 2026-11-21.
 
 **Commits:** only the GitHub noreply email, and no `Co-Authored-By` lines. The versioned hooks in `.githooks/` enforce this and lint staged files; enable them once per clone with `git config core.hooksPath .githooks`. When an upstream PR is ported by hand instead of cherry-picked, its author is credited by name in the commit message.
 
-## Where we are (2026-12-26)
+## Where we are (2026-12-27)
 
-- **5.x, `master`:** 5.5.1 is on npm as `latest`. Speed, the mutation survivors, upstream's fixes and patch releases land here first, and stay supported.
+- **5.x, `master`:** 5.5.2 is on npm as `latest`. Speed, the mutation survivors, upstream's fixes and patch releases land here first, and stay supported.
 - **6.x:** 6.0.0-rc.0 is on npm's `next` tag. Bringing it out of release candidates, to 6.0.0, is a priority, with no date: the rc gets time to be tried, and `master` keeps being merged into it, so every 5.x speed-up and fix reaches 6.x too.
 - **Middleware:** the 6.x breaking changes are to an app's own code (MIGRATING-6.md). The middleware suites run on PRs to both lines, so no change that fails a community package's tests merges on either.
 
@@ -54,7 +54,7 @@ Snapshot: upstream `master` at `43fca52d` (Express 5.3.0), 2026-11-21.
 
 1. **6.0.0-rc.0** (done on 2026-12-26: on npm's `next` tag, with its install docs, and the generator's `--express 5|6`, released in `@abedmurrar/express-generator` 5.1.0, with its docs).
 2. **5.x speed:** the rows of "Next: 5.x speed, from the profile of 2026-12-26", one PR each, then merged into 6.x.
-3. **Mutation testing** (done on 2026-12-26: 94.25, minimum 94): a survivor of a later run that isn't in `reports/mutation-reasons.md` gets a test or a reason.
+3. **Mutation testing** (done on 2026-12-26, minimum 94; the full run of 2026-12-27, with the code of 5.5.2, scored 94.27): a survivor of a later run that isn't in `reports/mutation-reasons.md` gets a test or a reason.
 4. **Upstream:** Express's new issues and pull requests, and fixes in the packages we vendor, as they come; a patch release when lib changes.
 5. **6.0.0:** what the release candidates turn up, worked alongside 5.x, and 6.0.0 when nothing is left; no fixed date.
 

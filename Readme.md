@@ -34,7 +34,7 @@ The full plan, with a decision for every open upstream issue and pull request, i
 * **Proof that nothing changes by accident.** Every change runs through:
   * a differential check that sends the same requests to this fork and to Express 5.3.0 and requires identical responses;
   * the same check with popular middleware (body-parser, cors, helmet, morgan, cookie-parser, express-session, compression, multer, passport, express-rate-limit);
-  * a fuzzer that builds random apps and requests and runs that check on each, and property tests that check query parsing, routing, content negotiation, cookies, ranges, ETags and freshness on random inputs;
+  * fuzzers that run that check on random apps and requests, and on random request bodies and headers, and property tests that check query parsing, routing, content negotiation, cookies, ranges, ETags and freshness on random inputs;
   * mutation testing, which makes small changes to Express's own code, one at a time, and fails when the tests miss too many of them (a minimum score of 94; the full run of 2026-12-27 on the master line scored 94.27, and `reports/mutation-reasons.md` has the reason for each change no test catches);
   * a 100% coverage gate.
 * **Bug fixes**, each with a regression test. They are listed in [Differences from Express 5.3.0](https://abedmurrar.github.io/express/fork/differences).

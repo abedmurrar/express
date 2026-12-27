@@ -4,21 +4,17 @@ Unreleased (fork)
 ## 🐞 Bug fixes
 
 * `res.links()` with an array leaves out an entry without an `href` (6.x), as it does a missing URL in an object. `[{ href: undefined, rel: 'next' }]` sent `<undefined>; rel="next"`, and a `null` entry threw.
-* The default error page and 404 page are sent whatever headers the app or the error set before. A `Trailer` header, or one in `err.headers` that Node refuses (no value, or a line break in it), made the page throw where nothing catches it: the client got no answer and the process ended, as on Express 5.3.0. With `Transfer-Encoding: chunked`, which a handler that means to stream may set before it fails, the page also had a `Content-Length`, which clients refuse. The page now leaves these headers out.
-* `res.set('Content-Type', value)` with no value (`undefined`, `null`, `false` or `''`) leaves the type unset, so `res.send`, `res.json` and `res.sendFile` use their default, as in Express 5.3.0. Since 5.4.0 they sent the word: a proxy that copies a header the other server left out, `res.set('Content-Type', upstream.headers['content-type']).json(data)`, sent `Content-Type: undefined`.
-* `req.accepts('')` gets a new array of every accepted type each time. 5.5.2 remembered the array, so a change to it was seen by later requests, and `req.accepts([''])` could get it instead of `false`.
+* An error after the response has ended, as in `res.send(data)` and then `next(err)`, no longer closes the connection. As on Express 5.3.0, that cut the rest of a large response (a 30 MB one stopped at 2.6 MB) or the client's next request on the same connection. A response that has started but not ended is still cut.
 
 ## 🚀 Improvements
 
 * MIGRATING-6.md says that `res.cookie()` throws for an `encode` of `false`, `0` or `''`, which Express 5 read as the default (6.x). Found by calling every method of 5.5.2 and 6.0.0-rc.0 with 58 unusual values and checking that each difference is in the guide.
 * This changelog lists the `json serializer` setting, HTTP/2 and Node's status messages under 6.0.0-rc.0, which added them, not under 5.4.0 (6.x).
-* The docs say how to install a 6.x release candidate next to middleware with a peer dependency on Express, such as `express-rate-limit`, which npm otherwise refuses with `ERESOLVE`: an override in `package.json`.
-* The mutation reports are from a full run on the code of 5.5.2: 94.27 over 4,505 mutants. `reports/mutation-reasons.md` has the reason for each of the 258 survivors, by its line in that code.
-* A differential test calls every request, response and app method, body parser and static option with 58 unusual values on Express 5.3.0 and on the fork, about 8,000 calls, and compares what comes of each. The comparison that became this test found the problems above.
+* Everything in 5.5.3 (its section is further down): a client can't end the process of an app with a timeout, the error page is sent whatever headers were set before it, and the fixes for a `Content-Type` with no value and `req.accepts('')`.
 
 ## ⚡ Performance
 
-* The router looks a request's method up in lower case instead of lower-casing it twice for every route it matches: 0.5% to 0.8% fewer instructions per request on CI's count for the scenarios that reach a route, and 1.5% fewer on a server made by `app.listen()` (39.94k to 39.35k for "Hello World!").
+* A 304 for a file does the same for the five content headers it leaves out, of which only the type is set: about 1% fewer instructions. The instruction count has a new scenario for it, `static-304`.
 
 6.0.0-rc.1 / 2026-12-27
 =======================
@@ -74,6 +70,30 @@ See MIGRATING-6.md for what to change in an app.
 * A `json serializer` setting (6.x; #2422): a function, called as `serializer(value, res)`, that `res.json()`, `res.jsonp()` and `res.send(object)` use in place of `JSON.stringify`, such as a schema-compiled fast-json-stringify function, or one that reads `res.req` or `res.locals`. `json escape` still applies to what it returns; `json replacer` and `json spaces` are not used. Sub-apps inherit it.
 * Express apps run on Node's HTTP/2 compatibility API (6.x; #5462, discussions#407): `http2.createServer(app)` and `http2.createSecureServer({ allowHTTP1: true, ... }, app)`. An HTTP/2 request and response get prototypes made from `app.request` and `app.response` that keep `Http2ServerRequest`'s and `Http2ServerResponse`'s own members, where Express 5.3.0 replaced them and lost the request's URL (upstream PR #3730 by sogaani gave the app separate HTTP/2 objects instead). `req.host` reads the `:authority` pseudo-header, and the body parsers read a body sent without `Content-Length` (`hasBody` checks `Http2Stream#endAfterHeaders`, from jshttp/type-is#36 by sogaani). The types accept the app as an HTTP/2 request listener. The default error page leaves out the HTTP/1 connection headers HTTP/2 forbids (`Keep-Alive`, `Transfer-Encoding`, `Upgrade` and the like), so an app that set one gets the page instead of a second `ERR_HTTP2_INVALID_CONNECTION_HEADERS`, thrown where nothing caught it, ending the process.
 * Status messages come from Node's `http.STATUS_CODES` (6.x; [#169](https://github.com/abedmurrar/express/pull/169)): `res.sendStatus()`, the `res.redirect()` bodies, the default error page and its status message, and the static-file error pages, where Express 5 used the `statuses` package. The text is the same: the two tables match for all 63 codes on Node 22.23.4, 24.17.0 and 26.15.1, and Node already writes this text in the status line. `statuses` is no longer a dependency of Express; `http-errors` still installs it.
+
+5.5.3 / 2026-12-27
+==================
+
+## 🐞 Bug fixes
+
+* The default error page and 404 page are sent whatever headers the app or the error set before. A `Trailer` header, or one in `err.headers` that Node refuses (no value, or a line break in it), made the page throw where nothing catches it: the client got no answer and the process ended, as on Express 5.3.0. With `Transfer-Encoding: chunked`, which a handler that means to stream may set before it fails, the page also had a `Content-Length`, which clients refuse. The page now leaves these headers out.
+* A client can't end the process with a slow request body when the app has a timeout. The default 404 and error pages wait for the request's body, and were written even if something else had answered by then, such as a timeout middleware: that threw `ERR_HTTP_HEADERS_SENT` where nothing catches it, as on Express 5.3.0. The earlier answer now stands (from the open pillarjs/finalhandler#163, by hata6502).
+* A handler that answers after a timeout did can't end the process. When the timeout calls `next(err)` and the handler's slow work ends later, the error of its `res.sendFile`, `res.download` or `res.render` had no `next` to go to: a `TypeError` where nothing catches it, as on Express 5.3.0. `req.next` is now the final handler when no router has the request, so that error is logged.
+* `res.set('Content-Type', value)` with no value (`undefined`, `null`, `false` or `''`) leaves the type unset, so `res.send`, `res.json` and `res.sendFile` use their default, as in Express 5.3.0. Since 5.4.0 they sent the word: a proxy that copies a header the other server left out, `res.set('Content-Type', upstream.headers['content-type']).json(data)`, sent `Content-Type: undefined`.
+* `req.accepts('')` gets a new array of every accepted type each time. 5.5.2 remembered the array, so a change to it was seen by later requests, and `req.accepts([''])` could get it instead of `false`.
+
+## 🚀 Improvements
+
+* The docs say how to install a 6.x release candidate next to middleware with a peer dependency on Express, such as `express-rate-limit`, which npm otherwise refuses with `ERESOLVE`: an override in `package.json`.
+* The mutation reports are from a full run on the code of 5.5.2: 94.27 over 4,505 mutants. `reports/mutation-reasons.md` has the reason for each of the 258 survivors, by its line in that code.
+* A differential test calls every request, response and app method, body parser and static option with 58 unusual values on Express 5.3.0 and on the fork, about 8,000 calls, and compares what comes of each. The comparison that became this test found the problems above.
+* A second differential fuzz test sends random request bodies (JSON, forms, text and raw, compressed or cut short, in several charsets) and random `Accept*`, `Range` and conditional headers, many of them damaged, to Express 5.3.0 and to the fork, 3,000 requests of each kind, and requires the same answers.
+* A test damages every object a handler can get from `req.accepts*`, `req.range`, `req.query`, `req.params`, `req.body` and the like, and sends the same request again: the answer must not change. The fork remembers parsed headers, and in 5.5.2 one of those arrays reached later requests.
+
+## ⚡ Performance
+
+* The router looks a request's method up in lower case instead of lower-casing it twice for every route it matches: 0.5% to 0.8% fewer instructions per request on CI's count for the scenarios that reach a route, and 1.5% fewer on a server made by `app.listen()` (39.94k to 39.35k for "Hello World!").
+* The error page and the 404 page remove a header only when it is set. Node's `removeHeader()` deletes the property of one that isn't too, which costs more than asking.
 
 5.5.2 / 2026-12-27
 ==================

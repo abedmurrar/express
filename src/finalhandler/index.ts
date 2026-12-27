@@ -171,7 +171,10 @@ function finalhandler(req: IncomingMessage, res: ServerResponse, options?: unkno
     // cannot actually respond
     if (res.headersSent) {
       debug('cannot %d after headers sent', status)
-      if (req.socket) {
+      // Not in finalhandler 2.1.1: a response that was ended is left to finish.
+      // Closing the connection cut what was still being sent of it, or the
+      // next request on that connection
+      if (req.socket && !res.writableEnded) {
         req.socket.destroy()
       }
       return
@@ -295,6 +298,16 @@ function getResponseStatusCode(res: ServerResponse): number {
 }
 
 /**
+ * Remove a header, if it is set. Node's `removeHeader` deletes the property of
+ * one that isn't too, which costs much more than asking.
+ * @private
+ */
+
+function removeHeader(res: ServerResponse, name: string): void {
+  if (res.hasHeader(name)) res.removeHeader(name)
+}
+
+/**
  * Send response.
  *
  * @param {IncomingMessage} req
@@ -313,6 +326,15 @@ function send(
   message: unknown
 ): void {
   function write(): void {
+    // Not in finalhandler 2.1.1: something else answered while the request's
+    // body was arriving (a timeout, or a second call of this handler).
+    // Writing the page threw, where no handler catches it, which ends the
+    // process. From upstream's open pillarjs/finalhandler#163, by hata6502
+    if (res.headersSent) {
+      debug('cannot %d after headers sent', status)
+      return
+    }
+
     // response body
     const body = createHtmlDocument(message)
 
@@ -324,9 +346,9 @@ function send(
     }
 
     // remove any content headers
-    res.removeHeader('Content-Encoding')
-    res.removeHeader('Content-Language')
-    res.removeHeader('Content-Range')
+    removeHeader(res, 'Content-Encoding')
+    removeHeader(res, 'Content-Language')
+    removeHeader(res, 'Content-Range')
 
     // response headers. Not in finalhandler 2.1.1: one that Node refuses (with
     // no value, or a line break in it) is left out. It threw here, where no
@@ -343,8 +365,8 @@ function send(
     // what the app or the error set for a chunked response goes. Node throws
     // for a Trailer without chunks, and a client refuses a Content-Length
     // with a Transfer-Encoding (RFC 9112 section 6.2)
-    res.removeHeader('Trailer')
-    res.removeHeader('Transfer-Encoding')
+    removeHeader(res, 'Trailer')
+    removeHeader(res, 'Transfer-Encoding')
 
     // Not in finalhandler 2.1.1: on HTTP/2, an HTTP/1 header the app or the
     // error set would make Node throw when the page is sent, here where no

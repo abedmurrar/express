@@ -265,7 +265,7 @@ app.defaultConfiguration = function defaultConfiguration(this: Application) {
 
     // 6.x: routes added before the mount follow the inherited routing
     // settings too (MIGRATING-6.md)
-    reconfigureRouters(this, new Set())
+    reconfigureRouters(this)
   })
 
   // setup locals
@@ -603,20 +603,17 @@ function routingOptions(app: Application): import('./router/lib/configure').Rout
  * @private
  */
 
-function reconfigureRouters(app: Application, seen: Set<Application>): void {
+function reconfigureRouters(app: Application): void {
   const router = createdRouters.get(app)
 
-  if (router === undefined || seen.has(app)) return
-  seen.add(app)
+  if (router === undefined) return
 
   configureRouter(router, routingOptions(app))
 
   for (const layer of router.stack) {
     const mounted = mountedApps.get(layer.handle)
 
-    if (mounted !== undefined && typeof (mounted as Partial<Application>).set === 'function') {
-      reconfigureRouters(mounted as Application, seen)
-    }
+    if (mounted !== undefined) reconfigureRouters(mounted as Application)
   }
 }
 
@@ -923,7 +920,7 @@ app.render = function render(
         const callerDone = done
 
         done = function onLookup(this: unknown, err, str) {
-          if (err && !found.path && cache[name] === found) {
+          if (!found.path && cache[name] === found) {
             delete cache[name]
           }
 
@@ -1013,7 +1010,8 @@ function sameViews(found: unknown, root: unknown): boolean {
  * body too large, a route parameter that doesn't decode), which the server
  * can do nothing about, so it isn't logged (#2263; MIGRATING-6.md). The
  * status is read as finalhandler reads it for the response: `status`, then
- * `statusCode`, each only when it is a number from 400 to 599.
+ * `statusCode`, each only when it is a number from 400 to 599. finalhandler
+ * calls this only with an error that is truthy, so reading it can't throw.
  *
  * @param {Error} err
  * @private
@@ -1024,15 +1022,9 @@ function logerror(this: Application, err: unknown) {
 }
 
 function isClientError(err: unknown): boolean {
-  if (err === null || (typeof err !== 'object' && typeof err !== 'function')) return false
   const { status, statusCode } = err as { status?: unknown; statusCode?: unknown }
-  const code =
-    typeof status === 'number' && status >= 400 && status < 600
-      ? status
-      : typeof statusCode === 'number' && statusCode >= 400 && statusCode < 600
-        ? statusCode
-        : undefined
-  return code !== undefined && code < 500
+  const code = typeof status === 'number' && status >= 400 && status < 600 ? status : statusCode
+  return typeof code === 'number' && code >= 400 && code < 500
 }
 
 /**

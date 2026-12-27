@@ -8,7 +8,7 @@ Unreleased (fork)
 ## 🚀 Improvements
 
 * The docs say how to install a release candidate next to middleware with a peer dependency on Express, such as `express-rate-limit`, which npm otherwise refuses with `ERESOLVE`: an override in `package.json` (6.x).
-* Mutation testing sees the tests of the router's warnings and of the deprecations, which run Express in the test process instead of in one process each (6.x). Tests added for turning "strict mount routing" off again, reading `req.query` after its parser is turned off, a one-letter first value in `X-Forwarded-Host`, and the members HTTP/2 lacks. `configureRouter`'s return value, which nothing read, is gone.
+* Mutation testing sees the tests of the router's warnings and of the deprecations, which run Express in the test process instead of in one process each (6.x). Tests added for turning "strict mount routing" off again, reading `req.query` after its parser is turned off, a one-letter first value in `X-Forwarded-Host`, and the members HTTP/2 lacks. More were added for which errors the default error log skips, and for a cached view: one whose engine fails is kept, and one that wasn't found is looked up again. Conditions that made no difference are gone: `configureRouter`'s return value, the error log's check for a missing error, and the guard for apps mounted in a loop, which `app.use()` already refuses.
 * Everything in 5.5.2 (its section is further down): a faster `express.static`, `res.format` and form bodies, and the fix for `express.static`'s redirect of a folder.
 
 6.0.0-rc.0 / 2026-12-26

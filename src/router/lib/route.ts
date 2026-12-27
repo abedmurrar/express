@@ -342,16 +342,16 @@ helperMethods.forEach(function (method) {
  */
 
 proto.method = function method(name, ...handlers) {
-  const lower = typeof name === 'string' ? name.toLowerCase() : undefined
+  const lower = (typeof name === 'string' ? name.toLowerCase() : undefined) as HttpMethod
 
-  if (lower === undefined || !methods.includes(lower as HttpMethod)) {
+  if (!methods.includes(lower)) {
     throw withCode(
       new TypeError('argument method must be an HTTP method Node supports (http.METHODS): ' + String(name)),
       'EXPRESS_ERR_UNKNOWN_METHOD'
     )
   }
 
-  return handlerAdder(lower as HttpMethod).apply(this, handlers)
+  return handlerAdder(lower).apply(this, handlers)
 }
 
 /**

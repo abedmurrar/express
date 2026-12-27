@@ -17,6 +17,7 @@ Unreleased (fork)
 ## 📝 Docs
 
 * The compatibility page says what pnpm needs: with it, Datadog and OpenTelemetry need `nodeLinker: hoisted` to see routes.
+* The install page says how a framework that brings its own Express, such as NestJS, gets the fork, with npm and with pnpm, and which setting pnpm needs for types that extend Express's.
 * The install page says how to build and install the latest `master`. The install from GitHub it gave before never worked, because the repository has no compiled code.
 
 5.5.5 / 2026-12-27

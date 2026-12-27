@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+6.0.0-rc.2 / 2026-12-27
+=======================
+
 ## 🐞 Bug fixes
 
 * `res.links()` with an array leaves out an entry without an `href` (6.x), as it does a missing URL in an object. `[{ href: undefined, rel: 'next' }]` sent `<undefined>; rel="next"`, and a `null` entry threw.

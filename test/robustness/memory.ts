@@ -54,6 +54,7 @@ const SCENARIOS = [
   'post-form',
   'static',
   'listen',
+  'static-304',
   'signal'
 ]
 

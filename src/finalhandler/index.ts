@@ -159,7 +159,10 @@ function finalhandler(req: IncomingMessage, res: ServerResponse, options?: unkno
     // cannot actually respond
     if (res.headersSent) {
       debug('cannot %d after headers sent', status)
-      if (req.socket) {
+      // Not in finalhandler 2.1.1: a response that was ended is left to finish.
+      // Closing the connection cut what was still being sent of it, or the
+      // next request on that connection
+      if (req.socket && !res.writableEnded) {
         req.socket.destroy()
       }
       return

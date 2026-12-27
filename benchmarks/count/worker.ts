@@ -119,7 +119,7 @@ async function main(): Promise<void> {
   }
   const name = scenario as Scenario
   const request = REQUESTS[name]
-  if (name === 'static') readWithoutThreads()
+  if (name === 'static' || name === 'static-304') readWithoutThreads()
   const express = createRequire(import.meta.url)(path.resolve(dir)) as ExpressModule
   const app = createApp(express, name)
   const classes = serverClasses(app, name)

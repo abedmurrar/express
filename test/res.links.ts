@@ -134,6 +134,14 @@ describe('res', function () {
         .expect(200, done)
     })
 
+    it('should leave out an entry without a URL', function (done) {
+      linked([
+        [null, undefined, false, '/1', { rel: 'prev', href: undefined }, { href: null }, { href: '/2', rel: 'next' }]
+      ])
+        .expect('Link', '</2>; rel="next"')
+        .expect(200, done)
+    })
+
     it('should add to a Link header set by an earlier call or by res.set', function (done) {
       linked([{ prev: '/1' }, [{ href: '/2', rel: 'next' }]], '</0>; rel="first"')
         .expect('Link', '</0>; rel="first", </1>; rel="prev", </2>; rel="next"')

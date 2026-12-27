@@ -1,6 +1,14 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* `res.links()` with an array leaves out an entry without an `href` (6.x), as it does a missing URL in an object. `[{ href: undefined, rel: 'next' }]` sent `<undefined>; rel="next"`, and a `null` entry threw.
+
+## 🚀 Improvements
+
+* MIGRATING-6.md says that `res.cookie()` throws for an `encode` of `false`, `0` or `''`, which Express 5 read as the default (6.x). Found by calling every method of 5.5.2 and 6.0.0-rc.0 with 58 unusual values and checking that each difference is in the guide.
+
 6.0.0-rc.1 / 2026-12-27
 =======================
 

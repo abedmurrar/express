@@ -314,6 +314,8 @@ res.status = function status(this: ExpressResponse, code: unknown) {
  *      { href: 'http://api.example.com/users?page=5', rel: 'last' }
  *    ]);
  *
+ * An entry without an `href` is left out.
+ *
  * @param {Object|Array} links
  * @return {ServerResponse}
  * @public
@@ -327,7 +329,8 @@ res.links = function (
     const values: string[] = []
     if (Array.isArray(links)) {
       links.forEach(function (link) {
-        values.push(formatLink(link))
+        // Without a URL it is left out, as in the object form below
+        if (link?.href != null) values.push(formatLink(link))
       })
     } else {
       Object.keys(links).forEach(function (rel) {

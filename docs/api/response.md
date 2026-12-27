@@ -728,7 +728,7 @@ res.status(500).jsonp({ error: 'message' });
   `title`, `type` or `hreflang`. The `href` goes first in angle brackets, then each other property
   in order as a quoted string, with `"` and `\` escaped. A name ending in `*`, such as `title*`,
   takes an RFC 8187 extended value, which is sent as it is. A property whose value is `undefined`
-  is left out. The array form is new in Express 6.
+  is left out, and so is an entry without an `href`. The array form is new in Express 6.
 
 **Returns:** `Response`
 

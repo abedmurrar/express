@@ -91,7 +91,7 @@ res.links([
 // Link: </users?page=2>; rel="next"; title="next chapter", </users?page=5>; rel="last"
 ```
 
-Express 5 read an array as an object with the keys `0`, `1` and so on, which gave links like `<[object Object]>; rel="0"`. From upstream PR #2738 by leaves4j.
+An entry without an `href`, such as a string, is left out. Express 5 read an array as an object with the keys `0`, `1` and so on, which gave links like `<[object Object]>; rel="0"`. From upstream PR #2738 by leaves4j.
 
 ## More than 1,000 query parameters is a 400
 
@@ -224,6 +224,7 @@ Also:
 
 - A name may hold any visible ASCII character but `;` and `=` (Express 5 took only RFC 7230 token characters, so `res.cookie('a/b', ...)` threw).
 - With a custom `encode`, its result may hold any visible ASCII character but `;`.
+- `encode` must be a function, `null` or `undefined`: `encode: false`, `0` or `''` throws, where Express 5 used its default.
 - An `expires` before the year 1601 or after 9999 throws.
 - Error messages read `cookie <option> is invalid: <value>`, such as `cookie maxAge is invalid: foobar`, where Express 5's read `option maxAge is invalid`.
 - `maxAge` still takes milliseconds and is sent in whole seconds; `maxAge: null` still sends no `Max-Age`.

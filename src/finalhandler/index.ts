@@ -311,6 +311,15 @@ function send(
   message: unknown
 ): void {
   function write(): void {
+    // Not in finalhandler 2.1.1: something else answered while the request's
+    // body was arriving (a timeout, or a second call of this handler).
+    // Writing the page threw, where no handler catches it, which ends the
+    // process. From upstream's open pillarjs/finalhandler#163, by hata6502
+    if (res.headersSent) {
+      debug('cannot %d after headers sent', status)
+      return
+    }
+
     // response body
     const body = createHtmlDocument(message)
 

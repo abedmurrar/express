@@ -20,5 +20,5 @@
       "express-serve-static-core": ["../../typings/core.d.ts"]
     }
   },
-  "exclude": ["**/*.strict.ts"]
+  "exclude": ["**/*.strict.ts", "augmented"]
 }

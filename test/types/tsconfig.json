@@ -23,5 +23,6 @@
       "express-serve-static-core": ["../../typings/core.d.ts"]
     }
   },
-  "include": ["**/*.ts", "**/*.mts", "**/*.cts"]
+  "include": ["**/*.ts", "**/*.mts", "**/*.cts"],
+  "exclude": ["augmented"]
 }

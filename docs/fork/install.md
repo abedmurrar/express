@@ -56,7 +56,18 @@ In `package.json` the dependency looks like this:
 }
 ```
 
-To try the latest `master` before it's released, install it from GitHub the same way: `npm install express@github:abedmurrar/express`.
+To try the latest `master` before it's released, build it, and install the build in your app. npm links to that folder, so keep it:
+
+```bash
+git clone https://github.com/abedmurrar/express.git
+cd express
+npm install
+npm run build:package
+cd ../myapp
+npm install express@file:../express
+```
+
+An install straight from GitHub (`express@github:abedmurrar/express`) doesn't work, because the repository holds the TypeScript source and not the compiled code.
 
 ## The 6.x line
 

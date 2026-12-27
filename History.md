@@ -3,11 +3,20 @@ Unreleased (fork)
 
 ## 🐞 Bug fixes
 
+* An Electron app packaged with `electron-builder` or `@electron/packager` starts again. Both leave out a `node_modules` folder inside a package, and 5.5.5 has its router in one, so the packaged app stopped with `Cannot find module './node_modules/router'`. The package now has a second copy of the router, in `lib/router/`, which Express loads when that folder is missing.
 * On AWS Lambda behind `@codegenie/serverless-express`, a path no route matches gets its 404, and an error or a refused body its own status (such as 403 or 415). Express 5.3.0 answers each of these with an empty 500: the adapter's requests have a plain object as their socket, on which `on-finished` 2.4.2 called `socket.on()`.
+* Under Jest, the "headers already sent" error names the method that was called (`res.json() was called after the response headers were sent`), as it does outside it. Jest runs Express in a context of its own, where Node's errors aren't instances of `Error`, and the name was only added to one that is.
 
 ## 🧪 Tests
 
 * `npm run test:frameworks` runs an app of each of five frameworks built on Express (NestJS, the MCP SDK, Apollo Server, tRPC and express-ws), and one behind the AWS Lambda adapters `serverless-http` and `@codegenie/serverless-express`, on Express 5.3.0 and on the package as it is published. It requires the same status, headers and body for every request, and runs on every pull request that changes the code.
+* The same check tests an app with Jest on both, with faked timers, spies and mocks, and requires the same 54 results.
+* `npm run test:package` runs its app a second time without the package's `node_modules` folder, as an Electron packager leaves it.
+
+## 📝 Docs
+
+* The compatibility page says what pnpm needs: with it, Datadog and OpenTelemetry need `nodeLinker: hoisted` to see routes.
+* The install page says how to build and install the latest `master`. The install from GitHub it gave before never worked, because the repository has no compiled code.
 
 5.5.5 / 2026-12-27
 ==================

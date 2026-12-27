@@ -96,7 +96,7 @@ function baseline(out, source, paths) {
       minimum() +
       " (`stryker.config.js`). Written by `node scripts/mutation-report.js baseline` from the shards' JSON reports.",
     '',
-    'A mutant is one small change Stryker makes to the source, such as `<` to `<=`, a removed call or an emptied string. A mutant is killed when a test fails on it, and survives when none does: either a test is missing, or the change can\'t alter behaviour (an equivalent mutant). The ROADMAP row "Mutation testing: a test or a written reason for every surviving mutant" works through the list below.',
+    "A mutant is one small change Stryker makes to the source, such as `<` to `<=`, a removed call or an emptied string. A mutant is killed when a test fails on it, and survives when none does: either a test is missing, or the change can't alter behaviour (an equivalent mutant). `mutation-reasons.md` has the reason for each one below that can't.",
     '',
     '## Scores',
     '',

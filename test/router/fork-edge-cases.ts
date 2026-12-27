@@ -4,7 +4,8 @@
 // one-letter scheme, next('router') before an error handler in a route,
 // parameter callbacks for a cleared parameter and after a failure, a native
 // Promise from a parameter callback, what a traced router puts back on req,
-// and which error the trace keeps for a handler that reports two.
+// which error the trace keeps for a handler that reports two, and a route's
+// long run of synchronous handlers.
 
 import assert from 'node:assert'
 import dc from 'node:diagnostics_channel'
@@ -190,5 +191,21 @@ describe('fork: router edge cases', function () {
     } finally {
       dc.tracingChannel('express.router.request').unsubscribe(handlers)
     }
+  })
+
+  it('lets the event loop run after 100 synchronous handlers in one route', async function () {
+    const router = new Router()
+    const route = router.route('/')
+    let ran = 0
+    for (let i = 0; i < 150; i++) {
+      route.all(function (req: unknown, res: unknown, next: () => void) {
+        ran++
+        next()
+      })
+    }
+    const done = handle(router, { url: '/' })
+    assert.strictEqual(ran, 100)
+    await done
+    assert.strictEqual(ran, 150)
   })
 })

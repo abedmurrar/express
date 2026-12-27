@@ -73,3 +73,16 @@ describe('res.download with null as its third argument (fork)', function () {
     request(app).get('/').expect('Content-Disposition', 'attachment; filename=user.html').expect(200, done)
   })
 })
+
+describe('res.download with null as its filename (fork)', function () {
+  it('keeps the options after it', function (done) {
+    const app = appWith(function (req, res) {
+      res.download('user.html', null, { root: FIXTURES_PATH, headers: { 'X-Fork': 'yes' } })
+    })
+    request(app)
+      .get('/')
+      .expect('X-Fork', 'yes')
+      .expect('Content-Disposition', 'attachment; filename=user.html')
+      .expect(200, done)
+  })
+})

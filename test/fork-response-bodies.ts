@@ -1,10 +1,12 @@
 // Not from upstream. Edge cases for the fork's fixes to res.send's binary
 // bodies, res.set's unknown Content-Type, res.cookie's `expires: 0`,
 // res.redirect with Transfer-Encoding, and res.jsonp's sanitised callback.
+// Also a server that refuses a body where HTTP allows none.
 // The bug tests themselves are in test/regressions/response.js.
 
 import assert from 'node:assert'
 import { Buffer } from 'node:buffer'
+import http from 'node:http'
 import vm from 'node:vm'
 import express from '..'
 import request from 'supertest'
@@ -253,6 +255,16 @@ describe('res.send with binary bodies (fork)', function () {
   })
 })
 
+describe('res.type with a String object (fork)', function () {
+  it('sets a type that has a slash, as Express 5.3.0 does', function (done) {
+    const app = express()
+    app.use(function (req, res) {
+      res.type(new String('text/html')).end('<p>hello</p>')
+    })
+    request(app).get('/').expect('Content-Type', 'text/html; charset=utf-8').expect(200, done)
+  })
+})
+
 describe('res.set with an unknown Content-Type (fork)', function () {
   function appWith(fn) {
     const app = express()
@@ -472,5 +484,36 @@ describe('res.jsonp with a callback that sanitises to nothing (fork)', function 
       .get('/?callback=!ok!')
       .expect('Content-Type', 'text/javascript; charset=utf-8')
       .expect(200, '/**/ typeof ok === \'function\' && ok({"count":1});', done)
+  })
+})
+
+// Node drops a body written to a HEAD request or a 204, and throws for it with
+// this server option, so the option shows that Express writes none
+describe('a server with rejectNonStandardBodyWrites (fork)', function () {
+  function serverFor(handler) {
+    const app = express()
+    app.use(handler)
+    return http.createServer({ rejectNonStandardBodyWrites: true }, app)
+  }
+
+  it('takes res.send with a body and a 204 status', function (done) {
+    const server = serverFor(function (req, res) {
+      res.status(204).send('dropped')
+    })
+    request(server).get('/').expect(204, '', done)
+  })
+
+  it('takes res.send with a body for a HEAD request', function (done) {
+    const server = serverFor(function (req, res) {
+      res.send('dropped')
+    })
+    request(server).head('/').expect('Content-Length', '7').expect(200, done)
+  })
+
+  it('takes res.redirect for a HEAD request', function (done) {
+    const server = serverFor(function (req, res) {
+      res.redirect('/next')
+    })
+    request(server).head('/').expect('Location', '/next').expect(302, done)
   })
 })

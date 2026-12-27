@@ -135,6 +135,22 @@ describe('Router mounted on itself', function () {
     rawrequest(createServer(tree)).get('/a/b/c').expect(200, 'leaf /a/b/c', done)
   })
 
+  // each router mounts the one before it twice, so a check that walked the same
+  // router again would take 2^40 steps
+  it('checks a router mounted many times over only once', function () {
+    let router = new Router()
+    const first = router
+    for (let i = 0; i < 40; i++) {
+      const next = new Router()
+      next.use(router)
+      next.use(router)
+      router = next
+    }
+    assert.throws(function () {
+      first.use(router)
+    }, isCycleError)
+  })
+
   it('allows a cycle that passes through a mount at another path', function (done) {
     const a = new Router()
     const b = new Router()

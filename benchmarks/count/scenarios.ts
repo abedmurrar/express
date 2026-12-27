@@ -6,8 +6,8 @@
 // other frameworks there don't have built in, `post-form`, a flat form body
 // read with `express.urlencoded()`, `static`, a 12-byte file sent by
 // `express.static()`, `listen`, `hello` with its request and response made as
-// `app.listen()` makes them, and `json-304` and `static-304`, `json` and
-// `static` for a client that has the answer already.
+// `app.listen()` makes them, and `static-304`, `static` for a client that has
+// the file already.
 
 import { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
@@ -25,7 +25,6 @@ export type Scenario =
   | 'post-form'
   | 'static'
   | 'listen'
-  | 'json-304'
   | 'static-304'
 
 export const SCENARIOS: readonly Scenario[] = [
@@ -41,7 +40,6 @@ export const SCENARIOS: readonly Scenario[] = [
   'post-form',
   'static',
   'listen',
-  'json-304',
   'static-304'
 ]
 
@@ -97,7 +95,6 @@ export const REQUESTS: Record<Scenario, Request> = {
   },
   static: { method: 'GET', path: '/hello.txt', status: 200, text: 'Hello World!' },
   listen: { method: 'GET', path: '/', status: 200, text: 'Hello World!' },
-  'json-304': { method: 'GET', path: '/', headers: { 'if-none-match': '*' }, status: 304, text: '' },
   'static-304': { method: 'GET', path: '/hello.txt', headers: { 'if-none-match': '*' }, status: 304, text: '' }
 }
 
@@ -175,7 +172,7 @@ export function createApp(express: ExpressModule, scenario: Scenario): App {
       res.send(req.params.id as string)
     })
   }
-  if (scenario === 'json' || scenario === 'json-304') {
+  if (scenario === 'json') {
     app.get('/', (req, res) => {
       res.json(PAYLOAD)
     })

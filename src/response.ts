@@ -500,8 +500,7 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
     if (204 === this.statusCode || 304 === this.statusCode) {
       this.removeHeader('Content-Type')
       this.removeHeader('Content-Length')
-      // rarely set, and Node's removeHeader deletes the property all the same
-      if (this.hasHeader('Transfer-Encoding')) this.removeHeader('Transfer-Encoding')
+      this.removeHeader('Transfer-Encoding')
       chunk = ''
     }
 

@@ -87,7 +87,7 @@ function send(agent, port, opts) {
       }
     )
     req.on('error', reject)
-    req.end()
+    req.end(opts.body)
   })
 }
 

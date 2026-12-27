@@ -12,6 +12,7 @@ Unreleased (fork)
 * The docs say how to install a 6.x release candidate next to middleware with a peer dependency on Express, such as `express-rate-limit`, which npm otherwise refuses with `ERESOLVE`: an override in `package.json`.
 * The mutation reports are from a full run on the code of 5.5.2: 94.27 over 4,505 mutants. `reports/mutation-reasons.md` has the reason for each of the 258 survivors, by its line in that code.
 * A differential test calls every request, response and app method, body parser and static option with 58 unusual values on Express 5.3.0 and on the fork, about 8,000 calls, and compares what comes of each. The comparison that became this test found the problems above.
+* A second differential fuzz test sends random request bodies (JSON, forms, text and raw, compressed or cut short, in several charsets) and random `Accept*`, `Range` and conditional headers, many of them damaged, to Express 5.3.0 and to the fork, 3,000 requests of each kind, and requires the same answers.
 
 ## ⚡ Performance
 

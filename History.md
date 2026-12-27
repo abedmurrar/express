@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.2 / 2026-12-27
+==================
+
 ## 🐞 Bug fixes
 
 * `express.static`'s redirect of a folder to its path with a `/` no longer changes the parsed URL that `parseurl` keeps on the request. A logger that parsed `req.originalUrl` with it after the redirect got `null` for the path and a pathname with the added slash; it now gets the request's own. The redirect is the same. From expressjs/serve-static#255, which is still open there.

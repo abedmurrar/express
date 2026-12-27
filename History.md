@@ -18,6 +18,7 @@ Unreleased (fork)
 ## ⚡ Performance
 
 * The router looks a request's method up in lower case instead of lower-casing it twice for every route it matches: 0.5% to 0.8% fewer instructions per request on CI's count for the scenarios that reach a route, and 1.5% fewer on a server made by `app.listen()` (39.94k to 39.35k for "Hello World!").
+* The error page and the 404 page remove a header only when it is set. Node's `removeHeader()` deletes the property of one that isn't too, which costs more than asking.
 
 5.5.2 / 2026-12-27
 ==================

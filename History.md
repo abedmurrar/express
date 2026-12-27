@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+6.0.0-rc.3 / 2026-12-27
+=======================
+
 ## 🐞 Bug fixes
 
 * Everything in 5.5.5 and 5.5.6 (their sections are further down): Sentry and Datadog see an app's routes again, as on Express 5.3.0, and Sentry the errors thrown in handlers, which they didn't in the release candidates of 6.0.0. On AWS Lambda behind `@codegenie/serverless-express`, a 404 is a 404 and no longer an empty 500.

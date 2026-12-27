@@ -23,7 +23,7 @@ const parseUrl = require('../parseurl') as typeof import('../parseurl')
 const Route = require('./lib/route') as RouteConstructor
 const symbols = require('./lib/symbols') as typeof import('./lib/symbols')
 const { checkPath, trackRoute } = require('./lib/warnings') as typeof import('./lib/warnings')
-const { recordError, requestChannel, traceParam } = require('./lib/tracing') as typeof import('./lib/tracing')
+const { handoff, recordError, requestChannel, traceParam } = require('./lib/tracing') as typeof import('./lib/tracing')
 const { matchedPattern } = require('./lib/original-route') as typeof import('./lib/original-route')
 const routeList = require('./lib/list-routes') as typeof import('./lib/list-routes')
 const { withCode } = require('../error-code') as typeof import('../error-code')
@@ -322,11 +322,13 @@ proto.handle = function handleRequest(req, res, callback) {
   let done = restoreRequest(callback, req)
 
   // Not in router 2.2.0 or 2.3.0: whether the tracing channel (lib/tracing)
-  // has subscribers, checked once here rather than for every layer. Only a
-  // traced router keeps the matched pattern, so only it restores it (2.3.0
-  // always restores it, with baseUrl, next and params).
+  // has subscribers, checked once here rather than for every layer. The
+  // matched pattern is kept, and so restored, only when something may read it:
+  // a subscriber, or a monitoring tool that wraps the layer's methods (2.3.0
+  // always keeps and restores it, with baseUrl, next and params).
   const traced = requestChannel.hasSubscribers
-  if (traced) done = restore(done, req as RouterRequest & MatchedRequest, matchedRoute)
+  const keepPattern = traced || layerWrapped
+  if (keepPattern) done = restore(done, req as RouterRequest & MatchedRequest, matchedRoute)
 
   // setup next layer
   req.next = next
@@ -502,7 +504,7 @@ proto.handle = function handleRequest(req, res, callback) {
       // callbacks and handlers (see setMatchedRoute). Here, not in the
       // callback below, which would make noSlash a context variable that the
       // matching loop reads on every layer.
-      if (traced) setMatchedRoute(req, layer, path, noSlash)
+      if (keepPattern) setMatchedRoute(req, layer, path, noSlash)
     }
 
     req.params = self.mergeParams ? mergeParams(layerParams, parentParams) : layerParams
@@ -596,13 +598,14 @@ proto.handle = function handleRequest(req, res, callback) {
 
     if (debugging) debug('%s %s : %s', layer.name, layerPath, req.originalUrl)
 
-    // Not in router 2.2.0 or 2.3.0: traced, the layer's tracing methods run
-    // it, with its pattern (see setMatchedRoute)
-    if (traced) {
+    // Not in router 2.2.0: the layer's pattern (see setMatchedRoute), and
+    // whether its handler is traced (see traceRequest in lib/layer)
+    if (keepPattern) {
       setMatchedRoute(req, layer, path, false)
-      if (layerError) layer.traceError(layerError, req, res, next)
-      else layer.traceRequest(req, res, next)
-    } else if (layerError) {
+      if (traced) handoff.toTrace = layer
+    }
+
+    if (layerError) {
       layer.handleError(layerError, req, res, next)
     } else {
       layer.handleRequest(req, res, next)
@@ -835,6 +838,16 @@ function generateOptionsResponder(res: RouterResponse, methods: string[]) {
 
 const layerMatch = Layer.prototype.match
 
+/**
+ * Not in router 2.2.0: whether a monitoring tool has wrapped the layer's
+ * `handleRequest`, as Datadog's does while lib/layer loads. Its wrapper reads
+ * `req[matchedRoute]` for a route with several paths, with no subscriber to
+ * the tracing channel.
+ * @private
+ */
+
+const layerWrapped = Layer.prototype.handleRequest !== handoff.handleRequest
+
 function getPathname(req: RouterRequest) {
   try {
     return (parseUrl(req) as import('node:url').Url).pathname
@@ -865,10 +878,10 @@ function getProtohost(url: string) {
 /**
  * Router 2.3.0's `req[matchedRoute] = match.pattern` (tracing): the pattern
  * the layer matched with, which the tracing context reports as `route`. Not
- * in 2.3.0: set only while traced, right before the layer's parameter
- * callbacks or handler run (2.3.0 sets it in next() for every matched layer),
- * and taken from `rawPath`, since match() returns true here, not a match
- * object (pillarjs/router#216).
+ * in 2.3.0: set only when something may read it, right before the layer's
+ * parameter callbacks or handler run (2.3.0 sets it in next() for every
+ * matched layer), and taken from `rawPath`, since match() returns true here,
+ * not a match object (pillarjs/router#216).
  *
  * @private
  */

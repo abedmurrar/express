@@ -1,0 +1,87 @@
+'use strict'
+
+// Runs an app under monitoring tools (Sentry, Datadog, OpenTelemetry), on
+// Express 5.3.0 and on this repository's package, and fails if they record
+// anything else: route names, middleware, errors. The tools patch Express by
+// file path and version, so this uses the package as it would be published
+// (scripts/build.js --package), installed under the name `express`.
+//
+//   npm run test:monitoring
+
+const assert = require('node:assert')
+const { execFileSync } = require('node:child_process')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+
+const root = path.join(__dirname, '..')
+const major = Number.parseInt(require('../package.json').version, 10)
+// OpenTelemetry's Express instrumentation supports Express 4 and 5 only.
+const TOOLS = major < 6 ? ['sentry', 'datadog', 'opentelemetry'] : ['sentry', 'datadog']
+
+// What 5.3.0 has to show under each tool, so a tool that sees nothing on
+// either (a new version of it, say) doesn't pass.
+const SEEN = {
+  sentry: ['error thrown in GET /thrown/:x', 'span GET /api/users/:id route /api/users/:id'],
+  datadog: [/^express\.request GET \/two\/:x route \/two\/:x error 0, router\.middleware logger /],
+  opentelemetry: ['span GET /api/users/:id route /api/users/:id']
+}
+
+// npm runs scripts with the path of its own cli.js, which needs no shell on Windows.
+const npmCli = process.env.npm_execpath
+if (!npmCli) {
+  console.error('run it through npm: npm run test:monitoring')
+  process.exit(1)
+}
+
+function npm(args, cwd) {
+  return execFileSync(process.execPath, [npmCli].concat(args), { cwd: cwd, encoding: 'utf8' })
+}
+
+function install(folder, spec) {
+  fs.mkdirSync(folder)
+  fs.writeFileSync(
+    path.join(folder, 'package.json'),
+    JSON.stringify({ private: true, dependencies: { express: spec } })
+  )
+  npm(['install', '--ignore-scripts', '--no-audit', '--no-fund'], folder)
+}
+
+const project = fs.mkdtempSync(path.join(os.tmpdir(), 'express-monitoring-'))
+
+function record(tool, folder, subscribe) {
+  const args = ['-r', './local-only.cjs', 'run.cjs', tool, path.join(project, folder)]
+  if (subscribe) args.push('subscribe')
+  const out = execFileSync(process.execPath, args, { cwd: project, encoding: 'utf8', timeout: 60000 })
+  // A layer has a `path` here, as in router 2.2.0; 2.3.0 has none.
+  // OpenTelemetry adds it to a handler's name: `request handler - /users/:id`.
+  return JSON.parse(out.trim().split('\n').at(-1)).map((line) => line.replace(/^(span request handler) - \S+/, '$1'))
+}
+
+try {
+  fs.cpSync(path.join(root, 'test', 'monitoring'), project, { recursive: true })
+  // OpenTelemetry's SDK allows an older @opentelemetry/api than its instrumentations need
+  npm(['install', '--ignore-scripts', '--no-audit', '--no-fund', '--legacy-peer-deps'], project)
+  const tarball = JSON.parse(npm(['pack', '--json', '--pack-destination', project], root))[0].filename
+  install(path.join(project, 'original'), '5.3.0')
+  install(path.join(project, 'fork'), 'file:../' + tarball)
+
+  for (const tool of TOOLS) {
+    // `subscribe`: with a subscriber to Express's own tracing channel as well
+    for (const subscribe of [false, true]) {
+      const original = record(tool, 'original', subscribe)
+      for (const line of SEEN[tool]) {
+        assert.ok(
+          original.some((seen) => (typeof line === 'string' ? seen === line : line.test(seen))),
+          tool + ' does not show on 5.3.0: ' + line
+        )
+      }
+      assert.deepStrictEqual(record(tool, 'fork', subscribe), original)
+      console.log(
+        'ok: ' + tool + (subscribe ? ' with a channel subscriber' : '') + ', the same ' + original.length + ' lines'
+      )
+    }
+  }
+} finally {
+  fs.rmSync(project, { recursive: true, force: true, maxRetries: 5 })
+}

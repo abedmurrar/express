@@ -114,6 +114,11 @@ async function same(handler, requests) {
   const client = http2.connect('http://127.0.0.1:' + port2)
   const results = []
 
+  // An error page has the stack trace, whose last calls are the server's own
+  // (Server or Http2Server). Five are the handler and the router's.
+  const stackTraceLimit = Error.stackTraceLimit
+  Error.stackTraceLimit = 5
+
   try {
     for (const req of requests) {
       const one = await overHttp1(port1, req)
@@ -123,6 +128,7 @@ async function same(handler, requests) {
       results.push(one)
     }
   } finally {
+    Error.stackTraceLimit = stackTraceLimit
     client.close()
     await Promise.all([close(h1), close(h2)])
     process.removeListener('warning', onWarning)

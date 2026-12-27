@@ -21,7 +21,7 @@ const debug = (require('node:util') as typeof import('node:util')).debuglog('rou
 const { withCode } = require('../../error-code') as typeof import('../../error-code')
 const symbols = require('./symbols') as typeof import('./symbols')
 const pathIndex = require('./path-index') as typeof import('./path-index')
-const { publishEnd, recordThrown, requestChannel, traceAsyncEnd, wrapNext } =
+const { handoff, publishEnd, recordThrown, requestChannel, traceAsyncEnd, wrapNext } =
   require('./tracing') as typeof import('./tracing')
 const matchedRoute: typeof symbols.matchedRoute = symbols.matchedRoute
 
@@ -221,6 +221,12 @@ proto.errorOnly = false
  */
 
 proto.handleError = function handleError(error, req, res, next) {
+  // Not in router 2.2.0: see traceError
+  if (handoff.toTrace === this) {
+    handoff.toTrace = undefined
+    return this.traceError(error, req, res, next)
+  }
+
   const fn = this.handle as ErrorRequestHandler
 
   if (fn.length !== 4 && !this.errorOnly) {
@@ -251,6 +257,12 @@ proto.handleError = function handleError(error, req, res, next) {
  */
 
 proto.handleRequest = function handleRequest(req, res, next) {
+  // Not in router 2.2.0: see traceRequest
+  if (handoff.toTrace === this) {
+    handoff.toTrace = undefined
+    return this.traceRequest(req, res, next)
+  }
+
   const fn = this.handle as RequestHandler
 
   if (fn.length > 3 || this.errorOnly) {
@@ -271,6 +283,8 @@ proto.handleRequest = function handleRequest(req, res, next) {
   }
 }
 
+handoff.handleRequest = proto.handleRequest
+
 /**
  * Pass a returned promise's rejection to `next`, with router 2.2.0's
  * `then(null, ...)` and error. Not in router 2.2.0, which wrote this inside
@@ -288,13 +302,14 @@ function passRejection(ret: PromiseLike<unknown>, next: (err?: unknown) => void)
 
 /**
  * Not in router 2.2.0: handleError and handleRequest traced through router
- * 2.3.0's request TracingChannel (lib/tracing). The router and the route call
- * these instead when the channel has subscribers, which they check once as
- * they start on a request. Router 2.3.0 has the traced path inside
- * handleError and handleRequest, behind a subscriber check before every
- * handler; here those two stay as in 2.2.0. A route's own layer only calls
- * route.dispatch, which traces the route's handlers one by one, so the router
- * always calls its handleRequest, never traceRequest.
+ * 2.3.0's request TracingChannel (lib/tracing). When the channel has
+ * subscribers, which the router and the route check once as they start on a
+ * request, they set `handoff.toTrace` before they call handleError or
+ * handleRequest, which then go on here. Router 2.3.0 checks for subscribers
+ * before every handler instead. The call always goes through those two methods,
+ * as in 2.3.0, because monitoring tools (Sentry, Datadog) wrap them. A route's
+ * own layer only calls route.dispatch, which traces the route's handlers one
+ * by one, so the router never has it traced.
  *
  * @api private
  */

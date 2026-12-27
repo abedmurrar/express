@@ -38,7 +38,8 @@ function files(dir) {
     })
 }
 
-// Every source file compiled, every licence, the entries and the types; nothing else.
+// Every source file compiled, every licence, the entries and the types; nothing
+// else. The router is where monitoring tools look for it (scripts/build.js).
 function expectedFiles() {
   return ['LICENSE', 'Readme.md', 'index.js', 'index.mjs', 'package.json']
     .concat(
@@ -47,8 +48,9 @@ function expectedFiles() {
           return !file.endsWith('.d.ts')
         })
         .map(function (file) {
-          return 'lib/' + file.replace(/\.ts$/, '.js')
+          return 'lib/' + file.replace(/^router\//, 'node_modules/router/').replace(/\.ts$/, '.js')
         }),
+      'lib/node_modules/router/package.json',
       files(path.join(root, 'typings')).map(function (file) {
         return 'typings/' + file
       })
@@ -202,9 +204,15 @@ try {
   assert.deepStrictEqual(Array.from(required).sort(), Object.keys(dependencies).sort())
   console.log('ok: ' + required.size + ' packages required, each a dependency')
 
+  // Node lets no app load a node_modules path through "exports": the router is
+  // loaded by lib/express.js, as in Express 5.3.0, where it isn't in lib/.
+  const reachable = libFiles.filter(function (file) {
+    return !file.startsWith('lib/node_modules/')
+  })
+
   write('file.txt', 'hello')
   Object.keys(HEADERS).forEach(function (name) {
-    write(name, HEADERS[name] + 'const libFiles = ' + JSON.stringify(libFiles) + '\n' + APP)
+    write(name, HEADERS[name] + 'const libFiles = ' + JSON.stringify(reachable) + '\n' + APP)
     run(name + ' (Node ' + process.version + ')', [name])
   })
 

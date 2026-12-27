@@ -379,3 +379,7 @@ Check an error with `createError.isHttpError(err)`, or read `err.status` (or `er
 When no route answers, or an error reaches no error handler, the page is written at once if the whole request has arrived: a request with no body (no `Transfer-Encoding` and no `Content-Length` other than `0`, or an HTTP/2 stream the client ended with its headers), or one whose body the server has received. Express 5 wrote it in the request's `'end'` event, after resuming the request. The status, headers and body are the same, and a request whose body is still arriving still waits for it.
 
 What changes is the order: a `req.on('end')` listener now runs after the page is sent. One that sets a header or writes to the response throws `ERR_HTTP_HEADERS_SENT`; do that work in the handler before calling `next()`.
+
+## OpenTelemetry records no routes
+
+OpenTelemetry's Express instrumentation supports Express 4 and 5 only, and checks the version, so on 6.x a trace has the HTTP request without its route and middleware. Until it supports 6, a subscriber to the `express.router.request` [diagnostics channel](https://abedmurrar.github.io/express/api/diagnostics) sees every middleware and handler with the path it matched (`ctx.route`), and `ctx.req.originalRoute` has the whole route, such as `/api/users/:id`, once one has matched. Sentry and Datadog record the same as on Express 5.

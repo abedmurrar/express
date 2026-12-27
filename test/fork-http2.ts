@@ -517,6 +517,26 @@ describe('HTTP/2 (fork)', function () {
       })
     })
 
+    it('covers the members HTTP/2 lacks as a class defines its own: assignable, and not listed', async function () {
+      const server = express()
+      let covered
+      server.get('/', function (req, res) {
+        covered = [
+          Object.getOwnPropertyDescriptor(Object.getPrototypeOf(req), '_dump'),
+          Object.getOwnPropertyDescriptor(Object.getPrototypeOf(res), 'setHeaders')
+        ]
+        res.end()
+      })
+      const client = await connect(server)
+      try {
+        await overHttp2(client.session, { path: '/' })
+      } finally {
+        await client.close()
+      }
+      const cover = { configurable: true, enumerable: false, value: undefined, writable: true }
+      assert.deepStrictEqual(covered, [cover, cover])
+    })
+
     it('shows members added to app.request and app.response after the first request', async function () {
       const server = express()
       server.get('/', function (req, res) {

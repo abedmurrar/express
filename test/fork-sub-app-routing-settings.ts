@@ -222,6 +222,29 @@ describe('routing settings of mounted sub-apps (fork)', function () {
     await request(app).get('/blog/docs').expect(200, 'docs')
   })
 
+  it('turn "strict mount routing" on and off again for a router that exists', async function () {
+    // "/dir" reaches the sub-app's get('/') unless strict mounts are on
+    for (const [before, after, status] of [
+      [true, false, 200],
+      [false, true, 404],
+      [false, false, 200],
+      [true, true, 404]
+    ] as const) {
+      const app = express()
+      const dir = express()
+      dir.enable('strict routing')
+      dir.set('strict mount routing', before)
+      dir.get('/', (req, res) => res.send('dir'))
+      dir.set('strict mount routing', after)
+      // so the mount also builds the routes' matchers again
+      app.enable('case sensitive routing')
+      app.use('/dir', dir)
+      await request(app).get('/dir').expect(status)
+      await request(app).get('/dir/').expect(200, 'dir')
+      assert.strictEqual(Object.hasOwn(dir.router, 'strictMount'), after)
+    }
+  })
+
   it('keep each layer, its handlers, params and error handlers', async function () {
     const app = express()
     const blog = express()

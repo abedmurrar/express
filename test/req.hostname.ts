@@ -123,6 +123,23 @@ describe('req', function () {
             .expect(200, 'example.com', done)
         })
 
+        it('should use the value of the one trusted proxy after a one-letter host', function (done) {
+          const app = express()
+
+          app.enable('trust proxy')
+
+          app.use(function (req, res) {
+            res.send(req.hostname)
+          })
+
+          request(app)
+            .get('/')
+            .set('Host', 'localhost')
+            .set('X-Forwarded-Host', 'a,foobar.com') // 6.x: the outermost trusted proxy's value (MIGRATING-6.md)
+            .set('X-Forwarded-For', '1.2.3.4')
+            .expect(200, 'foobar.com', done)
+        })
+
         it('should remove OWS around comma', function (done) {
           const app = express()
 

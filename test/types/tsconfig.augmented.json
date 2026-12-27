@@ -1,0 +1,7 @@
+{
+  // Packages that add an overload to `express.Router()`. An overload counts for
+  // the whole project, so these files have a config of their own.
+  "extends": "./tsconfig.json",
+  "include": ["augmented/**/*.ts"],
+  "exclude": []
+}

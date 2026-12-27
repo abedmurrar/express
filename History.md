@@ -3,10 +3,11 @@ Unreleased (fork)
 
 ## 🐞 Bug fixes
 
-* Everything in 5.5.5 (its section is further down): Sentry and Datadog see an app's routes again, as on Express 5.3.0, and Sentry the errors thrown in handlers. In the release candidates of 6.0.0 they saw neither.
+* Everything in 5.5.5 and 5.5.6 (their sections are further down): Sentry and Datadog see an app's routes again, as on Express 5.3.0, and Sentry the errors thrown in handlers, which they didn't in the release candidates of 6.0.0. On AWS Lambda behind `@codegenie/serverless-express`, a 404 is a 404 and no longer an empty 500.
 
 ## 🚀 Improvements
 
+* MIGRATING-6.md says that on AWS Lambda, behind `serverless-http` or `@codegenie/serverless-express`, headers given only to `res.writeHead()` are lost unless the app sets one before, and how to set one (6.x). Express 5 hid this with `X-Powered-By`, and does the same when that is disabled.
 * MIGRATING-6.md says that OpenTelemetry's Express instrumentation, which supports Express 4 and 5 only, records no routes on 6.x, and what to use until it does.
 
 6.0.0-rc.2 / 2026-12-27

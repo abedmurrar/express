@@ -333,6 +333,9 @@ function writableEnded(res: MessageLike): unknown {
  * order. Nothing stops `done` from being called twice: a listener removed
  * while an emit() is already calling that event's listeners is still
  * called by it (EventEmitter calls a copy of the list), as with ee-first.
+ * Not in ee-first, which threw `ee.on is not a function`: a plain object is
+ * skipped, as it emits nothing. The request that an AWS Lambda adapter
+ * (@codegenie/serverless-express) makes has one as its socket.
  * Not ported, because on-finished never uses them: the TypeError for
  * arguments that are not `[ee, ...events]` arrays, and calling the
  * returned thunk to replace `done`.
@@ -351,11 +354,14 @@ function first(stuff: [EventEmitter, ...string[]][], done: FirstDone): First {
     const ee = arr[0]
 
     for (let j = 1; j < arr.length; j++) {
+      const { on } = ee as Partial<EventEmitter>
+      if (typeof on !== 'function') break
+
       const event = arr[j] as string
       const fn = eventListener(event, callback)
 
       // listen to the event
-      ee.on(event, fn)
+      on.call(ee, event, fn)
       // push this listener to the list of cleanups
       cleanups.push({ ee: ee, event: event, fn: fn })
     }

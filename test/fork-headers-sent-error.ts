@@ -10,6 +10,7 @@
 import assert from 'node:assert'
 import { Buffer } from 'node:buffer'
 import path from 'node:path'
+import vm from 'node:vm'
 import express from '..'
 import baseline from 'express-baseline'
 import request from 'supertest'
@@ -280,6 +281,23 @@ describe('the error for a second response (fork)', function () {
           assert.strictEqual(thrown[2], null)
           assert.strictEqual(thrown.length, 3)
         })
+    })
+
+    // Jest runs Express in a context of its own, where Node's errors are made
+    // by another `Error`.
+    it('an error of another context gets the name too', function () {
+      const code = 'ERR_HTTP_HEADERS_SENT'
+      const foreign = vm.runInNewContext('Object.assign(new Error(message), { code })', { message: NODE_MESSAGE, code })
+      assert.ok(!(foreign instanceof Error))
+      return secondCall(express, function (res) {
+        res.setHeader = function () {
+          throw foreign
+        }
+        res.json({ second: true })
+      }).then(function (err) {
+        assert.strictEqual(err, foreign)
+        assert.strictEqual(err.message, named('res.json()'))
+      })
     })
 
     it('a first response is not affected', function () {

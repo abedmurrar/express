@@ -7,6 +7,7 @@ Unreleased (fork)
 
 ## 🧪 Tests
 
+* `npm run test:frameworks` also runs an app with Socket.IO on its server: long-polling, WebSocket and the change from one to the other, a session both share, a route that sends to a room, and Express middleware on Socket.IO's own requests. All 24 results are the same as on Express 5.3.0.
 * `npm run test:monitoring` also runs its app with `import`, started as each tool's documentation says for ES modules, and requires the same lines.
 
 ## 📝 Docs

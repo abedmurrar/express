@@ -12,8 +12,8 @@ name: ecosystem
 # both, and fails if they record anything else (scripts/monitoring-tools.js).
 #
 # Then runs an app of each framework built on Express (NestJS, the MCP SDK,
-# Apollo Server, tRPC, express-ws), one behind the AWS Lambda adapters and one
-# under Jest, on both, and fails if an answer differs
+# Apollo Server, tRPC, express-ws), one with Socket.IO, one behind the AWS
+# Lambda adapters and one under Jest, on both, and fails if an answer differs
 # (scripts/framework-apps.js).
 #
 # All use lib/ as it is published (`npm run build:package`).

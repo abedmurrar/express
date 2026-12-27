@@ -1,12 +1,13 @@
 'use strict'
 
 // Runs an app of each framework that is built on Express (NestJS, the MCP SDK,
-// Apollo Server, tRPC, express-ws), and one behind the AWS Lambda adapters
-// (serverless-http, serverless-express), on Express 5.3.0 and on this
-// repository's package, and fails if any status, header or body differs. They
-// use more of Express than an app does: NestJS reads the router's stack and
-// options, and express-ws adds methods to routers. The last one is an app under
-// Jest, with faked timers, spies and mocks.
+// Apollo Server, tRPC, express-ws), one with Socket.IO on its server, and one
+// behind the AWS Lambda adapters (serverless-http, serverless-express), on
+// Express 5.3.0 and on this repository's package, and fails if any status,
+// header or body differs. They use more of Express than an app does: NestJS
+// reads the router's stack and options, express-ws adds methods to routers,
+// and Socket.IO runs middleware on a response that isn't Node's. The last one
+// is an app under Jest, with faked timers, spies and mocks.
 //
 //   npm run test:frameworks
 
@@ -20,7 +21,7 @@ const { promisify } = require('node:util')
 const root = path.join(__dirname, '..')
 const source = path.join(root, 'test', 'frameworks')
 const major = Number.parseInt(require('../package.json').version, 10)
-const APPS = ['nest', 'mcp', 'apollo', 'trpc', 'express-ws', 'lambda', 'jest']
+const APPS = ['nest', 'mcp', 'apollo', 'trpc', 'express-ws', 'socketio', 'lambda', 'jest']
 
 // npm runs scripts with the path of its own cli.js, which needs no shell on Windows.
 const npmCli = process.env.npm_execpath

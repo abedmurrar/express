@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+6.0.0-rc.1 / 2026-12-27
+=======================
+
 ## 🐞 Bug fixes
 
 * `res.type()` with a String object, such as `res.type(new String('text/html'))`, sets that type again (6.x). In 6.0.0-rc.0 it sent `Content-Type: false`.

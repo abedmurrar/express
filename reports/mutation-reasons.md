@@ -69,7 +69,6 @@
 - 881: the parent's type: the parent params are an object or undefined, and `!parent` alone covers undefined.
 - 889: the shortcut when either side has no numeric params: the numeric merge then moves nothing, and gives the same object.
 - 911: holes made for every moved index: going down from the top, an index at or above the parent's count is written again by a later step.
-- 932: the stop at a router already seen: `use()` refuses a mount that would close a cycle, so walking a router again ends, with the same answer.
 - 966: the shortcut for a layer without parameters: `runParams()` with no keys calls the same callback at once, and a matched layer's keys are always an array.
 - 1007: one step past the keys: the key is undefined, its value is undefined, and the next step ends.
 - 1061: `noSlash` true for a parameter's pattern: the path of a route's "" entry has no parameters, so the "" entry is never the one with the parameter.
@@ -79,7 +78,6 @@
 ### `src/router/lib/layer.ts`
 
 - 20 and 107: the debug namespace and message: debug is off in the tests, and the text changes no response.
-- 139: the `lastIndex` reset forced for every regular expression: a regular expression without the g or y flag ignores `lastIndex`.
 - 173: a whole path indexed as if it were a mount's: the router tries more layers, and each one's own pattern still decides.
 - 460: the shortcut for a path without parameters (never taken, or its block empty): `Object.keys` of its params gives the same empty list.
 - 493: `val.length === 0` forced false: an empty string has no "%" either, so the next check returns it.

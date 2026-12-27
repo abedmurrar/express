@@ -1085,8 +1085,15 @@ res.set = res.header = function header(this: ExpressResponse, field: string | Re
 
       // 6.x: Content-Type is set as given, with no file-extension lookup and
       // no charset added (#7145; MIGRATING-6.md); res.type() does those
-      if (Array.isArray(value) && (field as string).toLowerCase() === 'content-type') {
-        throw withCode(new TypeError('Content-Type cannot be set to an Array'), 'EXPRESS_ERR_CONTENT_TYPE_ARRAY')
+      if ((!val || Array.isArray(value)) && (field as string).toLowerCase() === 'content-type') {
+        if (val) {
+          throw withCode(new TypeError('Content-Type cannot be set to an Array'), 'EXPRESS_ERR_CONTENT_TYPE_ARRAY')
+        }
+        // No type, such as a header another server didn't send, or the false
+        // mime-types gives for an unknown extension: unset, so the methods that
+        // send a body use their default, as in Express 5.3.0
+        this.removeHeader(field as string)
+        return this
       }
 
       this.setHeader(field as string, value)

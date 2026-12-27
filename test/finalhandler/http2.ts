@@ -2,7 +2,8 @@
 // connection-specific headers RFC 9113 section 8.2.2 forbids. Node throws
 // ERR_HTTP2_INVALID_CONNECTION_HEADERS when a response with one is sent, and
 // finalhandler sends its page where no handler catches the throw, so 2.1.1
-// ends the process. On HTTP/1 the headers stay as they are.
+// ends the process. On HTTP/1 the headers stay as they are, but for
+// Transfer-Encoding, which never goes with the page's Content-Length.
 
 import assert from 'node:assert'
 import http from 'node:http'
@@ -49,10 +50,8 @@ function send(req, res) {
     res.setHeader('X-Kept', 'yes')
     done(new Error('oops'))
   } else {
-    // headers the error carries; on HTTP/1, Transfer-Encoding with the
-    // page's Content-Length is framing no client accepts, so it is left out
+    // headers the error carries
     const headers = { ...HTTP1_HEADERS, 'Retry-After': '1' }
-    if (req.httpVersionMajor < 2) delete headers['Transfer-Encoding']
     done(Object.assign(new Error('busy'), { status: 503, headers: headers }))
   }
 }
@@ -156,6 +155,7 @@ describe('HTTP/1 connection headers', function () {
       assert.strictEqual(error.headers['http2-settings'], 'AAMAAABkAARAAAAAAAIAAAAA')
       assert.strictEqual(error.headers.te, 'gzip')
       assert.strictEqual(error.headers['retry-after'], '1')
+      assert.ok(!('transfer-encoding' in error.headers))
     } finally {
       await close(server)
     }

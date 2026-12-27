@@ -4,10 +4,17 @@ Unreleased (fork)
 ## 🐞 Bug fixes
 
 * `res.links()` with an array leaves out an entry without an `href` (6.x), as it does a missing URL in an object. `[{ href: undefined, rel: 'next' }]` sent `<undefined>; rel="next"`, and a `null` entry threw.
+* The default error page and 404 page are sent whatever headers the app or the error set before. A `Trailer` header, or one in `err.headers` that Node refuses (no value, or a line break in it), made the page throw where nothing catches it: the client got no answer and the process ended, as on Express 5.3.0. With `Transfer-Encoding: chunked`, which a handler that means to stream may set before it fails, the page also had a `Content-Length`, which clients refuse. The page now leaves these headers out.
+* `res.set('Content-Type', value)` with no value (`undefined`, `null`, `false` or `''`) leaves the type unset, so `res.send`, `res.json` and `res.sendFile` use their default, as in Express 5.3.0. Since 5.4.0 they sent the word: a proxy that copies a header the other server left out, `res.set('Content-Type', upstream.headers['content-type']).json(data)`, sent `Content-Type: undefined`.
+* `req.accepts('')` gets a new array of every accepted type each time. 5.5.2 remembered the array, so a change to it was seen by later requests, and `req.accepts([''])` could get it instead of `false`.
 
 ## 🚀 Improvements
 
 * MIGRATING-6.md says that `res.cookie()` throws for an `encode` of `false`, `0` or `''`, which Express 5 read as the default (6.x). Found by calling every method of 5.5.2 and 6.0.0-rc.0 with 58 unusual values and checking that each difference is in the guide.
+
+## ⚡ Performance
+
+* The router looks a request's method up in lower case instead of lower-casing it twice for every route it matches: 0.5% to 0.8% fewer instructions per request on CI's count for the scenarios that reach a route, and 1.5% fewer on a server made by `app.listen()` (39.94k to 39.35k for "Hello World!").
 
 6.0.0-rc.1 / 2026-12-27
 =======================

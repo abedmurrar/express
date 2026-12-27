@@ -345,6 +345,10 @@ function rawRequest(spec) {
   return head + body
 }
 
+// Ours takes these off the page, where 2.1.1 threw or sent what no client
+// reads (test.ts). No case here sets them, so only the calls differ.
+const OURS_ONLY = new Set(['removeHeader | string:"Trailer"', 'removeHeader | string:"Transfer-Encoding"'])
+
 async function observe(spec, finalhandler) {
   const log = []
   current = { spec, finalhandler, log, destroyed: false }
@@ -364,7 +368,7 @@ async function observe(spec, finalhandler) {
   current = null
   return {
     received: received.replace(/^Date: .*$/m, 'Date: -'),
-    log: log.map((entry) => entry.join(' | '))
+    log: log.map((entry) => entry.join(' | ')).filter((entry) => !OURS_ONLY.has(entry))
   }
 }
 

@@ -320,7 +320,9 @@ response:
 - The `res.statusMessage` is set according to the status code.
 - The body will be the HTML of the status code message when in production
   environment, otherwise will be `err.stack`.
-- Any headers specified in an `err.headers` object.
+- Any headers specified in an `err.headers` object. A header that Node.js
+  refuses, such as one with a line break in its value, is left out.
+- `Trailer` and `Transfer-Encoding` are removed, as the page is sent whole.
 
 Outside the `test` environment, the default error handler also logs the error with `console.error`, unless the error's own status (`err.status`, or `err.statusCode`, read the same way) is a 4xx: a bad request, a body that is too large or a route parameter that doesn't decode is the client's error, and Express 6 doesn't log it. Express 5 logged every error. To log them all, add your own error handler.
 

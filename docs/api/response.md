@@ -1210,6 +1210,9 @@ res.set({
 });
 ```
 
+A `Content-Type` with no value (`undefined`, `null`, `false` or `''`) is unset, so `res.send()`,
+`res.json()` and `res.sendFile()` use their default type.
+
 Aliased as `res.header(field [, value])`.
 
 A `Content-Type` value is set exactly as given: `res.set('Content-Type', 'text/html')` sends `text/html`, and `res.set('Content-Type', 'json')` sends `json`. To look up a file extension and add the type's charset, use [res.type()](#restype). `res.send()` still adds `charset=utf-8` when the body is a string. Express 5 did the lookup and added the charset in `res.set` too ([#7145](https://github.com/expressjs/express/issues/7145)).

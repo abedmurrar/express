@@ -289,10 +289,10 @@ const acceptsByHeader = new Map<string, Map<string, string | false>>()
 /**
  * The list's key: its types joined by NUL, or undefined when the answer
  * isn't kept. An empty list gives every accepted type, in an array the
- * caller may change; a type that isn't a string primitive (a String object
- * joins as its text but is never a valid type, so it negotiates to false) or
- * has a NUL in it (two lists could join to the same key) is negotiated every
- * time.
+ * caller may change, and so does an empty string as the first argument; a type
+ * that isn't a string primitive (a String object joins as its text but is
+ * never a valid type, so it negotiates to false) or has a NUL in it (two lists
+ * could join to the same key) is negotiated every time.
  * @private
  */
 
@@ -301,7 +301,7 @@ function listKey(list: unknown[]): string | undefined {
   let key = ''
   for (let i = 0; i < list.length; i++) {
     const type = list[i]
-    if (typeof type !== 'string' || type.includes('\0')) return undefined
+    if (typeof type !== 'string' || type === '' || type.includes('\0')) return undefined
     key = i === 0 ? type : key + '\0' + type
   }
   return key

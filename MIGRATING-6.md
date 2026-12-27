@@ -128,6 +128,8 @@ The section names are the same (`express:application`, `express:router`, `expres
 
 To get the old result, use `res.type()`, which still looks the value up and adds the charset: `res.type('json')`, `res.type('text/html')`. `res.format()`, `res.json()` and `res.jsonp()` send the same `Content-Type` as before. From upstream PRs #7146 by Pandey-Krishnaa and #7283 by luvsharma6342.
 
+A value of `undefined`, `null`, `false` or `''` leaves the type unset, so `res.send()`, `res.json()` and `res.sendFile()` use their default, as in Express 5.
+
 ## Repeated query keys stay arrays
 
 With the `extended` query parser, a key repeated more than 20 times still gives an array. Express 5 passed qs its default `arrayLimit` of 20, so the 21st value turned the array into an object with numeric keys (#7147):

@@ -42,7 +42,7 @@ If your app or a middleware package behaves differently on the fork than on Expr
 
 ## Monitoring tools
 
-Tools such as Sentry, Datadog, New Relic and OpenTelemetry patch Express while it loads, to record route names, middleware and errors. They work on the fork as on Express 5.3.0, with nothing to configure. Install the fork under the name `express` ([Install](./install)), because the tools look for a package of that name.
+Tools such as Sentry, Datadog, New Relic and OpenTelemetry patch Express while it loads, to record route names, middleware and errors. They work on the fork as on Express 5.3.0, with nothing to configure, whether the app loads it with `require` or `import`. Install the fork under the name `express` ([Install](./install)), because the tools look for a package of that name.
 
 - **With pnpm, Datadog and OpenTelemetry need `nodeLinker: hoisted`** in `pnpm-workspace.yaml`. By default pnpm keeps the fork in a folder with its own name, `@abedmurrar/express`, where these two don't find it: they record the requests without their routes. Sentry finds the router either way.
 - **Update from 5.4.0 to 5.5.4.** In those versions Sentry and Datadog didn't find the router: no route names and no middleware, and Sentry didn't report the errors that handlers threw. On a version you can't update, `Sentry.setupExpressErrorHandler(app)`, after your routes, brings the error reports back.

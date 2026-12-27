@@ -12,6 +12,7 @@ Unreleased (fork)
 
 * `npm run test:frameworks` runs an app of each of five frameworks built on Express (NestJS, the MCP SDK, Apollo Server, tRPC and express-ws), and one behind the AWS Lambda adapters `serverless-http` and `@codegenie/serverless-express`, on Express 5.3.0 and on the package as it is published. It requires the same status, headers and body for every request, and runs on every pull request that changes the code.
 * The same check tests an app with Jest on both, with faked timers, spies and mocks, and requires the same 54 results.
+* `npm run test:monitoring` also runs its app with `import`, started as each tool's documentation says for ES modules, and requires the same lines.
 * `npm run test:package` runs its app a second time without the package's `node_modules` folder, as an Electron packager leaves it.
 
 ## 📝 Docs

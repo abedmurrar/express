@@ -413,10 +413,11 @@ Where Express uses it:
 
 ### on-finished
 
-The source is our fork's `2.x` at `e07875d5` (see above), copied unchanged. `src/on-finished/LICENSE` is upstream's `LICENSE` (MIT), copied into `lib/on-finished/` by `scripts/build.js`. Compared with upstream's 2.4.2 `index.js`, the fork:
+The source is our fork's `2.x` at `e07875d5` (see above), with abedmurrar/on-finished#2 applied. `src/on-finished/LICENSE` is upstream's `LICENSE` (MIT), copied into `lib/on-finished/` by `scripts/build.js`. Compared with upstream's 2.4.2 `index.js`, the fork:
 
 - is strict TypeScript with no `any`. It exports the type `OnFinished`, with `export = onFinished` and the type in a `declare namespace onFinished`. `isFinished` is set on the function itself, and a `module.exports.isFinished =` line stays so `import` lists the same names as 2.4.2 (see `etag` above).
 - ports the part of `ee-first` 1.1.1 it uses (Copyright (c) 2014 Jonathan Ong, MIT), with the same listeners, added and removed in the same order, so it has no dependencies. A message keeps 2.4.2's `__onFinished` listener and queue, so the npm `on-finished` that `finalhandler` and `morgan` still install shares them with our copy on the same response.
+- accepts a message whose socket is a plain object without `on`, as `@codegenie/serverless-express` makes it, and listens to the message alone, where 2.4.2 threw (abedmurrar/on-finished#2).
 
 Where Express uses it:
 

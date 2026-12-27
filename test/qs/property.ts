@@ -10,21 +10,18 @@
 //
 //   * the value returned, or the error thrown (its class and message);
 //   * every read of the options object (through a Proxy, in order), and
-//     every call qs makes to a decoder, encoder, filter, sort or
-//     serializeDate given in them, with its arguments, in order (including
-//     whether the default decoder or encoder it passes is its own
-//     utils.decode or utils.encode);
+//     every call qs makes to a decoder given in them, with its arguments, in
+//     order (including whether the default decoder it passes is its own
+//     utils.decode);
 //   * the input afterwards (qs must not change it, or change it the same way);
 //   * which of the objects in the result are marked as an array that went
 //     over arrayLimit (utils.isOverflow), which later merges read.
 //
 // parse runs on query strings built from the pieces qs reads specially, on
-// keys that repeat (around arrayLimit), and on objects; stringify runs on
-// random values (null-prototype objects, sparse arrays, arrays with other
-// keys, Dates, Buffers, bigints, symbols, objects with their own toString,
-// valueOf or Symbol.toPrimitive, shared references and cycles). Both get
-// every option, with valid values and others, so the TypeErrors match too.
-// utils' functions are compared directly, as `qs/lib/utils` is importable.
+// keys that repeat (around arrayLimit), and on objects, with every option,
+// valid values and others, so the TypeErrors match too. Express's copy has
+// no stringify (see LEFT_OUT), so abedmurrar/qs's stringify cases are not
+// here. utils' functions are compared directly, as `qs/lib/utils` is importable.
 
 import assert from 'node:assert'
 import { Buffer } from 'node:buffer'
@@ -34,35 +31,32 @@ import path from 'node:path'
 import { types } from 'node:util'
 import fc from 'fast-check'
 import oursIndex from '../../lib/qs'
-import oursFormats from '../../lib/qs/formats'
 import oursParse from '../../lib/qs/parse'
-import oursStringify from '../../lib/qs/stringify'
 import oursUtils from '../../lib/qs/utils'
 import referenceIndex from 'qs'
-import referenceFormats from 'qs/lib/formats'
 import referenceParse from 'qs/lib/parse'
-import referenceStringify from 'qs/lib/stringify'
 import referenceUtils from 'qs/lib/utils'
 
 import { check } from '../property/support'
 
-const MODULES = ['index', 'parse', 'stringify', 'utils', 'formats']
+const MODULES = ['index', 'parse', 'utils']
+
+// What Express leaves out of its copy, because it never calls them: qs's
+// stringify (lib/qs has no stringify.js or formats.js), and the helpers only
+// stringify uses. The rest must be shaped as in 6.17.2.
+const LEFT_OUT = { index: ['formats', 'stringify'], parse: [], utils: ['assign', 'encode', 'isBuffer', 'toCoercible'] }
 
 // lib/qs (ours) and the npm package, each file as `require` gives it (Vitest
 // leaves both to Node, so these are the instances the files load each other as)
 const fork: any = {
   index: oursIndex,
   parse: oursParse,
-  stringify: oursStringify,
-  utils: oursUtils,
-  formats: oursFormats
+  utils: oursUtils
 }
 const reference: any = {
   index: referenceIndex,
   parse: referenceParse,
-  stringify: referenceStringify,
-  utils: referenceUtils,
-  formats: referenceFormats
+  utils: referenceUtils
 }
 
 // each file's path, for the child processes below
@@ -372,145 +366,7 @@ const parseFields = {
   throwOnLimitExceeded: bool
 }
 
-const stringifyFields = {
-  addQueryPrefix: bool,
-  allowDots: bool,
-  allowEmptyArrays: bool,
-  arrayFormat: option(['brackets', 'comma', 'indices', 'repeat'], [undefined, null, 'x', 'toString', 'hasOwnProperty']),
-  charset: option(['utf-8', 'iso-8859-1'], [undefined, null, '', 'UTF-8']),
-  charsetSentinel: bool,
-  commaRoundTrip: bool,
-  delimiter: option(['&', ';', '', '%%'], [undefined, 1, null]),
-  depth: option([0, 1, 2, 3, 6, Infinity], [undefined, -1, Number.NaN, '3']),
-  encode: bool,
-  encodeDotInKeys: bool,
-  encoder: option(['passthrough', 'tagged', 'odd', 'throws'], [undefined, null, 'not-a-function']),
-  encodeValuesOnly: bool,
-  filter: option(
-    [
-      'identity',
-      'drop',
-      'expand',
-      'arrays',
-      'replace',
-      ['a', 'b'],
-      [0, 1, 'a'],
-      ['b', 'a', 'c', '0'],
-      ['a', null, 0, undefined],
-      []
-    ],
-    [undefined, null, 'a']
-  ),
-  format: option(['RFC1738', 'RFC3986', 'WHATWG'], [undefined, null, 'rfc1738', 'toString', '__proto__']),
-  indices: bool,
-  serializeDate: option(['time', 'tagged', 'object'], [undefined, null]),
-  skipNulls: bool,
-  sort: option(['ascending', 'descending'], [undefined, null, 'not-a-function']),
-  strictNullHandling: bool
-}
-
-const encoders = {
-  passthrough: (log, impl) =>
-    function (str, defaultEncoder, charset, type, format) {
-      log.push(['encoder', summary(str), charset, type, format, defaultEncoder === impl.utils.encode])
-      return defaultEncoder(str, defaultEncoder, charset, type, format)
-    },
-  tagged: (log) =>
-    function (str, defaultEncoder, charset, type, format) {
-      log.push(['encoder', summary(str), charset, type, format])
-      return `${type}:${defaultEncoder(str, defaultEncoder, charset, type, format)}`
-    },
-  // results that aren't strings: the formatter is given them
-  odd: (log) =>
-    function (str, defaultEncoder, charset, type, format) {
-      log.push(['encoder', summary(str), charset, type, format])
-      if (str === 'n') return null
-      if (str === 'a b') return 42
-      return defaultEncoder(str, defaultEncoder, charset, type, format)
-    },
-  throws: (log) =>
-    function (str, defaultEncoder, charset, type, format) {
-      log.push(['encoder', summary(str), charset, type, format])
-      if (str === 'z') throw new Error('no z')
-      return defaultEncoder(str, defaultEncoder, charset, type, format)
-    }
-}
-
-const filters = {
-  identity: (log) =>
-    function (prefix, value) {
-      log.push(['filter', prefix, summary(value)])
-      return value
-    },
-  drop: (log) =>
-    function (prefix, value) {
-      log.push(['filter', prefix, summary(value)])
-      return prefix.includes('b') ? undefined : value
-    },
-  // primitives turned into objects that hold them again (so stringify's
-  // cycle check sees primitives), up to a depth
-  expand: (log) =>
-    function (prefix, value) {
-      log.push(['filter', prefix, summary(value)])
-      if ((value === 'x' || value === 1 || value === '') && prefix.split('[').length <= 4) {
-        return { k: value, l: [value, 1] }
-      }
-      return value
-    },
-  arrays: (log) =>
-    function (prefix, value) {
-      log.push(['filter', prefix, summary(value)])
-      // not a string the comma format joined (stringify passes that to the
-      // filter again, at the same prefix)
-      if (typeof value === 'string' && value.length > 1 && !value.includes(',')) return value.split('')
-      if (value instanceof Date) return value.getTime()
-      return value
-    },
-  // an object whose key repeats its parent's key (`x[k][k]`) swapped for a
-  // fresh one, so stringify's cycle check sees an object it then doesn't
-  // recurse into, and can meet it again by another path (`x[k][j]`)
-  replace: (log) =>
-    function (prefix, value) {
-      log.push(['filter', prefix, summary(value)])
-      if (value && typeof value === 'object' && /\[([^[\]]*)\]\[\1\]$/.test(prefix)) {
-        return { r: 1 }
-      }
-      return value
-    }
-}
-
-const sorts = {
-  ascending: (log) =>
-    function (a, b) {
-      log.push(['sort', a, b])
-      return a < b ? -1 : a > b ? 1 : 0
-    },
-  descending: (log) =>
-    function (a, b) {
-      log.push(['sort', a, b])
-      return a < b ? 1 : a > b ? -1 : 0
-    }
-}
-
-const serializeDates = {
-  time: (log) =>
-    function (d) {
-      log.push(['serializeDate', d.getTime()])
-      return d.getTime()
-    },
-  tagged: (log) =>
-    function (d) {
-      log.push(['serializeDate', d.getTime()])
-      return `D${d.getTime()}`
-    },
-  object: (log) =>
-    function (d) {
-      log.push(['serializeDate', d.getTime()])
-      return { t: d.getTime() }
-    }
-}
-
-const callbacks = { decoder: decoders, encoder: encoders, filter: filters, sort: sorts, serializeDate: serializeDates }
+const callbacks = { decoder: decoders }
 
 // The options for one run: callbacks named in the spec are made for this
 // run's log and package.
@@ -861,17 +717,6 @@ const linked = fc.tuple(tree.object, fc.nat(), fc.nat(), key, fc.boolean()).map(
   return value
 })
 
-const stringifyInput = fc.oneof({ arbitrary: linked, weight: 8 }, tree.array, leaf)
-
-// An object that holds itself at two keys, so it is reached again by
-// another path after the `replace` filter swaps an inner occurrence of it;
-// `linked` makes one link only.
-const twoPaths = fc.tuple(tree.object, key, key).map(([value, first, second]) => {
-  define(value, first, value)
-  define(value, second, value)
-  return value
-})
-
 // Object input whose cyclic values meet in a merge: two values that each
 // hold themselves at the same key, or one such value twice, merged at one
 // index by a bracket key next to them. `linked` makes one link only, so
@@ -977,14 +822,6 @@ describe('qs matches qs 6.17.2', () => {
     )
   })
 
-  it('stringify(value, options), with shared references and cycles', () => {
-    check(
-      fc.property(stringifyInput, optionsSpec(stringifyFields), (value, spec) => {
-        same([value], (impl, [input], log) => impl.index.stringify(input, buildOptions(spec, log, impl)))
-      })
-    )
-  })
-
   it('parse(string) with the options about arrays, always set', () => {
     check(
       fc.property(
@@ -1008,114 +845,13 @@ describe('qs matches qs 6.17.2', () => {
     )
   })
 
-  it('stringify(value) with the options about dots, arrays and formats, always set', () => {
-    check(
-      fc.property(
-        stringifyInput,
-        fc.record({
-          allowDots: fc.boolean(),
-          allowEmptyArrays: fc.boolean(),
-          arrayFormat: fc.constantFrom('brackets', 'comma', 'indices', 'repeat'),
-          commaRoundTrip: fc.boolean(),
-          encodeDotInKeys: fc.boolean(),
-          encodeValuesOnly: fc.boolean(),
-          format: fc.constantFrom('RFC1738', 'RFC3986', 'WHATWG'),
-          skipNulls: fc.boolean(),
-          strictNullHandling: fc.boolean()
-        }),
-        (value, spec) => {
-          same([value], (impl, [input], log) => impl.stringify(input, buildOptions(spec, log, impl)))
-        }
-      )
-    )
-  })
-
   // Empty arrays with `arrayFormat: 'comma'`, `commaRoundTrip` and
   // `allowEmptyArrays` all set: the random options above meet all three only
   // once in 32 cases, and the tree rarely holds an empty array then, so a
   // change to how commaRoundTrip treats an empty array (`length <= 1` for
   // `length === 1`) passed every other test.
-  it('stringify(value) with empty arrays, comma format, commaRoundTrip and allowEmptyArrays', () => {
-    const withEmptyArrays = fc.dictionary(
-      key,
-      fc.oneof(fc.constant([]), fc.constant([[]]), fc.constant({ x: [] }), leaf, tree.array),
-      { minKeys: 1, maxKeys: 4 }
-    )
-    check(
-      fc.property(
-        withEmptyArrays,
-        fc.record({
-          allowDots: fc.boolean(),
-          encodeDotInKeys: fc.boolean(),
-          encodeValuesOnly: fc.boolean(),
-          format: fc.constantFrom('RFC1738', 'RFC3986', 'WHATWG'),
-          skipNulls: fc.boolean(),
-          strictNullHandling: fc.boolean()
-        }),
-        (value, spec) => {
-          const options = { ...spec, arrayFormat: 'comma', commaRoundTrip: true, allowEmptyArrays: true }
-          same([value], (impl, [input], log) => impl.stringify(input, buildOptions(options, log, impl)))
-        }
-      )
-    )
-  })
-
-  it('stringify(parse(string)) with the same options', () => {
-    check(
-      fc.property(parseInput, optionsSpec(parseFields), optionsSpec(stringifyFields), (str, parseSpec, spec) => {
-        same([str], (impl, [input], log) => {
-          const parsed = impl.parse(input, buildOptions(parseSpec, log, impl))
-          return [parsed, impl.stringify(parsed, buildOptions(spec, log, impl))]
-        })
-      })
-    )
-  })
-
-  it('stringify(value) where a filter swaps an occurrence of an object reached by two paths', () => {
-    check(
-      fc.property(
-        twoPaths,
-        fc.record({
-          allowDots: fc.boolean(),
-          arrayFormat: fc.constantFrom('brackets', 'comma', 'indices', 'repeat'),
-          depth: fc.constantFrom(3, 5, Infinity),
-          filter: fc.constant('replace'),
-          skipNulls: fc.boolean()
-        }),
-        (value, spec) => {
-          same([{ x: value }], (impl, [input], log) => impl.stringify(input, buildOptions(spec, log, impl)))
-        }
-      )
-    )
-  })
-
   // The error must be the cycle's whenever the value stringifies without the
   // cycle: an invalid Date met before the cycle throws its own RangeError.
-  it('a cycle throws the same RangeError', () => {
-    check(
-      fc.property(tree.object, key, (value, k) => {
-        let acyclic = true
-        try {
-          fork.stringify({ root: value })
-        } catch {
-          acyclic = false
-        }
-        define(value, k, value)
-        same([value], (impl, [input]) => impl.stringify({ root: input }))
-        if (acyclic) {
-          assert.throws(() => fork.stringify({ root: value }), /^RangeError: Cyclic object value$/)
-        }
-      })
-    )
-  })
-
-  it('formatters', () => {
-    check(
-      fc.property(fc.constantFrom('RFC1738', 'RFC3986', 'WHATWG'), leaf, (format, value) => {
-        same([value], (impl, [input]) => impl.formats.formatters[format](input))
-      })
-    )
-  })
 })
 
 // --- utils --------------------------------------------------------------------------
@@ -1132,14 +868,6 @@ const mergeOptions = fc.option(
     },
     { requiredKeys: [] }
   )
-)
-
-const encodeInput = fc.oneof(
-  { arbitrary: fc.string({ unit: 'binary', maxLength: 40 }), weight: 4 },
-  fc.string({ unit: fc.constantFrom('a', '😀', '\uD83D', '\uDE00', 'é'), minLength: 1015, maxLength: 1030 }),
-  leaf,
-  tree.array,
-  fc.constantFrom(undefined, null, '', [], ['a', ['b', 'c']], "~*()!'", 'a b+c', '~a*b(c)')
 )
 
 describe('utils matches qs 6.17.2', () => {
@@ -1161,20 +889,6 @@ describe('utils matches qs 6.17.2', () => {
     )
   })
 
-  it('encode(value, defaultEncoder, charset, kind, format)', () => {
-    check(
-      fc.property(
-        encodeInput,
-        fc.constantFrom('utf-8', 'iso-8859-1', undefined),
-        fc.constantFrom('key', 'value', undefined),
-        fc.constantFrom('RFC1738', 'RFC3986', 'WHATWG', undefined),
-        (value, charset, kind, format) => {
-          same([value], (impl, [input]) => impl.utils.encode(input, undefined, charset, kind, format))
-        }
-      )
-    )
-  })
-
   it('decode(string, decoder, charset)', () => {
     check(
       fc.property(
@@ -1187,7 +901,7 @@ describe('utils matches qs 6.17.2', () => {
     )
   })
 
-  it('compact, combine, arrayToObject, assign and maybeMap', () => {
+  it('compact, combine, arrayToObject and maybeMap', () => {
     check(
       fc.property(
         anyValue,
@@ -1205,30 +919,16 @@ describe('utils matches qs 6.17.2', () => {
             return impl.utils.combine(overflowed, y, limit, plain, throws)
           })
           same([a], (impl, [input]) => impl.utils.arrayToObject(input, { plainObjects: plain }))
-          same([a, b], (impl, [x, y]) => impl.utils.assign(x, y))
           same([a], (impl, [input]) => impl.utils.maybeMap(input, (v) => [summary(v)]))
         }
       )
     )
   })
 
-  it('toCoercible, isBuffer, isPrimitive, isRegExp, isOverflow and setProperty', () => {
-    const fakeBuffers = fc.constantFrom(
-      { constructor: { isBuffer: () => true } },
-      { constructor: { isBuffer: () => 1 } },
-      { constructor: { isBuffer: true } },
-      { constructor: null },
-      { constructor: {} }
-    )
+  it('isPrimitive, isRegExp, isOverflow and setProperty', () => {
     check(
-      fc.property(fc.oneof(anyValue, fakeBuffers), key, leaf, (value, k, v) => {
-        same([value], (impl, [input]) => {
-          // an array that holds itself joins as ''
-          if (Array.isArray(input) && input.length > 0) input[0] = input
-          return impl.utils.toCoercible(input)
-        })
+      fc.property(anyValue, key, leaf, (value, k, v) => {
         same([value], (impl, [input]) => [
-          impl.utils.isBuffer(input),
           impl.utils.isPrimitive(input),
           impl.utils.isRegExp(input),
           impl.utils.isOverflow(input)
@@ -1264,16 +964,24 @@ describe('the modules are shaped as in 6.17.2', () => {
     return out
   }
 
+  // the reference's shape without what lib/qs leaves out
+  function kept(name) {
+    const out = shape(reference[name])
+    if (out && typeof out === 'object' && 'keys' in out) {
+      out.keys = out.keys.filter((k) => !LEFT_OUT[name].includes(k))
+      for (const k of LEFT_OUT[name]) delete out[`.${k}`]
+    }
+    return out
+  }
+
   for (const name of MODULES) {
     it(`lib/${name}`, () => {
-      assert.deepStrictEqual(shape(fork[name]), shape(reference[name]))
+      assert.deepStrictEqual(shape(fork[name]), kept(name))
     })
   }
 
   it('the files load each other', () => {
     assert.strictEqual(fork.index.parse, fork.parse)
-    assert.strictEqual(fork.index.stringify, fork.stringify)
-    assert.strictEqual(fork.index.formats, fork.formats)
   })
 
   // Node.js 22's import lists no `module.exports` name, so the two are
@@ -1292,7 +1000,8 @@ describe('the modules are shaped as in 6.17.2', () => {
         execFileSync(process.execPath, ['--input-type=module', '-e', script, ...files(dir)], { encoding: 'utf8' })
       )
     const ours = run(LIB_QS)
-    assert.deepStrictEqual(ours, run(REFERENCE_LIB))
+    const theirs = run(REFERENCE_LIB).map((names, i) => names.filter((n) => !LEFT_OUT[MODULES[i]].includes(n)))
+    assert.deepStrictEqual(ours, theirs)
     assert.ok(!ours.flat().includes('__esModule'))
   })
 })

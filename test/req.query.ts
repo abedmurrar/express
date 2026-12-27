@@ -266,6 +266,18 @@ describe('req', function () {
         request(app).get('/?a[b]=1').expect(200, '{"simple":{"a[b]":"1"},"extended":{"a":{"b":"1"}}}', done)
       })
 
+      it('should be empty again when the "query parser" setting is turned off', function (done) {
+        const app = express()
+
+        app.use(function (req, res) {
+          const simple = req.query
+          req.app.set('query parser', false)
+          res.send({ simple: simple, off: req.query })
+        })
+
+        request(app).get('/?a=1').expect(200, '{"simple":{"a":"1"},"off":{}}', done)
+      })
+
       it('should not keep anything from a parser that throws', function (done) {
         const app = express()
         let calls = 0

@@ -34,16 +34,13 @@ export interface RoutingOptions {
  *
  * @param {Router} router
  * @param {object} options
- * @returns {boolean} whether anything changed
  * @private
  */
 
-export function configureRouter(router: Router, options: RoutingOptions): boolean {
+export function configureRouter(router: Router, options: RoutingOptions): void {
   const rematch = router.caseSensitive !== options.caseSensitive || router.strict !== options.strict
 
-  if (!rematch && (router.strictMount === true) === options.strictMount) {
-    return false
-  }
+  if (!rematch && (router.strictMount === true) === options.strictMount) return
 
   router.caseSensitive = options.caseSensitive
   router.strict = options.strict
@@ -68,6 +65,4 @@ export function configureRouter(router: Router, options: RoutingOptions): boolea
       layer.rawMatchers = fresh.rawMatchers
     }
   }
-
-  return true
 }

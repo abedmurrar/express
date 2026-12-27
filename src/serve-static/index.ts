@@ -120,11 +120,11 @@ function createServeStatic(root: string, options?: ServeStaticOptions): ServeSta
     }
 
     let forwardError = !fallthrough
-    const originalUrl = parseUrl.original(req) as Url
     let path = (parseUrl(req) as Url).pathname as string
 
-    // make sure redirect occurs at mount
-    if (path === '/' && (originalUrl.pathname as string).substr(-1) !== '/') {
+    // make sure redirect occurs at mount. The original URL is parsed only
+    // here, where it's read, not on every request
+    if (path === '/' && ((parseUrl.original(req) as Url).pathname as string).substr(-1) !== '/') {
       path = ''
     }
 
@@ -230,12 +230,12 @@ function createRedirectDirectoryListener() {
     // get original URL
     const originalUrl = parseUrl.original(this.req) as Url
 
-    // append trailing slash
-    originalUrl.path = null
-    originalUrl.pathname = collapseLeadingSlashes(originalUrl.pathname + '/')
+    // append trailing slash, on a copy: parseurl keeps this object on the
+    // request, for whoever parses the same URL next
+    const redirectUrl = { ...originalUrl, pathname: collapseLeadingSlashes(originalUrl.pathname + '/') }
 
     // reformat the URL
-    const loc = encodeUrl(url.format(originalUrl))
+    const loc = encodeUrl(url.format(redirectUrl))
     const doc = createHtmlDocument('Redirecting', 'Redirecting to ' + escapeHtml(loc))
 
     // send redirect response

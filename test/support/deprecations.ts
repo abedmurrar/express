@@ -9,11 +9,16 @@ import path from 'node:path'
 
 const lib = path.dirname(require.resolve('../../lib/express.js'))
 
-// A fresh copy of lib/, with its own once-per-process flags.
-export function freshExpress() {
+// The next require of any file in lib/ loads it again.
+export function forgetExpress() {
   for (const key of Object.keys(require.cache)) {
     if (key.startsWith(lib + path.sep)) delete require.cache[key]
   }
+}
+
+// A fresh copy of lib/, with its own once-per-process flags.
+export function freshExpress() {
+  forgetExpress()
   return require('../../lib/express.js')
 }
 

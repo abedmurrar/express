@@ -7,32 +7,60 @@
 import assert from 'node:assert'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-// A require, not an import: the functions given to logged() run as source
-// text in a child process, where `express` must be a plain name. Vite rewrites
-// every use of an imported name in this file, those functions' too.
-const express = require('../')
 import request from 'supertest'
+import { forgetExpress } from './support/deprecations'
 
 const ROOT = path.join(__dirname, '..')
+const util = require('node:util') // to replace its debuglog, below
+
+// logged() gives the functions it runs a copy of Express with the section on
+let express = require('../')
 
 function noop(req, res) {
   res.end()
 }
 
-// Runs fn's source in a new Node process, with `express` and `noop` in
-// scope, with NODE_DEBUG=express:router (or without NODE_DEBUG), and returns
-// the lines it logged on that section. util.debuglog reads NODE_DEBUG once,
-// when the process starts, so the section can't be turned on in this one.
+// Runs fn with `express` as a fresh copy of Express whose `express:router`
+// section is on, or off, and returns the lines it logged there. util.debuglog
+// reads NODE_DEBUG once, when the process starts, so the copy gets a stand-in
+// for it, made as Node makes the real one. In this process, and not in a child
+// with NODE_DEBUG set, so mutation testing sees these tests; the tests of
+// NODE_DEBUG itself use a child, below.
+// `beforeLoad` runs before the copy loads.
+function logged(fn, enabled = true, beforeLoad?) {
+  const lines = []
+  const { debuglog } = util
+  const plain = express
+  util.debuglog = function (section) {
+    if (section !== 'express:router') return debuglog.apply(this, arguments)
+    const log = function (...args) {
+      if (enabled) lines.push('express:router ' + util.format(...args))
+    }
+    return Object.defineProperty(log, 'enabled', { get: () => enabled })
+  }
+  try {
+    forgetExpress()
+    if (beforeLoad) beforeLoad()
+    express = require('../lib/express.js')
+    fn()
+  } finally {
+    util.debuglog = debuglog
+    express = plain
+  }
+  return lines
+}
+
+// Runs a script in a new Node process, with `express` in scope and only the
+// given debug variables set, and returns the lines it logged on the section.
 // "EXPRESS:ROUTER <pid>: message" comes back as "express:router message".
-// The child keeps the rest of this process's environment, so its coverage is
-// still collected.
-function logged(fn, enabled?, extraEnv?) {
-  const env = Object.assign({}, process.env, extraEnv)
-  if (enabled === false) delete env.NODE_DEBUG
-  else env.NODE_DEBUG = 'express:router'
-  const script =
-    'const express = require(' + JSON.stringify(ROOT) + ');\n' + noop.toString() + '\n;(' + fn.toString() + ')()\n'
-  const child = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, encoding: 'utf8', env: env })
+function loggedInChild(script, vars) {
+  const env = Object.assign({}, process.env, vars)
+  if (!('NODE_DEBUG' in vars)) delete env.NODE_DEBUG
+  const child = spawnSync(
+    process.execPath,
+    ['-e', 'const express = require(' + JSON.stringify(ROOT) + ');\n' + script],
+    { cwd: ROOT, encoding: 'utf8', env: env }
+  )
   assert.strictEqual(child.status, 0, child.stdout + child.stderr)
   return child.stderr
     .split(/^EXPRESS:ROUTER \d+: /m)
@@ -140,7 +168,7 @@ describe('express:router warnings', function () {
             express().get('users', noop)
           })
         ),
-        /route path 'users' can never match: it does not start with "\/", and every request path does/
+        /route path 'users' can never match: it does not start with "\/", and every request path does; write "\/users"/
       )
     })
 
@@ -204,38 +232,39 @@ describe('express:router warnings', function () {
     })
 
     // 6.x: Express 5's DEBUG variable no longer turns them on (MIGRATING-6.md)
-    it('should print nothing with only DEBUG=express:router', function () {
-      const lines = logged(
-        function () {
-          express().get('/foo bar', noop)
-        },
-        false,
-        { DEBUG: 'express:router' }
-      )
-      assert.deepStrictEqual(lines, [])
+    it('should be turned on by NODE_DEBUG=express:router, and not by DEBUG', function () {
+      const script = "express().get('/foo bar', function (req, res) {})"
+      const line = only(loggedInChild(script, { NODE_DEBUG: 'express:router' }))
+      const same = logged(function () {
+        express().get('/foo bar', noop)
+      })
+      assert.strictEqual(line, only(same))
+      assert.deepStrictEqual(loggedInChild(script, { DEBUG: 'express:router' }), [])
     })
 
     // path-to-regexp's parse() is only called by the checks (the router's
-    // layers use match()), so counting its calls shows whether they ran.
+    // layers use match()), so counting its calls shows whether they ran. The
+    // checks take parse() when they load, after path-to-regexp has.
     function parseCalls(enabled) {
-      const env = Object.assign({}, process.env)
-      if (enabled === false) delete env.NODE_DEBUG
-      else env.NODE_DEBUG = 'express:router'
-      const script = [
-        'const p2r = require(' + JSON.stringify(path.join(ROOT, 'lib', 'path-to-regexp')) + ')',
-        'const parse = p2r.parse',
-        'let calls = 0',
-        'p2r.parse = function () { calls++; return parse.apply(this, arguments) }',
-        'const express = require(' + JSON.stringify(ROOT) + ')',
-        'const app = express()',
-        "app.get('/a', function (req, res) {})",
-        "app.use('/b', function (req, res) {})",
-        "app.route('/c').get(function (req, res) {})",
-        'process.stdout.write(String(calls))'
-      ].join('\n')
-      const child = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, encoding: 'utf8', env: env })
-      assert.strictEqual(child.status, 0, child.stdout + child.stderr)
-      return Number(child.stdout)
+      let calls = 0
+      logged(
+        function () {
+          const app = express()
+          app.get('/a', noop)
+          app.use('/b', noop)
+          app.route('/c').get(noop)
+        },
+        enabled,
+        function () {
+          const p2r = require('../lib/path-to-regexp')
+          const { parse } = p2r
+          p2r.parse = function () {
+            calls++
+            return parse.apply(this, arguments)
+          }
+        }
+      )
+      return calls
     }
 
     it('should not work the checks out when express:router is not enabled', function () {
@@ -319,6 +348,13 @@ describe('express:router warnings', function () {
         })
       )
       assert.match(line, /duplicate route GET '\/x'/)
+    })
+
+    it('should skip a route made without a router', function () {
+      const lines = logged(function () {
+        new express.Route('/x').get(noop).get(noop)
+      })
+      assert.deepStrictEqual(lines, [])
     })
 
     it('should compare .all() handlers as one method', function () {

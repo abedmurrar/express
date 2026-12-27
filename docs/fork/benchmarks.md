@@ -43,7 +43,7 @@ The fork is a fifth to a third faster than Express 5.3.0, and two thirds faster 
 
 ### The `6.x` line
 
-`6.x`, the breaking line that becomes 6.0 (not published yet), from the run on the master merge into it of the same day. This run had a faster CI machine (Intel Xeon 6975P-C), so its requests per second are higher across the board: compare its "Change" column with the table above, not its numbers.
+`6.x`, the breaking line (on npm's `next` tag as release candidates for 6.0.0), from the run on the master merge into it of the same day. This run had a faster CI machine (Intel Xeon 6975P-C), so its requests per second are higher across the board: compare its "Change" column with the table above, not its numbers.
 
 | Scenario | Express 5.3.0 | `6.x` | Change | Fastify | Fastify is |
 |---|---|---|---|---|---|

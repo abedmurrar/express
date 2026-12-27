@@ -66,7 +66,9 @@ describe('app', function () {
       ['status 499', { status: 499 }, 499],
       ['statusCode 401 and no status', { statusCode: 401 }, 401],
       ['an invalid status and statusCode 403', { status: 200, statusCode: 403 }, 403],
-      ['status 404 and statusCode 500', { status: 404, statusCode: 500 }, 404]
+      ['status 404 and statusCode 500', { status: 404, statusCode: 500 }, 404],
+      ['statusCode 400 and no status', { statusCode: 400 }, 400],
+      ['status 600, which is not one, and statusCode 404', { status: 600, statusCode: 404 }, 404]
     ]) {
       it('should not log an error with ' + what + ', and still answer ' + status, async function () {
         const { res, seen } = await logged(function (req, res, next) {
@@ -81,7 +83,10 @@ describe('app', function () {
       ['status 400 as a string', { status: '400' }, 500],
       ['status 600', { status: 600 }, 500],
       ['status 399', { status: 399 }, 500],
-      ['status 500 and statusCode 404', { status: 500, statusCode: 404 }, 500]
+      ['status 500 and statusCode 404', { status: 500, statusCode: 404 }, 500],
+      ['statusCode 404 as a string', { statusCode: '404' }, 500],
+      ['statusCode 399', { statusCode: 399 }, 500],
+      ['statusCode 500', { statusCode: 500 }, 500]
     ]) {
       it('should log an error with ' + what + ', which answers ' + status, async function () {
         const err = withProps(props)

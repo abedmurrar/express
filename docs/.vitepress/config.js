@@ -123,6 +123,7 @@ export default defineConfig({
         compatibility: 'Compatibility promise',
         benchmarks: 'Benchmarks',
         roadmap: 'Roadmap',
+        changelog: 'Changelog',
         install: 'Install the fork',
         typescript: 'Use the fork with TypeScript'
       })

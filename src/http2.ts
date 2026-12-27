@@ -76,7 +76,7 @@ function prototypeFor(proto: object, http2Proto: object, http1Protos: object[]):
   for (const http1Proto of http1Protos) {
     for (const key of Reflect.ownKeys(http1Proto)) {
       // skipped when the app's prototypes define it below the HTTP/1 class
-      if (Object.hasOwn(own, key) || Object.hasOwn(layer, key) || holder(proto, key) !== http1Proto) continue
+      if (Object.hasOwn(own, key) || holder(proto, key) !== http1Proto) continue
       const from = holder(inherited, key)
       Object.defineProperty(
         layer,

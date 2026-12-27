@@ -35,7 +35,7 @@ The full plan, with a decision for every open upstream issue and pull request, i
   * a differential check that sends the same requests to this fork and to Express 5.3.0 and requires identical responses;
   * the same check with popular middleware (body-parser, cors, helmet, morgan, cookie-parser, express-session, compression, multer, passport, express-rate-limit);
   * a fuzzer that builds random apps and requests and runs that check on each, and property tests that check query parsing, routing, content negotiation, cookies, ranges, ETags and freshness on random inputs;
-  * mutation testing, which makes small changes to Express's own code, one at a time, and fails when the tests miss too many of them (a minimum score of 90; the first full run scored 92.04);
+  * mutation testing, which makes small changes to Express's own code, one at a time, and fails when the tests miss too many of them (a minimum score of 94; the full run of 2026-12-27 on the master line scored 94.27, and `reports/mutation-reasons.md` has the reason for each change no test catches);
   * a 100% coverage gate.
 * **Bug fixes**, each with a regression test. They are listed in [Differences from Express 5.3.0](https://abedmurrar.github.io/express/fork/differences).
 * **Opt-in additions**, such as `req.signal`, `req.originalRoute`, `app.error()`, error codes and diagnostics channels. An app that doesn't use them behaves as on Express 5.3.0.
@@ -46,7 +46,17 @@ The full plan, with a decision for every open upstream issue and pull request, i
 * **Leaner tooling:** Biome for linting and formatting, V8 coverage, and fewer installed packages.
 * **Built-in TypeScript types and an ES module entry** (see [TypeScript and ES modules](#typescript-and-es-modules)), checked by type tests and [`attw`](https://github.com/arethetypeswrong/arethetypeswrong.github.io).
 
-Coming next: the rest of the drop-in line, then the breaking changes on `6.x`. See [ROADMAP.md](ROADMAP.md).
+What changed in each release is in [History.md](History.md), which the website shows as its [Changelog](https://abedmurrar.github.io/express/fork/changelog) page.
+
+## The 6.x line
+
+The breaking line, `6.x`, is out as a release candidate on npm's `next` tag. It needs Node.js 24 or 26, and [MIGRATING-6.md](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md) lists each change and what to change in an app:
+
+```bash
+npm install express@npm:@abedmurrar/express@next
+```
+
+The plain install below stays on 5.x, the main line: new work and releases land there first, and `6.x` gets all of it by merging `master`. There is no date for 6.0.0. See [ROADMAP.md](ROADMAP.md).
 
 ## Installation
 

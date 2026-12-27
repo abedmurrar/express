@@ -634,11 +634,10 @@ res.jsonp = function jsonp(this: ExpressResponse, obj?: unknown) {
       if (body === undefined) {
         // empty argument
         body = ''
-        // JSON.stringify gives a string or undefined, so the check is always true
-        /* c8 ignore start */
-      } else if (typeof body === 'string') {
-        /* c8 ignore stop */
-        // replace chars not allowed in JavaScript that are in JSON
+      } else {
+        // replace chars not allowed in JavaScript that are in JSON. Express
+        // 5.3.0 checked for a string here; JSON.stringify gives a string or
+        // undefined, so it always was one
         body = body.replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
       }
 
@@ -878,7 +877,9 @@ res.download = function download(
 
 res.contentType = res.type = function contentType(this: ExpressResponse, type: string) {
   try {
-    const ct = type.indexOf('/') === -1 ? mimeContentType(type) || 'application/octet-stream' : type
+    // String(): a String object with a "/" is a type too, as on Express 5,
+    // where res.set() made it a string; contentTypeOf() takes strings only
+    const ct = type.indexOf('/') === -1 ? mimeContentType(type) || 'application/octet-stream' : String(type)
 
     return this.set('Content-Type', contentTypeOf(ct))
   } catch (err) {

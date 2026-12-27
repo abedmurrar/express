@@ -10,12 +10,8 @@
  * @private
  */
 
-import stringify = require('./stringify')
 import parse = require('./parse')
-import formats = require('./formats')
 
 export = {
-  formats: formats,
-  parse: parse,
-  stringify: stringify
+  parse: parse
 }

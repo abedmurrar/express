@@ -8,8 +8,11 @@
 // environment otherwise, so its coverage is still collected.
 
 import assert from 'node:assert'
+import { Buffer } from 'node:buffer'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
+import request from 'supertest'
+import { freshExpress } from './support/deprecations'
 
 const ROOT = path.join(__dirname, '..')
 
@@ -52,6 +55,74 @@ function messages(lines) {
     return m[1] + ': ' + m[2]
   })
 }
+
+// The warnings Express emits while `fn` runs, as process.emitWarning's
+// arguments. `fn` gets a fresh copy of Express. In this process, so mutation
+// testing sees what these tests check.
+async function emitted(fn: (express) => unknown) {
+  const calls = []
+  const { emitWarning } = process
+  process.emitWarning = function (...args) {
+    calls.push(args)
+  }
+  try {
+    await fn(freshExpress())
+  } finally {
+    process.emitWarning = emitWarning
+  }
+  return calls
+}
+
+describe('deprecations in this process', function () {
+  it('are DeprecationWarnings with a code, once per code', async function () {
+    const calls = await emitted(function () {
+      const { deprecate } = require('../lib/utils')
+      deprecate('CODE_A', 'first')
+      deprecate('CODE_A', 'again')
+      deprecate('CODE_B', 'second')
+    })
+    assert.deepStrictEqual(calls, [
+      ['first', { type: 'DeprecationWarning', code: 'CODE_A' }],
+      ['second', { type: 'DeprecationWarning', code: 'CODE_B' }]
+    ])
+  })
+
+  it('come once from res.send() with an object, array, number or boolean', async function () {
+    for (const [body, type] of [
+      [{ a: 1 }, 'object'],
+      [[1], 'object'],
+      [42, 'number'],
+      [true, 'boolean']
+    ]) {
+      const calls = await emitted(async function (express) {
+        const app = express()
+        app.get('/', (req, res) => res.send(body))
+        await request(app).get('/').expect(200, JSON.stringify(body))
+        await request(app).get('/').expect(200)
+      })
+      assert.deepStrictEqual(calls, [
+        [
+          'res.send(' + type + '): Use res.json(' + type + ') instead',
+          { type: 'DeprecationWarning', code: 'EXPRESS_DEP_SEND_JSON' }
+        ]
+      ])
+    }
+  })
+
+  it('do not come from res.send() with a string, Buffer, null or undefined, nor from res.json()', async function () {
+    const calls = await emitted(async function (express) {
+      const app = express()
+      app.get('/string', (req, res) => res.send('hi'))
+      app.get('/buffer', (req, res) => res.send(Buffer.from('hi')))
+      app.get('/null', (req, res) => res.send(null))
+      app.get('/undefined', (req, res) => res.send())
+      app.get('/json', (req, res) => res.json({ a: 1 }))
+      for (const path of ['/string', '/buffer', '/null', '/undefined', '/json'])
+        await request(app).get(path).expect(200)
+    })
+    assert.deepStrictEqual(calls, [])
+  })
+})
 
 describe('deprecations', function () {
   describe('res.send(object)', function () {

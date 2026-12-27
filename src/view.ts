@@ -240,9 +240,7 @@ proto.render = function render(options, callback) {
     const renders = waiting.get(view) as Array<[object, RenderCallback]>
     waiting.delete(view)
 
-    if (path) {
-      view.path = path
-    }
+    view.path = path
 
     for (const [options, callback] of renders) {
       if (path) {
@@ -300,27 +298,28 @@ proto.resolve = function resolve(dir, file, callback) {
  */
 
 function findFile(view: View, callback: LookupCallback): void {
-  const extensions = view.extensions
   const engines = enginesOf.get(view)
 
-  if (!extensions || !engines) {
+  if (!engines) {
     // a name without its own extension gets the engine's
     const name = extname(view.name) === view.ext ? view.name : view.name + view.ext
     return view.lookup(name, callback)
   }
 
+  // set together with the engines above
+  const extensions = view.extensions as string[]
   const ext = view.ext
   let i = 0
 
   next()
 
   function next(): void {
-    if (i === (extensions as string[]).length) {
+    if (i === extensions.length) {
       view.ext = ext
       return callback(null, undefined)
     }
 
-    view.ext = (extensions as string[])[i++] as string
+    view.ext = extensions[i++] as string
 
     view.lookup(view.name + view.ext, function onLookup(err, path) {
       if (err) {

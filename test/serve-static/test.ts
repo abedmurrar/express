@@ -3,6 +3,7 @@ import { Buffer } from 'node:buffer'
 import http from 'http'
 import path from 'path'
 import request from 'supertest'
+import parseUrl from '../../lib/parseurl'
 import serveStatic from '../../lib/serve-static'
 
 const fixtures = path.join(__dirname, '/fixtures')
@@ -610,6 +611,46 @@ describe('serveStatic()', function () {
 
     it('should redirect relative to the originalUrl', function (done) {
       request(server).get('/static/users').expect('Location', '/static/users/').expect(301, done)
+    })
+
+    // from expressjs/serve-static#255
+    it('should not change the parsed originalUrl on redirect', function (done) {
+      let captured
+      const server = createServer(fixtures, null, function (req) {
+        req.originalUrl = req.url
+        req.url = '/' + req.url.split('/').slice(2).join('/')
+        captured = req
+      })
+
+      request(server)
+        .get('/static/users?name=john')
+        .expect('Location', '/static/users/?name=john')
+        .expect(301, function (err) {
+          if (err) return done(err)
+          const parsed = parseUrl.original(captured)
+          assert.strictEqual(parsed.path, '/static/users?name=john')
+          assert.strictEqual(parsed.pathname, '/static/users')
+          assert.strictEqual(parsed.search, '?name=john')
+          done()
+        })
+    })
+
+    it('should not change the parsed URL on redirect without an originalUrl', function (done) {
+      let captured
+      const server = createServer(fixtures, null, function (req) {
+        captured = req
+      })
+
+      request(server)
+        .get('/users?name=john')
+        .expect('Location', '/users/?name=john')
+        .expect(301, function (err) {
+          if (err) return done(err)
+          const parsed = parseUrl(captured)
+          assert.strictEqual(parsed.path, '/users?name=john')
+          assert.strictEqual(parsed.pathname, '/users')
+          done()
+        })
     })
 
     it('should not choke on auth-looking URL', function (done) {

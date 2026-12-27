@@ -51,6 +51,9 @@ const SCENARIOS = [
   'not-found',
   'query',
   'format',
+  'post-form',
+  'static',
+  'listen',
   'signal'
 ]
 

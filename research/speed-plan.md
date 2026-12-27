@@ -150,5 +150,5 @@ Each item is one pull request. Each PR shows CI's instruction-count table, and m
 
 - The `query` scenario on the `app.listen()` path. Its run was stopped part way.
 - The same tables for `6.x`, after its own changes.
-- A count of the swap on its own, for item 1.
+- The swap on its own, for item 1: `hello` less `listen` in CI's instruction count, once a run has the `listen` scenario.
 - Requests per second on a quiet machine, with `benchmarks/compare`: CI's benchmark workflow, not a laptop. Item 1 should show there only for `http.createServer(app)` servers, because the benchmark uses `app.listen()`.

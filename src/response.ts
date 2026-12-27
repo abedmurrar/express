@@ -877,7 +877,9 @@ res.download = function download(
 
 res.contentType = res.type = function contentType(this: ExpressResponse, type: string) {
   try {
-    const ct = type.indexOf('/') === -1 ? mimeContentType(type) || 'application/octet-stream' : type
+    // String(): a String object with a "/" is a type too, as on Express 5,
+    // where res.set() made it a string; contentTypeOf() takes strings only
+    const ct = type.indexOf('/') === -1 ? mimeContentType(type) || 'application/octet-stream' : String(type)
 
     return this.set('Content-Type', contentTypeOf(ct))
   } catch (err) {

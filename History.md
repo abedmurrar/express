@@ -3,6 +3,7 @@ Unreleased (fork)
 
 ## 🐞 Bug fixes
 
+* `res.type()` with a String object, such as `res.type(new String('text/html'))`, sets that type again (6.x). In 6.0.0-rc.0 it sent `Content-Type: false`.
 * `express.static`'s redirect of a folder to its path with a `/` no longer changes the parsed URL that `parseurl` keeps on the request. A logger that parsed `req.originalUrl` with it after the redirect got `null` for the path and a pathname with the added slash; it now gets the request's own. The redirect is the same. From expressjs/serve-static#255, which is still open there.
 
 ## 🚀 Improvements

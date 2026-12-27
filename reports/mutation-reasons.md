@@ -1,11 +1,12 @@
 # Reasons for the surviving mutants
 
-`mutation-baseline.md` lists the mutants no test killed in the mutation workflow's run 52020757043, on commit 1ddd4f46. Each is here, by file and line of that commit, with the reason it can't change a response: the code does the same thing with the mutant, or only its speed, memory use or debug output changes. A survivor of a later run that isn't here needs a test or a reason.
+`mutation-baseline.md` lists the mutants no test killed in the mutation workflow's run 52038951481, on commit eb1ff2d0. Each of the 258 is here, by file and line of that commit, with the reason it can't change a response: the code does the same thing with the mutant, or only its speed, memory use or debug output changes. A survivor of a later run that isn't here needs a test or a reason.
 
-255 of that run's 257 survivors have a reason below. The other two were missing tests, added since:
+Mutants that turned out to be missing tests, added on 2026-12-26 and 2026-12-27:
 
-- `src/router/lib/layer.ts` 460, `i + 1` for `i - 1`: `app.param` skipped for the entry with a parameter in a path array whose later paths have none (`test/router/fork-layer-paramless.ts`).
-- `src/response.ts` 1456, the `stream` event's name: `res.sendFile`'s callback told of success when the connection closed without an error halfway through the file (`test/fork-res-sendfile-events.ts`).
+- `app.param` skipped for the entry with a parameter in a path array whose later paths have none (`test/router/fork-layer-paramless.ts`).
+- `res.sendFile`'s callback told of success when the connection closed without an error halfway through the file (`test/fork-res-sendfile-events.ts`).
+- `req.accepts()` negotiating a header and a list again on every request, or giving a list the answer remembered for another (`test/fork-req-accepts-remembered.ts`).
 
 ### `src/application.ts`
 
@@ -21,14 +22,24 @@
 - 145 and 156: the chunks array left non-empty: once the decoder exists, or after `end()`, the chunks aren't read again.
 - 157 and 158: the shortcuts for no chunk and one chunk: `Buffer.concat` of none or one gives the same bytes.
 
+### `src/flat-query.ts`
+
+- 55 and 56: the checks for an escape or a "+" anywhere in the string, forced true: they only save `decode` a search, which finds nothing.
+- 66: when to look for the next `=`: another search from the same place finds the same one, or none again.
+- 68: `eq <= end`: an `=` can't be where the `&` or the end of the string is.
+- 71: the `__proto__` half: assigning a string to `__proto__` on a plain object does nothing.
+- 106 and 107: the shortcuts in `decode`: replacing no "+", or decoding text with no `%`, gives the same text.
+
 ### `src/request.ts`
 
-- 190: `req.get`'s check for a string value: a string is always the header's own, and `Object.hasOwn` says so too. The check is there for speed.
-- 416: the length check before counting parameters: more than 1,000 parameters need at least 1,000 characters, so a shorter query is counted and doesn't warn.
-- 538: the second `trim()` removed: Node's HTTP parser trims header values, and the socket's own protocol has no spaces.
-- 671: `at !== -1` forced true: with no "@", `substring(0)` is the whole host.
-- 699: the `[` check forced true: a host that passed `req.host` has only digits after its first `:`, so a `]` without `[` comes before it and the offset finds the same `:`.
-- 761: the `''` default replaced: any default other than `xmlhttprequest` gives `false`.
+- 191: `req.get`'s check for a string value: a string is always the header's own, and `Object.hasOwn` says so too. The check is there for speed.
+- 306: the text the key starts as: the first type replaces it.
+- 310: `i === 0` forced false: every key starts with a NUL, and two lists still can't have the same one.
+- 479: the length check before counting parameters: more than 1,000 parameters need at least 1,000 characters, so a shorter query is counted and doesn't warn.
+- 601: the second `trim()` removed: Node's HTTP parser trims header values, and the socket's own protocol has no spaces.
+- 734: `at !== -1` forced true: with no "@", `substring(0)` is the whole host.
+- 762: the `[` check forced true: a host that passed `req.host` has only digits after its first `:`, so a `]` without `[` comes before it and the offset finds the same `:`.
+- 824: the `''` default replaced: any default other than `xmlhttprequest` gives `false`.
 
 ### `src/response.ts`
 
@@ -39,11 +50,10 @@
 - 432: a Buffer wrapped again: a new Buffer over the same memory has the same bytes.
 - 466: a Buffer taken as if it weren't one: it is copied, or measured with `Buffer.byteLength`, and either gives the same bytes and length.
 - 469: which small bodies are measured without a copy: converting to a Buffer first gives the same bytes and length.
-- 610: `typeof body === 'string'` in `res.jsonp`: a body here is a string or undefined, and undefined was handled just before. #262 removes the check.
-- 1159: `!isNaN(maxAge)` forced true: the cookie module throws the same `option maxAge is invalid` for NaN, and checks `maxAge` before `expires`.
-- 1246: a valid status set early (the condition forced true, and 100 or 999 counted as bad): `res.status` accepts it, and it's set again below.
-- 1433: `if (done) return` before `setImmediate`: the function it schedules checks `done` twice itself.
-- 1442: `done` left false after the last callback: the response has finished with no body stream, so nothing calls back again.
+- 1158: `!isNaN(maxAge)` forced true: the cookie module throws the same `option maxAge is invalid` for NaN, and checks `maxAge` before `expires`.
+- 1245: a valid status set early (the condition forced true, and 100 or 999 counted as bad): `res.status` accepts it, and it's set again below.
+- 1432: `if (done) return` before `setImmediate`: the function it schedules checks `done` twice itself.
+- 1441: `done` left false after the last callback: the response has finished with no body stream, so nothing calls back again.
 
 ### `src/router/index.ts`
 
@@ -54,24 +64,23 @@
 - 368: the flag after forgetting the added slash: left true, the next pass deletes a map entry that is already gone.
 - 397: the break in a long synchronous run taken one layer sooner: the same layers in the same order.
 - 472: `method === 'OPTIONS'` forced true: `methods` exists only for an OPTIONS request (line 334), so the condition's last part is false for any other.
-- 511: the record of called parameters made for a layer that has none: nothing reads it until a layer has one.
-- 554: the `debugging` guard: debug is off in the tests, and with it off a debug call does nothing. The guard is there for speed (#235).
-- 584: a "/" mount recorded for `req.originalRoute`: its pattern without the trailing slash is empty, so it adds nothing to the route.
-- 585 and 594: `noSlash` true for a mount or middleware: it only makes an array path try "" first, and no mount or middleware pattern matches "" (`use(['/x', '/'])` gives the same `req.originalRoute` either way).
-- 589: the `debugging` guard: debug is off in the tests, and with it off a debug call does nothing. The guard is there for speed (#235).
-- 626 and 629: `router.use`'s search for a path when the first argument is a function, and into an empty array: the loop finds the same first argument.
-- 666: the debug message: debug is off in the tests, and the text changes no response.
-- 833: the empty catch in `getPathname`: an empty block returns undefined too.
-- 846: `url.length === 0` forced false: an empty string has no first character and no "://", so the answer is undefined too.
-- 851, 852 and 854: the search for "://" (the query left in, or `fqdnIndex !== -1` forced true): it matters only for a URL with no leading slash that still matches a mount path, such as `x:/foo`. Node's HTTP parser refuses that URL, so only code that rewrites `req.url` could make one.
-- 881: the parent's type: the parent params are an object or undefined, and `!parent` alone covers undefined.
-- 889: the shortcut when either side has no numeric params: the numeric merge then moves nothing, and gives the same object.
-- 911: holes made for every moved index: going down from the top, an index at or above the parent's count is written again by a later step.
-- 966: the shortcut for a layer without parameters: `runParams()` with no keys calls the same callback at once, and a matched layer's keys are always an array.
-- 1007: one step past the keys: the key is undefined, its value is undefined, and the next step ends.
-- 1061: `noSlash` true for a parameter's pattern: the path of a route's "" entry has no parameters, so the "" entry is never the one with the parameter.
-- 1133 and 1135: the saved values array (its length, one extra slot): restoring reads only the first `props.length` slots.
-- 1160: the value in the OPTIONS map: the Allow list is made from its keys.
+- 515: the shortcut for a layer without parameters: `runParams` calls back at once when there are none, and the callback does the same.
+- 562: the `debugging` guard: debug is off in the tests, and with it off a debug call does nothing. The guard is there for speed (#235).
+- 592: a "/" mount recorded for `req.originalRoute`: its pattern without the trailing slash is empty, so it adds nothing to the route.
+- 593 and 602: `noSlash` true for a mount or middleware: it only makes an array path try "" first, and no mount or middleware pattern matches "" (`use(['/x', '/'])` gives the same `req.originalRoute` either way).
+- 597: the `debugging` guard: debug is off in the tests, and with it off a debug call does nothing. The guard is there for speed (#235).
+- 634 and 637: `router.use`'s search for a path when the first argument is a function, and into an empty array: the loop finds the same first argument.
+- 674: the debug message: debug is off in the tests, and the text changes no response.
+- 841: the empty catch in `getPathname`: an empty block returns undefined too.
+- 854: `url.length === 0` forced false: an empty string has no first character and no "://", so the answer is undefined too.
+- 859, 860 and 862: the search for "://" (the query left in, or `fqdnIndex !== -1` forced true): it matters only for a URL with no leading slash that still matches a mount path, such as `x:/foo`. Node's HTTP parser refuses that URL, so only code that rewrites `req.url` could make one.
+- 889: the parent's type: the parent params are an object or undefined, and `!parent` alone covers undefined.
+- 897: the shortcut when either side has no numeric params: the numeric merge then moves nothing, and gives the same object.
+- 919: holes made for every moved index: going down from the top, an index at or above the parent's count is written again by a later step.
+- 993: one step past the keys: the key is undefined, its value is undefined, and the next step ends.
+- 1047: `noSlash` true for a parameter's pattern: the path of a route's "" entry has no parameters, so the "" entry is never the one with the parameter.
+- 1119 and 1121: the saved values array (its length, one extra slot): restoring reads only the first `props.length` slots.
+- 1146: the value in the OPTIONS map: the Allow list is made from its keys.
 
 ### `src/router/lib/layer.ts`
 
@@ -120,38 +129,36 @@ Every survivor here changes how much the index skips, never which layer runs: th
 
 ### `src/send/index.ts`
 
-- 20, 404, 418, 564, 577, 591, 651, 698, 704, 721, 771, 792, 820, 888, 907, 918, 924 and 930: the debug namespace and messages: debug is off in the tests, and the text changes no response.
+- 20, 425, 439, 585, 598, 612, 672, 719, 725, 742, 792, 813, 841, 909, 928, 939, 945 and 951: the debug namespace and messages: debug is off in the tests, and the text changes no response.
 - 219: `Stream.call(this)`: Node's emitter also sets up its listeners on the first `on()`.
 - 243: `normalizeList` called for undefined: it gives an empty list too.
 - 245: the default `extensions`: the mutant's one extension, `.Stryker was here`, is on no file, so the lookup ends in the same 404.
 - 247: `Boolean(undefined)` is false, the default.
-- 333 and 669: the conditional checks run for a request without conditions: `isPreconditionFailure` and `fresh` then both answer false.
-- 432: `statusCode >= 200` forced true: a 1xx is never a file's final status.
-- 598: the `'ignore'` case label: `default` is the same case.
-- 683: `options.end !== undefined` forced true: the length is compared with NaN, which is never smaller.
-- 685: `len >= bytes`: when they're equal, setting `len` to `bytes` changes nothing.
-- 699 and 720: -2, for a range to ignore: the number has no `length`, so `ranges.length === 1` is false for -2 and 2 alike.
-- 860: the early `cleanup()` on a read error: the error ends the response, which runs the same cleanup.
-- 956: one step past the path: the character is undefined, which isn't a slash, so the loop ends there.
-- 962: `i >= 1`: with one leading slash, the slash plus the rest is the same path.
-- 1068: the second argument beside an error: the caller returns on the error first.
-- 1137: a made-up first token in the list: it equals no ETag.
-- 1141: one step past the header: the last token gets one character more to read, and there is none. Node trims the header, so it can't end in a space.
-- 1149 and 1161: empty tokens kept: an empty token equals no ETag.
+- 277 and 280: the remembered root: without it the root is resolved again, to the same path.
+- 354 and 690: the conditional checks run for a request without conditions: `isPreconditionFailure` and `fresh` then both answer false.
+- 453: `statusCode >= 200` forced true: a 1xx is never a file's final status.
+- 619: the `'ignore'` case label: `default` is the same case.
+- 704: `options.end !== undefined` forced true: the length is compared with NaN, which is never smaller.
+- 706: `len >= bytes`: when they're equal, setting `len` to `bytes` changes nothing.
+- 720 and 741: -2, for a range to ignore: the number has no `length`, so `ranges.length === 1` is false for -2 and 2 alike.
+- 881: the early `cleanup()` on a read error: the error ends the response, which runs the same cleanup.
+- 977: one step past the path: the character is undefined, which isn't a slash, so the loop ends there.
+- 983: `i >= 1`: with one leading slash, the slash plus the rest is the same path.
+- 1089: the second argument beside an error: the caller returns on the error first.
+- 1158: a made-up first token in the list: it equals no ETag.
+- 1162: one step past the header: the last token gets one character more to read, and there is none. Node trims the header, so it can't end in a space.
+- 1170 and 1182: empty tokens kept: an empty token equals no ETag.
 
 ### `src/utils.ts`
 
-- 62: `{}` for `{ weak: false }`: a missing `weak` is false too.
-- 122, 124, 128, 131 and 161: `acceptParams` and `paramEnd` bounds: the same parameters by a longer scan.
-- 305: which trust lists are remembered: remembering gives the same decision for an address, and an empty list trusts none.
-- 328, 330, 333, 369, 371, 373, 413, 414 and 416: cache bounds and cache writes: memory only.
-- 392: the remembered Content-Type never used: the same type is worked out again each time.
-- 436 and 437: the UTF-8 string shortcut for the ETag: the Buffer path hashes the same bytes, and `''` as an encoding is UTF-8.
-- 458: the empty-body shortcut: the SHA-1 of an empty body, computed.
-- 484: `typeof str === 'string'` forced true: a query that isn't a string (null, for a URL with no `?`) returns `{}` just before, and parseurl gives only strings or null.
-- 536, 538 and 556: the flat parser's `=` search and loop end: the same pairs by more searches (`eq` can't equal `end`; past the end the loop finds only empty names, which it drops).
-- 541: the `__proto__` half: assigning a string to `__proto__` on a plain object does nothing.
-- 574 and 575: `decodeQueryComponent` shortcuts: `decodeURIComponent` and the `+` replace give the same string.
+- 63: `{}` for `{ weak: false }`: a missing `weak` is false too.
+- 123, 125, 129, 132 and 162: `acceptParams` and `paramEnd` bounds: the same parameters by a longer scan.
+- 306: which trust lists are remembered: remembering gives the same decision for an address, and an empty list trusts none.
+- 329, 331, 334, 370, 372, 374, 414 and 415: cache bounds and cache writes: memory only.
+- 393: the remembered Content-Type never used: the same type is worked out again each time.
+- 437 and 438: the UTF-8 string shortcut for the ETag: the Buffer path hashes the same bytes, and `''` as an encoding is UTF-8.
+- 459: the empty-body shortcut: the SHA-1 of an empty body, computed.
+- 485: `typeof str === 'string'` forced true: a query that isn't a string (null, for a URL with no `?`) returns `{}` just before, and parseurl gives only strings or null.
 
 ### `src/view.ts`
 
@@ -160,28 +167,3 @@ Every survivor here changes how much the index skips, never which layer runs: th
 - 272: one step past the extensions: it looks for the view's name followed by `undefined`, which is no file.
 - 367: the shortcut for a name with no extension: no engine and no listed extension is `''` (each has its dot), so the checks below answer false.
 - 420: the empty catch: an empty block returns undefined too.
-
-## Code that came after that run
-
-The faster `express.static`, `res.format` and form bodies (#273) were merged after the run above. The pull request's own run on them (52030978362, commit 07634853) left 36 new survivors. 10 were missing tests, all in the code that remembers `req.accepts()` answers, added since in `test/fork-req-accepts-remembered.ts`: that a header and a list are negotiated once, that `['html']` and `['ht', 'ml']` keep their own answers, and that a list with a number or a String object in it is negotiated every time. The other 26 are here, by line of that commit.
-
-### `src/flat-query.ts`
-
-- 55 and 56: the checks for an escape or a "+" anywhere in the string, forced true: they only save `decode` a search, which finds nothing.
-- 66: when to look for the next `=`: another search from the same place finds the same one, or none again.
-- 68: `eq <= end`: an `=` can't be where the `&` or the end of the string is.
-- 71: the `__proto__` half: assigning a string to `__proto__` on a plain object does nothing.
-- 106 and 107: the shortcuts in `decode`: replacing no "+", or decoding text with no `%`, gives the same text.
-
-### `src/request.ts`
-
-- 306: the text the key starts as: the first type replaces it.
-- 310: `i === 0` forced false: every key starts with a NUL, and two lists still can't have the same one.
-
-### `src/router/index.ts`
-
-- 515: the shortcut for a layer without parameters: `runParams` calls back at once when there are none, and the callback does the same.
-
-### `src/send/index.ts`
-
-- 277 and 280: the remembered root: without it the root is resolved again, to the same path.

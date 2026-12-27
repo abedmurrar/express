@@ -1,6 +1,11 @@
 Unreleased (fork)
 =================
 
+## 🚀 Improvements
+
+* The docs say how to install a 6.x release candidate next to middleware with a peer dependency on Express, such as `express-rate-limit`, which npm otherwise refuses with `ERESOLVE`: an override in `package.json`.
+* The mutation reports are from a full run on the code of 5.5.2: 94.27 over 4,505 mutants. `reports/mutation-reasons.md` has the reason for each of the 258 survivors, by its line in that code.
+
 5.5.2 / 2026-12-27
 ==================
 

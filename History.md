@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+6.0.0-rc.4 / 2026-12-27
+=======================
+
 ## 🐞 Bug fixes
 
 * Everything in 5.5.7 (its section is further down): with `@types/express-ws`, `express.Router().ws(...)` compiles, as it does with `@types/express`.

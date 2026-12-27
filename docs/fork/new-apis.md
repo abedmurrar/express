@@ -72,7 +72,7 @@ See [app.listRoutes()](/api/application#applistroutes) and [router.listRoutes()]
 
 ## app.serverOptions()
 
-`app.listen()` makes its server with classes that create each `req` and `res` with the app's prototypes. A server made with `http.createServer(app)` gets Node.js's own classes, so the app changes the prototypes of every request's `req` and `res`. On 2026-12-26 (Node.js 24.17) that made a route that sends "Hello World!" about 13% slower: 400,000 requests took 3.5 s, against 3.05 s with the app's classes. `app.serverOptions()` returns those classes, for a server you make yourself:
+`app.listen()` makes its server with classes that create each `req` and `res` with the app's prototypes. A server made with `http.createServer(app)` gets Node.js's own classes, so the app changes the prototypes of every request's `req` and `res`. That takes about 2.5 µs per request: timed on a CI runner on 2026-12-27 (Node.js 24.24, without the network or HTTP parsing), a route that sends "Hello World!" took 7.8 µs, against 5.3 µs with the app's classes. The cost is the same for every route, so it matters less the more a route does. `app.serverOptions()` returns those classes, for a server you make yourself:
 
 ```js
 import http from 'node:http'

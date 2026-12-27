@@ -1549,10 +1549,11 @@ https.createServer({ key, cert, ...app.serverOptions() }, app).listen(443);
 ```
 
 On a server made with `http.createServer(app)`, Node.js makes `req` and `res` with its own classes,
-and the app changes their prototypes on every request. On 2026-12-26 (Node.js 24.17) that made a
-route that sends "Hello World!" about 13% slower: 400,000 requests took 3.5 s, against 3.05 s with
-the app's classes. With `app.serverOptions()`, as with `app.listen()`, there is nothing to change. Responses
-are the same either way.
+and the app changes their prototypes on every request. That takes about 2.5 µs per request: timed on a
+CI runner on 2026-12-27 (Node.js 24.24, without the network or HTTP parsing), a route that sends
+"Hello World!" took 7.8 µs, against 5.3 µs with the app's classes. The cost is the same for every route,
+so it matters less the more a route does. With `app.serverOptions()`, as with `app.listen()`, there is
+nothing to change. Responses are the same either way.
 
 ### app.set()
 

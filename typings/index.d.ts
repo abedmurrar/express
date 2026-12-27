@@ -99,12 +99,18 @@ declare namespace e {
 
   /**
    * Returns a router with the fork's `error()` and `listRoutes()`
-   * (`RouterWithErrorHandlers`, a `Router`). Called with or without `new`, as
-   * in Express 5.3.0.
+   * (`RouterWithErrorHandlers`, a `Router`).
+   *
+   * A function, as in `@types/express`, so that a package can add an overload
+   * to it, as `@types/express-ws` does.
    */
-  export const Router: {
-    (options?: RouterOptions): core.RouterWithErrorHandlers
-    new (options?: RouterOptions): core.RouterWithErrorHandlers
+  export function Router(options?: RouterOptions): core.RouterWithErrorHandlers
+  /**
+   * With `new`, as Express 5.3.0 allows. TypeScript gives it the type `Router`,
+   * without `error()` and `listRoutes()`: leave `new` out to have them.
+   */
+  export class Router {
+    constructor(options?: RouterOptions)
   }
 
   /**

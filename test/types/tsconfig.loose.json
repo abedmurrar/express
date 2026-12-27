@@ -17,5 +17,5 @@
     }
   },
   "include": ["**/*.ts", "**/*.mts", "**/*.cts"],
-  "exclude": ["**/*.strict.ts"]
+  "exclude": ["**/*.strict.ts", "augmented"]
 }

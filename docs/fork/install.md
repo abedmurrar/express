@@ -56,6 +56,37 @@ In `package.json` the dependency looks like this:
 }
 ```
 
+### Packages that bring their own Express
+
+A framework built on Express, such as NestJS (`@nestjs/platform-express`), has Express as a dependency of its own and gets the original one. An override gives it the fork too:
+
+::: code-group
+
+```json [npm: package.json]
+{
+  "overrides": {
+    "express": "$express"
+  }
+}
+```
+
+```yaml [pnpm: pnpm-workspace.yaml]
+overrides:
+  express: "$express"
+```
+
+:::
+
+### pnpm
+
+By default pnpm keeps every package in a folder with its real name, here `@abedmurrar/express`. Two kinds of package look for `express` and don't find the fork there: monitoring tools such as Datadog and OpenTelemetry ([details](./compatibility#monitoring-tools)), and types that extend Express's, such as `@types/express-ws`. npm's layout works for both:
+
+```yaml [pnpm-workspace.yaml]
+nodeLinker: hoisted
+```
+
+### The latest master
+
 To try the latest `master` before it's released, build it, and install the build in your app. npm links to that folder, so keep it:
 
 ```bash

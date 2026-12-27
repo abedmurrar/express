@@ -1,8 +1,9 @@
 {
-  // The compat/ snippets are written for @types/express. This config compiles
-  // them against @types/express and @types/express-serve-static-core, which
+  // The compat/ and augmented/ snippets are written for @types/express. This
+  // config compiles them against @types/express and @types/express-serve-static-core, which
   // shows they are code those types accept; tsconfig.json and
-  // tsconfig.loose.json compile the same files against ours.
+  // tsconfig.loose.json compile the compat/ files against ours, and
+  // tsconfig.augmented.json the others.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "paths": {
@@ -10,5 +11,6 @@
       "express-serve-static-core": ["../../node_modules/@types/express-serve-static-core/index.d.ts"]
     }
   },
-  "include": ["compat/**/*.ts"]
+  "include": ["compat/**/*.ts", "augmented/**/*.ts"],
+  "exclude": []
 }

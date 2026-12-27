@@ -1,13 +1,11 @@
 # Reasons for the surviving mutants
 
-`mutation-baseline.md` lists the mutants no test killed in the mutation workflow's run 51934841821, on commit a40fd545. Each is here, by file and line of that commit, with the reason it can't change a response: the code does the same thing with the mutant, or only its speed, memory use or debug output changes. A survivor of a later run that isn't here needs a test or a reason.
+`mutation-baseline.md` lists the mutants no test killed in the mutation workflow's run 52020757043, on commit 1ddd4f46. Each is here, by file and line of that commit, with the reason it can't change a response: the code does the same thing with the mutant, or only its speed, memory use or debug output changes. A survivor of a later run that isn't here needs a test or a reason.
 
-194 of that run's survivors have a reason below. The other 20 were missing tests, added with this file:
+255 of that run's 257 survivors have a reason below. The other two were missing tests, added since:
 
-- `src/response.ts`: a body for a 204 (504) and for a HEAD request's redirect (1287), on a server that refuses them; a failed write passed to `next()` (746); `res.download`'s options after a null filename (794); headers set before a status below 100 is refused (1246, two mutants); `res.sendFile`'s callback run twice (1390 and 1402).
-- `src/router/lib/route.ts`: a route's long run of synchronous handlers (226).
-- `src/router/lib/warnings.ts`: a route made without a router (80), and the path the warning says to write (147).
-- `src/send/index.ts`: a `Range` whose unit only ends in "bytes" (172), a file opened for a HEAD request (753), an extension tried after an error other than a missing file (774), the redirect of a directory whose path has no leading slash (962), and an ETag with a space in `If-Match` (1143).
+- `src/router/lib/layer.ts` 460, `i + 1` for `i - 1`: `app.param` skipped for the entry with a parameter in a path array whose later paths have none (`test/router/fork-layer-paramless.ts`).
+- `src/response.ts` 1456, the `stream` event's name: `res.sendFile`'s callback told of success when the connection closed without an error halfway through the file (`test/fork-res-sendfile-events.ts`).
 
 ### `src/application.ts`
 

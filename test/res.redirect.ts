@@ -72,6 +72,7 @@ describe('res', function () {
         }
       }
 
+      it('should set no headers for a status below 100', check(99, 'EXPRESS_ERR_STATUS_CODE_OUT_OF_RANGE'))
       it('should set no headers for a status above 999', check(9999, 'EXPRESS_ERR_STATUS_CODE_OUT_OF_RANGE'))
       it('should set no headers for a status that is not an integer', check(302.5, 'EXPRESS_ERR_INVALID_STATUS_CODE'))
       it('should set no headers for a status given as a string', check('301', 'EXPRESS_ERR_INVALID_STATUS_CODE'))

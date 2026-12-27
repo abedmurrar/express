@@ -59,6 +59,26 @@ describe('export shape', function () {
     assert.deepStrictEqual(Object.keys(express.response), Object.keys(baseline.response))
   })
 
+  it('gives an app its router, request and response as Express 5.3.0 does', function () {
+    const app = express()
+    const plain = { configurable: true, enumerable: true, writable: true, value: app }
+
+    assert.ok(Object.keys(app).includes('router'))
+    assert.deepStrictEqual(Object.getOwnPropertyDescriptor(app.request, 'app'), plain)
+    assert.deepStrictEqual(Object.getOwnPropertyDescriptor(app.response, 'app'), plain)
+  })
+
+  it('lets an app redefine every getter of the request prototype', function () {
+    const descriptors = Object.entries(Object.getOwnPropertyDescriptors(express.request))
+    const getters = descriptors.filter(([, descriptor]) => descriptor.get !== undefined)
+
+    assert.ok(getters.length >= 14)
+    assert.deepStrictEqual(
+      getters.filter(([, descriptor]) => !descriptor.configurable).map(([name]) => name),
+      []
+    )
+  })
+
   it('keeps deep requires into lib/ working', function () {
     assert.strictEqual(require('@abedmurrar/express/lib/express'), require('../lib/express'))
     assert.strictEqual(require('@abedmurrar/express/lib/express.js'), require('../lib/express'))

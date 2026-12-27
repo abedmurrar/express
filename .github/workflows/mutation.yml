@@ -47,7 +47,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [router, send-response, core]
+        # the names in stryker.config.js, and in the score job below
+        shard: [router-index, router-layer, router-rest, send-response, app, core-rest]
     env:
       STRYKER_SHARD: ${{ matrix.shard }}
     steps:
@@ -69,13 +70,15 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The config's hash is in the cache's name, so results from another
+      # configuration, such as a shorter time limit, are never reused.
       - name: Restore the incremental file
         if: github.event_name == 'pull_request'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: reports/${{ matrix.shard }}/stryker-incremental.json
-          key: stryker-incremental-${{ matrix.shard }}-${{ github.run_id }}
-          restore-keys: stryker-incremental-${{ matrix.shard }}-
+          key: stryker-incremental-${{ matrix.shard }}-${{ hashFiles('stryker.config.js') }}-${{ github.run_id }}
+          restore-keys: stryker-incremental-${{ matrix.shard }}-${{ hashFiles('stryker.config.js') }}-
 
       - name: Run Stryker
         shell: bash
@@ -93,7 +96,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: reports/${{ matrix.shard }}/stryker-incremental.json
-          key: stryker-incremental-${{ matrix.shard }}-${{ github.run_id }}
+          key: stryker-incremental-${{ matrix.shard }}-${{ hashFiles('stryker.config.js') }}-${{ github.run_id }}
 
       - name: Upload the mutation report
         if: always()
@@ -126,4 +129,11 @@ jobs:
           path: reports
 
       - name: Check the total score
-        run: node scripts/mutation-report.js check reports/mutation-report-router/mutation/mutation.json reports/mutation-report-send-response/mutation/mutation.json reports/mutation-report-core/mutation/mutation.json
+        # each shard by name, so a missing report fails the check
+        shell: bash
+        run: |
+          reports=()
+          for shard in router-index router-layer router-rest send-response app core-rest; do
+            reports+=("reports/mutation-report-$shard/mutation/mutation.json")
+          done
+          node scripts/mutation-report.js check "${reports[@]}"

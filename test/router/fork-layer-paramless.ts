@@ -91,6 +91,18 @@ describe('fork: layer.match() reads no params from a path that has none', functi
       await request(app).get('/abou').expect(404)
     })
 
+    it('runs app.param for the entry with a param in an array whose later paths have none', async function () {
+      const app = express()
+      app.param('id', (req, res, next, id) => {
+        if (id !== '7') return res.status(403).send('refused ' + id)
+        next()
+      })
+      app.get(['/users/:id', '/about', '/help'], (req, res) => res.send('ok'))
+      await request(app).get('/users/8').expect(403, 'refused 8')
+      await request(app).get('/users/7').expect(200, 'ok')
+      await request(app).get('/about').expect(200, 'ok')
+    })
+
     it('matches only the same case with case sensitive routing', async function () {
       const app = createApp(true)
       await request(app).get('/admin/x').expect(401, 'guarded')

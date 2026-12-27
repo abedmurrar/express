@@ -1,13 +1,14 @@
 // The Express apps that the instruction counter drives, one per scenario.
 // They match the Express servers in benchmarks/compare/servers.ts, so both
 // benchmarks measure the same work: the throughput one over real sockets,
-// this one in-process (see worker.ts). Three are only counted here: `format`,
+// this one in-process (see worker.ts). Four are only counted here: `format`,
 // content negotiation (`res.format` on a browser's Accept header), which the
 // other frameworks there don't have built in, `post-form`, a flat form body
-// read with `express.urlencoded()`, and `static`, a 12-byte file sent by
-// `express.static()`.
+// read with `express.urlencoded()`, `static`, a 12-byte file sent by
+// `express.static()`, and `listen`, `hello` with its request and response made
+// as `app.listen()` makes them.
 
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 
 export type Scenario =
@@ -22,6 +23,7 @@ export type Scenario =
   | 'format'
   | 'post-form'
   | 'static'
+  | 'listen'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -34,7 +36,8 @@ export const SCENARIOS: readonly Scenario[] = [
   'query',
   'format',
   'post-form',
-  'static'
+  'static',
+  'listen'
 ]
 
 export interface Request {
@@ -87,7 +90,8 @@ export const REQUESTS: Record<Scenario, Request> = {
     status: 200,
     text: JSON.stringify(FORM_RESULT)
   },
-  static: { method: 'GET', path: '/hello.txt', status: 200, text: 'Hello World!' }
+  static: { method: 'GET', path: '/hello.txt', status: 200, text: 'Hello World!' },
+  listen: { method: 'GET', path: '/', status: 200, text: 'Hello World!' }
 }
 
 // The parts of Express these apps use. The harness loads Express from a
@@ -105,10 +109,17 @@ export interface ExpressResponse extends ServerResponse {
   format(handlers: Record<string, () => void>): void
 }
 
+export interface ServerClasses {
+  IncomingMessage: typeof IncomingMessage
+  ServerResponse: typeof ServerResponse
+}
+
 type Handler = (req: ExpressRequest, res: ExpressResponse, next: () => void) => void
 
 export interface App {
   (req: IncomingMessage, res: ServerResponse): void
+  // missing in Express 5.3.0
+  serverOptions?(): ServerClasses
   set(setting: string, value: unknown): void
   use(handler: Handler): void
   get(path: string, ...handlers: Handler[]): void
@@ -120,6 +131,16 @@ export interface ExpressModule {
   json(): Handler
   urlencoded(options: { extended: boolean }): Handler
   static(root: string): Handler
+}
+
+/**
+ * The classes a server makes the scenario's requests and responses with. Node's
+ * own for `http.createServer(app)`, so Express changes the prototypes of each
+ * pair. For `listen`, the ones `app.listen()` passes to its server, which need
+ * no change (Express 5.3.0 has none: its `app.listen()` uses Node's too).
+ */
+export function serverClasses(app: App, scenario: Scenario): ServerClasses {
+  return (scenario === 'listen' && app.serverOptions?.()) || { IncomingMessage, ServerResponse }
 }
 
 const MIDDLEWARE = 10
@@ -179,7 +200,7 @@ export function createApp(express: ExpressModule, scenario: Scenario): App {
       })
     })
   }
-  if (scenario === 'hello' || scenario === 'mw10') {
+  if (scenario === 'hello' || scenario === 'mw10' || scenario === 'listen') {
     app.get('/', (req, res) => {
       res.send('Hello World!')
     })

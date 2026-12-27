@@ -53,6 +53,7 @@ const SCENARIOS = [
   'format',
   'post-form',
   'static',
+  'listen',
   'signal'
 ]
 

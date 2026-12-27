@@ -136,7 +136,7 @@ describe('express:router warnings', function () {
             express().get('users', noop)
           })
         ),
-        /route path 'users' can never match: it does not start with "\/", and every request path does/
+        /route path 'users' can never match: it does not start with "\/", and every request path does; write "\/users"/
       )
     })
 
@@ -276,6 +276,13 @@ describe('express:router warnings', function () {
         })
       )
       assert.match(line, /duplicate route GET '\/x'/)
+    })
+
+    it('should skip a route made without a router', function () {
+      const lines = logged(function () {
+        new express.Route('/x').get(noop).get(noop)
+      })
+      assert.deepStrictEqual(lines, [])
     })
 
     it('should compare .all() handlers as one method', function () {

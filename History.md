@@ -4,12 +4,17 @@ Unreleased (fork)
 ## 🐞 Bug fixes
 
 * `res.links()` with an array leaves out an entry without an `href` (6.x), as it does a missing URL in an object. `[{ href: undefined, rel: 'next' }]` sent `<undefined>; rel="next"`, and a `null` entry threw.
+* An error after the response has ended, as in `res.send(data)` and then `next(err)`, no longer closes the connection. As on Express 5.3.0, that cut the rest of a large response (a 30 MB one stopped at 2.6 MB) or the client's next request on the same connection. A response that has started but not ended is still cut.
 
 ## 🚀 Improvements
 
 * MIGRATING-6.md says that `res.cookie()` throws for an `encode` of `false`, `0` or `''`, which Express 5 read as the default (6.x). Found by calling every method of 5.5.2 and 6.0.0-rc.0 with 58 unusual values and checking that each difference is in the guide.
 * This changelog lists the `json serializer` setting, HTTP/2 and Node's status messages under 6.0.0-rc.0, which added them, not under 5.4.0 (6.x).
 * Everything in 5.5.3 (its section is further down): a client can't end the process of an app with a timeout, the error page is sent whatever headers were set before it, and the fixes for a `Content-Type` with no value and `req.accepts('')`.
+
+## ⚡ Performance
+
+* A 304 for a file does the same for the five content headers it leaves out, of which only the type is set: about 1% fewer instructions. The instruction count has a new scenario for it, `static-304`.
 
 6.0.0-rc.1 / 2026-12-27
 =======================

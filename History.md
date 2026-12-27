@@ -1,13 +1,19 @@
 Unreleased (fork)
 =================
 
+## 🧪 Tests
+
+* `npm run test:frameworks` also runs an app with Socket.IO on its server: long-polling, WebSocket and the change from one to the other, a session both share, a route that sends to a room, and Express middleware on Socket.IO's own requests. All 24 results are the same as on Express 5.3.0.
+
+5.5.7 / 2026-12-27
+==================
+
 ## 🐞 Bug fixes
 
 * Types: a package can add an overload to `express.Router()`, as `@types/express-ws` does, so `express.Router().ws(...)` compiles as it does with `@types/express`. It was an error, because `Router` was declared as a constant, which takes no overloads. It is now a function, and a class for `new express.Router()`, whose type is `Router`: leave `new` out to have `error()` and `listRoutes()`.
 
 ## 🧪 Tests
 
-* `npm run test:frameworks` also runs an app with Socket.IO on its server: long-polling, WebSocket and the change from one to the other, a session both share, a route that sends to a room, and Express middleware on Socket.IO's own requests. All 24 results are the same as on Express 5.3.0.
 * `npm run test:monitoring` also runs its app with `import`, started as each tool's documentation says for ES modules, and requires the same lines.
 
 ## 📝 Docs

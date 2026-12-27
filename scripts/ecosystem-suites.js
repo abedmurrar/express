@@ -2,7 +2,7 @@
 
 // Runs the own test suites of community middleware that test against Express,
 // once with `express` pointing at the original Express 5.3.0 and once at this
-// repository, and fails if any test that passes on 5.3.0 fails here. Some of
+// repository's package (`npm run build:package`), and fails if any test that passes on 5.3.0 fails here. Some of
 // these suites were written for Express 4, so tests that fail on 5.3.0 too are
 // reported but not counted against us.
 //
@@ -18,6 +18,7 @@ const root = path.resolve(__dirname, '..')
 // biome.json) is found by the suites' own tools looking in parent folders.
 const cache = process.env.ECOSYSTEM_CACHE || path.join(os.homedir(), '.cache', 'express-fork-ecosystem')
 const baseline = path.join(root, 'node_modules', 'express-baseline')
+const fork = path.join(root, 'dist', 'node_modules', 'express')
 
 // Each suite runs at the release tag for the installed version, with the
 // package's own test command minus lint and coverage and with a JSON reporter.
@@ -213,6 +214,7 @@ function runSuite(dir, spec) {
 
 function main() {
   const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(PACKAGES)
+  if (!fs.existsSync(fork)) throw new Error('build the package first: npm run build:package')
   let problems = 0
   names.forEach(function (name) {
     const spec = PACKAGES[name]
@@ -220,7 +222,7 @@ function main() {
     const co = checkout(name, spec)
     useExpress(co.dir, spec, baseline)
     const before = runSuite(co.dir, spec)
-    useExpress(co.dir, spec, root)
+    useExpress(co.dir, spec, fork)
     const after = runSuite(co.dir, spec)
     const titles = Object.keys(before)
     const regressed = titles.filter(function (t) {

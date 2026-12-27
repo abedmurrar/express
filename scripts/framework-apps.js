@@ -15,6 +15,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { promisify } = require('node:util')
+const pack = require('./pack')
 
 const root = path.join(__dirname, '..')
 const source = path.join(root, 'test', 'frameworks')
@@ -42,13 +43,13 @@ async function node(args, cwd) {
   return stdout
 }
 
-// The frameworks with `express` as given, also for the ones that depend on it,
-// as docs/fork/install.md says to do it.
-async function install(folder, express) {
+// The frameworks with `express` as given in `packages`, also for the ones that
+// depend on it, as docs/fork/install.md says to do it.
+async function install(folder, packages) {
   // the same times, which the ETag of a file is made from
   fs.cpSync(source, folder, { recursive: true, preserveTimestamps: true })
   const manifest = require(path.join(source, 'package.json'))
-  const dependencies = Object.assign({ express }, manifest.dependencies)
+  const dependencies = Object.assign({}, packages, manifest.dependencies)
   fs.writeFileSync(
     path.join(folder, 'package.json'),
     JSON.stringify({ private: true, dependencies, overrides: { express: '$express' } })
@@ -61,8 +62,7 @@ async function main() {
   const original = path.join(project, 'original')
   const fork = path.join(project, 'fork')
   try {
-    const packed = await node([npmCli, 'pack', '--json', '--pack-destination', project], root)
-    await Promise.all([install(original, '5.3.0'), install(fork, 'file:../' + JSON.parse(packed)[0].filename)])
+    await Promise.all([install(original, { express: '5.3.0' }), install(fork, pack(npmCli, project, fork))])
     for (const app of APPS) {
       const [expected, actual] = await Promise.all(
         [original, fork].map(async (folder) => JSON.parse((await node(['run.cjs', app], folder)).trim()))

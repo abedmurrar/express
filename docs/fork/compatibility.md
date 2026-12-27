@@ -49,9 +49,6 @@ Tools such as Sentry, Datadog, New Relic and OpenTelemetry patch Express while i
 
 ## Electron apps
 
-Packaging an Electron app with `electron-builder` or `@electron/packager` breaks version 5.5.5: the packaged app stops at start with `Cannot find module './node_modules/router'`. Since 5.5.5 the router is in a folder named `node_modules` inside the package, where the monitoring tools look for it, and both packagers leave out such a folder when it isn't a dependency. Until a release fixes this, do one of these:
+An app packaged with `electron-builder` or `@electron/packager` works as on Express 5.3.0, except on **version 5.5.5**: there it stops at start with `Cannot find module './node_modules/router'`. That version has the router in a folder named `node_modules` inside the package, where the monitoring tools look for it, and both packagers leave out such a folder.
 
-- **Bundle the main process**, with esbuild, webpack, Rollup or another bundler. A bundle has the router in it and needs no `node_modules`.
-- **Stay on 5.5.4**, which has no such folder: `npm install express@npm:@abedmurrar/express@5.5.4`. Sentry and Datadog see no routes there (above).
-
-Servers aren't affected. npm, pnpm and Yarn install 5.5.5 whole, and apps bundled with esbuild, webpack, Rollup, Rolldown or ncc, or traced with `@vercel/nft`, give the same answers as on Express 5.3.0.
+Update to a later version, which installs the router as a package of its own, `@abedmurrar/router`. An app whose main process is bundled (with esbuild, webpack, Rollup or another bundler) isn't affected, and neither are servers.

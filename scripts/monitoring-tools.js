@@ -3,8 +3,8 @@
 // Runs an app under monitoring tools (Sentry, Datadog, OpenTelemetry), on
 // Express 5.3.0 and on this repository's package, and fails if they record
 // anything else: route names, middleware, errors. The tools patch Express by
-// file path and version, so this uses the package as it would be published
-// (scripts/build.js --package), installed under the name `express`.
+// file path and version, so this uses the two packages as they would be
+// published (scripts/build.js --package), with Express under the name `express`.
 //
 //   npm run test:monitoring
 
@@ -13,6 +13,7 @@ const { execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const pack = require('./pack')
 
 const root = path.join(__dirname, '..')
 const major = Number.parseInt(require('../package.json').version, 10)
@@ -38,12 +39,9 @@ function npm(args, cwd) {
   return execFileSync(process.execPath, [npmCli].concat(args), { cwd: cwd, encoding: 'utf8' })
 }
 
-function install(folder, spec) {
+function install(folder, dependencies) {
   fs.mkdirSync(folder)
-  fs.writeFileSync(
-    path.join(folder, 'package.json'),
-    JSON.stringify({ private: true, dependencies: { express: spec } })
-  )
+  fs.writeFileSync(path.join(folder, 'package.json'), JSON.stringify({ private: true, dependencies }))
   npm(['install', '--ignore-scripts', '--no-audit', '--no-fund'], folder)
 }
 
@@ -62,9 +60,9 @@ try {
   fs.cpSync(path.join(root, 'test', 'monitoring'), project, { recursive: true })
   // OpenTelemetry's SDK allows an older @opentelemetry/api than its instrumentations need
   npm(['install', '--ignore-scripts', '--no-audit', '--no-fund', '--legacy-peer-deps'], project)
-  const tarball = JSON.parse(npm(['pack', '--json', '--pack-destination', project], root))[0].filename
-  install(path.join(project, 'original'), '5.3.0')
-  install(path.join(project, 'fork'), 'file:../' + tarball)
+  install(path.join(project, 'original'), { express: '5.3.0' })
+  const fork = path.join(project, 'fork')
+  install(fork, pack(npmCli, project, fork))
 
   for (const tool of TOOLS) {
     // `subscribe`: with a subscriber to Express's own tracing channel as well

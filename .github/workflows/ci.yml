@@ -94,6 +94,10 @@ jobs:
       - name: Check the published types (attw)
         run: npm run attw
 
+      # Express asks for one exact version of its router package
+      - name: Check that a changed router has a new version
+        run: npm run build:package && npm run --silent check:router-version
+
       # typings/ against src/ and the members the built lib/ has
       - name: Check the types against the implementation
         run: npm run test:types:drift

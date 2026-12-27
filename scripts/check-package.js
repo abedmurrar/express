@@ -1,9 +1,10 @@
 'use strict'
 
-// Checks the package as it would be published: packs it, installs the tarball
-// in an empty project (so only `dependencies` are there), and checks the file
-// list, require and import, a small app and the types. The test suite runs on
-// the repository, where every file and every devDependency is present.
+// Checks the packages as they would be published, Express and its router
+// (scripts/build.js --package): packs them, installs the tarballs in an empty
+// project (so only `dependencies` are there), and checks the file lists,
+// require and import, a small app and the types. The test suite runs on the
+// repository, where every file and every devDependency is present.
 //
 //   npm run test:package
 
@@ -13,6 +14,7 @@ const fs = require('node:fs')
 const { isBuiltin } = require('node:module')
 const os = require('node:os')
 const path = require('node:path')
+const pack = require('./pack')
 
 const root = path.join(__dirname, '..')
 
@@ -39,23 +41,37 @@ function files(dir) {
 }
 
 // Every source file compiled, every licence, the entries and the types; nothing
-// else. The router is where monitoring tools look for it (scripts/build.js).
+// else. The router's files are in its own package, with the modules it shares
+// with Express.
 function expectedFiles() {
-  return ['LICENSE', 'Readme.md', 'index.js', 'index.mjs', 'package.json']
-    .concat(
-      files(path.join(root, 'src'))
-        .filter(function (file) {
-          return !file.endsWith('.d.ts')
-        })
-        .map(function (file) {
-          return 'lib/' + file.replace(/^router\//, 'node_modules/router/').replace(/\.ts$/, '.js')
-        }),
-      'lib/node_modules/router/package.json',
-      files(path.join(root, 'typings')).map(function (file) {
-        return 'typings/' + file
-      })
-    )
-    .sort()
+  const compiled = files(path.join(root, 'src'))
+    .filter(function (file) {
+      return !file.endsWith('.d.ts')
+    })
+    .map(function (file) {
+      return file.replace(/\.ts$/, '.js')
+    })
+  const express = compiled
+    .filter(function (file) {
+      return !/^(router|path-to-regexp)\//.test(file)
+    })
+    .map(function (file) {
+      return 'lib/' + file
+    })
+  const router = compiled
+    .filter(function (file) {
+      return /^(router\/|path-to-regexp\/|parseurl\/|error-code\.js$)/.test(file)
+    })
+    .map(function (file) {
+      return file.startsWith('router/') ? file.slice('router/'.length) : 'lib/' + file
+    })
+  const types = files(path.join(root, 'typings')).map(function (file) {
+    return 'typings/' + file
+  })
+  return {
+    express: ['LICENSE', 'Readme.md', 'index.js', 'index.mjs', 'package.json'].concat(express, types).sort(),
+    router: router.sort()
+  }
 }
 
 // The app the two module systems run. Written to the project as check.cjs and
@@ -166,53 +182,57 @@ function run(label, args) {
 }
 
 try {
-  const tarball = JSON.parse(npm(['pack', '--json', '--pack-destination', project], root))[0].filename
+  const dependencies = pack(npmCli, project, project)
 
   // The release-age window applies to what an install gets here too.
   fs.copyFileSync(path.join(root, '.npmrc'), path.join(project, '.npmrc'))
   // installed under the name `express`, as the docs say to install it
   // (express@npm:@abedmurrar/express), so require('express') and the
   // middleware that requires it get the fork
-  write(
-    'package.json',
-    JSON.stringify({ name: 'express-package-check', private: true, dependencies: { express: 'file:./' + tarball } })
-  )
+  write('package.json', JSON.stringify({ name: 'express-package-check', private: true, dependencies: dependencies }))
   npm(['install', '--no-audit', '--no-fund'], project)
 
-  const installed = path.join(project, 'node_modules', 'express')
-  const packed = files(installed)
-    .filter(function (file) {
-      return !file.startsWith('node_modules/')
+  // fails when a dependency is missing or not the version asked for, such as
+  // the exact router Express depends on
+  npm(['ls', '--all'], project)
+
+  const expected = expectedFiles()
+  let libFiles = []
+  for (const name of ['express', 'router']) {
+    const installed = path.join(project, 'node_modules', name)
+    const packed = files(installed)
+      .filter(function (file) {
+        return !file.startsWith('node_modules/')
+      })
+      .sort()
+    assert.deepStrictEqual(packed, expected[name])
+    console.log('ok: ' + name + ', ' + packed.length + ' files, the expected list')
+
+    const scripts = packed.filter(function (file) {
+      return /^(lib\/.*|index)\.js$/.test(file)
     })
-    .sort()
-  assert.deepStrictEqual(packed, expectedFiles())
-  console.log('ok: ' + packed.length + ' files, the expected list')
-
-  const libFiles = packed.filter(function (file) {
-    return /^lib\/.*\.js$/.test(file)
-  })
-
-  // An undeclared package can still load, when another dependency brings it in.
-  const required = new Set()
-  libFiles.forEach(function (file) {
-    const code = fs.readFileSync(path.join(installed, file), 'utf8')
-    for (const match of code.matchAll(/^(?:var|const) .*\brequire\(["']([^."'][^"']*)["']\)/gm)) {
-      if (!isBuiltin(match[1])) required.add(match[1])
+    if (name === 'express') {
+      libFiles = scripts.filter(function (file) {
+        return file !== 'index.js'
+      })
     }
-  })
-  const { dependencies } = JSON.parse(fs.readFileSync(path.join(installed, 'package.json'), 'utf8'))
-  assert.deepStrictEqual(Array.from(required).sort(), Object.keys(dependencies).sort())
-  console.log('ok: ' + required.size + ' packages required, each a dependency')
 
-  // Node lets no app load a node_modules path through "exports": the router is
-  // loaded by lib/express.js, as in Express 5.3.0, where it isn't in lib/.
-  const reachable = libFiles.filter(function (file) {
-    return !file.startsWith('lib/node_modules/')
-  })
+    // An undeclared package can still load, when another dependency brings it in.
+    const required = new Set()
+    scripts.forEach(function (file) {
+      const code = fs.readFileSync(path.join(installed, file), 'utf8')
+      for (const match of code.matchAll(/^(?:var|const) .*\brequire\(["']([^."'/][^"'/]*)[^"']*["']\)/gm)) {
+        if (!isBuiltin(match[1])) required.add(match[1])
+      }
+    })
+    const manifest = JSON.parse(fs.readFileSync(path.join(installed, 'package.json'), 'utf8'))
+    assert.deepStrictEqual(Array.from(required).sort(), Object.keys(manifest.dependencies).sort())
+    console.log('ok: ' + name + ', ' + required.size + ' packages required, each a dependency')
+  }
 
   write('file.txt', 'hello')
   Object.keys(HEADERS).forEach(function (name) {
-    write(name, HEADERS[name] + 'const libFiles = ' + JSON.stringify(reachable) + '\n' + APP)
+    write(name, HEADERS[name] + 'const libFiles = ' + JSON.stringify(libFiles) + '\n' + APP)
     run(name + ' (Node ' + process.version + ')', [name])
   })
 

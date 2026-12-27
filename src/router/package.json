@@ -1,0 +1,26 @@
+{
+  "name": "@abedmurrar/router",
+  "version": "2.3.0",
+  "description": "The router of @abedmurrar/express: router 2.3.0 in TypeScript, with fixes",
+  "author": "Douglas Christopher Wilson <doug@somethingdoug.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abedmurrar/express.git",
+    "directory": "src/router"
+  },
+  "homepage": "https://abedmurrar.github.io/express/",
+  "bugs": {
+    "url": "https://github.com/abedmurrar/express/issues"
+  },
+  "main": "index.js",
+  "files": ["index.js", "lib/**/*.js", "lib/**/LICENSE"],
+  "dependencies": {
+    "debug": "^4.4.0",
+    "depd": "^2.0.0",
+    "is-promise": "^4.0.0"
+  },
+  "engines": {
+    "node": ">= 22"
+  }
+}

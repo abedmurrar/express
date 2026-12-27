@@ -76,19 +76,37 @@ jobs:
 
       - name: Check the package contents
         run: |
-          npm pack --dry-run --json > pack.json
+          npm pack --dry-run --json ./dist/node_modules/express > pack.json
+          npm pack --dry-run --json ./dist/node_modules/router > pack-router.json
           node -e "
-            const files = require('./pack.json')[0].files.map((f) => f.path)
-            for (const need of ['index.js', 'index.mjs', 'lib/express.js', 'lib/node_modules/router/index.js', 'lib/node_modules/router/package.json', 'lib/qs/index.js', 'lib/send/index.js', 'lib/serve-static/index.js', 'typings/index.d.ts', 'typings/index.d.mts', 'typings/core.d.ts']) {
-              if (!files.includes(need)) { console.error('missing from the package: ' + need); process.exit(1) }
+            const need = {
+              './pack.json': ['index.js', 'index.mjs', 'lib/express.js', 'lib/qs/index.js', 'lib/send/index.js', 'lib/serve-static/index.js', 'typings/index.d.ts', 'typings/index.d.mts', 'typings/core.d.ts'],
+              './pack-router.json': ['index.js', 'lib/layer.js', 'lib/route.js', 'lib/path-to-regexp/index.js']
             }
-            console.log(files.length + ' files packed')
+            for (const [pack, wanted] of Object.entries(need)) {
+              const { name, files } = require(pack)[0]
+              for (const file of wanted) {
+                if (!files.some((f) => f.path === file)) { console.error('missing from ' + name + ': ' + file); process.exit(1) }
+              }
+              console.log(name + ': ' + files.length + ' files packed')
+            }
           "
 
       # Trusted publishing: npm exchanges the OIDC token for a short-lived
       # credential, so no NPM_TOKEN secret is stored.
-      - name: Publish to npm
-        run: npm publish --provenance --access public --tag "${{ steps.version.outputs.dist-tag }}"
+      #
+      # The router first: Express depends on this exact version of it. Most
+      # releases don't change it, and its version is on npm already.
+      - name: Publish the router to npm
+        run: |
+          state="$(npm run --silent check:router-version)"
+          echo "router: $state"
+          if [ "$state" = "new" ]; then
+            npm publish ./dist/node_modules/router --provenance --access public --tag "${{ steps.version.outputs.dist-tag }}"
+          fi
+
+      - name: Publish Express to npm
+        run: npm publish ./dist/node_modules/express --provenance --access public --tag "${{ steps.version.outputs.dist-tag }}"
 
       - name: Create the GitHub release
         env:

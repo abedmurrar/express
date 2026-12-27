@@ -16,7 +16,7 @@ name: ecosystem
 # both, and fails if an answer differs
 # (scripts/framework-apps.js).
 #
-# All use lib/ as it is published (`npm run build:package`).
+# All use the packages as they are published (`npm run build:package`).
 
 on:
   pull_request:
@@ -31,6 +31,7 @@ on:
       - 'scripts/ecosystem-suites.js'
       - 'scripts/framework-apps.js'
       - 'scripts/monitoring-tools.js'
+      - 'scripts/pack.js'
       - 'test/frameworks/**'
       - 'test/monitoring/**'
       - '.github/workflows/ecosystem.yml'

@@ -42,5 +42,8 @@ docs/.vitepress/dist/
 # built from src/ by `npm run build`
 /lib/
 
+# the packages to publish, from `npm run build:package`
+/dist/
+
 # written by `npm run test:types:drift`
 /test/types-drift/surface.json

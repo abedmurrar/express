@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.6 / 2026-12-27
+==================
+
 ## 🐞 Bug fixes
 
 * An Electron app packaged with `electron-builder` or `@electron/packager` starts again. Both leave out a `node_modules` folder inside a package, and 5.5.5 has its router in one, so the packaged app stopped with `Cannot find module './node_modules/router'`. The package now has a second copy of the router, in `lib/router/`, which Express loads when that folder is missing.

@@ -39,6 +39,7 @@ const parseRange = require('./range-parser') as typeof import('./range-parser')
 const parse = require('./parseurl') as typeof import('./parseurl')
 const proxyaddr = require('./proxy-addr') as typeof import('./proxy-addr')
 const { withCode } = require('./error-code') as typeof import('./error-code')
+const remember = (require('./utils') as typeof import('./utils')).remember
 const deprecate = (require('depd') as typeof import('depd'))('express')
 
 /**
@@ -245,9 +246,71 @@ function header(this: Request, name: string): string | string[] | undefined {
  */
 
 req.accepts = function (this: Request, ...types: string[]) {
+  const header = this.headers.accept
+  // the list as Accepts#types reads it: an array first, or the arguments
+  const list: unknown[] = Array.isArray(types[0]) ? types[0] : types
+  let key: string | undefined
+  let byList: Map<string, string | false> | undefined
+
+  if (typeof header === 'string' && header.length <= ACCEPT_REMEMBER_LIMIT) {
+    key = listKey(list)
+    if (key !== undefined) {
+      byList = acceptsByHeader.get(header)
+      const known = byList?.get(key)
+      if (known !== undefined) return known
+    }
+  }
+
   const accept = accepts(this)
-  return accept.types.apply(accept, types)
+  const result = accept.types.apply(accept, types)
+
+  if (key !== undefined) {
+    // a non-empty list of strings gives one of them, or false
+    byList ??= remember(acceptsByHeader, header as string, new Map<string, string | false>())
+    remember(byList, key, result as string | false)
+  }
+
+  return result
 } as Request['accepts']
+
+/**
+ * req.accepts() answers for a list of types, remembered by the Accept header
+ * and then by the list. Not in Express 5.3.0, which negotiates on every call:
+ * a browser sends the same Accept header with every request, and negotiating
+ * it against res.format()'s types was about a quarter of such a request
+ * (2026-12-26, Node.js 24.17). One map of lists per header, as setCharset
+ * keeps one map per charset, so a header and a list can't be mistaken for
+ * another pair; each map holds at most utils' CACHE_LIMIT entries (see
+ * remember), and a header longer than ACCEPT_REMEMBER_LIMIT isn't kept, so
+ * requests can't grow them without bound. The answer depends only on the
+ * header and the list (and the mime table, as mimeContentType's cache
+ * assumes).
+ * @private
+ */
+
+const ACCEPT_REMEMBER_LIMIT = 1024
+const acceptsByHeader = new Map<string, Map<string, string | false>>()
+
+/**
+ * The list's key: its types joined by NUL, or undefined when the answer
+ * isn't kept. An empty list gives every accepted type, in an array the
+ * caller may change; a type that isn't a string primitive (a String object
+ * joins as its text but is never a valid type, so it negotiates to false) or
+ * has a NUL in it (two lists could join to the same key) is negotiated every
+ * time.
+ * @private
+ */
+
+function listKey(list: unknown[]): string | undefined {
+  if (list.length === 0) return undefined
+  let key = ''
+  for (let i = 0; i < list.length; i++) {
+    const type = list[i]
+    if (typeof type !== 'string' || type.includes('\0')) return undefined
+    key = i === 0 ? type : key + '\0' + type
+  }
+  return key
+}
 
 /**
  * Check if the given `encodings` are accepted, returning

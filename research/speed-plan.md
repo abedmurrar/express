@@ -67,6 +67,8 @@ There, `req` and `res` are made with the app's prototypes, so `app.handle()` has
 
 The swap costs a flat 27k instructions per request, whatever the route does. That is more than Fastify's whole request.
 
+**Counted again on CI on 2026-12-27** (run 52035394419, Node 24.24.0), now that the instruction count has a `listen` scenario: `hello` takes 68.46k instructions on `app(req, res)` and 39.90k as `app.listen()` serves it, so the swap costs 28.56k, 42% of that count.
+
 ## Where the fork's instructions go
 
 These are the sampling profiles on the `app.listen()` path, as shares of all samples.
@@ -150,5 +152,4 @@ Each item is one pull request. Each PR shows CI's instruction-count table, and m
 
 - The `query` scenario on the `app.listen()` path. Its run was stopped part way.
 - The same tables for `6.x`, after its own changes.
-- The swap on its own, for item 1: `hello` less `listen` in CI's instruction count, once a run has the `listen` scenario.
 - Requests per second on a quiet machine, with `benchmarks/compare`: CI's benchmark workflow, not a laptop. Item 1 should show there only for `http.createServer(app)` servers, because the benchmark uses `app.listen()`.

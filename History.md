@@ -13,6 +13,7 @@ Unreleased (fork)
 * The mutation reports are from a full run on the code of 5.5.2: 94.27 over 4,505 mutants. `reports/mutation-reasons.md` has the reason for each of the 258 survivors, by its line in that code.
 * A differential test calls every request, response and app method, body parser and static option with 58 unusual values on Express 5.3.0 and on the fork, about 8,000 calls, and compares what comes of each. The comparison that became this test found the problems above.
 * A second differential fuzz test sends random request bodies (JSON, forms, text and raw, compressed or cut short, in several charsets) and random `Accept*`, `Range` and conditional headers, many of them damaged, to Express 5.3.0 and to the fork, 3,000 requests of each kind, and requires the same answers.
+* A test damages every object a handler can get from `req.accepts*`, `req.range`, `req.query`, `req.params`, `req.body` and the like, and sends the same request again: the answer must not change. The fork remembers parsed headers, and in 5.5.2 one of those arrays reached later requests.
 
 ## ⚡ Performance
 

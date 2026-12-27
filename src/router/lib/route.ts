@@ -20,7 +20,7 @@ const Layer = require('./layer') as LayerConstructor
 const { METHODS } = require('node:http') as typeof import('node:http')
 const { methodAdded } = require('./warnings') as typeof import('./warnings')
 const { withCode } = require('../../error-code') as typeof import('../../error-code')
-const { requestChannel } = require('./tracing') as typeof import('./tracing')
+const { handoff, requestChannel } = require('./tracing') as typeof import('./tracing')
 
 import type {
   Layer as LayerInstance,
@@ -212,8 +212,8 @@ proto.dispatch = function dispatch(req, res, done) {
   req.route = this
 
   // Not in router 2.2.0 or 2.3.0: whether the tracing channel (./tracing) has
-  // subscribers, checked once per dispatch, which picks each layer's traced
-  // or untraced method
+  // subscribers, checked once per dispatch. Each layer is then traced (see
+  // traceRequest in ./layer).
   const traced = requestChannel.hasSubscribers
 
   next()
@@ -253,11 +253,10 @@ proto.dispatch = function dispatch(req, res, done) {
       return done(err)
     }
 
+    if (traced) handoff.toTrace = layer
+
     if (err) {
-      if (traced) layer.traceError(err, req, res, next)
-      else layer.handleError(err, req, res, next)
-    } else if (traced) {
-      layer.traceRequest(req, res, next)
+      layer.handleError(err, req, res, next)
     } else {
       layer.handleRequest(req, res, next)
     }

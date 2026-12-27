@@ -19,6 +19,9 @@ router and each route checks `hasSubscribers` once as it starts on a request. A 
 `diagnostics_channel` calls each subscriber in a `try`/`catch` and rethrows its error on the next tick,
 as an uncaught exception, while the app answers as it would without it.
 
+Tools that patch Express instead, such as Sentry and Datadog, work too, also next to a subscriber: see
+[Monitoring tools](/fork/compatibility#monitoring-tools).
+
 The start and end of the whole request are Node's own channels, `http.server.request.start` and
 `http.server.response.finish` (with `request`, `response`, `socket` and `server`), so Express doesn't
 publish them again.

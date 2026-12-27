@@ -12,7 +12,7 @@ npm install express@npm:@abedmurrar/express
 
 The docs are at https://abedmurrar.github.io/express/.
 
-The `master` branch is a drop-in replacement for **Express 5.3.0** on **Node.js 22, 24 and 26**. It gives the same responses byte for byte, except for bug fixes. Community middleware written for Express keeps working unchanged. Breaking changes go to a separate `6.x` line.
+The `master` branch is a drop-in replacement for **Express 5.3.0** on **Node.js 22, 24 and 26**. It gives the same responses byte for byte, except for bug fixes. Community middleware written for Express keeps working unchanged, and so do monitoring tools such as Sentry and Datadog. Breaking changes go to a separate `6.x` line.
 
 ```js
 const express = require('express')

@@ -5,8 +5,9 @@
 // content negotiation (`res.format` on a browser's Accept header), which the
 // other frameworks there don't have built in, `post-form`, a flat form body
 // read with `express.urlencoded()`, `static`, a 12-byte file sent by
-// `express.static()`, and `listen`, `hello` with its request and response made
-// as `app.listen()` makes them.
+// `express.static()`, `listen`, `hello` with its request and response made as
+// `app.listen()` makes them, and `static-304`, `static` for a client that has
+// the file already.
 
 import { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
@@ -24,6 +25,7 @@ export type Scenario =
   | 'post-form'
   | 'static'
   | 'listen'
+  | 'static-304'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -37,7 +39,8 @@ export const SCENARIOS: readonly Scenario[] = [
   'format',
   'post-form',
   'static',
-  'listen'
+  'listen',
+  'static-304'
 ]
 
 export interface Request {
@@ -91,7 +94,8 @@ export const REQUESTS: Record<Scenario, Request> = {
     text: JSON.stringify(FORM_RESULT)
   },
   static: { method: 'GET', path: '/hello.txt', status: 200, text: 'Hello World!' },
-  listen: { method: 'GET', path: '/', status: 200, text: 'Hello World!' }
+  listen: { method: 'GET', path: '/', status: 200, text: 'Hello World!' },
+  'static-304': { method: 'GET', path: '/hello.txt', headers: { 'if-none-match': '*' }, status: 304, text: '' }
 }
 
 // The parts of Express these apps use. The harness loads Express from a
@@ -183,7 +187,7 @@ export function createApp(express: ExpressModule, scenario: Scenario): App {
       res.json(req.body)
     })
   }
-  if (scenario === 'static') {
+  if (scenario === 'static' || scenario === 'static-304') {
     app.use(express.static(path.join(import.meta.dirname, 'public')))
   }
   if (scenario === 'query') {

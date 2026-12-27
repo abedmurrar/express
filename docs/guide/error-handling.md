@@ -333,7 +333,8 @@ which logs it.
 If you call `next()` with an error after you have started writing the
 response (for example, if you encounter an error while streaming the
 response to the client), the Express default error handler closes the
-connection and fails the request.
+connection and fails the request. When the response has already ended, it
+only logs the error.
 
 So when you add a custom error handler, you must delegate to
 the default Express error handler, when the headers

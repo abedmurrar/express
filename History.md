@@ -1,6 +1,14 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* An error after the response has ended, as in `res.send(data)` and then `next(err)`, no longer closes the connection. As on Express 5.3.0, that cut the rest of a large response (a 30 MB one stopped at 2.6 MB) or the client's next request on the same connection. A response that has started but not ended is still cut.
+
+## ⚡ Performance
+
+* A 304 for a file does the same for the five content headers it leaves out, of which only the type is set: about 1% fewer instructions. The instruction count has a new scenario for it, `static-304`.
+
 5.5.3 / 2026-12-27
 ==================
 

@@ -110,4 +110,15 @@ describe('the default error page', function () {
       assert.strictEqual(status, 404)
     })
   })
+
+  // finalhandler 2.1.1 closed the connection, which cut the rest of it
+  it('lets a response that was ended finish when an error comes after it', async function () {
+    const body = 'a'.repeat(8 * 1024 * 1024)
+    const app = appWith(function (_req, res, next) {
+      res.send(body)
+      next(new Error('too late'))
+    })
+    const res = await request(app).get('/').expect(200)
+    assert.strictEqual(res.text.length, body.length)
+  })
 })

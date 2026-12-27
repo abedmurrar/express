@@ -115,7 +115,7 @@ The ones that can fire on every request print once per process, at the first cal
 - **Middleware's own test suites.** The test suites of cors, express-session, multer, express-rate-limit, http-proxy-middleware, express-openapi-validator, express-fileupload, express-basic-auth, hpp, express-mongo-sanitize, express-http-proxy, express-slow-down, express-list-endpoints, express-static-gzip, express-xss-sanitizer, express-mung and swagger-ui-express (2,080 tests that pass on 5.3.0) run against Express 5.3.0 and against the fork. Every test that passes on 5.3.0 must pass on the fork, and today all of them do.
 - **Security test suite.** Checks that an auth guard always runs before the route it protects however the path is spelled, that CR and LF never inject a header, where redirects point, that no request pollutes `Object.prototype`, and that file serving never leaves its root.
 - **100% coverage.** Statements, branches, functions and lines of `lib/` are measured with `@vitest/coverage-v8` and must stay at 100%, or CI fails. Each side of `&&`, `||`, `??` and `?:` counts as a branch.
-- **Mutation testing.** Stryker makes small changes to Express's own code, one at a time, and runs the tests on each, so a change no test notices shows a gap in the tests. The score must stay at 90 or more (the first full run scored 92.04), and the tests written for the changes it found unnoticed are kept.
+- **Mutation testing.** Stryker makes small changes to Express's own code, one at a time, and runs the tests on each, so a change no test notices shows a gap in the tests. The score must stay at 94 or more (the full run of 2026-12-26 scored 94.25), and each change no test notices has a written reason in `reports/mutation-reasons.md`.
 - **Regression tests for the confirmed bugs.** Each one asserts the correct behaviour. All of them pass.
 - **Upstream test PRs.** Eight upstream test-coverage pull requests are ported, keeping their authors.
 
@@ -125,5 +125,5 @@ The ones that can fire on every request print once per process, at the first cal
 - **Biome** is the only linter and formatter (no ESLint, no Prettier).
 - **No `var`:** Biome's `noVar` rule rejects it. The code, the vendored packages, the tests, the examples and the scripts use `const`, or `let` where a variable is assigned again.
 - **A benchmark on every PR** that changes code, against Express 5.3.0, Fastify, Koa, Hono, polka and plain `node:http`. See [Benchmarks](./benchmarks).
-- **An instruction count on every PR** that changes code: the CPU instructions per request in eleven scenarios, counted with valgrind on the PR and on its base branch. A scenario more than 1% above the base fails the PR.
+- **An instruction count on every PR** that changes code: the CPU instructions per request in twelve scenarios, counted with valgrind on the PR and on its base branch. A scenario more than 1% above the base fails the PR.
 - **Fewer installed packages** for development: V8 coverage replaces `nyc` (137 packages), and Biome replaces ESLint (63 packages).

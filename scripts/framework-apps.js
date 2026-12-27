@@ -1,0 +1,79 @@
+'use strict'
+
+// Runs an app of each framework that is built on Express (NestJS, the MCP SDK,
+// Apollo Server, tRPC, express-ws) on Express 5.3.0 and on this repository's
+// package, and fails if any status, header or body differs. They use more of
+// Express than an app does: NestJS reads the router's stack and options, and
+// express-ws adds methods to routers.
+//
+//   npm run test:frameworks
+
+const assert = require('node:assert')
+const { execFile } = require('node:child_process')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { promisify } = require('node:util')
+
+const root = path.join(__dirname, '..')
+const source = path.join(root, 'test', 'frameworks')
+const major = Number.parseInt(require('../package.json').version, 10)
+const APPS = ['nest', 'mcp', 'apollo', 'trpc', 'express-ws']
+
+// npm runs scripts with the path of its own cli.js, which needs no shell on Windows.
+const npmCli = process.env.npm_execpath
+if (!npmCli) {
+  console.error('run it through npm: npm run test:frameworks')
+  process.exit(1)
+}
+
+// 6.x sends no ETag with `Cache-Control: no-store` (MIGRATING-6.md).
+function expectedHere(line) {
+  const noStore = line.includes('"cache-control":"no-store"')
+  return major > 5 && noStore ? line.replace(/,"etag":"(?:[^"\\]|\\.)*"/, '') : line
+}
+
+// Production, so an error page has no stack trace, which names files.
+const env = Object.assign({}, process.env, { NODE_ENV: 'production' })
+
+async function node(args, cwd) {
+  const { stdout } = await promisify(execFile)(process.execPath, args, { cwd, env, timeout: 120000 })
+  return stdout
+}
+
+// The frameworks with `express` as given, also for the ones that depend on it,
+// as docs/fork/install.md says to do it.
+async function install(folder, express) {
+  fs.cpSync(source, folder, { recursive: true })
+  const manifest = require(path.join(source, 'package.json'))
+  const dependencies = Object.assign({ express }, manifest.dependencies)
+  fs.writeFileSync(
+    path.join(folder, 'package.json'),
+    JSON.stringify({ private: true, dependencies, overrides: { express: '$express' } })
+  )
+  await node([npmCli, 'install', '--ignore-scripts', '--no-audit', '--no-fund'], folder)
+}
+
+async function main() {
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'express-frameworks-'))
+  const original = path.join(project, 'original')
+  const fork = path.join(project, 'fork')
+  try {
+    const packed = await node([npmCli, 'pack', '--json', '--pack-destination', project], root)
+    await Promise.all([install(original, '5.3.0'), install(fork, 'file:../' + JSON.parse(packed)[0].filename)])
+    for (const app of APPS) {
+      const [expected, actual] = await Promise.all(
+        [original, fork].map(async (folder) => JSON.parse((await node(['run.cjs', app], folder)).trim()))
+      )
+      assert.deepStrictEqual(actual, expected.map(expectedHere))
+      console.log('ok: ' + app + ', the same ' + expected.length + ' answers')
+    }
+  } finally {
+    fs.rmSync(project, { recursive: true, force: true, maxRetries: 5 })
+  }
+}
+
+main().catch((err) => {
+  console.error(err)
+  process.exitCode = 1
+})

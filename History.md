@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🧪 Tests
+
+* `npm run test:frameworks` runs an app of each of five frameworks built on Express (NestJS, the MCP SDK, Apollo Server, tRPC and express-ws) on Express 5.3.0 and on the package as it is published, and requires the same status, headers and body for every request. It runs on every pull request that changes the code. Nothing had to change for it.
+
 5.5.5 / 2026-12-27
 ==================
 

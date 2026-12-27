@@ -14,17 +14,22 @@ The full plan is [ROADMAP.md](https://github.com/abedmurrar/express/blob/master/
 
 ## Releases
 
-The first npm release is `@abedmurrar/express` 5.4.0, from `master`. `6.x` is published once 6.0.0 is ready, and requires Node.js 24.
+The first npm release was `@abedmurrar/express` 5.4.0, from `master`; the latest is on npm's `latest` tag. `6.x` is published as release candidates on the `next` tag, and requires Node.js 24. Each release's changes are on the [Changelog](./changelog) page.
+
+## Where we are
+
+- **5.x (`master`)** is the main line, on npm as `latest`: speed, mutation testing, upstream's fixes and patch releases land here first.
+- **6.x** is published as release candidates on npm's `next` tag. Getting it to 6.0.0 is a priority, with no date: the release candidates get time to be tried, and `master` keeps being merged into it, so it gets every 5.x speed-up and fix. Its breaking changes are to an app's own code; the middleware test suites run on both lines, so community middleware keeps working on 6.x too.
 
 ## Order of work
 
-1. **Foundation:** vendoring `router` and `send`, the differential harness and the benchmark harness. Done.
-2. **Tests:** the safety net comes before the riskiest changes: coverage, the ecosystem and security suites, more differential scenarios, and mutation testing.
-3. **TypeScript and dependencies:** the code moves to strict TypeScript that Node.js runs directly, and users no longer need `@types/express`. Small dependencies are replaced by what Node.js has built in, or forked.
-4. **Bug fixes, then performance, then additions,** on the compatible line. Every bug fix has a regression test, and every speed-up has before and after numbers.
-5. **Our 6.0, then HTTP/2.**
+1. **Release 6.0.0-rc.0** on npm's `next` tag, with its install docs, and the generator's `--express 5` and `--express 6`.
+2. **5.x speed:** a profile of each benchmark scenario found where Express's own time goes (the router's `next`, the path index's safety check, how `res.send` writes headers); one PR each, with before and after numbers.
+3. **Mutation testing:** a test, or a written reason, for every surviving mutant, and a higher minimum score.
+4. **Upstream:** Express's new issues and pull requests, and fixes in the packages we vendor, as they come.
+5. **6.0.0:** what the release candidates turn up, worked alongside 5.x, and 6.0.0 when nothing is left; no fixed date.
 
-Docs ride along with each item.
+The first plan (foundation, tests, TypeScript and dependencies, bug fixes, performance, additions, our 6.0, HTTP/2) is done. Docs ride along with each item.
 
 ## Keeping up with what we vendor
 

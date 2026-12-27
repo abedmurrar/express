@@ -63,7 +63,7 @@ describe('body-parser fork additions', function () {
       request(createServer(bodyParser.urlencoded({ extended: true })))
         .post('/')
         .set('Content-Type', 'application/x-www-form-urlencoded')
-        .send('a=1')
+        .send('a[b]=1')
         .expect(400, '[entity.parse.failed] qs failed|code:undefined|detail:undefined', done)
     })
   })

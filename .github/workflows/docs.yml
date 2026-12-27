@@ -8,9 +8,10 @@ name: docs
 on:
   push:
     branches: [master]
-    paths: ['docs/**', 'examples/**', '.github/workflows/docs.yml']
+    # History.md is built into the Changelog page
+    paths: ['docs/**', 'examples/**', 'History.md', '.github/workflows/docs.yml']
   pull_request:
-    paths: ['docs/**', 'examples/**', '.github/workflows/docs.yml']
+    paths: ['docs/**', 'examples/**', 'History.md', '.github/workflows/docs.yml']
   workflow_dispatch:
 
 permissions:

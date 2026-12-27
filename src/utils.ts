@@ -24,6 +24,7 @@ const contentType = require('./content-type') as { format: Format; parse: Parse 
 const mime = require('./mime-types') as typeof import('./mime-types')
 const proxyaddr = require('./proxy-addr') as typeof import('./proxy-addr')
 const qs = require('./qs') as typeof import('./qs')
+const { parseFlatQuery } = require('./flat-query') as typeof import('./flat-query')
 const { withCode } = require('./error-code') as typeof import('./error-code')
 
 /** A body ETag generator: the body and, for strings, its encoding. */
@@ -458,7 +459,7 @@ export function mimeContentType(value: string): string | false {
 
 /**
  * The memo caches for setCharset and mimeContentType, ported from upstream
- * PR #7481 (Nigro Simone). setCharset keeps one map of type to result per
+ * PR #7481 (Nigro Simone), also used by req.accepts. setCharset keeps one map of type to result per
  * charset, since a key joining the two strings would be hashed again on
  * every call. Each map holds at most CACHE_LIMIT entries and is emptied when
  * full, so types taken from requests can't grow them without bound.
@@ -469,7 +470,7 @@ const CACHE_LIMIT = 100
 const setCharsetCache = new Map<string, Map<string, string>>()
 const mimeContentTypeCache = new Map<string, string | false>()
 
-function remember<V>(cache: Map<string, V>, key: string, value: V): V {
+export function remember<V>(cache: Map<string, V>, key: string, value: V): V {
   if (cache.size >= CACHE_LIMIT) {
     cache.clear()
   }
@@ -527,8 +528,8 @@ function entityTag(entity: string | Buffer, length: number): string {
  * Parse an extended query string with qs.
  *
  * A flat query string (no "[" or "]", and none of their escapes) is parsed
- * by `parseFlatQueryString`, which gives exactly what qs gives; anything else
- * goes to qs.
+ * by `parseFlatQuery`, which gives exactly what qs gives; anything else goes
+ * to qs.
  *
  * @param {String} str
  * @return {Object}
@@ -541,8 +542,9 @@ function parseExtendedQueryString(str: string | null | undefined): object {
     return {}
   }
 
-  if (typeof str === 'string' && !QS_NESTING.test(str)) {
-    return parseFlatQueryString(str)
+  if (typeof str === 'string') {
+    const flat = parseFlatQuery(str, QS_PARAMETER_LIMIT, QS_ARRAY_LIMIT)
+    if (flat !== undefined) return flat
   }
 
   return qs.parse(str, {
@@ -550,16 +552,6 @@ function parseExtendedQueryString(str: string | null | undefined): object {
     arrayLimit: QS_ARRAY_LIMIT
   })
 }
-
-/**
- * What makes qs read a query string as more than flat `key=value` pairs, with
- * Express's options: a "[" or "]" (qs nests keys on brackets, and splits a
- * pair at "]=" before its first "="), and "%5B" or "%5D" in either case,
- * which qs turns into brackets before it splits or decodes anything. Dots
- * only nest with `allowDots`, and commas with `comma`, which are both off.
- */
-
-const QS_NESTING = /[[\]]|%5[bd]/i
 
 /**
  * qs's default `parameterLimit`, and the `arrayLimit` Express passes it. qs's
@@ -570,82 +562,6 @@ const QS_NESTING = /[[\]]|%5[bd]/i
  */
 const QS_PARAMETER_LIMIT = 1000
 const QS_ARRAY_LIMIT = 1000
-
-/**
- * Parse a flat query string the way `qs.parse(str, { allowPrototypes: true,
- * arrayLimit: 1000 })` does. A key can't have more values than there are
- * parts, so every repeated key stays an array, as in qs.
- *
- * As in qs 6.17.2 (lib/parse.js): only the first 1,000 "&"-separated parts
- * count, including empty ones; a pair splits at its first "="; a part with
- * no "=" has the value ""; keys and values are decoded the same way; an empty
- * key and a `__proto__` key are dropped; a repeated key collects its values
- * in an array; and the result is a plain object with keys in qs's order.
- *
- * @param {String} str
- * @return {Object}
- * @private
- */
-
-function parseFlatQueryString(str: string): Record<string, string | string[]> {
-  const result: Record<string, string | string[]> = {}
-  const length = str.length
-  let start = 0
-  // the first "=" at or after `start`, or -1 when there is none; found again
-  // only once a part has gone past it, so the whole string is scanned once
-  let eq = str.indexOf('=')
-
-  // what str.split('&', QS_PARAMETER_LIMIT) gives, without making the parts
-  for (let parts = 0; parts < QS_PARAMETER_LIMIT; parts++) {
-    let end = str.indexOf('&', start)
-    if (end === -1) end = length
-    if (eq !== -1 && eq < start) eq = str.indexOf('=', start)
-
-    const pair = eq !== -1 && eq < end
-    const key = decodeQueryComponent(str.slice(start, pair ? eq : end))
-
-    if (key !== '' && key !== '__proto__') {
-      const value = pair ? decodeQueryComponent(str.slice(eq + 1, end)) : ''
-      const existing = Object.hasOwn(result, key) ? result[key] : undefined
-
-      if (existing === undefined) {
-        result[key] = value
-      } else if (typeof existing === 'string') {
-        result[key] = [existing, value]
-      } else {
-        existing.push(value)
-      }
-    }
-
-    if (end === length) break
-    start = end + 1
-  }
-
-  return result
-}
-
-/**
- * Decode a query string key or value as qs's default decoder does for UTF-8:
- * "+" is a space, and the rest is decoded with `decodeURIComponent`, or left
- * as it is (with "+" still a space) if that throws on a malformed escape.
- *
- * @param {String} str
- * @return {String}
- * @private
- */
-
-function decodeQueryComponent(str: string): string {
-  if (str.indexOf('%') === -1) {
-    return str.indexOf('+') === -1 ? str : str.replace(/\+/g, ' ')
-  }
-
-  const spaced = str.replace(/\+/g, ' ')
-  try {
-    return decodeURIComponent(spaced)
-  } catch {
-    return spaced
-  }
-}
 
 /**
  * Return a constructor that makes `Base` objects whose prototype already is

@@ -134,6 +134,9 @@ Each item is one pull request. Each PR shows CI's instruction-count table, and m
    - `app.set` (through `app.get`), parseurl and `res.send`: about 340 B.
 
    The rest is Node: making `req` and `res`, `_storeHeader`, `setHeader` and the socket's writes. [#209](https://github.com/abedmurrar/express/pull/209) takes about 240 bytes off the router's part: `restore()`'s two arrays, and the `router.param()` record a request without params never reads. **Merged on 2026-12-25**; CI's count before merging: hello -4.36%, `json` -3.81%, 10 middleware -3.85%, `not-found` -2.94%, 100 routes -2.57%. The router's closures are the one large piece Express owns, and cutting them means moving the request's state into one object, a rewrite of the router's `handle`. A smaller idea doesn't pay: comparing the field's length before `toLowerCase()` in `res.set`, so `Content-Length` and `ETag` skip the lower-cased copy, takes 13.7 ns against 14.7 ns.
+8. **Content negotiation in `res.format()`.** Profiled on 2026-12-26 (Node.js 24.17.0, `--cpu-prof` on the count worker, the `format` scenario: a browser's Accept header and a route with `json` and `html`): Express's own code was 41% of the samples, and `req.accepts()` about 25%. On every request it handed the Accept header to negotiator, which parsed it and ranked each type against each of its entries (content-type's `parse()` alone was 4.1%, from negotiator's `specify()`).
+
+   **Done:** `req.accepts()` remembers its answer for an Accept header and a list of types, in one map of lists per header (as `setCharset` keeps one map per charset), each map at most 100 entries, headers up to 1,024 characters. 200,000 `format` requests after the warm-up took 2,304 and 2,092 ms against 2,866 and 3,024 ms on master (medians of 3, two rounds), about a quarter less.
 
 ## Still to measure (run later)
 

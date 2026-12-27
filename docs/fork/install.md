@@ -58,6 +58,23 @@ In `package.json` the dependency looks like this:
 
 To try the latest `master` before it's released, install it from GitHub the same way: `npm install express@github:abedmurrar/express`.
 
+## The 6.x line
+
+The breaking line, `6.x`, is published as a release candidate on npm's `next` tag. It needs **Node.js 24 or 26**:
+
+```bash
+npm install express@npm:@abedmurrar/express@next
+```
+
+Before moving an app to it, read [MIGRATING-6.md](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md): it lists each breaking change and what to change. The plain install above stays on 5.x.
+
+| | 5.x | 6.x |
+| --- | --- | --- |
+| Install | `express@npm:@abedmurrar/express` | `express@npm:@abedmurrar/express@next` |
+| Node.js | 22, 24 or 26 | 24 or 26 |
+| What it is | a drop-in replacement for Express 5.3.0 | the next major, with breaking changes |
+| Pick it for | an app moving from Express 5, or one that has to run on Node.js 22 | a new app on Node.js 24 or newer that can take a release candidate |
+
 ## Moving from Express 5
 
 If your app runs on Express 5.3.0, replace the `express` dependency as shown above and run your tests. Nothing else should change (see the [compatibility promise](./compatibility)). If your app is still on Express 4, first follow [Migrating to Express 5](/guide/migrating-5).

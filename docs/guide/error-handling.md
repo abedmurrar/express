@@ -331,7 +331,8 @@ is not written.
 An error of `res.sendFile()`, `res.download()` or `res.render()` that comes
 after the request has left the app, such as when a handler's slow work ends
 after a timeout called `next(err)`, goes to the default error handler too,
-which logs it.
+which logs it. The exception is a file for a response that has finished:
+Express can take that for an aborted request, whose error it drops.
 
 Outside the `test` environment, the default error handler also logs the error with `console.error`, unless the error's own status (`err.status`, or `err.statusCode`, read the same way) is a 4xx: a bad request, a body that is too large or a route parameter that doesn't decode is the client's error, and Express 6 doesn't log it. Express 5 logged every error. To log them all, add your own error handler.
 

@@ -4,17 +4,12 @@ Unreleased (fork)
 ## 🐞 Bug fixes
 
 * `res.links()` with an array leaves out an entry without an `href` (6.x), as it does a missing URL in an object. `[{ href: undefined, rel: 'next' }]` sent `<undefined>; rel="next"`, and a `null` entry threw.
-* An error after the response has ended, as in `res.send(data)` and then `next(err)`, no longer closes the connection. As on Express 5.3.0, that cut the rest of a large response (a 30 MB one stopped at 2.6 MB) or the client's next request on the same connection. A response that has started but not ended is still cut.
 
 ## 🚀 Improvements
 
 * MIGRATING-6.md says that `res.cookie()` throws for an `encode` of `false`, `0` or `''`, which Express 5 read as the default (6.x). Found by calling every method of 5.5.2 and 6.0.0-rc.0 with 58 unusual values and checking that each difference is in the guide.
 * This changelog lists the `json serializer` setting, HTTP/2 and Node's status messages under 6.0.0-rc.0, which added them, not under 5.4.0 (6.x).
-* Everything in 5.5.3 (its section is further down): a client can't end the process of an app with a timeout, the error page is sent whatever headers were set before it, and the fixes for a `Content-Type` with no value and `req.accepts('')`.
-
-## ⚡ Performance
-
-* A 304 for a file does the same for the five content headers it leaves out, of which only the type is set: about 1% fewer instructions. The instruction count has a new scenario for it, `static-304`.
+* Everything in 5.5.3 and 5.5.4 (their sections are further down): a client can't end the process of an app with a timeout, the error page is sent whatever headers were set before it, an error after the response has ended leaves the connection open, and the fixes for a `Content-Type` with no value and `req.accepts('')`.
 
 6.0.0-rc.1 / 2026-12-27
 =======================
@@ -70,6 +65,19 @@ See MIGRATING-6.md for what to change in an app.
 * A `json serializer` setting (6.x; #2422): a function, called as `serializer(value, res)`, that `res.json()`, `res.jsonp()` and `res.send(object)` use in place of `JSON.stringify`, such as a schema-compiled fast-json-stringify function, or one that reads `res.req` or `res.locals`. `json escape` still applies to what it returns; `json replacer` and `json spaces` are not used. Sub-apps inherit it.
 * Express apps run on Node's HTTP/2 compatibility API (6.x; #5462, discussions#407): `http2.createServer(app)` and `http2.createSecureServer({ allowHTTP1: true, ... }, app)`. An HTTP/2 request and response get prototypes made from `app.request` and `app.response` that keep `Http2ServerRequest`'s and `Http2ServerResponse`'s own members, where Express 5.3.0 replaced them and lost the request's URL (upstream PR #3730 by sogaani gave the app separate HTTP/2 objects instead). `req.host` reads the `:authority` pseudo-header, and the body parsers read a body sent without `Content-Length` (`hasBody` checks `Http2Stream#endAfterHeaders`, from jshttp/type-is#36 by sogaani). The types accept the app as an HTTP/2 request listener. The default error page leaves out the HTTP/1 connection headers HTTP/2 forbids (`Keep-Alive`, `Transfer-Encoding`, `Upgrade` and the like), so an app that set one gets the page instead of a second `ERR_HTTP2_INVALID_CONNECTION_HEADERS`, thrown where nothing caught it, ending the process.
 * Status messages come from Node's `http.STATUS_CODES` (6.x; [#169](https://github.com/abedmurrar/express/pull/169)): `res.sendStatus()`, the `res.redirect()` bodies, the default error page and its status message, and the static-file error pages, where Express 5 used the `statuses` package. The text is the same: the two tables match for all 63 codes on Node 22.23.4, 24.17.0 and 26.15.1, and Node already writes this text in the status line. `statuses` is no longer a dependency of Express; `http-errors` still installs it.
+
+5.5.4 / 2026-12-27
+==================
+
+5.5.3 was tagged but never published to npm: a timing race in one of its tests stopped the release. This version has everything in it, listed in its own section below.
+
+## 🐞 Bug fixes
+
+* An error after the response has ended, as in `res.send(data)` and then `next(err)`, no longer closes the connection. As on Express 5.3.0, that cut the rest of a large response (a 30 MB one stopped at 2.6 MB) or the client's next request on the same connection. A response that has started but not ended is still cut.
+
+## ⚡ Performance
+
+* A 304 for a file does the same for the five content headers it leaves out, of which only the type is set: about 1% fewer instructions. The instruction count has a new scenario for it, `static-304`.
 
 5.5.3 / 2026-12-27
 ==================

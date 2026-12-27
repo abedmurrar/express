@@ -4,6 +4,8 @@
 // it: the client got no answer and the process ended.
 
 import assert from 'node:assert'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
 import request from 'supertest'
 import express from '..'
 
@@ -61,5 +63,51 @@ describe('the default error page', function () {
     await request(app)
       .get('/')
       .expect(500, /Trailers are invalid/)
+  })
+
+  // The page waits for the request's body. When something else answered in the
+  // meantime, writing it threw where nothing catches it (finalhandler 2.1.1)
+  describe('when the app answers while the body arrives', function () {
+    // the status a client gets that sends the end of its body after the answer
+    function slowPost(timeout: import('..').RequestHandler): Promise<number | undefined> {
+      const app = express()
+      app.set('env', 'test')
+      app.use(timeout)
+      return new Promise(function (resolve, reject) {
+        const server = app.listen(0, function () {
+          const { port } = server.address() as AddressInfo
+          const req = http.request({ port, method: 'POST', path: '/nope', headers: { 'Content-Length': 2 } })
+          req.on('error', reject)
+          req.on('response', function (res) {
+            res.resume()
+            res.on('end', () => server.close(() => resolve(res.statusCode)))
+          })
+          req.write('a')
+          app.once('timed out', () => req.end('b'))
+        })
+      })
+    }
+
+    it('leaves the answer of a timeout alone', async function () {
+      const status = await slowPost(function (req, res, next) {
+        next()
+        setImmediate(function () {
+          res.status(503).end('too slow')
+          req.app.emit('timed out')
+        })
+      })
+      assert.strictEqual(status, 503)
+    })
+
+    it('sends one page when the timeout calls next(err)', async function () {
+      const status = await slowPost(function (req, _res, next) {
+        next()
+        setImmediate(function () {
+          next(Object.assign(new Error('too slow'), { status: 503 }))
+          req.app.emit('timed out')
+        })
+      })
+      assert.strictEqual(status, 404)
+    })
   })
 })

@@ -324,6 +324,15 @@ response:
   refuses, such as one with a line break in its value, is left out.
 - `Trailer` and `Transfer-Encoding` are removed, as the page is sent whole.
 
+The page is written once the request's body has arrived. If something else
+answers in the meantime, such as a timeout, that answer stands and the page
+is not written.
+
+An error of `res.sendFile()`, `res.download()` or `res.render()` that comes
+after the request has left the app, such as when a handler's slow work ends
+after a timeout called `next(err)`, goes to the default error handler too,
+which logs it.
+
 Outside the `test` environment, the default error handler also logs the error with `console.error`, unless the error's own status (`err.status`, or `err.statusCode`, read the same way) is a 4xx: a bad request, a body that is too large or a route parameter that doesn't decode is the client's error, and Express 6 doesn't log it. Express 5 logged every error. To log them all, add your own error handler.
 
 If you call `next()` with an error after you have started writing the

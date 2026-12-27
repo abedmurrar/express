@@ -21,6 +21,17 @@ app.use((req, res, next) => {
 })
 ```
 
+On AWS Lambda, `serverless-http` and `@codegenie/serverless-express` read the answer's headers with `res.getHeaders()`. Node.js leaves the headers given to `res.writeHead()` out of it when no header was set before, so a handler or package that only calls `res.writeHead(200, { ... })` loses them. Express 5 hid this by setting `X-Powered-By` first, unless the app disabled it. Set any header in a middleware before the routes:
+
+```js
+app.use((req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff')
+  next()
+})
+```
+
+`helmet` and `cors` set headers too, so an app that uses one of them needs nothing.
+
 ## Only native promises are awaited
 
 A handler, error handler or `router.param()` callback that returns a native `Promise` (any `async` function does) still has a rejection passed to `next()`, and so does a `res.format()` callback (the fork forwards its rejection too). A value that only has a `then` method, such as a promise from an old library, is now an ordinary return value: its `then` isn't called, and a rejection is not forwarded. Express 5 warned about these (`handlers that are Promise-like are deprecated`). From pillarjs/router#137 by Jon Koops, with `util.types.isPromise` in place of its `instanceof Promise`, so promises from another `vm` realm (Jest runs tests in one) are still awaited.

@@ -198,10 +198,13 @@ const headersSentMessages = new WeakMap<Error, string>()
  */
 
 function headersSent(err: unknown, method: string): unknown {
-  if (err instanceof Error && (err as NodeJS.ErrnoException).code === 'ERR_HTTP_HEADERS_SENT') {
-    const message = headersSentMessages.get(err) ?? err.message
-    headersSentMessages.set(err, message)
-    err.message = message + ': ' + method + ' was called after the response headers were sent'
+  const error = err as NodeJS.ErrnoException | null | undefined
+  // Not `instanceof Error`: Jest runs Express in a context of its own, where
+  // Node's errors aren't instances of `Error`.
+  if (error?.code === 'ERR_HTTP_HEADERS_SENT') {
+    const message = headersSentMessages.get(error) ?? error.message
+    headersSentMessages.set(error, message)
+    error.message = message + ': ' + method + ' was called after the response headers were sent'
   }
   return err
 }

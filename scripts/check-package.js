@@ -39,17 +39,28 @@ function files(dir) {
 }
 
 // Every source file compiled, every licence, the entries and the types; nothing
-// else. The router is where monitoring tools look for it (scripts/build.js).
+// else. The router is there twice, for monitoring tools and for packagers
+// (scripts/build.js).
 function expectedFiles() {
+  const compiled = files(path.join(root, 'src'))
+    .filter(function (file) {
+      return !file.endsWith('.d.ts')
+    })
+    .map(function (file) {
+      return 'lib/' + file.replace(/\.ts$/, '.js')
+    })
+  const copied = compiled
+    .filter(function (file) {
+      return file.startsWith('lib/router/')
+    })
+    .map(function (file) {
+      return file.replace('lib/router/', 'lib/node_modules/router/')
+    })
   return ['LICENSE', 'Readme.md', 'index.js', 'index.mjs', 'package.json']
     .concat(
-      files(path.join(root, 'src'))
-        .filter(function (file) {
-          return !file.endsWith('.d.ts')
-        })
-        .map(function (file) {
-          return 'lib/' + file.replace(/^router\//, 'node_modules/router/').replace(/\.ts$/, '.js')
-        }),
+      compiled,
+      copied,
+      'lib/find-router.js',
       'lib/node_modules/router/package.json',
       files(path.join(root, 'typings')).map(function (file) {
         return 'typings/' + file
@@ -67,6 +78,8 @@ async function main() {
   assert.strictEqual(require('express/lib/express'), express)
   assert.strictEqual(require('express/lib/express.js'), express)
   assert.strictEqual(require('express/package.json').name, '@abedmurrar/express')
+  const routers = Object.keys(require.cache).filter((file) => /[\\\\/]router[\\\\/]index\.js$/.test(file))
+  assert.deepStrictEqual(routers.map((file) => file.split(/[\\\\/]/).slice(-4, -1).join('/')), [routerFolder])
   for (const file of libFiles) require('express/' + file)
   for (const name of ['application', 'request', 'response', 'Route', 'Router', 'json', 'raw', 'text', 'urlencoded', 'static']) {
     assert.ok(named[name], 'missing export: ' + name)
@@ -211,15 +224,23 @@ try {
   })
 
   write('file.txt', 'hello')
-  Object.keys(HEADERS).forEach(function (name) {
-    write(name, HEADERS[name] + 'const libFiles = ' + JSON.stringify(reachable) + '\n' + APP)
-    run(name + ' (Node ' + process.version + ')', [name])
-  })
+  function runApp(routerFolder, label) {
+    const values = 'const libFiles = ' + JSON.stringify(reachable) + "\nconst routerFolder = '" + routerFolder + "'\n"
+    Object.keys(HEADERS).forEach(function (name) {
+      write(name, HEADERS[name] + values + APP)
+      run(name + label + ' (Node ' + process.version + ')', [name])
+    })
+  }
+  runApp('lib/node_modules/router', '')
 
   write('tsconfig.json', JSON.stringify(TSCONFIG))
   write('types.cts', TYPES)
   write('types.mts', TYPES)
   run('types', [path.join(root, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', 'tsconfig.json'])
+
+  // What electron-builder and @electron/packager leave of the package.
+  fs.rmSync(path.join(installed, 'lib', 'node_modules'), { recursive: true })
+  runApp('express/lib/router', ' without the node_modules folder in lib')
 } finally {
   fs.rmSync(project, { recursive: true, force: true, maxRetries: 5 })
 }

@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.5 / 2026-12-27
+==================
+
 ## 🐞 Bug fixes
 
 * Monitoring tools see an app's routes again, as on Express 5.3.0. Sentry, Datadog and others find Express 5's router by its path, `node_modules/router/`, and patch it as it loads; this package has its own router, in `lib/router/`, where they didn't look. Since 5.4.0, Sentry recorded no route names, no middleware and **no errors thrown in handlers**, and Datadog no route names and no middleware. The published package now has the router in `lib/node_modules/router/`, still with no dependency on `router`. `require('express/lib/router')`, which Express 5.3.0 doesn't have either, no longer works in the published package.

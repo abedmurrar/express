@@ -40,7 +40,6 @@
 const assert = require('node:assert')
 const path = require('node:path')
 const { Buffer } = require('node:buffer')
-const { IncomingMessage, ServerResponse } = require('node:http')
 const { Duplex } = require('node:stream')
 const { pathToFileURL } = require('node:url')
 
@@ -73,8 +72,8 @@ const socket = new Duplex({
   }
 })
 
-function send(app, request) {
-  const req = new IncomingMessage(socket)
+function send(app, request, classes) {
+  const req = new classes.IncomingMessage(socket)
   req.method = request.method
   req.url = request.path
   req.httpVersion = '1.1'
@@ -99,7 +98,7 @@ function send(app, request) {
   req.complete = true
   req.push(null)
 
-  const res = new ServerResponse(req)
+  const res = new classes.ServerResponse(req)
   res.shouldKeepAlive = true
   res.assignSocket(socket)
   return new Promise(function (resolve) {
@@ -113,9 +112,9 @@ function send(app, request) {
 
 // Sends one request and checks the answer, so a scenario that answers
 // differently fails instead of measuring something else.
-async function checked(app, name, request) {
+async function checked(app, name, request, classes) {
   written = []
-  await send(app, request)
+  await send(app, request, classes)
   const response = Buffer.concat(written).toString('utf8')
   written = null
   const status = Number(response.slice('HTTP/1.1 '.length, 'HTTP/1.1 '.length + 3))
@@ -124,8 +123,8 @@ async function checked(app, name, request) {
   if (request.text !== undefined) assert.strictEqual(body, request.text, name + ': ' + response)
 }
 
-async function batch(app, request) {
-  for (let i = 0; i < requests; i++) await send(app, request)
+async function batch(app, request, classes) {
+  for (let i = 0; i < requests; i++) await send(app, request, classes)
 }
 
 function heapUsed() {
@@ -134,16 +133,16 @@ function heapUsed() {
   return process.memoryUsage().heapUsed
 }
 
-async function measure(name, app, request) {
-  await checked(app, name, request)
+async function measure({ name, app, request, classes }) {
+  await checked(app, name, request, classes)
   // warm-up: JIT, inline caches, lazily compiled regexps and parsers
-  await batch(app, request)
-  await batch(app, request)
+  await batch(app, request, classes)
+  await batch(app, request, classes)
   let before = heapUsed()
   const limit = NOISE + requests * BYTES_PER_REQUEST
   const growth = []
   for (let i = 0; i < BATCHES; i++) {
-    await batch(app, request)
+    await batch(app, request, classes)
     const after = heapUsed()
     growth.push(after - before)
     before = after
@@ -177,7 +176,8 @@ async function main() {
   })
 
   const runs = scenarios.SCENARIOS.map(function (name) {
-    return { name: name, app: scenarios.createApp(wrapped, name), request: scenarios.REQUESTS[name] }
+    const app = scenarios.createApp(wrapped, name)
+    return { name, app, request: scenarios.REQUESTS[name], classes: scenarios.serverClasses(app, name) }
   })
   // req.signal, read on every request (an AbortController and two listeners
   // each time, which must go with the request)
@@ -185,11 +185,16 @@ async function main() {
   signalApp.get('/', function (req, res) {
     res.send(req.signal.aborted ? 'aborted' : 'Hello World!')
   })
-  runs.push({ name: 'signal', app: signalApp, request: scenarios.REQUESTS.hello })
+  runs.push({
+    name: 'signal',
+    app: signalApp,
+    request: scenarios.REQUESTS.hello,
+    classes: scenarios.serverClasses(signalApp, 'hello')
+  })
 
   let failed = false
   for (let i = 0; i < runs.length; i++) {
-    const result = await measure(runs[i].name, runs[i].app, runs[i].request)
+    const result = await measure(runs[i])
     process.stdout.write(JSON.stringify(result) + '\n')
     if (result.leaked) failed = true
     // a planted leak starts again for each scenario, so the heap (and the

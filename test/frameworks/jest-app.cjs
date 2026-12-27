@@ -13,6 +13,8 @@ const lines = []
 function createApp() {
   const express = require('express')
   const app = express()
+  // the fork's 6.x never sends it, and a test counts the headers set
+  app.disable('x-powered-by')
   app.use(express.json(), express.urlencoded(), express.text(), express.raw())
   app.use('/static', express.static(__dirname))
   app.get('/text', (_req, res) => res.send('héllo'))

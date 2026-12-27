@@ -8,6 +8,7 @@ import express from '../../'
 import baseline from 'express-baseline'
 import { check, timeout, listen, PROPERTY, QUERY_CHARS, URL_CHARS, queryString, qsSplitChanged } from './support'
 import { parserCalls, shape } from '../support/query-fast-path'
+import { parseFlatQuery } from '../../lib/flat-query'
 
 // Start an app whose only route records req.query.
 async function queryApp(parser?) {
@@ -178,6 +179,36 @@ function hasOverflow(str) {
 function expectedCalls(str) {
   return /[[\]]|%5[bd]/i.test(str) || hasOverflow(str) ? 1 : 0
 }
+
+describe('property: flat form bodies', function () {
+  this.timeout(timeout(PROPERTY.numRuns, 10))
+
+  // express.urlencoded() gives qs these options, with an arrayLimit that no
+  // flat body can reach, so only a bracket is left to qs
+  it("equals qs with express.urlencoded()'s options, for any string without a bracket", function () {
+    check(
+      fc.property(fc.oneof(richQuery, repeatedQuery), fc.boolean(), function (str, extended) {
+        const count = str.split('&').length
+        const arrayLimit = extended ? Math.max(100, count) : count
+        const actual = parseFlatQuery(str, 1000, arrayLimit)
+        if (/[[\]]|%5[bd]/i.test(str)) {
+          assert.strictEqual(actual, undefined)
+          return
+        }
+        const expected = qs.parse(str, {
+          allowPrototypes: true,
+          arrayLimit,
+          charset: 'utf-8',
+          depth: extended ? 32 : 0,
+          parameterLimit: 1000,
+          strictDepth: true
+        })
+        assert.deepStrictEqual(actual, expected)
+        assert.deepStrictEqual(shape(actual), shape(expected))
+      })
+    )
+  })
+})
 
 describe('property: extended query parser fast path', function () {
   this.timeout(timeout(PROPERTY.numRuns, 10))

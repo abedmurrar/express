@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.4 / 2026-12-27
+==================
+
 5.5.3 was tagged but never published to npm: a timing race in one of its tests stopped the release. This version has everything in it, listed in its own section below.
 
 ## 🐞 Bug fixes

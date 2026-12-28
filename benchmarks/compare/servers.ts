@@ -52,6 +52,7 @@ export type Scenario =
   | 'static'
   | 'static-100k'
   | 'static-304'
+  | 'miss'
   | 'sendfile'
   | 'sendfile-root'
   | 'json-304'
@@ -76,6 +77,7 @@ export const SCENARIOS: readonly Scenario[] = [
   'static',
   'static-100k',
   'static-304',
+  'miss',
   'sendfile',
   'sendfile-root',
   'json-304',
@@ -129,6 +131,7 @@ export const CHECKS: Record<Scenario, Check> = {
   static: { path: '/small.txt', method: 'GET', status: 200, text: 'Hello World!' },
   'static-100k': { path: '/large.js', method: 'GET', status: 200 },
   'static-304': { path: '/large.js', method: 'GET', headers: { 'if-none-match': '*' }, status: 304 },
+  miss: { path: '/api/users/42', method: 'GET', status: 200, text: JSON.stringify(PAYLOAD) },
   sendfile: { path: '/file', method: 'GET', status: 200, text: 'Hello World!' },
   'sendfile-root': { path: '/file', method: 'GET', status: 200, text: 'Hello World!' },
   'json-304': { path: '/', method: 'GET', headers: { 'if-none-match': '*' }, status: 304 },
@@ -264,6 +267,13 @@ const express: Start = async (scenario, port, dir) => {
     files()
     app.use(createApp.static(PUBLIC))
   }
+  // an API next to a folder of files, which is asked first unless FILES says otherwise
+  if (scenario === 'miss') {
+    files()
+    if (process.env.FILES !== 'last' && process.env.FILES !== 'none') app.use(createApp.static(PUBLIC))
+    app.get('/api/users/:id', (req, res) => void res.json(PAYLOAD))
+    if (process.env.FILES === 'last') app.use(createApp.static(PUBLIC))
+  }
   // what a real app looks like: helmet, cors, a JSON parser and a router
   if (scenario === 'app' || scenario === 'app-post') {
     if (process.env.APP !== 'cors') app.use(helmet())
@@ -377,6 +387,11 @@ const fastify: Start = async (scenario, port) => {
   if (scenario.startsWith('static')) {
     files()
     app.register(fastifyStatic, { root: PUBLIC })
+  }
+  if (scenario === 'miss') {
+    files()
+    if (process.env.FILES !== 'none') app.register(fastifyStatic, { root: PUBLIC })
+    app.get('/api/users/:id', async () => PAYLOAD)
   }
   if (scenario === 'app' || scenario === 'app-post') {
     if (process.env.APP !== 'cors') await app.register(fastifyHelmet)

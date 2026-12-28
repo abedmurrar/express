@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import autocannon from 'autocannon'
 import { CHECKS } from './servers.ts'
 const here = path.dirname(fileURLToPath(import.meta.url)); const PORT = 39181; const s = 'params'
-const perf = execSync('ls /usr/lib/linux-tools*/*/perf /usr/lib/linux-tools-*/perf 2>/dev/null | head -1').toString().trim(); console.log('perf:', perf)
+const perf = execSync("sudo find /usr -name perf -type f -perm -u+x | grep -v completion | sort | tail -1").toString().trim(); if (!perf) throw new Error('no perf'); console.log('perf:', perf)
 execFileSync('taskset', ['-cp', '2,3', String(process.pid)], { stdio: 'ignore' })
 const load = (d) => autocannon({ url: `http://127.0.0.1:${PORT}${CHECKS[s].path}`, connections: 50, duration: d, workers: 2 })
 const all = {}

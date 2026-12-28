@@ -10,6 +10,7 @@
     "@opentelemetry/sdk-trace-base": "2.12.2",
     "@opentelemetry/sdk-trace-node": "2.12.2",
     "@sentry/node": "11.28.0",
-    "dd-trace": "6.31.0"
+    "dd-trace": "6.31.0",
+    "newrelic": "14.16.0"
   }
 }

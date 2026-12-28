@@ -1,7 +1,7 @@
 'use strict'
 
-// Runs an app under monitoring tools (Sentry, Datadog, OpenTelemetry), on
-// Express 5.3.0 and on this repository's package, and fails if they record
+// Runs an app under monitoring tools (Sentry, Datadog, New Relic, OpenTelemetry),
+// on Express 5.3.0 and on this repository's package, and fails if they record
 // anything else: route names, middleware, errors. The tools patch Express by
 // file path and version, so this uses the package as it would be published
 // (scripts/build.js --package), installed under the name `express`.
@@ -17,13 +17,14 @@ const path = require('node:path')
 const root = path.join(__dirname, '..')
 const major = Number.parseInt(require('../package.json').version, 10)
 // OpenTelemetry's Express instrumentation supports Express 4 and 5 only.
-const TOOLS = major < 6 ? ['sentry', 'datadog', 'opentelemetry'] : ['sentry', 'datadog']
+const TOOLS = ['sentry', 'datadog', 'newrelic', ...(major < 6 ? ['opentelemetry'] : [])]
 
 // What 5.3.0 has to show under each tool, so a tool that sees nothing on
 // either (a new version of it, say) doesn't pass.
 const SEEN = {
   sentry: ['error thrown in GET /thrown/:x', 'span GET /api/users/:id route /api/users/:id'],
   datadog: [/^express\.request GET \/two\/:x route \/two\/:x error 0, router\.middleware logger /],
+  newrelic: [/^WebTransaction\/Expressjs\/GET\/\/thrown\/:x 500 errors thrown .*\/Expressjs\/logger /],
   opentelemetry: ['span GET /api/users/:id route /api/users/:id']
 }
 
@@ -31,6 +32,7 @@ const SEEN = {
 const HOOKS = {
   sentry: [],
   datadog: ['--import', 'dd-trace/register.js'],
+  newrelic: ['--import', 'newrelic/esm-loader.mjs'],
   opentelemetry: ['--experimental-loader', '@opentelemetry/instrumentation/hook.mjs']
 }
 

@@ -193,6 +193,10 @@ By line of commit 784af313 (#322).
 
 By line of commit dbb65519 (#323).
 
+### `src/router/lib/layer.ts`
+
+- 617: the check for an empty text left out: every path starts with it, at any place, so `startsWith()` says the same.
+
 ### `src/utils.ts`
 
 - 66: `{ weak: false }` replaced with `{}`: `etag()` makes a strong tag of a string or a Buffer by default.

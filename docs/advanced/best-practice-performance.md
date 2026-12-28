@@ -49,7 +49,7 @@ app.disable('etag');
 app.disable('x-powered-by');
 ```
 
-In our [benchmark](/fork/benchmarks), this gives 8% to 17% more requests per second, depending on the scenario (2026-12-28). It's the work Fastify does by default, which sends neither header.
+In our [benchmark](/fork/benchmarks), this gives 4% to 17% more requests per second, depending on the scenario and the CPU (two runs on 2026-12-28). It's the work Fastify does by default, which sends neither header.
 
 Keep the `ETag` when clients ask for the same resource again, as browsers do with `GET` requests: a body that hasn't changed is then answered with an empty `304 Not Modified`, which saves more than the hash costs. `express.static()` has [its own `etag` option](/api/express#expressstatic), which this doesn't change.
 

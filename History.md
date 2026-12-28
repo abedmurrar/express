@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.8 / 2026-12-28
+==================
+
 ## ⚡ Performance
 
 * `res.send()` and `res.json()` give Node an ASCII body as a string, so the headers and the body leave in one write instead of two, with the same bytes. A body outside ASCII, a replaced `res.end` and an app's own `etag` function get a Buffer, as before.
@@ -14,14 +17,13 @@ Unreleased (fork)
 
 * `npm run test:frameworks` also runs an app with Socket.IO on its server: long-polling, WebSocket and the change from one to the other, a session both share, a route that sends to a room, and Express middleware on Socket.IO's own requests. All 24 results are the same as on Express 5.3.0.
 * `npm run test:app-suites` runs the own test suites of apps built on Express, on Express 5.3.0 and on the fork: Google's functions-framework, firebase-functions and Parse Server. All 6,844 tests pass on both. It runs once a week.
+* The HTTP benchmark runs each server with Node's own memory settings. It limited each to 256 MB, which could make V8 slow for a whole round and cost the fork about 40% of its requests per second on 404s.
 
 ## 📝 Docs
 
+* The performance guide says when to turn off the `ETag` and `X-Powered-By` headers, and what it gains: 4% to 17% more requests per second in our benchmark, depending on the scenario and the CPU. The benchmark has a row with both off, the same work as Fastify does by default.
 * The compatibility page says what to do when a package loads something only Express 5.3.0 installs: Parse Server 9 needs `npm install router@2.2.0` next to the fork.
-
-## 📝 Docs
-
-* The performance guide says when to turn off the `ETag` and `X-Powered-By` headers, and what it gains: 8% to 17% more requests per second in our benchmark. The benchmark has a row with both off, the same work as Fastify does by default.
+* The benchmark page has new numbers, from 2026-12-28: 26% to 72% more requests per second than Express 5.3.0, with Fastify 1.05 to 1.23 times faster than the fork.
 
 5.5.7 / 2026-12-27
 ==================

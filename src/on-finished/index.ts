@@ -199,6 +199,7 @@ function attachFinishedListener(msg: MessageLike, callback: (err: Error | null) 
 
     if (finished) return
     if (eeMsg !== eeSocket) return
+    if ((msg as any).headers && hasArrived(msg as any)) return
 
     // finished on first socket event
     eeSocket = first([[socket, 'error', 'close']], onFinish)
@@ -239,6 +240,13 @@ function attachListener(msg: MessageLike, listener: Listener): void {
   // message while attachFinishedListener() added its listeners: this then
   // throws, as 2.4.2 does
   attached.queue!.push(listener)
+}
+
+/** Throwaway: 6.x's check. */
+function hasArrived(req: any): boolean {
+  if (req.complete) return true
+  const length = req.headers['content-length']
+  return req.headers['transfer-encoding'] === undefined && (length === undefined || length === '0')
 }
 
 /**

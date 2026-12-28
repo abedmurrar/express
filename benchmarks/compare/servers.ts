@@ -84,12 +84,20 @@ function wantsHello(scenario: Scenario): boolean {
 // Express and Express-compatible trees: the original from npm, or this
 // repository (at the base ref or the branch head) loaded from `dir`.
 const express: Start = (scenario, port, dir) => startExpress(scenario, port, dir, false)
+const expressEmpty: Start = (scenario, port, dir) => startExpress(scenario, port, dir, false, true)
+const expressSameHeadersEmpty: Start = (scenario, port, dir) => startExpress(scenario, port, dir, true, true)
 
 // The same with the two headers off that Fastify doesn't send by default, the
 // ETag (a SHA-1 of every body) and X-Powered-By: the same work as Fastify.
 const expressSameHeaders: Start = (scenario, port, dir) => startExpress(scenario, port, dir, true)
 
-async function startExpress(scenario: Scenario, port: number, dir: string | undefined, sameHeaders: boolean) {
+async function startExpress(
+  scenario: Scenario,
+  port: number,
+  dir: string | undefined,
+  sameHeaders: boolean,
+  empty = false
+) {
   const createApp: ExpressModule = dir === undefined ? expressOriginal : (require(dir) as ExpressModule)
   const app: Express = createApp()
   if (sameHeaders) app.disable('etag').disable('x-powered-by')
@@ -129,14 +137,21 @@ async function startExpress(scenario: Scenario, port: number, dir: string | unde
     app.get('/', (req: Request, res: Response) => {
       res.send('Hello World!')
     })
+  if (empty) {
+    const options = (app as unknown as { serverOptions(): object }).serverOptions()
+    return listen(http.createServer({ ...options, optimizeEmptyRequests: true } as http.ServerOptions, app), port)
+  }
   // app.listen() is what most apps call, and what upstream PR #7555 optimises
   await new Promise<void>((resolve) => {
     app.listen(port, '127.0.0.1', () => resolve())
   })
 }
 
-const fastify: Start = async (scenario, port) => {
-  const app = Fastify()
+const fastify: Start = (scenario, port) => startFastify(scenario, port, {})
+const fastifyEmpty: Start = (scenario, port) => startFastify(scenario, port, { http: { optimizeEmptyRequests: true } })
+
+async function startFastify(scenario: Scenario, port: number, options: object) {
+  const app = Fastify(options)
   if (scenario === 'mw10') {
     app.decorateRequest('hits', 0)
     for (let i = 0; i < MIDDLEWARE; i++)
@@ -310,6 +325,9 @@ export const FRAMEWORKS = {
   express,
   'express-same-headers': expressSameHeaders,
   fastify,
+  'express-empty': expressEmpty,
+  'express-same-headers-empty': expressSameHeadersEmpty,
+  'fastify-empty': fastifyEmpty,
   koa,
   hono,
   polka,

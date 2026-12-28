@@ -122,9 +122,25 @@ const ALL: Target[] = [
   { name: 'koa', framework: 'koa' },
   { name: 'hono', framework: 'hono' },
   { name: 'polka', framework: 'polka' },
-  { name: 'node:http', framework: 'node-http' }
+  { name: 'node:http', framework: 'node-http' },
+  { name: 'head, optimizeEmptyRequests', framework: 'express-empty', dir: repo },
+  { name: 'head, same headers, optimizeEmptyRequests', framework: 'express-same-headers-empty', dir: repo },
+  { name: 'fastify, optimizeEmptyRequests', framework: 'fastify-empty' }
 ]
-const KEYS = ['original', 'base', 'head', 'head-same-headers', 'fastify', 'koa', 'hono', 'polka', 'node-http'] as const
+const KEYS = [
+  'original',
+  'base',
+  'head',
+  'head-same-headers',
+  'fastify',
+  'koa',
+  'hono',
+  'polka',
+  'node-http',
+  'head-empty',
+  'head-same-headers-empty',
+  'fastify-empty'
+] as const
 const pick = args.targets?.split(',') ?? (quick ? ['original', 'base', 'head', 'fastify'] : [...KEYS])
 const targets = ALL.filter((t, i) => pick.includes(KEYS[i] ?? ''))
 const scenarios = SCENARIOS.filter((s) => args.scenarios === undefined || args.scenarios.split(',').includes(s))

@@ -53,6 +53,10 @@ jobs:
     name: ${{ inputs.task }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        try: [1, 2, 3, 4, 5, 6]
     env:
       AGAINST: ${{ inputs.against }}
       SCENARIOS: ${{ inputs.scenarios }}
@@ -69,13 +73,19 @@ jobs:
         with:
           node-version: 24
 
+      - name: Which CPU
+        run: |
+          m=$(grep -m1 'model name' /proc/cpuinfo); echo "CPU: $m"
+          if echo "$m" | grep -q 7763; then echo GO=1 >> "$GITHUB_ENV"; fi
+
       - name: Install dependencies and build
+        if: env.GO == '1'
         run: |
           npm install --no-audit --no-fund --no-package-lock
           npm run build
 
       - name: Ladder
-        if: inputs.task == 'ladder'
+        if: inputs.task == 'ladder' && env.GO == '1'
         run: |
           npm --prefix benchmarks/compare install --no-audit --no-fund --no-package-lock
           builds=()

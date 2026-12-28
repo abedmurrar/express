@@ -129,8 +129,9 @@ const servers = new WeakSet<object>()
 /**
  * Let the server that made `req` make its next requests with the app's classes, as
  * one from app.listen() does. This is for `http.createServer(app)`, where nothing
- * tells Node that the server is for an Express app, and only while the app is the
- * server's one 'request' listener: another would see the difference.
+ * tells Node that the server is for an Express app, and only when the app is the
+ * server's one 'request' listener by its first request: another one in front of it,
+ * or a function that calls the app, would see the difference.
  *
  * Node keeps the two classes under symbols of its own. They are found by what they
  * hold, so a class given to createServer() stays, and where a runtime keeps them

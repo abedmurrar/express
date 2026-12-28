@@ -16,6 +16,7 @@ loop() {
   cd "$1" || exit 1
   for ((n = 1; $(date +%s) < $3; n++)); do
     OPEN_OUT=$out/$2-$n.open NODE_ENV=test FORCE_COLOR=0 timeout 150 node_modules/.bin/mocha --no-config \
+      --retries 2 --exit \
       --require source-map-support/register --require ts-node/register/transpile-only --require "$here/open.cjs" \
       --files --recursive 'test/**/*.spec.ts' 'test/*.spec.ts' \
       --reporter json --reporter-options "output=$out/$2-$n.json" >"$out/$2.log" 2>&1

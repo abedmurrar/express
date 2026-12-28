@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+6.0.0-rc.5 / 2026-12-28
+=======================
+
 ## ⚡ Performance
 
 * Everything in 5.5.8 (its section is further down): `res.send()` and `res.json()` write the headers and an ASCII body at once, `res.json()` sets its `Content-Type` once, a route's parameters no longer miss V8's cache (in path-to-regexp 9 too, which 6.x routes with), and the body parsers read `Content-Length` once. Its change to 404s isn't needed here: 6.x answers a request that has arrived at once.

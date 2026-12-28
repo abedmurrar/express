@@ -150,6 +150,31 @@ The gap is much larger on Node.js 20 to 23. Express 5.3.0 changes the prototypes
 
 "Fastify was" is how many times Express 5.3.0's requests per second Fastify serves there, and "Fastify is" the fork's. `http.createServer(app)` is this fast since the version after 5.5.11. Without that change the same version was 4% to 14% faster than Express 5.3.0, and Fastify 2.8 to 4.5 times faster than the fork.
 
+Three ways to start an app still change the prototypes of each request on Node.js 20 to 23. The same version there, with `hello` and `json`, on six more runners, 5 rounds each; the middle result:
+
+| Server | Change from Express 5.3.0 with `app.listen()` |
+|---|---|
+| `app.listen()` or `http.createServer(app)` | +275% to +285% |
+| `http.createServer(app)` with an `upgrade` listener, as for WebSockets | +42% and +45% |
+| The app mounted in another `express()` app | +33% and +38% |
+| `http.createServer((req, res) => app(req, res))` | +1% and +5% |
+
+For the last one, pass [`app.serverOptions()`](/api/application#appserveroptions) first. For a mounted app, `express.Router()` does the same without the cost, unless it needs settings of its own.
+
+## On Node.js 26
+
+Measured on 2026-12-29 with Node.js 26.15.0 and `app.listen()`, on six of GitHub's runners with three kinds of CPU, 5 rounds each; the middle result, and the range:
+
+| App | Change from Express 5.3.0 | Fastify is |
+|---|---|---|
+| hello | +54% (31% to 57%) | 1.17× (1.13 to 1.26) |
+| json | +63% (38% to 66%) | 1.20× (1.11 to 1.28) |
+| mw10 | +62% (39% to 63%) | 1.25× (1.18 to 1.42) |
+| post-json | +69% (44% to 86%) | 1.20× (1.09 to 1.21) |
+| Six routers of five routes each | +73% (37% to 79%) | 1.23× (1.16 to 1.37) |
+| helmet and cors | +61% (40% to 79%) | 1.00× (0.95 to 1.01) |
+| A small file, with `express.static()` | +8% (4% to 12%) | 0.77× (slower) |
+
 ## Other kinds of request
 
 What an app also answers, on 5.x, the version after 5.5.11. Each app gives the same answer in Express and in Fastify, apart from the headers that only Express sends, and the short text that Express puts in a redirect. Measured on 2026-12-29 on six of GitHub's runners with three kinds of CPU, 5 rounds each, one server after the other; the middle result, and the range:

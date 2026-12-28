@@ -81,7 +81,7 @@ const server = http.createServer(app.serverOptions(), app)
 server.listen(3000)
 ```
 
-Without them, Node.js makes `req` and `res` with its own classes, and the app changes the prototypes of both on every request. On Node.js 24 that takes about 2.5 µs per request: timed on a CI runner on 2026-12-27 (Node.js 24.24, without the network or HTTP parsing), a route that sends "Hello World!" took 7.8 µs, against 5.3 µs with the app's classes. On Node.js 20 to 23 it makes a small app [three to four times slower](./benchmarks#on-nodejs-22).
+Without them, Node.js makes `req` and `res` with its own classes, and the app changes the prototypes of both on every request. On Node.js 24 that takes about 2.5 µs per request: timed on a CI runner on 2026-12-27 (Node.js 24.24, without the network or HTTP parsing), a route that sends "Hello World!" took 7.8 µs, against 5.3 µs with the app's classes. On Node.js 20 to 23 it makes a small app [about four times slower](./benchmarks#on-nodejs-22).
 
 A server made with `http.createServer(app)` gets the classes by itself, from its second request on. It doesn't when the app isn't the server's only `request` listener, or when a function of yours calls the app. Then pass them: `http.createServer(app.serverOptions(), (req, res) => app(req, res))`.
 

@@ -15,22 +15,18 @@ const stop = (p) => new Promise((r) => { p.removeAllListeners('exit'); p.once('e
 const lines = []; const say = (x) => { lines.push(x); console.log(x) }
 const clean = (k) => k.replace(/\+0x[0-9a-f]+$/, '').replace(/^JS:[*~^+']*/, 'JS:').replace(/file:\/\/\S*\/|\/home\/runner\/\S*\/(?=lib\/|node_modules\/)/g, '')
 const HELPERS = [[/TryStringToIndexOrLookupExisting/, 'string table lookup'], [/^Builtins_KeyedLoadIC/, 'KeyedLoadIC'], [/^Builtins_KeyedStoreIC/, 'KeyedStoreIC'], [/^Builtins_LoadIC/, 'LoadIC'], [/^Builtins_StoreIC/, 'StoreIC'], [/^Builtins_StringToLower/, 'toLowerCase'], [/^Builtins_RegExp|^RegExp/, 'RegExp'], [/^Builtins_StringAdd|WriteToFlat/, 'string concatenation'], [/^Builtins_RecordWrite/, 'write barrier'], [/^Builtins_FindOrdered/, 'Map lookup'], [/ApiGetter|FunctionLengthGetter/, 'function length'], [/GetDerivedMap|PrototypeTransition|SetPrototype/, 'setPrototypeOf']]
-for (const [s, f] of [['hello', 'express'], ['mw10', 'express'], ['post-json', 'express'], ['hello', 'fastify'], ['post-json', 'fastify']]) {
+const RUNS = [['post-json', 'express'], ['post-json', 'fastify'], ['hello', 'express'], ['hello', 'fastify'], ['mw10', 'express'], ['routes100', 'express']]
+for (const [s, f] of RUNS) {
   const p = await start(f, s, ['--perf-basic-prof']); await load(s, 4); const out = `/tmp/perf-${s}-${f}.data`
-  const rec = spawn('sudo', [perf, 'record', '-g', '-e', 'cpu-clock', '-F', '1999', '-p', String(p.pid), '-o', out, '--', 'sleep', '10'], { stdio: 'ignore' }); const l = await load(s, 12); await new Promise((r) => (rec.exitCode === null ? rec.once('exit', r) : r())); const us = 1e6 / l.requests.average
-  const by = new Map(); let n = 0; const add = (k) => by.set(k, (by.get(k) ?? 0) + 1)
-  const txt = spawn('sudo', [perf, 'script', '--no-inline', '-i', out, '-F', 'ip,sym'], { stdio: ['ignore', 'pipe', 'ignore'] }); let buf = ''; const sample = (b) => { const st = b.split('\n').map((x) => /^\s*[0-9a-f]+\s+(.*)$/.exec(x)?.[1]).filter(Boolean).map(clean); if (!st.length) return; n++; const js = st.find((x) => x.startsWith('JS:')) ?? '(none)'
-    const sys = st.find((x) => /^__x64_sys_|^__do_sys_/.test(x)); if (sys) return add(`kernel | ${sys} | ${js}`)
-    const h = HELPERS.find(([re]) => re.test(st[0])); if (h) return add(`${h[1]} | | ${js}`); if (!st[0].startsWith('JS:')) add(`other native | ${st[0].slice(0, 70)} | ${js}`) }
+  const rec = spawn('sudo', [perf, 'record', '-g', '-e', 'cpu-clock', '-F', '2999', '-p', String(p.pid), '-o', out, '--', 'sleep', '14'], { stdio: 'ignore' }); const l = await load(s, 16); await new Promise((r) => (rec.exitCode === null ? rec.once('exit', r) : r())); const us = 1e6 / l.requests.average
+  const self = new Map(); const incl = new Map(); let n = 0; const add = (m, k) => m.set(k, (m.get(k) ?? 0) + 1)
+  const sample = (b) => { const st = b.split('\n').map((x) => /^\s*[0-9a-f]+\s+(.*)$/.exec(x)?.[1]).filter(Boolean).map(clean); if (!st.length) return; n++
+    const js = st.filter((x) => x.startsWith('JS:')); const kernel = st.some((x) => /^__x64_sys_|^do_syscall_64/.test(x))
+    add(self, kernel ? '(system calls)' : js[0] ?? `(no JS) ${/http_parser|llhttp/.test(st.join()) ? 'HTTP parser' : 'other'}`); if (!kernel) for (const x of new Set(js)) add(incl, x) }
+  const txt = spawn('sudo', [perf, 'script', '--no-inline', '-i', out, '-F', 'ip,sym'], { stdio: ['ignore', 'pipe', 'ignore'] }); let buf = ''
   for await (const c of txt.stdout) { buf += c; let i; while ((i = buf.indexOf('\n\n')) !== -1) { sample(buf.slice(0, i)); buf = buf.slice(i + 2) } }
-  say(`\n## ${s} ${f}: ${us.toFixed(2)} µs per request, ${n} samples\n`); say('| µs | what | symbol | called from |'); say('|---|---|---|---|')
-  const top = [...by].sort((a, b) => b[1] - a[1]); for (const [k, c] of top.slice(0, 48)) say(`| ${(c / n * us).toFixed(2)} | ${k.slice(0, 190)} |`)
-  await stop(p)
-}
-for (const s of ['hello', 'post-json']) for (const f of ['express', 'fastify']) {
-  const p = await start(f, s, []); await load(s, 3); const file = `/tmp/strace-${s}-${f}.txt`
-  const st = spawn('sudo', ['strace', '-c', '-f', '-p', String(p.pid), '-o', file], { stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 1000)); const l = await autocannon({ ...opts(s), amount: 40000 }); execSync('sudo pkill -INT strace'); await new Promise((r) => (st.exitCode === null ? st.once('exit', r) : r()))
-  say(`\n## system calls per request, ${s} ${f} (${l.requests.total} requests)\n`); for (const x of execSync(`sudo cat ${file}`).toString().split('\n')) { const m = /^\s*[\d.]+\s+[\d.]+\s+\d+\s+(\d+)\s+(?:\d+\s+)?(\w+)$/.exec(x); if (m && m[2] !== 'total' && Number(m[1]) > 400) say(`- ${m[2]}: ${(Number(m[1]) / l.requests.total).toFixed(3)}`) }
+  say(`\n## ${s} ${f}: ${us.toFixed(2)} µs per request, ${n} samples\n`); say('| own µs, V8 helpers included | with callees | function |'); say('|---|---|---|')
+  for (const [k, c] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 55)) say(`| ${(c / n * us).toFixed(2)} | ${((incl.get(k) ?? 0) / n * us).toFixed(2)} | ${k.slice(0, 120)} |`)
   await stop(p)
 }
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n')

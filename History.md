@@ -8,7 +8,12 @@ Unreleased (fork)
 
 ## 🐞 Bug fixes
 
+* `app.all()` adds its handlers with `route.get()`, `route.post()` and the other helpers again, as Express 5 does, and with `route.method()` only for a method without a helper (6.x). A tool that wraps the helpers, such as Instana's agent, didn't see those handlers in the release candidates.
 * A header value outside ASCII, such as `res.set('X-Name', 'café')`, is sent as latin1 with every body (6.x), as Node sends it. Express 5 sends it as UTF-8 when a response has no generated `ETag` and a body under 1,000 characters.
+
+## 📝 Docs
+
+* [MIGRATING-6.md](MIGRATING-6.md#some-security-and-monitoring-tools-stop-at-express-5) says that Aikido's firewall doesn't protect an app on 6.x, and what Elastic and OpenTelemetry record there.
 
 6.0.0-rc.5 / 2026-12-28
 =======================

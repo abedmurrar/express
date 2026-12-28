@@ -15,6 +15,7 @@ import type { Request } from './request'
 import type { ExpressResponse, RenderCallback, RenderOptions } from './response'
 import type {
   HandlerList,
+  HelperMethod,
   HttpMethod,
   HttpMethods,
   LayerHandler,
@@ -808,8 +809,10 @@ app.method = function method(this: Application, name, path, ...handlers) {
 app.all = function all(this: Application, path: PathParams, ...args: HandlerList[]) {
   const route = this.route(path)
 
-  for (let i = 0; i < methods.length; i++) {
-    route.method(methods[i] as HttpMethod, ...args)
+  for (const method of methods) {
+    // the helper where there is one, as in Express 5: tools such as Instana wrap those
+    if (helperMethods.includes(method as HelperMethod)) route[method as HelperMethod](...args)
+    else route.method(method, ...args)
   }
 
   return this

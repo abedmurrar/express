@@ -13,19 +13,47 @@ import { allowed as allowedGenerated, scenarios as generated } from './generated
 import { allowed, scenarios } from './scenarios'
 import { close, sequence, useFixedClock } from './support'
 
+const { helperMethods, methods } = require('../../lib/router/lib/methods')
+
 // Calls 5.3.0 makes and the fork may leave out, and the other way round.
-const FEWER = {
+const FEWER: Record<string, string> = {
+  'app.enable("x-powered-by")': 'Express 6.x does not send X-Powered-By',
+  'app.set("x-powered-by", boolean)': 'the same (app.enable calls app.set)',
+  'app.enabled("x-powered-by")': 'the same',
+  'app.set("x-powered-by")': 'the same (app.enabled calls app.set)',
+  'app.get("json escape")': '6.x keeps one JSON serializer for the three settings',
+  'app.set("json escape")': 'the same (app.get calls app.set)',
+  'res.set("ETag", string)': '6.x makes an ETag only where a 304 can follow',
   'res.get("ETag")': 'req.fresh reads it only when the request has a condition',
   'res.get("Last-Modified")': 'req.fresh reads it only when the request has a condition'
 }
-const MORE = {
+const MORE: Record<string, string> = {
+  'app.enabled("case sensitive routing")': 'a mounted app inherits the routing settings',
+  'app.set("case sensitive routing")': 'the same (app.enabled calls app.set)',
+  'app.enabled("strict routing")': 'a mounted app inherits the routing settings',
+  'app.set("strict routing")': 'the same (app.enabled calls app.set)',
+  'app.get("json serializer")': '6.x keeps one JSON serializer for the three settings',
+  'app.set("json serializer")': 'the same (app.get calls app.set)',
   'app.enabled("strict mount routing")': 'a setting 5.3.0 does not have',
   'app.set("strict mount routing")': 'the same (app.enabled calls app.set)',
   'res.get("Transfer-Encoding")': 'res.redirect: no Content-Length next to it',
-  'app.get("query parser")': 'the warning about a query cut at parameterLimit',
-  'app.set("query parser")': 'the same (app.get calls app.set)',
   'app.get("view engines")': 'the engines of a mounted app',
   'app.set("view engines")': 'the same (app.get calls app.set)'
+}
+
+// Scenarios with another response on 6.x (MIGRATING-6.md)
+const OTHER_ON_SIX = new Set([
+  // a 400
+  'express.json proto key',
+  // no ETag for an error
+  'custom etag calls: throws, then again for the error handler'
+])
+
+// app.all(): on 6.x only the common HTTP methods have a helper
+for (const method of methods) {
+  if (helperMethods.includes(method)) continue
+  FEWER['Route.' + method + '(function)'] = '6.x has no helper for it'
+  MORE['Route.method(' + JSON.stringify(method) + ', function)'] = '6.x adds it with route.method()'
 }
 
 let calls: Map<string, number>
@@ -96,7 +124,7 @@ describe('differential: the public methods Express calls are the ones 5.3.0 call
   const compared = [
     ...scenarios.filter((s) => !Object.hasOwn(allowed, s.name)),
     ...generated.filter((s, i) => i % 7 === 0 && !Object.hasOwn(allowedGenerated, s.name.split(' | ')[0]))
-  ].filter((s) => s.setup && s.req)
+  ].filter((s) => s.setup && s.req && !OTHER_ON_SIX.has(s.name))
 
   const seen = new Set<string>()
   const log = console.error

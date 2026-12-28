@@ -410,6 +410,12 @@ When no route answers, or an error reaches no error handler, the page is written
 
 What changes is the order: a `req.on('end')` listener now runs after the page is sent. One that sets a header or writes to the response throws `ERR_HTTP_HEADERS_SENT`; do that work in the handler before calling `next()`.
 
-## OpenTelemetry records no routes
+## Some security and monitoring tools stop at Express 5
 
-OpenTelemetry's Express instrumentation supports Express 4 and 5 only, and checks the version, so on 6.x a trace has the HTTP request without its route and middleware. Until it supports 6, a subscriber to the `express.router.request` [diagnostics channel](https://abedmurrar.github.io/express/api/diagnostics) sees every middleware and handler with the path it matched (`ctx.route`), and `ctx.req.originalRoute` has the whole route, such as `/api/users/:id`, once one has matched. Sentry and Datadog record the same as on Express 5.
+These tools support Express 4 and 5 only and check the version, so they do less on 6.x. Sentry, Datadog (with its App and API Protection and its Code Security) and New Relic do the same as on Express 5.
+
+**Aikido's firewall (Zen) doesn't protect an app on 6.x.** It still finds an attack in the URL's query, but not one in a body or a route parameter. If you rely on it, stay on 5.x.
+
+**Elastic** names a route in a router without the path the router is mounted at: `/users/:id` for `/api/users/:id`.
+
+**OpenTelemetry** records no routes: on 6.x a trace has the HTTP request without its route and middleware. Until it supports 6, a subscriber to the `express.router.request` [diagnostics channel](https://abedmurrar.github.io/express/api/diagnostics) sees every middleware and handler with the path it matched (`ctx.route`), and `ctx.req.originalRoute` has the whole route, such as `/api/users/:id`, once one has matched.

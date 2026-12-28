@@ -1,6 +1,6 @@
 // Differential fuzzing against Express 5.3.0: random route tables (string
-// paths with parameters, optional parts and splats, some RegExps, mounted
-// routers), random request paths and query strings, random Host and
+// paths with parameters, optional parts and splats, some RegExps, routers
+// mounted in routers, short and long tables), random request paths and query strings, random Host and
 // X-Forwarded-* headers, and random settings including "trust proxy". Each
 // case builds the same app on Express 5.3.0 (`express-baseline`) and on this
 // repository, sends the same requests to both, and requires the same setup
@@ -12,7 +12,7 @@ import baseline from 'express-baseline'
 import ours from '../..'
 import http from 'node:http'
 import { request, close } from '../differential/support'
-import { FUZZ, URL_CHARS, queryString, qsSplitChanged, timeout } from './support'
+import { FUZZ, URL_CHARS, queryString, qsChanged, timeout } from './support'
 
 // Route tables
 
@@ -59,27 +59,48 @@ const mountPath = fc.oneof(
 const handler = fc.constantFrom('echo', 'echo', 'echo', 'next', 'route')
 const method = fc.constantFrom('get', 'get', 'post', 'all', 'put', 'delete', 'options')
 
-const inner = fc.record({ kind: fc.constant('route'), method: method, path: routePath, handler: handler })
-const entry = fc.oneof(
-  { weight: 5, arbitrary: inner },
-  {
-    weight: 2,
-    arbitrary: fc.record({
-      kind: fc.constant('use'),
-      path: fc.option(mountPath, { nil: undefined }),
-      handler: fc.constantFrom('echo', 'next')
-    })
-  },
-  {
-    weight: 2,
-    arbitrary: fc.record({
+const route = fc.record({ kind: fc.constant('route'), method: method, path: routePath, handler: handler })
+const use = fc.record({
+  kind: fc.constant('use'),
+  path: fc.option(mountPath, { nil: undefined }),
+  handler: fc.constantFrom('echo', 'next')
+})
+
+// Some lists have 8 entries or more, where the router starts to skip the ones
+// that can't match (MIN_INDEXED in src/router/lib/path-index.ts)
+function list(one: fc.Arbitrary<any>) {
+  return fc.oneof(
+    { weight: 3, arbitrary: fc.array(one, { minLength: 1, maxLength: 6 }) },
+    { weight: 1, arbitrary: fc.array(one, { minLength: 8, maxLength: 16, size: 'max' }) }
+  )
+}
+
+// A strict router's "" route answers its mount path on the fork, on purpose
+// (#3798, test/router/fork-edge-cases.ts), so those routes are for "/" here.
+function withoutEmpty(path) {
+  return Array.isArray(path) ? path.map(withoutEmpty) : path === '' ? '/' : path
+}
+
+function routerWith(one: fc.Arbitrary<any>) {
+  return fc
+    .record({
       kind: fc.constant('router'),
       path: mountPath,
       options: fc.record({ mergeParams: fc.boolean(), caseSensitive: fc.boolean(), strict: fc.boolean() }),
-      routes: fc.array(inner, { minLength: 1, maxLength: 3 })
+      entries: list(one)
     })
-  }
+    .map(function (r) {
+      if (!r.options.strict) return r
+      const entries = r.entries.map((e) => (e.kind === 'route' ? { ...e, path: withoutEmpty(e.path) } : e))
+      return { ...r, entries: entries }
+    })
+}
+
+const innerRouter = routerWith(fc.oneof({ weight: 5, arbitrary: route }, { weight: 1, arbitrary: use }))
+const router = routerWith(
+  fc.oneof({ weight: 5, arbitrary: route }, { weight: 1, arbitrary: use }, { weight: 1, arbitrary: innerRouter })
 )
+const entry = fc.oneof({ weight: 5, arbitrary: route }, { weight: 2, arbitrary: use }, { weight: 2, arbitrary: router })
 
 const trustProxy = fc.constantFrom(
   undefined,
@@ -126,10 +147,10 @@ const requestPath = fc.oneof(
 )
 
 // A query string that qs 6.17.2 parses differently from the baseline's qs
-// 6.17.1 is left out (see qsSplitChanged in ./support); test/qs and
+// 6.17.1 is left out (see qsChanged in ./support); test/qs and
 // test/property/query.ts compare those with qs 6.17.2.
 const query = queryString.filter(function (q) {
-  return !qsSplitChanged(q)
+  return !qsChanged(q)
 })
 
 const fragment = fc.string({ unit: fc.constantFrom.apply(fc, URL_CHARS), maxLength: 6 }).map((f) => '#' + f)
@@ -215,6 +236,16 @@ function join(mount, rest) {
   return mount.replace(/\/$/, '') + rest
 }
 
+// The path and method of one entry, or of one inside it if it is a router.
+function aim(entries, at, picks) {
+  const e = entries[at % entries.length]
+  const path = concretize(e.path, picks)
+  if (e.kind === 'route') return { path: path, method: e.method }
+  if (e.kind === 'use') return { path: join(path, picks[0] % 2 ? '/x' : ''), method: undefined }
+  const inside = aim(e.entries, Math.floor(at / entries.length), picks.slice(1))
+  return { path: join(path, inside.path), method: inside.method }
+}
+
 function aimedAt(entries) {
   return fc
     .record({
@@ -227,36 +258,27 @@ function aimedAt(entries) {
       headers: headers
     })
     .map(function (o) {
-      const e = entries[o.at % entries.length]
-      const route = e.kind === 'router' ? e.routes[o.at % e.routes.length] : e
-      let p
-      if (e.kind === 'route') p = concretize(e.path, o.picks)
-      else if (e.kind === 'use') p = join(concretize(e.path, o.picks), o.picks[0] % 2 ? '/x' : '')
-      else p = join(concretize(e.path, o.picks), concretize(route.path, o.picks.slice(1)))
+      const aimed = aim(entries, o.at, o.picks)
+      let p = aimed.path
       if (!p.startsWith('/')) p = '/' + p
       if (o.upper) p = p.toUpperCase()
       if (o.slash) p += '/'
       // usually the route's own method
-      const m = route.method === undefined || route.method === 'all' || o.picks[0] % 4 === 0 ? o.method : route.method
+      const m = aimed.method === undefined || aimed.method === 'all' || o.picks[0] % 4 === 0 ? o.method : aimed.method
       return { method: m.toUpperCase(), path: o.query === undefined ? p : p + '?' + o.query, headers: o.headers }
     })
 }
 
-const fuzzCase = fc
-  .record({ settings: settings, entries: fc.array(entry, { minLength: 1, maxLength: 6 }) })
-  .chain(function (c) {
-    return fc.record({
-      settings: fc.constant(c.settings),
-      entries: fc.constant(c.entries),
-      requests: fc.array(
-        fc.oneof({ weight: 1, arbitrary: httpRequest }, { weight: 2, arbitrary: aimedAt(c.entries) }),
-        {
-          minLength: 1,
-          maxLength: 5
-        }
-      )
+const fuzzCase = fc.record({ settings: settings, entries: list(entry) }).chain(function (c) {
+  return fc.record({
+    settings: fc.constant(c.settings),
+    entries: fc.constant(c.entries),
+    requests: fc.array(fc.oneof({ weight: 1, arbitrary: httpRequest }, { weight: 2, arbitrary: aimedAt(c.entries) }), {
+      minLength: 1,
+      maxLength: 5
     })
   })
+})
 
 // Building the same app on both copies
 
@@ -312,6 +334,20 @@ function addRoute(errors, target, r, tag) {
   })
 }
 
+function addEntries(errors, target, express, entries, prefix) {
+  entries.forEach(function (e, i) {
+    const tag = prefix + i
+    if (e.kind === 'route') return addRoute(errors, target, e, tag)
+    if (e.kind === 'use') {
+      const fn = handlerFor(e.handler, 'use ' + tag)
+      return attempt(errors, () => (e.path === undefined ? target.use(fn) : target.use(e.path, fn)))
+    }
+    const router = express.Router(e.options)
+    addEntries(errors, router, express, e.entries, tag + '.')
+    attempt(errors, () => target.use(e.path, router))
+  })
+}
+
 function build(app, express, c) {
   const errors = []
   const s = c.settings
@@ -321,18 +357,7 @@ function build(app, express, c) {
   if (s.queryParser !== undefined) app.set('query parser', s.queryParser)
   if (s.subdomainOffset !== undefined) app.set('subdomain offset', s.subdomainOffset)
 
-  c.entries.forEach(function (e, i) {
-    if (e.kind === 'route') return addRoute(errors, app, e, String(i))
-    if (e.kind === 'use') {
-      const fn = handlerFor(e.handler, 'use ' + i)
-      return attempt(errors, () => (e.path === undefined ? app.use(fn) : app.use(e.path, fn)))
-    }
-    const router = express.Router(e.options)
-    e.routes.forEach(function (r, j) {
-      addRoute(errors, router, r, i + '.' + j)
-    })
-    attempt(errors, () => app.use(e.path, router))
-  })
+  addEntries(errors, app, express, c.entries, '')
   return errors
 }
 

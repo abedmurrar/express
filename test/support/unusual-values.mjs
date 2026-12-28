@@ -373,6 +373,9 @@ const LEFT_OUT = new Set(['date', 'connection', 'keep-alive'])
 function answer({ method = 'GET', url = '/', headers, body }) {
   return new Promise((resolve) => {
     const options = {
+      // the address the server listens on, not "localhost", http.request's default:
+      // thousands of connections, and Node would look each one up
+      host: '127.0.0.1',
       port: server.address().port,
       agent: false,
       method,

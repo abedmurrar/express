@@ -84,6 +84,8 @@ describe('res.send in one write (fork)', () => {
       it(name, async () => {
         const withHeader: Handler = (req, res) => {
           res.set('X-Name', 'caf\u00e9 \u00ff')
+          // Node encodes this one by itself once it knows the body's length
+          res.set('Content-Disposition', 'attachment; filename="caf\u00e9"')
           handler(req, res)
         }
         const [string, buffer] = await Promise.all([raw(appWith(withHeader)), raw(appWith(withHeader, () => {}))])

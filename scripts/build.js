@@ -92,6 +92,25 @@ if (process.argv.includes('--package')) copyPackages()
 function copyPackages() {
   const requires = /\brequire\('(\.{1,2}\/[^']+)'\)/g
 
+  // Every file gets the modules of these packages from the same copy: Express's
+  // own files, and the packages that use another, as send uses etag.
+  const modules = new Set()
+  for (const entry of fs.readdirSync(lib, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.js')) continue
+    const file = path.join(entry.parentPath, entry.name)
+    const [own] = path.relative(lib, file).split(path.sep)
+    const code = fs.readFileSync(file, 'utf8')
+    const updated = code.replace(requires, (call, id) => {
+      const wanted = path.relative(lib, path.resolve(path.dirname(file), id)).replaceAll(path.sep, '/')
+      const [name] = wanted.split('/')
+      if (name === own || !Object.hasOwn(PATCHED, name)) return call
+      modules.add(wanted)
+      const up = path.relative(path.dirname(file), lib).replaceAll(path.sep, '/') || '.'
+      return `require('${up}/find-packages')['${wanted}']`
+    })
+    if (updated !== code) fs.writeFileSync(file, updated)
+  }
+
   for (const [name, version] of Object.entries(PATCHED)) {
     const from = path.join(lib, name)
     const to = path.join(lib, 'node_modules', name)
@@ -117,20 +136,6 @@ function copyPackages() {
       main: 'index.js'
     }
     fs.writeFileSync(path.join(to, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
-  }
-
-  // Express's own files get every module of these packages from the same copy.
-  const modules = new Set()
-  const ids = new RegExp("\\brequire\\('\\./((?:" + Object.keys(PATCHED).join('|') + ")(?:/[^']+)?)'\\)", 'g')
-  for (const name of fs.readdirSync(lib)) {
-    if (!name.endsWith('.js')) continue
-    const file = path.join(lib, name)
-    const code = fs.readFileSync(file, 'utf8')
-    const updated = code.replace(ids, (_call, id) => {
-      modules.add(id)
-      return "require('./find-packages')['" + id + "']"
-    })
-    if (updated !== code) fs.writeFileSync(file, updated)
   }
 
   // Each path is written out, so that bundlers find the files. A getter, so a

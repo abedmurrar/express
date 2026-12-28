@@ -23,7 +23,7 @@ for (const [n, f] of [["hash('sha1') of 12 bytes", () => hash('sha1', 'Hello Wor
 }
 const express = (s) => ['child.ts', ['express', s, String(PORT), dir]]; const floor = (s) => ['floor.ts', [s, String(PORT)]]
 const all = {}
-for (const [label, s, [file, args]] of ['post-json', 'routes100'].flatMap((s) => [['express ' + s, s, express(s)], ['leanest ' + s, s, floor(s)], ['fastify ' + s, s, ['child.ts', ['fastify', s, String(PORT)]]]])) {
+for (const [label, s, [file, args]] of (process.env.PARTS ?? 'post-json,routes100').split(',').flatMap((s) => [['express ' + s, s, express(s)], ['leanest ' + s, s, floor(s)], ['fastify ' + s, s, ['child.ts', ['fastify', s, String(PORT)]]]])) {
 
   const p = await start(file, args, ['--perf-basic-prof']); await load(s, 4); const out = `/tmp/perf-${label.replace(' ', '-')}.data`
   const rec = spawn('sudo', [perf, 'record', '-g', '-e', 'cpu-clock', '-F', '2999', '-p', String(p.pid), '-o', out, '--', 'sleep', '14'], { stdio: 'ignore' }); const l = await load(s, 16); await new Promise((r) => (rec.exitCode === null ? rec.once('exit', r) : r())); const us = 1e6 / l.requests.average
@@ -34,7 +34,7 @@ for (const [label, s, [file, args]] of ['post-json', 'routes100'].flatMap((s) =>
   for await (const c of txt.stdout) { buf += c; let i; while ((i = buf.indexOf('\n\n')) !== -1) { sample(buf.slice(0, i)); buf = buf.slice(i + 2) } }
   const us1 = (m) => new Map([...m].map(([k, c]) => [k, c / n * us])); all[label] = { js: us1(js), leaf: us1(leaf), pair: us1(pair) }; say(`${label}: ${us.toFixed(2)} µs per request, ${n} samples`); await stop(p)
 }
-for (const [a, b] of [['express post-json', 'leanest post-json'], ['express routes100', 'leanest routes100']]) for (const kind of ['pair']) {
+for (const [a, b] of (process.env.PARTS ?? 'post-json,routes100').split(',').map((x) => ['express ' + x, 'leanest ' + x])) for (const kind of ['js', 'pair']) {
   const A = all[a][kind]; const B = all[b][kind]
   const keys = [...new Set([...A.keys(), ...B.keys()])].map((k) => [k, A.get(k) ?? 0, B.get(k) ?? 0]).sort((x, y) => Math.abs(y[1] - y[2]) - Math.abs(x[1] - x[2]))
   say(`\n## ${a} against ${b}, ${kind === 'js' ? 'by JS function, helpers included' : 'by symbol'}\n`); say(`| difference | ${a} | ${b} | what |`); say('|---|---|---|---|')

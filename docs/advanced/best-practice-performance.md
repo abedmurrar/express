@@ -51,6 +51,8 @@ app.disable('x-powered-by');
 
 In our [benchmark](/fork/benchmarks), this gives 10% to 21% more requests per second, depending on the scenario and the CPU (four scenarios on each of four machines on 2026-12-28). It's the work Fastify does by default, which sends neither header.
 
+In 6.x, which has no `X-Powered-By`, `res.send()` and `res.json()` are also faster when no header has been set on the response before: Node then gets all of them in one call, which gave 6% to 11% more requests per second in the same benchmark. Middleware that sets a header on every response, such as helmet or cors, turns that off.
+
 Keep the `ETag` when clients ask for the same resource again, as browsers do with `GET` requests: a body that hasn't changed is then answered with an empty `304 Not Modified`, which saves more than the hash costs. `express.static()` has [its own `etag` option](/api/express#expressstatic), which this doesn't change.
 
 ### Let Node.js skip the body of requests without one

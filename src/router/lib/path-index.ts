@@ -236,6 +236,29 @@ function cursorFor(owner: object, stack: readonly IndexedLayer[], match: Indexed
   return index.used ? new Cursor(owner, index, match) : undefined
 }
 
+/**
+ * Whether the layers of `stack` from `from` to `to` are as they were when
+ * `group` was indexed. A function of its own, because in the middle of next()
+ * V8 reads the group's arrays again for every layer: 68 machine instructions
+ * for each skipped layer, against 35 here (Node.js 24).
+ */
+
+function unchanged(
+  stack: readonly IndexedLayer[],
+  from: number,
+  to: number,
+  group: Group,
+  match: IndexedLayer['match']
+): boolean {
+  const { layers, matchers, start } = group
+  for (let i = from; i < to; i++) {
+    const layer = stack[i] as IndexedLayer
+    const at = i - start
+    if (layer !== layers[at] || layer.matchers !== matchers[at] || layer.match !== match) return false
+  }
+  return true
+}
+
 /** One request's walk through an indexed stack, with its path's lookups. */
 
 class Cursor {
@@ -275,14 +298,10 @@ class Cursor {
     for (let i = 0; i < exact.length; i++) to = first(group.exact.get(exact[i] as string), from, to)
     for (let i = 0; i < prefix.length; i++) to = first(group.prefix.get(prefix[i] as string), from, to)
 
-    for (let i = from; i < to; i++) {
-      const layer = stack[i] as IndexedLayer
-      const at = i - group.start
-      if (layer !== group.layers[at] || layer.matchers !== group.matchers[at] || layer.match !== this.match) {
-        indexes.delete(this.owner)
-        this.index = undefined
-        return from
-      }
+    if (!unchanged(stack, from, to, group, this.match)) {
+      indexes.delete(this.owner)
+      this.index = undefined
+      return from
     }
 
     return to

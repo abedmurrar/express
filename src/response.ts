@@ -113,8 +113,8 @@ function setContentType(value: string): string | false {
 /** Not in Express 5.3.0: see app.render (src/application.ts). @private */
 const RENDER_CALLBACK_THREW = Symbol.for('express.renderCallbackThrew')
 
-/** Node's own `res.end`, which `ServerResponse` inherits: see res.send. @private */
-const nodeEnd = http.OutgoingMessage.prototype.end
+/** Node's own methods, which `ServerResponse` inherits: see res.send and typedByJson. @private */
+const { end: nodeEnd, getHeader: nodeGetHeader, setHeader: nodeSetHeader } = http.OutgoingMessage.prototype
 
 /** A header value, as `setHeader` takes it. */
 export type HeaderValue = number | string | readonly string[]
@@ -392,6 +392,27 @@ function textType(res: ExpressResponse): void {
 }
 
 /**
+ * The response whose Content-Type res.json() has just set, charset included,
+ * for the res.send() it calls next. Not in Express 5.3.0, where res.send()
+ * reads the type back, adds the charset it has already, and sets the same
+ * value again. Only for a response on which nothing replaced a method that
+ * would see those calls (isPlain), so nothing can run in between either.
+ * @private
+ */
+
+let typedByJson: ExpressResponse | undefined
+
+function isPlain(response: ExpressResponse): boolean {
+  return (
+    response.send === plainSend &&
+    response.set === plainSet &&
+    response.get === plainGet &&
+    response.setHeader === nodeSetHeader &&
+    response.getHeader === nodeGetHeader
+  )
+}
+
+/**
  * Send a response.
  *
  * Examples:
@@ -417,7 +438,8 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
       // string defaulting to html
       case 'string':
         encoding = 'utf8'
-        textType(this)
+        if (typedByJson === this) typedByJson = undefined
+        else textType(this)
         break
       case 'boolean':
       case 'number':
@@ -571,6 +593,7 @@ res.json = function json(this: ExpressResponse, obj?: unknown) {
     // content-type
     if (!this.get('Content-Type')) {
       this.set('Content-Type', 'application/json')
+      if (typeof body === 'string' && isPlain(this)) typedByJson = this
     }
 
     return this.send(body)
@@ -1554,3 +1577,6 @@ function stringify(value: unknown, replacer: unknown, spaces: unknown, escape: u
 function isInteger(value: unknown): value is number {
   return Number.isInteger(value)
 }
+
+/** This file's own methods: see isPlain. @private */
+const { get: plainGet, send: plainSend, set: plainSet } = res

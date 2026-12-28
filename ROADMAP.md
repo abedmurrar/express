@@ -441,6 +441,7 @@ About 8 µs of each is the kernel's write to the socket, which nobody can avoid.
 | Status | Item | Upstream | Line | Size | Proof | PR |
 |---|---|---|---|---|---|---|
 | [x] | `res.send` and `res.json`: an ASCII body leaves in one write with its headers. Express makes a Buffer of the body to hash it, and Node then writes the headers and the body as two pieces | | master | Small | test/fork-res-send-one-write.ts compares the bytes with those of a Buffer body for 14 kinds of response, HEAD and a 304, with latin1 header values; a replaced `res.end` and an app's own ETag function still get the Buffer. On one CI runner `hello` went from 54,912 to 60,872 requests per second (18.4 to 16.8 µs of CPU per request) | |
+| [x] | `res.json`: its Content-Type set once. `res.send` read it back, added the charset it had already, and set the same value again | | master | Small | test/fork-res-json-type-once.ts: a replaced `send`, `set`, `get`, `setHeader` or `getHeader`, on the response or on `app.response`, gets every call Express 5.3.0 makes; the same calls recorded on master | |
 
 ## Next: 5.x speed, from the profile of 2026-12-26
 

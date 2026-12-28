@@ -73,6 +73,8 @@ interface Group {
   matchers: Array<Array<MatchFunction<ParamData>>>
   exact: Map<string, number[]>
   prefix: Map<string, number[]>
+  /** The lengths of the texts in `prefix`. */
+  lengths: number[]
   largest: number
 }
 
@@ -177,6 +179,7 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match']): Pa
       matchers: [],
       exact: new Map(),
       prefix: new Map(),
+      lengths: [],
       largest: 0
     }
 
@@ -184,6 +187,7 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match']): Pa
     let bucket = map.get(literal.key)
     if (bucket === undefined) map.set(literal.key, (bucket = []))
     bucket.push(i)
+    if (!literal.exact && !group.lengths.includes(literal.key.length)) group.lengths.push(literal.key.length)
 
     group.layers.push(layer)
     group.matchers.push(layer.matchers)
@@ -193,22 +197,6 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match']): Pa
 
   close()
   return { stack, length: stack.length, groups, used }
-}
-
-/** The lookups for a request path: as it is, or lowercased. */
-export interface Keys {
-  exact: string[]
-  prefix: string[]
-}
-
-function keysOf(path: string, sensitive: boolean): Keys {
-  const text = sensitive ? path : path.toLowerCase()
-  // a route matches its path with or without one trailing slash
-  const exact = text.length > 1 && text.endsWith('/') ? [text, text.slice(0, -1)] : [text]
-  // use(), and the literal start of a path with syntax, end at a slash
-  const prefix = [text]
-  for (let at = text.indexOf('/', 1); at !== -1; at = text.indexOf('/', at + 1)) prefix.push(text.slice(0, at))
-  return { exact, prefix }
 }
 
 /** The first of `bucket` at or after `from`, if before `best`. */
@@ -267,15 +255,12 @@ function unchanged(
   return true
 }
 
-/** One request's walk through an indexed stack, with its path's lookups. */
+/** One request's walk through an indexed stack. */
 
 class Cursor {
   owner: object
   index: PathIndex | undefined
   match: IndexedLayer['match']
-  path = ''
-  cased: Keys | undefined = undefined
-  folded: Keys | undefined = undefined
 
   constructor(owner: object, index: PathIndex, match: IndexedLayer['match']) {
     this.owner = owner
@@ -294,17 +279,21 @@ class Cursor {
     const group = this.index?.groups[from]
     if (group === undefined) return from
 
-    if (path !== this.path) {
-      this.path = path
-      this.cased = this.folded = undefined
-    }
-    const { exact, prefix } = group.sensitive
-      ? (this.cased ??= keysOf(path, true))
-      : (this.folded ??= keysOf(path, false))
+    const { exact, prefix, lengths } = group
+    const text = group.sensitive ? path : path.toLowerCase()
+    const last = text.length - 1
 
-    let to = group.end
-    for (let i = 0; i < exact.length; i++) to = first(group.exact.get(exact[i] as string), from, to)
-    for (let i = 0; i < prefix.length; i++) to = first(group.prefix.get(prefix[i] as string), from, to)
+    // a route matches its path with or without one trailing slash
+    let to = first(exact.get(text), from, group.end)
+    if (last > 0 && text.charCodeAt(last) === 47 /* / */) to = first(exact.get(text.slice(0, last)), from, to)
+
+    // use(), and the literal start of a path with syntax, end at a slash
+    for (let i = 0; i < lengths.length; i++) {
+      const length = lengths[i] as number
+      if (length === text.length || text.charCodeAt(length) === 47) {
+        to = first(prefix.get(text.slice(0, length)), from, to)
+      }
+    }
 
     if (!unchanged(stack, from, to, group, this.match)) {
       indexes.delete(this.owner)

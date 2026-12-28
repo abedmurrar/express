@@ -1,8 +1,9 @@
 // Not from upstream. A request for exactly the path of a route without path
-// syntax matches without its regular expression (plainMatcher in
-// src/router/lib/layer.ts). What a handler sees is compared with Express
-// 5.3.0's, for the paths and requests where the two could part: one that is the
-// text of a pattern, another case, slashes at the end, and mount paths. (A path
+// syntax, and one for a route with a single parameter at its end, match without
+// the route's regular expression (textMatcher in src/router/lib/layer.ts). What
+// a handler sees is compared with Express 5.3.0's, for the paths and requests
+// where the two could part: one that is the text of a pattern, another case,
+// slashes at the end, encoded parameters, and mount paths. (A path
 // of slashes alone differs from 5.3.0 on purpose: see fork-slash-mounts.ts.)
 
 import assert from 'node:assert'
@@ -36,6 +37,17 @@ const paths = [
   '',
   '/:id',
   '/a/:id',
+  '/A/:id',
+  '/a/b/:id',
+  '/a.b/:id_1$',
+  '/é/:id',
+  '/a/:é',
+  '/a/:"id"',
+  '/a/:__proto__',
+  '/a-:id',
+  '/a/:id.b',
+  '/a/:x/:y',
+  'a/:id',
   '/*all',
   '/a{/b}',
   '/\\:id'
@@ -48,13 +60,22 @@ const urls = [
     '/a/b/',
     '/a/b/c',
     '/ab',
+    '/a-b',
+    '/a/b.b',
+    '/a.b/c',
+    '/a//b',
+    '/a/b%2Fc',
+    '/a/%C3%A9',
+    '/%C3%A9/a',
+    '/a/%',
+    '/a/b?x=/1',
     '/a?x=1',
     '/%C3%A9',
     '/A%20B'
   ])
-].map((url) => (url === '/é' ? '/%C3%A9' : url))
+].map((url) => url.replaceAll('é', '%C3%A9'))
 
-describe('a path without syntax (fork)', function () {
+describe('a path matched by its text (fork)', function () {
   for (const options of [{}, { strict: true }, { caseSensitive: true }, { strict: true, caseSensitive: true }]) {
     for (const kind of ['get', 'use'] as const) {
       it(`${kind}() matches as in Express 5.3.0 with ${JSON.stringify(options)}`, async function () {
@@ -62,6 +83,7 @@ describe('a path without syntax (fork)', function () {
           paths,
           [
             ['/a', '/:id', '/b'],
+            ['/a/:id', '/b/:x', '/a/:id/:y'],
             ['/x{/y}', '/a/b']
           ]
         ]) {
@@ -77,6 +99,9 @@ describe('a path without syntax (fork)', function () {
               })
               app.use(router)
               app.use((_req, res) => void res.status(404).json('no match'))
+              app.use(((err, _req, res, _next) => {
+                res.status(err.status).json(err.message)
+              }) as express.ErrorRequestHandler)
               const server = http.createServer(app).listen(0)
               const got: Record<string, unknown> = {}
               for (const url of urls) got[url] = await ask(server, url)
@@ -118,8 +143,31 @@ describe('a path without syntax (fork)', function () {
     assert.strictEqual(match('/a/b/c'), false)
   })
 
-  it('runs no regular expression for exactly its path', function () {
-    const layers = [layerOf('/a'), layerOf('/a', 'use')]
+  it('gives what the regular expression gives for a parameter', function () {
+    const [match] = layerOf('/a/:id').matchers
+    assert.ok(match)
+    for (const path of [
+      '/a/b',
+      '/a/b%20c',
+      '/a/ ',
+      '/a/\n',
+      '/a/\ud800',
+      '/a/:id',
+      '/a/',
+      '/a',
+      '/a/b/c',
+      '/a/b/',
+      ''
+    ]) {
+      const own = match(path)
+      assert.deepStrictEqual(own, match([path]), JSON.stringify(path))
+      if (own) assert.strictEqual(Object.getPrototypeOf(own.params), null)
+    }
+    assert.throws(() => match('/a/%'), { message: "Failed to decode param '%'", status: 400 })
+  })
+
+  it('runs no regular expression for exactly its path, or for one parameter', function () {
+    const layers = [layerOf('/a'), layerOf('/a', 'use'), layerOf('/:id'), layerOf('/:id', 'use')]
     const { exec } = RegExp.prototype
     let runs = 0
     // eslint-disable-next-line no-extend-native
@@ -131,6 +179,7 @@ describe('a path without syntax (fork)', function () {
       for (const layer of layers) assert.strictEqual(layer.match('/a'), true)
       assert.strictEqual(runs, 0)
       for (const layer of layers) assert.strictEqual(layer.match('/A'), true)
+      // the parameters take "/A" as it is
       assert.strictEqual(runs, 2)
     } finally {
       RegExp.prototype.exec = exec

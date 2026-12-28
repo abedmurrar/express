@@ -6,7 +6,8 @@
 // record anything else (route names, middleware, errors) or let another attack
 // through. The tools patch Express by
 // file path and version, so this uses the package as it would be published
-// (scripts/build.js --package), installed under the name `express`.
+// (scripts/build.js --package), installed under the name `express`, by npm and
+// in the layout that pnpm gives it.
 //
 //   npm run test:monitoring
 
@@ -123,6 +124,13 @@ try {
   install(path.join(project, 'original'), '5.3.0')
   install(path.join(project, 'fork'), 'file:../' + tarball)
 
+  // pnpm keeps the package in a folder with its real name, and links to it
+  fs.cpSync(path.join(project, 'fork'), path.join(project, 'pnpm'), { recursive: true })
+  const modules = path.join(project, 'pnpm', 'node_modules')
+  fs.mkdirSync(path.join(modules, '@abedmurrar'))
+  fs.renameSync(path.join(modules, 'express'), path.join(modules, '@abedmurrar', 'express'))
+  fs.symlinkSync(path.join(modules, '@abedmurrar', 'express'), path.join(modules, 'express'), 'junction')
+
   for (const tool of TOOLS) {
     // `subscribe`: with a subscriber to Express's own tracing channel as well
     for (const how of ['require', 'subscribe', 'import']) {
@@ -134,6 +142,7 @@ try {
         )
       }
       assert.deepStrictEqual(record(tool, 'fork', how), original)
+      if (how !== 'subscribe') assert.deepStrictEqual(record(tool, 'pnpm', how), original)
       console.log('ok: ' + tool + ' (' + how + '), the same ' + original.length + ' lines')
     }
   }

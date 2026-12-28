@@ -52,6 +52,14 @@ gh workflow run benchmark.yml --ref my-branch -f targets=base,head,fastify -f sc
 
 Every runner writes its own table to the run's summary, and its results files are an artifact (`benchmark-results-<number>`). Compare the targets within one table only, never across runners. The workflow must be on the branch it runs on (merge `master` into an older branch first).
 
+## Starting
+
+`start.ts` measures something else: how long a new process takes from loading a framework to its first answer, without and with Node's compile cache. The Measure workflow runs it on a GitHub runner, the branch next to its merge-base, Express 5.3.0, Fastify, Koa, Hono and plain `node:http`, and writes the table to the run's summary:
+
+```sh
+gh workflow run measure.yml --ref my-branch -f task=start
+```
+
 ## Keeping the numbers honest
 
 - Run it on an idle machine: no builds, test runs or other benchmarks at the same time. The load average at the start is written into the results.

@@ -223,7 +223,12 @@ function populateMaps(extensions: Record<string, string[]>, types: Record<string
 
 // Resolve type conflict using mime-score
 function _preferredType(_ext: string, type0: string | undefined, type1: string): string {
-  const score0 = type0 ? mimeScore(type0, (db[type0] as db.MimeEntry).source) : 0
+  // The first type of an extension: 3.0.2 scores it too, against 0, which no
+  // score is below. Nearly every extension has one type, and scoring them all
+  // was most of the time this module took to load.
+  if (!type0) return type1
+
+  const score0 = mimeScore(type0, (db[type0] as db.MimeEntry).source)
   const score1 = type1 ? mimeScore(type1, (db[type1] as db.MimeEntry).source) : 0
 
   return (score0 > score1 ? type0 : type1) as string

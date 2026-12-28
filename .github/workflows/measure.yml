@@ -135,6 +135,11 @@ jobs:
             LABEL="files first" ONLY=miss@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
             LABEL="files after the route" FILES=last ONLY=miss@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
             ONLY=static@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          elif [ "$SCENARIOS" = packages ]; then
+            export MW_FROM="${builds[0]#*=}/package.json"
+            for p in none helmet cors morgan compression cookie-parser express-session express-rate-limit; do
+              LABEL="$p" APP="only-$p" ONLY=app@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+            done
           elif [ "$SCENARIOS" = usual ]; then
             export MW_FROM="${builds[0]#*=}/package.json"
             builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")

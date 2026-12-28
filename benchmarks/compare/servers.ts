@@ -144,7 +144,16 @@ export const CHECKS: Record<Scenario, Check> = {
     status: 200,
     text: '{"n":6}'
   },
-  app: { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },
+  app: {
+    path: '/api/users/7',
+    method: 'GET',
+    // what cookie-parser and compression look at
+    ...(process.env.APP?.startsWith('only-') && {
+      headers: { cookie: 'theme=dark; lang=en; visitor=8c1f0f4e2b', 'accept-encoding': 'gzip, deflate, br' }
+    }),
+    status: 200,
+    json: PAYLOAD
+  },
   'app-post': { path: '/api/users', method: 'POST', body: POST_BODY, status: 200, json: JSON.parse(POST_BODY) }
 }
 
@@ -276,16 +285,20 @@ const express: Start = async (scenario, port, dir) => {
   }
   // what a real app looks like: helmet, cors, a JSON parser and a router
   if (scenario === 'app' || scenario === 'app-post') {
-    if (process.env.APP !== 'cors') app.use(helmet())
-    app.use(cors())
-    if (process.env.APP === 'usual') {
+    const { APP = '' } = process.env
+    const only = APP.startsWith('only-') ? APP.slice(5) : ''
+    if (only ? only === 'helmet' : APP !== 'cors') app.use(helmet())
+    if (!only || only === 'cors') app.use(cors())
+    if (APP === 'usual' || only) {
       // the packages most apps add, from the checkout that MW_FROM names
       const from = createRequire(process.env.MW_FROM as string)
-      app.use(from('morgan')('combined', { stream: { write() {} } }))
-      app.use(from('compression')())
-      app.use(from('cookie-parser')())
-      app.use(from('express-session')({ secret: 'x', resave: false, saveUninitialized: false }))
-      app.use(from('express-rate-limit').rateLimit({ limit: 1e9, standardHeaders: 'draft-8', legacyHeaders: false }))
+      if (!only || only === 'morgan') app.use(from('morgan')('combined', { stream: { write() {} } }))
+      if (!only || only === 'compression') app.use(from('compression')())
+      if (!only || only === 'cookie-parser') app.use(from('cookie-parser')())
+      if (!only || only === 'express-session')
+        app.use(from('express-session')({ secret: 'x', resave: false, saveUninitialized: false }))
+      if (!only || only === 'express-rate-limit')
+        app.use(from('express-rate-limit').rateLimit({ limit: 1e9, standardHeaders: 'draft-8', legacyHeaders: false }))
     }
     app.use(createApp.json())
     const users = createApp.Router()

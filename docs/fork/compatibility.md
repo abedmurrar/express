@@ -73,7 +73,15 @@ Tools such as Sentry, Datadog, New Relic, Elastic, OpenTelemetry and Aikido patc
 
 ## Bun, Deno and bundlers
 
-The fork is made for Node.js, and its speed is measured there. It also answers as Express 5.3.0 does on Bun 1.5 and Deno 2.9, and in an app that a bundler turned into one file. An automatic check compares the two on Bun, on Deno and bundled with esbuild. These were compared by hand on 2026-12-28, with the same result: webpack, Rollup, Rolldown, Bun's bundler, ncc, Vercel's file tracer (`@vercel/nft`) and Yarn's Plug'n'Play.
+The fork is made for Node.js, and its speed is measured there. It also answers as Express 5.3.0 does on Bun 1.5 and Deno 2.9, and in an app that a bundler turned into one file. An automatic check compares the two on Bun, on Deno and bundled with esbuild. These were compared by hand on 2026-12-28, with the same result: webpack, Rollup, Rolldown, Bun's bundler, ncc, Vercel's file tracer (`@vercel/nft`), Node.js single executable applications and Yarn's Plug'n'Play.
+
+The fork also makes a bundle smaller. The app of that check, minified by esbuild:
+
+| | Size | Compressed with gzip |
+|---|---|---|
+| Express 5.3.0 | 833 kB | 279 kB |
+| The fork, 5.x | 359 kB | 85 kB |
+| The fork, 6.x | 348 kB | 80 kB |
 
 - **On Bun, update from 5.5.9.** In that version `req` had no URL and no method on Bun, so every request got a 404. Node.js and Deno weren't affected.
 

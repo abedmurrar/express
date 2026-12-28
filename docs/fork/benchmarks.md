@@ -24,26 +24,26 @@ The tables below are copied from [`benchmarks/results`](https://github.com/abedm
 
 ## The fork compared with Express 5.3.0 and Fastify
 
-`master` on 2026-12-28, which is `@abedmurrar/express` 5.5.7 and the speed changes since (see the [changelog](./changelog)). Requests per second.
+`@abedmurrar/express` 5.5.9, measured on 2026-12-28 on four of GitHub's runners, which have three kinds of CPU. How much faster the fork is depends on the CPU, and so does Fastify's lead over it, which on most scenarios is largest on the slowest one, the EPYC 7763.
 
-2026-12-28 · Node v24.24.0 · AMD EPYC 9V45, 4 CPUs on CI · median of 3 rounds of 5 s, 50 connections.
+"Change" is the fork's requests per second against Express 5.3.0's on the same machine. "Fastify is" says how many times the fork's requests per second Fastify serves there.
 
-| Scenario | Express 5.3.0 | This fork | Change | Fastify | Fastify is |
-|---|---|---|---|---|---|
-| hello | 59,779 | 80,339 | +34% | 91,885 | 1.14× faster |
-| json | 56,720 | 76,947 | +36% | 88,160 | 1.15× faster |
-| params | 58,070 | 78,739 | +36% | 91,936 | 1.17× faster |
-| mw10 | 54,166 | 74,490 | +38% | 91,642 | 1.23× faster |
-| routes100 | 44,093 | 75,949 | +72% | 91,360 | 1.20× faster |
-| post-json | 42,416 | 62,090 | +46% | 69,370 | 1.12× faster |
-| not-found | 65,142 | 82,042 | +26% | 86,432 | 1.05× faster |
-| query | 44,099 | 72,429 | +64% | 81,056 | 1.12× faster |
+| Scenario | EPYC 9V45: change | Fastify is | EPYC 9V74: change | Fastify is | EPYC 7763: change | Fastify is |
+|---|---|---|---|---|---|---|
+| hello | +36% | 1.12× | +54% | 1.17× | +69% | 1.32× |
+| json | +40% | 1.15× | +69% | 1.20× | +68% | 1.27× |
+| params | +34% | 1.11× | +64% | 1.22× | +66% | 1.36× |
+| mw10 | +37% | 1.18× | +61% | 1.26× | +62% | 1.50× |
+| routes100 | +75% | 1.17× | +131% | 1.22× | +120% | 1.39× |
+| post-json | +53% | 1.11× | +86% | 1.29× | +57% | 1.17× |
+| not-found | +27% | 1.07× | +31% | 1.05× | +42% | 0.77× (slower) |
+| query | +72% | 1.12× | +152% | 1.22× | +110% | 1.27× |
 
-The fork serves 26% to 46% more requests per second than Express 5.3.0 on most scenarios, 64% more on query strings and 72% more with 100 routes, with every response unchanged. Fastify is still 1.05 to 1.23 times faster.
+Node v24.24.0 · 4 CPUs on CI · median of 3 rounds of 5 s, 50 connections. The fourth machine was another EPYC 7763; [its file](https://github.com/abedmurrar/express/blob/master/benchmarks/results/5.5.9-3.md) is with the others.
 
-Part of that is what each sends: Express answers with an `ETag` and an `X-Powered-By` header, and Fastify with neither. With [both turned off](/advanced/best-practice-performance), Fastify is 1.01 to 1.11 times faster in this run. Closing the rest of the gap is on the [roadmap](./roadmap).
+Over the four machines, the fork serves 34% to 152% more requests per second than Express 5.3.0, and 27% to 42% more 404s, with every response unchanged. The largest gains are with 100 routes and on query strings. Fastify is still 1.11 to 1.50 times faster, most of all with ten middleware. On 404s it's 1.05 and 1.07 times faster on two of the machines, and slower than the fork on the two EPYC 7763.
 
-The gap depends on the CPU. GitHub's runners have several kinds, and of those we measured on, the gap is smallest on this one. On the slowest, an AMD EPYC 7763, Fastify was 1.4 times faster on `hello` the same day.
+Part of that is what each sends: Express answers with an `ETag` and an `X-Powered-By` header, and Fastify with neither. With [both turned off](/advanced/best-practice-performance), Fastify is 1.02 to 1.19 times faster in these runs, 404s aside. Closing the rest of the gap is on the [roadmap](./roadmap).
 
 ### The `6.x` line
 
@@ -62,18 +62,18 @@ The gap depends on the CPU. GitHub's runners have several kinds, and of those we
 
 ## Other frameworks
 
-From the `master` run above, requests per second:
+Requests per second from the run on the EPYC 9V74 above, the middle one of the three CPUs:
 
 | Scenario | Express 5.3.0 | This fork | Koa | polka | Hono | Fastify | `node:http` |
 |---|---|---|---|---|---|---|---|
-| hello | 59,779 | 80,339 | 71,034 | 94,522 | 89,235 | 91,885 | 96,800 |
-| json | 56,720 | 76,947 | 67,126 | 91,885 | 86,842 | 88,160 | 91,194 |
-| params | 58,070 | 78,739 | 70,384 | 90,989 | 86,650 | 91,936 | 94,496 |
-| mw10 | 54,166 | 74,490 | 67,421 | 86,982 | 72,250 | 91,642 | 97,286 |
-| routes100 | 44,093 | 75,949 | 48,675 | 84,589 | 81,120 | 91,360 | 75,706 |
-| post-json | 42,416 | 62,090 | 49,430 | 66,467 | 67,798 | 69,370 | 79,098 |
-| not-found | 65,142 | 82,042 | 75,565 | 94,138 | 84,051 | 86,432 | 87,699 |
-| query | 44,099 | 72,429 | 55,158 | 81,632 | 73,133 | 81,056 | 83,386 |
+| hello | 36,643 | 56,387 | 45,110 | 70,166 | 65,008 | 66,141 | 71,421 |
+| json | 31,955 | 53,981 | 41,565 | 67,526 | 61,846 | 64,605 | 69,834 |
+| params | 34,158 | 56,099 | 40,746 | 66,109 | 61,488 | 68,566 | 70,250 |
+| mw10 | 33,771 | 54,250 | 42,570 | 64,230 | 51,254 | 68,218 | 71,766 |
+| routes100 | 22,997 | 53,219 | 26,626 | 61,309 | 55,357 | 65,181 | 50,141 |
+| post-json | 18,626 | 34,680 | 21,624 | 36,438 | 36,773 | 44,874 | 51,114 |
+| not-found | 46,134 | 60,266 | 48,803 | 67,997 | 56,285 | 63,418 | 62,262 |
+| query | 18,770 | 47,350 | 26,677 | 55,696 | 45,731 | 57,731 | 58,544 |
 
 Framework versions: Express 5.3.0, Fastify 5.12.8, Koa 3.3.0, Hono 4.13.19, polka 0.5.2. Load generator: autocannon 9.0.0.
 

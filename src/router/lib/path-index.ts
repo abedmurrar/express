@@ -38,7 +38,8 @@
  *
  * Skipping a layer that would have matched would skip a handler, such as an
  * auth check, so the index only skips, never decides: a layer it names is
- * still matched with `layer.match()`, and every layer it skips is checked to
+ * still matched with `layer.match()`, and once anything outside the router has
+ * read `router.stack` (lib/stack-watch.ts), every layer it skips is checked to
  * be the same object, with the same matchers and `match`, as when the index
  * was built. Anything else (`router.stack` changed in place, a layer's
  * matchers rebuilt, `Layer.prototype.match` replaced)
@@ -48,6 +49,7 @@
  */
 
 import type { MatchFunction, ParamData } from '../../path-to-regexp'
+import type { StackWatch } from './stack-watch'
 
 /** What a layer's path requires of a request path. */
 interface Literal {
@@ -220,16 +222,22 @@ const indexes = new WeakMap<object, PathIndex>()
  * A cursor over the index of `owner`'s `stack`, or undefined when no group
  * of it is used. The index is made again when the stack is another array or
  * has another length; a change that keeps the length is found when a
- * request would skip a changed layer. `match` is `Layer.prototype.match`.
+ * request would skip a changed layer. `match` is `Layer.prototype.match`, and
+ * `watch` the watch over the stack, if it is the router's own.
  */
 
-function cursorFor(owner: object, stack: readonly IndexedLayer[], match: IndexedLayer['match']): Cursor | undefined {
+function cursorFor(
+  owner: object,
+  stack: readonly IndexedLayer[],
+  match: IndexedLayer['match'],
+  watch: StackWatch | undefined
+): Cursor | undefined {
   let index = indexes.get(owner)
   if (index === undefined || index.stack !== stack || index.length !== stack.length) {
     index = build(stack, match)
     indexes.set(owner, index)
   }
-  return index.used ? new Cursor(owner, index, match) : undefined
+  return index.used ? new Cursor(owner, index, match, watch) : undefined
 }
 
 /**
@@ -261,11 +269,13 @@ class Cursor {
   owner: object
   index: PathIndex | undefined
   match: IndexedLayer['match']
+  watch: StackWatch | undefined
 
-  constructor(owner: object, index: PathIndex, match: IndexedLayer['match']) {
+  constructor(owner: object, index: PathIndex, match: IndexedLayer['match'], watch: StackWatch | undefined) {
     this.owner = owner
     this.index = index
     this.match = match
+    this.watch = watch
   }
 
   /**
@@ -295,7 +305,11 @@ class Cursor {
       }
     }
 
-    if (!unchanged(stack, from, to, group, this.match)) {
+    // While nothing outside the router has had a layer, the first one skipped
+    // answers for all of them: their one `match` is on the prototype.
+    const checked = to > from && this.watch !== undefined && !this.watch.touched ? from + 1 : to
+
+    if (!unchanged(stack, from, checked, group, this.match)) {
       indexes.delete(this.owner)
       this.index = undefined
       return from

@@ -1,0 +1,99 @@
+/*!
+ * router
+ * MIT Licensed
+ */
+
+/**
+ * Not in router 2.2.0: whether anything outside the router has had its stack in
+ * hand.
+ *
+ * The path index (lib/path-index.ts) skips the layers a path can't match, and may
+ * only skip a layer that is as it was when the index was made: a changed one could
+ * be an auth check for this path. Looking at each skipped layer on every request
+ * takes longer with every route. As long as nothing outside the router has read
+ * `router.stack`, nothing can have changed it or a layer in it, and there is
+ * nothing to look at.
+ *
+ * So `router.stack` is a Proxy of the array that the router uses itself. It reads,
+ * changes and prints as that array does. Once something is read or changed through
+ * it, the router looks at every layer it skips again, for good: a layer can be kept
+ * and changed at any time.
+ *
+ * @private
+ */
+
+import type { Layer } from './layer'
+
+/** Where a router keeps its watch. Not enumerable, so the router prints as before. */
+const stackWatch = Symbol('stackWatch')
+
+class StackWatch implements ProxyHandler<Layer[]> {
+  /** The stack itself, for the router. */
+  readonly layers: Layer[] = []
+  /** What `router.stack` is. */
+  readonly shown: Layer[] = new Proxy(this.layers, this)
+  /** Whether anything outside the router has had a layer, or changed the stack. */
+  touched = false
+
+  // Each way to a layer or to a change ends in one of these four: a push, for
+  // one, gets `push` and `length` and then defines two properties.
+
+  get(layers: Layer[], key: PropertyKey): unknown {
+    this.touched = true
+    return Reflect.get(layers, key)
+  }
+
+  getOwnPropertyDescriptor(layers: Layer[], key: PropertyKey): PropertyDescriptor | undefined {
+    this.touched = true
+    return Reflect.getOwnPropertyDescriptor(layers, key)
+  }
+
+  defineProperty(layers: Layer[], key: PropertyKey, descriptor: PropertyDescriptor): boolean {
+    this.touched = true
+    return Reflect.defineProperty(layers, key, descriptor)
+  }
+
+  deleteProperty(layers: Layer[], key: PropertyKey): boolean {
+    this.touched = true
+    return Reflect.deleteProperty(layers, key)
+  }
+}
+
+interface Watched {
+  stack: Layer[]
+  [stackWatch]?: StackWatch
+}
+
+/** The methods of a layer as lib/layer.ts defines them, which sets them here. */
+const layerMethods: Partial<Pick<Layer, 'handleError' | 'handleRequest' | 'match'>> = {}
+
+/** Whether a tool has put its own method in place of one of them: it is called with a layer as its `this`. */
+function methodReplaced(proto: Layer): boolean {
+  return (
+    proto.handleRequest !== layerMethods.handleRequest ||
+    proto.handleError !== layerMethods.handleError ||
+    proto.match !== layerMethods.match
+  )
+}
+
+/** Give `router` its empty stack. */
+function watchStack(router: object): void {
+  const watch = new StackWatch()
+  Object.defineProperty(router, stackWatch, { value: watch })
+  ;(router as Watched).stack = watch.shown
+}
+
+/** The watch over `router.stack`, or undefined when the app has put another array there. */
+function watchOf(router: object): StackWatch | undefined {
+  const watch = (router as Watched)[stackWatch]
+  return watch !== undefined && watch.shown === (router as Watched).stack ? watch : undefined
+}
+
+/** The layers of `router`, for the router's own code: reading them here doesn't count. */
+function layersOf(router: { stack: Layer[] }): Layer[] {
+  const watch = watchOf(router)
+  return watch === undefined ? router.stack : watch.layers
+}
+
+export type { StackWatch }
+export { layerMethods, layersOf, methodReplaced, watchOf, watchStack }

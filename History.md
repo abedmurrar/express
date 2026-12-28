@@ -12,6 +12,11 @@ Unreleased (fork)
 
 * `npm run test:frameworks` also runs an app with Socket.IO on its server: long-polling, WebSocket and the change from one to the other, a session both share, a route that sends to a room, and Express middleware on Socket.IO's own requests. All 24 results are the same as on Express 5.3.0.
 
+## 📝 Docs
+
+* The performance guide says when to turn off the `ETag` and `X-Powered-By` headers, and what it gains: 8% to 17% more requests per second in our benchmark. The benchmark has a row with both off, the same work as Fastify does by default.
+
+
 5.5.7 / 2026-12-27
 ==================
 

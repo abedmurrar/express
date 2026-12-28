@@ -8,25 +8,26 @@ import { fileURLToPath } from 'node:url'
 import autocannon from 'autocannon'
 import { CHECKS } from './servers.ts'
 const here = path.dirname(fileURLToPath(import.meta.url)); const PORT = 39181; const rounds = Number(process.argv[2]); const D = Number(process.env.SECONDS ?? 4)
-const builds = process.argv.slice(3).map((a) => a.split('=')); const targets = [...builds.map(([n, d]) => [n, (s) => ['child.ts', 'express', s, String(PORT), d]]), ['leanest node:http, same bytes', (s) => ['floor.ts', s, String(PORT)]], ['fastify', (s) => ['child.ts', 'fastify', s, String(PORT)]]]
+const builds = process.argv.slice(3).map((a) => a.split('=')); const DEFER = ['--require', path.join(here, 'defer.cjs')]; const E = (s) => ['child.ts', 'express', s, String(PORT), builds[0][1]]; const F = (s) => ['child.ts', 'fastify', s, String(PORT)]; const L = (s) => ['floor.ts', s, String(PORT)]
+const targets = [['express', E, []], ['express, deferred', E, DEFER], ['fastify', F, []], ['fastify, deferred', F, DEFER], ['leanest', L, []], ['leanest, deferred', L, DEFER]]
 execFileSync('taskset', ['-cp', '2,3', String(process.pid)], { stdio: 'ignore' })
 const cpu = (p) => { const f = readFileSync(`/proc/${p.pid}/stat`, 'utf8').split(') ')[1].split(' '); return (Number(f[11]) + Number(f[12])) * 10000 }
-const load = (s, d) => { const c = CHECKS[s]; return autocannon({ url: `http://127.0.0.1:${PORT}${c.path}`, method: c.method, ...(c.body ? { body: c.body, headers: { 'content-type': 'application/json' } } : {}), connections: 50, duration: d, workers: 2 }) }
+const load = (s, d, conns = 50) => { const c = CHECKS[s]; return autocannon({ url: `http://127.0.0.1:${PORT}${c.path}`, method: c.method, ...(c.body ? { body: c.body, headers: { 'content-type': 'application/json' } } : {}), connections: conns, duration: d, workers: conns > 1 ? 2 : 1 }) }
 const bytes = (s) => new Promise((ok) => { const c = CHECKS[s]; let t = ''; const k = net.connect(PORT, '127.0.0.1', () => k.write(`${c.method} ${c.path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n${c.body ? `Content-Type: application/json\r\nContent-Length: ${c.body.length}\r\n` : ''}\r\n${c.body ?? ''}`)); k.on('data', (d) => (t += d)); k.on('close', () => ok(t.replace(/Date: .*\r\n/, ''))) })
 const med = (x) => [...x].sort((a, b) => a - b)[Math.floor(x.length / 2)]
-const lines = [`${os.cpus()[0].model}, Node ${process.version}, median of ${rounds}: CPU µs per request (requests per second)`, '', `| scenario | ${targets.map(([n]) => n).join(' | ')} |`, `|---|${targets.map(() => '---').join('|')}|`]
-for (const s of (process.env.ONLY ?? 'hello,json,params,mw10,routes100,post-json,not-found,query').split(',')) {
-  const got = targets.map(() => []); const raw = {}
+const lines = [`${os.cpus()[0].model}, Node ${process.version}, median of ${rounds}: CPU µs per request (requests per second; mean / p99 latency)`, '', `| scenario | ${targets.map(([n]) => n).join(' | ')} |`, `|---|${targets.map(() => '---').join('|')}|`]
+for (const name of (process.env.ONLY ?? 'hello@1,hello@10,hello@50,hello@200,post-json@50,query@50').split(',')) {
+  const [s, cs] = name.split('@'); const conns = Number(cs); const got = targets.map(() => []); const raw = {}
   for (let r = 0; r < rounds; r++) for (let i = 0; i < targets.length; i++) {
     const t = (i + r) % targets.length
-    const p = await new Promise((res, rej) => { const fd = openSync('/tmp/gc.log', 'w'); const q = spawn('taskset', ['-c', '0,1', process.execPath, '--trace-gc', path.join(here, targets[t][1](s)[0]), ...targets[t][1](s).slice(1)], { stdio: ['ignore', fd, 'inherit', 'ipc'] }); closeSync(fd); q.once('message', () => res(q)); q.once('exit', rej) })
+    const p = await new Promise((res, rej) => { const fd = openSync('/tmp/gc.log', 'w'); const q = spawn('taskset', ['-c', '0,1', process.execPath, '--trace-gc', ...targets[t][2], path.join(here, targets[t][1](s)[0]), ...targets[t][1](s).slice(1)], { stdio: ['ignore', fd, 'inherit', 'ipc'] }); closeSync(fd); q.once('message', () => res(q)); q.once('exit', rej) })
     if (r === 0) raw[targets[t][0]] = await bytes(s)
     if (s === 'two names') for (let i = 0; i < 40; i++) await (await fetch(`http://127.0.0.1:${PORT}${i % 2 ? '/post/abc' : '/user/abc'}`)).text()
-    await load(s, Math.min(D, 2)); const a = cpu(p); const l = await load(s, D); const b = cpu(p); await new Promise((r2) => { p.removeAllListeners('exit'); p.once('exit', r2); p.kill() })
+    await load(s, Math.min(D, 2), conns); const a = cpu(p); const l = await load(s, D, conns); const b = cpu(p); await new Promise((r2) => { p.removeAllListeners('exit'); p.once('exit', r2); p.kill() })
     const log = readFileSync('/tmp/gc.log', 'utf8'); const ms = [...log.matchAll(/(Scavenge|Mark-Compact).*? ([\d.]+) \/ [\d.]+ ms/g)]; const kind = (k) => ms.filter((m) => m[1] === k); const sum = (x) => x.reduce((n, m) => n + Number(m[2]), 0)
-    got[t].push({ sc: kind('Scavenge').length, scMs: sum(kind('Scavenge')), mc: kind('Mark-Compact').length, mcMs: sum(kind('Mark-Compact')), cpu: (b - a) / l.requests.total, rps: l.requests.average })
+    got[t].push({ sc: kind('Scavenge').length, scMs: sum(kind('Scavenge')), mc: kind('Mark-Compact').length, mcMs: sum(kind('Mark-Compact')), cpu: (b - a) / l.requests.total, rps: l.requests.average, lat: l.latency.average, p99: l.latency.p99 })
   }
-  const [x, y] = [raw[targets[0][0]], raw['leanest node:http, same bytes']]; console.log(`BYTES ${s}: ${x === y ? 'the same' : `DIFFERENT\n${x}\n---\n${y}`}`)
-  lines.push(`| ${s} | ${got.map((g) => `${med(g.map((x) => x.cpu)).toFixed(2)} (${Math.round(med(g.map((x) => x.rps))).toLocaleString('en-US')})`).join(' | ')} |`); for (const [i, g] of got.entries()) console.log(`GC ${s} ${targets[i][0]}: scavenges ${med(g.map((x) => x.sc))} (${med(g.map((x) => x.scMs)).toFixed(0)} ms), full ${med(g.map((x) => x.mc))} (${med(g.map((x) => x.mcMs)).toFixed(0)} ms)`); console.error(lines.at(-1), got.map((g) => g.map((x) => x.cpu.toFixed(2)).join(' ')).join(' / '))
+  const [x, y] = [raw[targets[0][0]], raw['express, deferred']]; console.log(`BYTES ${name}: ${x === y ? 'the same' : `DIFFERENT\n${x}\n---\n${y}`}`)
+  lines.push(`| ${name} | ${got.map((g) => `${med(g.map((x) => x.cpu)).toFixed(2)} (${Math.round(med(g.map((x) => x.rps))).toLocaleString('en-US')}; ${med(g.map((x) => x.lat)).toFixed(2)} / ${med(g.map((x) => x.p99))} ms)`).join(' | ')} |`); for (const [i, g] of got.entries()) console.log(`GC ${s} ${targets[i][0]}: scavenges ${med(g.map((x) => x.sc))} (${med(g.map((x) => x.scMs)).toFixed(0)} ms), full ${med(g.map((x) => x.mc))} (${med(g.map((x) => x.mcMs)).toFixed(0)} ms)`); console.error(lines.at(-1), got.map((g) => g.map((x) => x.cpu.toFixed(2)).join(' ')).join(' / '))
 }
 console.log(lines.join('\n')); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n')

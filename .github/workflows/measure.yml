@@ -53,6 +53,10 @@ jobs:
     name: ${{ inputs.task }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        try: [1, 2, 3, 4, 5, 6]
     env:
       AGAINST: ${{ inputs.against }}
       SCENARIOS: ${{ inputs.scenarios }}

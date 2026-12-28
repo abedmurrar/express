@@ -1,6 +1,14 @@
 Unreleased (fork)
 =================
 
+## 🧪 Tests
+
+* `npm run test:monitoring` runs the app under New Relic too: with `require`, with `import` and with a subscriber to Express's own tracing channel, it records the same 42 lines as on Express 5.3.0.
+
+## 📝 Docs
+
+* The compatibility page says which versions of Node.js the New Relic agent stops (24.15 to 24.19, 25.8 and later, and 26.0 to 26.6, with any Express), and what it records differently with pnpm and on 6.x.
+
 5.5.9 / 2026-12-28
 ==================
 

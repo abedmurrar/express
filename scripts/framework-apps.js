@@ -30,10 +30,13 @@ if (!npmCli) {
   process.exit(1)
 }
 
-// 6.x sends no ETag with `Cache-Control: no-store` (MIGRATING-6.md).
+// 6.x sends no ETag with `Cache-Control: no-store`, and none for a method other
+// than GET and HEAD (MIGRATING-6.md). An answer's line starts with the method, or
+// with the name of the adapter and then the method.
 function expectedHere(line) {
-  const noStore = line.includes('"cache-control":"no-store"')
-  return major > 5 && noStore ? line.replace(/,"etag":"(?:[^"\\]|\\.)*"/, '') : line
+  const method = /(?:^|\| )([A-Z]+) /.exec(line)?.[1] ?? 'GET'
+  const none = line.includes('"cache-control":"no-store"') || (method !== 'GET' && method !== 'HEAD')
+  return major > 5 && none ? line.replace(/,"etag":"(?:[^"\\]|\\.)*"/, '') : line
 }
 
 // Production, so an error page has no stack trace, which names files.

@@ -411,7 +411,7 @@ export function match<P extends ParamData>(
     if (!m) return false
 
     const path = m[0]
-    const params = {} as Record<string, unknown> as never
+    const params: ReturnType<typeof Object.create> = {}
 
     for (let i = 1; i < m.length; i++) {
       if (m[i] === undefined) continue

@@ -20,6 +20,7 @@ Unreleased (fork)
 * A new differential test wraps every method and getter of the app, request, response, router and route, on Express 5.3.0 and here, and requires more than 1,100 apps and requests to call the same ones. Code that replaces `res.send`, `res.set` or `Router.prototype.handle` relies on that.
 * The Measure workflow has a `start` task: the time from loading the framework to its first answer, next to the merge-base and other frameworks.
 * `npm run test:frameworks` also renders pages with eight view engines and runs 28 more middleware packages, such as express-validator, express-winston, pino-http and Feathers, and requires the same answers as on Express 5.3.0. All of them already gave them.
+* `npm run test:frameworks` also renders pages with eight view engines, runs 28 more middleware packages, such as express-validator, express-winston, pino-http and Feathers, and runs Express together with connect, polka, Fastify, Koa, Hono and h3. It requires the same answers as on Express 5.3.0, and all of them already gave them.
 * A workflow looks up the npm versions our 30 copied packages follow in npm's security advisories every day (`npm run check:advisories`). `npm audit` looks packages up by name, so in an app it doesn't report an advisory for one of our copies, and nothing told us either. On 2026-12-28 there is none.
 * `npm run test:frameworks` also runs an app under Bun, under Deno and bundled into one file by esbuild, and requires the same answers as on Express 5.3.0.
 

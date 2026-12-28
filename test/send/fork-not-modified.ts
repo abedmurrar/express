@@ -39,6 +39,8 @@ describe('a file the client has (fork)', function () {
     const set: string[] = []
     // no stack traces in the error pages
     app.set('env', 'production')
+    // 6.x sends none
+    app.disable('x-powered-by')
     app.use((_req, res, next) => {
       const { setHeader } = res
       res.sendDate = false

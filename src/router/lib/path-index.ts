@@ -278,7 +278,7 @@ class Cursor {
     for (let i = from; i < to; i++) {
       const layer = stack[i] as IndexedLayer
       const at = i - group.start
-      if (layer !== group.layers[at] || layer.matchers !== group.matchers[at] || layer.match !== this.match) {
+      if (layer !== group.layers[at]) {
         indexes.delete(this.owner)
         this.index = undefined
         return from

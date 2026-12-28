@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+## 🧪 Tests
+
+* The Benchmark workflow, run by hand, takes the targets, the scenarios, the rounds and the number of runners, so that a small change can be compared with its base and Fastify on several kinds of CPU at once.
 ## ⚡ Performance
 
 * `express.json()` and the other body parsers match a `Content-Type` that is exactly their own type, such as `application/json`, without parsing it, and look for a charset only when the header has parameters. Measured over HTTP, 1% to 4% more JSON POSTs per second, depending on the machine.

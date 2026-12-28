@@ -16,6 +16,15 @@ Unreleased (fork)
 ## 📝 Docs
 
 * The compatibility page says which versions of Node.js the New Relic agent stops (24.15 to 24.19, 25.8 and later, and 26.0 to 26.6, with any Express), and what it records differently with pnpm and on 6.x. It covers Elastic, Datadog's App and API Protection and Code Security, and Aikido's firewall too, which doesn't protect an app on 6.x.
+* On Bun, every request to a server made by `app.listen()` or with `app.serverOptions()` got a 404 in 5.5.9: `req` had no URL and no method. The class that makes `req` passes on every argument again, as in 5.5.8. Node.js gives it one, so nothing changes there.
+
+## 🧪 Tests
+
+* `npm run test:frameworks` also runs an app under Bun, under Deno and bundled into one file by esbuild, and requires the same answers as on Express 5.3.0.
+
+## 📝 Docs
+
+* The compatibility page has a section on Bun, Deno and bundlers.
 * The benchmarks page has the numbers of 5.5.9, from four machines with three kinds of CPU instead of one: 34% to 152% more requests per second than Express 5.3.0, and Fastify 1.11 to 1.50 times faster, depending on the scenario and the CPU (404s aside).
 
 5.5.9 / 2026-12-28

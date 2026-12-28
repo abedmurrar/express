@@ -27,6 +27,7 @@ Every pull request has to pass all of these before it merges:
 | App test suites | Runs the own test suites of Google's functions-framework (120 tests), firebase-functions (1,000) and Parse Server (5,724) on both, once a week. Every test that passes on 5.3.0 must pass on the fork, and on 5.x all of them do. On 6.x, 5 of Parse Server's fail by two [breaking changes](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md): a hop count in `trustProxy` throws, and a JSON body with a `__proto__` key gets Express's 400 instead of Parse Server's. |
 | Frameworks | Runs an app of each of NestJS, the MCP SDK, Apollo Server, tRPC and express-ws, one with Socket.IO on its server, and one behind the AWS Lambda adapters `serverless-http` and `@codegenie/serverless-express`, on Express 5.3.0 and on the fork's package, and requires the same status, headers and body for every request. |
 | Jest | Tests an app with Jest on both, with faked timers, spies on Express and on Node's modules, and `express`, `fs` or `http` mocked, and requires the same answers and the same number of calls. |
+| Bun, Deno and bundling | Runs an app under Bun, under Deno, and on Node.js as one file made by esbuild, on Express 5.3.0 and on the fork's package, and requires the same status, headers and body for every request. See [Bun, Deno and bundlers](#bun-deno-and-bundlers). |
 | Monitoring tools | Runs an app under Sentry, Datadog, New Relic, Elastic and OpenTelemetry on Express 5.3.0 and on the fork's package, and requires them to record the same route names, middleware and errors, Datadog's Code Security to report the same weaknesses, and its App and API Protection and Aikido's firewall to block the same attacks. See [Monitoring tools](#monitoring-tools). |
 | Security suite | Checks auth guards against path tricks, header injection, redirect targets, prototype pollution and path traversal. |
 | Robustness suite | Talks to a real server over raw sockets: clients that leave in the middle of a body or a response or before the handler runs (no crash, no file or socket left open, `req.signal` aborted), bodies sent one byte at a time, a slow reader of a large file (the server must hold back, not buffer the file), pipelined requests answered in order, nothing carried over between requests on a keep-alive connection, bodies at and over the parser limits, ranges of a large file, and 500 requests at once. |
@@ -65,6 +66,12 @@ Tools such as Sentry, Datadog, New Relic, Elastic, OpenTelemetry and Aikido patc
 - **New Relic on 6.x.** The time of a `res.render()` that has to look for the template's file is named `Truncated/View/…`, because 6.x looks for it without blocking. In production that's the first render of each template. The rest is the same.
 - **Aikido's firewall doesn't protect an app on 6.x.** It supports Express 4 and 5 only. On the fork's 6.x it finds an attack in the URL's query, but not one in a body or a route parameter. Stay on 5.x if you rely on it. Datadog's App and API Protection works on both.
 - **Elastic and OpenTelemetry on 6.x.** Both support Express 4 and 5 only. On the fork's 6.x, Elastic names a route in a router without the path the router is mounted at, and OpenTelemetry records the HTTP request without a route. The [diagnostics channels](/api/diagnostics) work on both lines.
+
+## Bun, Deno and bundlers
+
+The fork is made for Node.js, and its speed is measured there. It also answers as Express 5.3.0 does on Bun 1.5 and Deno 2.9, and in an app that a bundler turned into one file. An automatic check compares the two on Bun, on Deno and bundled with esbuild. These were compared by hand on 2026-12-28, with the same result: webpack, Rollup, Rolldown, Bun's bundler, ncc, Vercel's file tracer (`@vercel/nft`) and Yarn's Plug'n'Play.
+
+- **On Bun, update from 5.5.9.** In that version `req` had no URL and no method on Bun, so every request got a 404. Node.js and Deno weren't affected.
 
 ## Electron apps
 

@@ -367,6 +367,19 @@ res.links = function (this: ExpressResponse, links: Record<string, string | stri
 }
 
 /**
+ * A header of the response, for res.send, which reads three of them for every
+ * answer. Not in Express 5.3.0, which reads them with res.get and their usual
+ * spelling: Node looks a header up by its lower-case name, and a name it has to
+ * lower-case is a new string, which V8 then has to find in its string table.
+ * A res.get or res.getHeader that something replaced gets the call it always got.
+ * @private
+ */
+
+function sentHeader(res: ExpressResponse, name: string, lowerCase: string): ReturnType<ExpressResponse['getHeader']> {
+  return res.getHeader === nodeGetHeader && res.get === plainGet ? res.getHeader(lowerCase) : res.get(name)
+}
+
+/**
  * The Content-Type of a string body for res.send: html when none is set, else
  * the type set with a utf-8 charset. As in Express 5.3.0, which has this in
  * res.send. Not in res.send, for V8: inlining res.type('html') there used up
@@ -379,7 +392,7 @@ res.links = function (this: ExpressResponse, links: Record<string, string | stri
  */
 
 function textType(res: ExpressResponse): void {
-  const type = res.get('Content-Type')
+  const type = sentHeader(res, 'Content-Type', 'content-type')
 
   // a value with no "/" isn't a media type and has no charset to set:
   // res.set keeps an unknown type such as "not-a-type" as given, and it
@@ -484,7 +497,11 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
     const etagFn = app.get('etag fn') as ETagFunction | undefined
     const status = this.statusCode
     const generateETag =
-      status !== 204 && status !== 205 && status !== 304 && !this.get('ETag') && typeof etagFn === 'function'
+      status !== 204 &&
+      status !== 205 &&
+      status !== 304 &&
+      !sentHeader(this, 'ETag', 'etag') &&
+      typeof etagFn === 'function'
 
     // chunk is a string or an ArrayBufferView here, or any other value that
     // passed the switch untouched (a function, symbol or bigint), which Buffer
@@ -522,7 +539,7 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
 
       // Because Content-Length and Transfer-Encoding can't be present in the response headers together,
       // Content-Length should be added only if there is no Transfer-Encoding header
-      if (!this.get('Transfer-Encoding')) {
+      if (!sentHeader(this, 'Transfer-Encoding', 'transfer-encoding')) {
         this.set('Content-Length', len)
       }
     }
@@ -1095,7 +1112,7 @@ res.set = res.header = function header(this: ExpressResponse, field: string | Re
       let value: string | string[] = Array.isArray(val) ? val.map(String) : String(val)
 
       // add charset to content-type
-      if ((field as string).toLowerCase() === 'content-type') {
+      if (isContentType(field as string)) {
         if (Array.isArray(value)) {
           throw withCode(new TypeError('Content-Type cannot be set to an Array'), 'EXPRESS_ERR_CONTENT_TYPE_ARRAY')
         }
@@ -1122,6 +1139,17 @@ res.set = res.header = function header(this: ExpressResponse, field: string | Re
   } catch (err) {
     throw headersSent(err, 'res.set()')
   }
+}
+
+/**
+ * Whether a header's name is "Content-Type", in any case. A name of another
+ * length isn't, so it is not lower-cased here (Node does that when it is set).
+ * A field that isn't a string throws in toLowerCase, as in Express 5.3.0.
+ * @private
+ */
+
+function isContentType(field: string): boolean {
+  return (typeof field !== 'string' || field.length === 12) && field.toLowerCase() === 'content-type'
 }
 
 /**

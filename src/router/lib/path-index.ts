@@ -193,7 +193,7 @@ function first(positions: number[], from: number, best: number): number {
 
 /**
  * The first stack position at or after `from`, if before `best`, of a layer that
- * can match `path`, lowercased, when its parts before the slash at `at` (or before
+ * can match `path` when its parts before the slash at `at` (or before
  * its end) led to `branch`.
  */
 
@@ -208,8 +208,14 @@ function firstMatch(branch: Branch, path: string, at: number, from: number, best
 
   const slash = path.indexOf('/', at + 1)
   const to = slash === -1 ? path.length : slash
-  const next = texts?.get(path.slice(at + 1, to))
-  if (next !== undefined) best = firstMatch(next, path, to, from, best)
+
+  if (texts !== undefined) {
+    // most requests are in lower case, and changing the case takes longer than looking
+    const part = path.slice(at + 1, to)
+    const next = texts.get(part) ?? texts.get(part.toLowerCase())
+    if (next !== undefined) best = firstMatch(next, path, to, from, best)
+  }
+
   return any === undefined ? best : firstMatch(any, path, to, from, best)
 }
 
@@ -285,7 +291,7 @@ class Cursor {
     // nothing in the tree, but isn't made of parts
     if (index === undefined || index.always[from] !== false || path.charCodeAt(0) !== 47 /* / */) return from
 
-    const to = firstMatch(index.tree, path.toLowerCase(), 0, from, index.layers.length)
+    const to = firstMatch(index.tree, path, 0, from, index.layers.length)
 
     // While nothing outside the router has had a layer, the first one skipped
     // answers for all of them: their one `match` is on the prototype.
@@ -302,4 +308,4 @@ class Cursor {
 }
 
 export type { Cursor }
-export { cursorFor, describe, isPlain, MIN_INDEXED }
+export { cursorFor, describe, MIN_INDEXED }

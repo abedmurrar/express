@@ -172,7 +172,8 @@ async function main() {
   const wrapped = Object.assign(createExpress, {
     json: express.json,
     urlencoded: express.urlencoded,
-    static: express.static
+    static: express.static,
+    Router: express.Router
   })
 
   const runs = scenarios.SCENARIOS.map(function (name) {

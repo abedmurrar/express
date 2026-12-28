@@ -32,6 +32,7 @@ export type Scenario =
   | 'mw10'
   | 'routes100'
   | 'api100'
+  | 'mounted'
   | 'post-json'
   | 'not-found'
   | 'query'
@@ -43,6 +44,7 @@ export const SCENARIOS: readonly Scenario[] = [
   'mw10',
   'routes100',
   'api100',
+  'mounted',
   'post-json',
   'not-found',
   'query'
@@ -72,6 +74,7 @@ export const CHECKS: Record<Scenario, Check> = {
   mw10: { path: '/', method: 'GET', status: 200, text: 'Hello World!' },
   routes100: { path: '/r99/abc', method: 'GET', status: 200, text: 'abc' },
   api100: { path: '/repos/octo/hello/statuses/42', method: 'GET', status: 200, text: '42' },
+  mounted: { path: '/users/7/friends/42', method: 'GET', status: 200, text: '42' },
   'post-json': { path: '/echo', method: 'POST', body: POST_BODY, status: 200, json: JSON.parse(POST_BODY) },
   'not-found': { path: '/nope', method: 'GET', status: 404 },
   query: { path: `/search?${QUERY}`, method: 'GET', status: 200, json: QUERY_RESULT }
@@ -106,6 +109,26 @@ const API = [
   'subscribers',
   'contributors'
 ].map((name) => `/repos/:owner/:repo/${name}`)
+
+// The routes of one resource, in a router of their own mounted at "/users"
+const USERS = [
+  ['get', '/'],
+  ['post', '/'],
+  ['get', '/:user'],
+  ['patch', '/:user'],
+  ['delete', '/:user'],
+  ['get', '/:user/posts'],
+  ['post', '/:user/posts'],
+  ['get', '/:user/posts/:id'],
+  ['patch', '/:user/posts/:id'],
+  ['delete', '/:user/posts/:id'],
+  ['get', '/:user/friends'],
+  ['post', '/:user/friends'],
+  ['get', '/:user/friends/:id'],
+  ['delete', '/:user/friends/:id'],
+  ['get', '/:user/settings'],
+  ['patch', '/:user/settings']
+] as const
 const require = createRequire(import.meta.url)
 
 function listen(server: http.Server, port: number): Promise<void> {
@@ -150,6 +173,14 @@ async function startExpress(scenario: Scenario, port: number, dir: string | unde
       app.get(path, send).post(path, send)
       app.get(`${path}/:id`, send).patch(`${path}/:id`, send).delete(`${path}/:id`, send)
     }
+  }
+  if (scenario === 'mounted') {
+    const users = createApp.Router()
+    for (const [method, path] of USERS)
+      users[method](path, (req: Request<{ id: string }>, res: Response) => {
+        res.send(req.params.id)
+      })
+    app.use('/users', users)
   }
   if (scenario === 'params')
     app.get('/user/:id', (req: Request<{ id: string }>, res: Response) => {
@@ -199,6 +230,14 @@ const fastify: Start = async (scenario, port) => {
       app.get(`${path}/:id`, send).patch(`${path}/:id`, send).delete(`${path}/:id`, send)
     }
   }
+  if (scenario === 'mounted')
+    app.register(
+      async (users) => {
+        for (const [method, path] of USERS)
+          users[method]<{ Params: { id: string } }>(path, async (req) => req.params.id)
+      },
+      { prefix: '/users' }
+    )
   if (scenario === 'params') app.get<{ Params: { id: string } }>('/user/:id', async (req) => req.params.id)
   if (scenario === 'json') app.get('/', async () => PAYLOAD)
   if (scenario === 'post-json') app.post('/echo', async (req) => req.body)
@@ -237,6 +276,14 @@ const koa: Start = async (scenario, port) => {
           ctx.body = ctx.params.id
         })
     }
+  }
+  if (scenario === 'mounted') {
+    const users = new Router()
+    for (const [method, path] of USERS)
+      users[method](path, (ctx) => {
+        ctx.body = ctx.params.id
+      })
+    router.use('/users', users.routes())
   }
   if (scenario === 'params')
     router.get('/user/:id', (ctx) => {
@@ -280,6 +327,11 @@ const hono: Start = async (scenario, port) => {
       app.on(['GET', 'POST'], path, (c) => c.text(''))
       app.on(['GET', 'PATCH', 'DELETE'], `${path}/:id`, (c) => c.text(c.req.param('id') as string))
     }
+  }
+  if (scenario === 'mounted') {
+    const users = new Hono()
+    for (const [method, path] of USERS) users[method](path, (c) => c.text(String(c.req.param('id'))))
+    app.route('/users', users)
   }
   if (scenario === 'params') app.get('/user/:id', (c) => c.text(c.req.param('id')))
   if (scenario === 'json') app.get('/', (c) => c.json(PAYLOAD))
@@ -331,6 +383,11 @@ const polka: Start = async (scenario, port) => {
       app.get(`${path}/:id`, id).patch(`${path}/:id`, id).delete(`${path}/:id`, id)
     }
   }
+  if (scenario === 'mounted') {
+    const users = polkaFactory()
+    for (const [method, path] of USERS) users[method](path, (req, res) => send(res, String(req.params.id)))
+    app.use('/users', users)
+  }
   if (scenario === 'params') app.get('/user/:id', (req, res) => send(res, String(req.params.id)))
   if (scenario === 'json') app.get('/', (req, res) => send(res, JSON.stringify(PAYLOAD), 'application/json'))
   if (scenario === 'post-json') {
@@ -352,6 +409,8 @@ const nodeHttp: Start = async (scenario, port) => {
   if (scenario === 'routes100') for (let i = 0; i < ROUTES; i++) routes.push(new RegExp(`^/r${i}/([^/]+)$`))
   if (scenario === 'api100')
     for (const path of API) routes.push(new RegExp(`^${path.replace(/:\w+/g, '[^/]+')}/([^/]+)$`))
+  if (scenario === 'mounted')
+    for (const thing of ['posts', 'friends']) routes.push(new RegExp(`^/users/[^/]+/${thing}/([^/]+)$`))
   const middleware = scenario === 'mw10' ? MIDDLEWARE : 0
   const text = (res: http.ServerResponse, body: string, type = 'text/plain'): void => {
     res.writeHead(200, { 'Content-Type': type, 'Content-Length': Buffer.byteLength(body) })

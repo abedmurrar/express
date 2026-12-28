@@ -48,6 +48,7 @@ const SCENARIOS = [
   'mw10',
   'routes100',
   'api100',
+  'mounted',
   'post-json',
   'not-found',
   'query',

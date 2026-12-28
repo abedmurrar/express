@@ -266,6 +266,30 @@ describe('a watched router.stack', function () {
       assert.deepStrictEqual(await run(router, '/r3'), ['r3 {}', 'last {}', 'done'])
     })
 
+    it('a `match` that a tool replaces in the middle of a request', async function () {
+      const own = Layer.prototype.match as any
+      const asked: string[] = []
+      const router = express.Router() as any
+      router.use(function (req, res, next) {
+        ;(Layer.prototype as any).match = function (path) {
+          asked.push(this.route.path)
+          return own.call(this, path)
+        }
+        next()
+      })
+      for (let i = 0; i < ROUTES; i++) router.get('/r' + i, record('r' + i))
+      try {
+        assert.deepStrictEqual(await run(router, '/r11'), ['r11 {}', 'done'])
+      } finally {
+        ;(Layer.prototype as any).match = own
+      }
+      // every layer after it, as in Express 5.3.0, and none skipped
+      assert.deepStrictEqual(
+        asked,
+        router.stack.slice(1).map((layer) => layer.route.path)
+      )
+    })
+
     it('a change made while a request waits in a handler', async function () {
       const router = express.Router() as any
       let go: any
@@ -316,6 +340,28 @@ describe('a watched router.stack', function () {
     stack[3] = stack[4]
     assert.deepStrictEqual(await run(router, '/r3'), ['done'])
     assert.deepStrictEqual(await run(router, '/r4'), ['other4 {}', 'other4 {}', 'done'])
+  })
+
+  it('lets a subscriber to the tracing channel see a router with an array of its own', async function () {
+    const router = literalRouter()
+    router.use('/last', function last(req, res, next) {
+      next()
+    })
+    router.stack = router.stack.slice()
+    assert.strictEqual(watchOf(router), undefined)
+    const seen: string[] = []
+    const subscriber = {
+      start(message) {
+        seen.push(message.layer.name)
+      }
+    }
+    requestChannel.subscribe(subscriber as any)
+    try {
+      assert.deepStrictEqual(await run(router, '/last'), ['done'])
+    } finally {
+      requestChannel.unsubscribe(subscriber as any)
+    }
+    assert.deepStrictEqual(seen, ['last'])
   })
 
   it('looks as it does in Express 5.3.0', function () {

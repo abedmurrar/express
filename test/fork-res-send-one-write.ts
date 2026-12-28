@@ -7,6 +7,7 @@ import assert from 'node:assert'
 import { Buffer } from 'node:buffer'
 import http from 'node:http'
 import net from 'node:net'
+import etag from 'etag'
 import express from '..'
 import type { AddressInfo } from 'node:net'
 
@@ -152,6 +153,26 @@ describe('res.send in one write (fork)', () => {
     })
     assert.ok((await raw(app)).includes('ETag: "custom"\r\n'))
     assert.deepStrictEqual(seen, [[Buffer.from('Hello World!'), undefined]])
+  })
+
+  it('counts the bytes of an ASCII body once, for Content-Length and the ETag', async () => {
+    const body = 'x'.repeat(5000)
+    const tag = etag(body, { weak: true })
+    const { byteLength } = Buffer
+    let counted = 0
+    Buffer.byteLength = function (text, encoding) {
+      // as latin1, as Node asks before it writes, no byte has to be looked at
+      if (text === body && encoding !== 'latin1') counted++
+      return byteLength(text, encoding)
+    }
+    try {
+      const bytes = await raw(appWith((_req, res) => void res.send(body)))
+      assert.ok(bytes.includes('Content-Length: 5000\r\n'))
+      assert.ok(bytes.includes(`ETag: ${tag}\r\n`))
+    } finally {
+      Buffer.byteLength = byteLength
+    }
+    assert.strictEqual(counted, 1)
   })
 
   it('makes the same strong ETag', async () => {

@@ -454,6 +454,17 @@ How much of the gap is Express's own work, and how much is the bytes it sends? A
 
 So on this CPU, 7 to 16 µs of most requests is Express's own work, the most we could cut without changing a response, and `post-json`, `routes100` and `mw10` have the most. The other part, 3 to 5 µs of most, is what Express sends and Fastify doesn't: `ETag` and `X-Powered-By`, which an app can turn off. A 404 is faster than the plain server because the router answers it one step later, after Node has read the other waiting requests; doing that for every request was tried (see "Won't do").
 
+Where Express's own part goes, on other CPUs: the plain server with one part of Express added at a time, always sending the same bytes (CPU time per request, 5 rounds on each of six runners on 2026-12-28, an Intel Xeon 6975P-C shown):
+
+| Scenario | Plain `node:http` | + our request and response classes | + the app and its router | + `express.json()` | + `res.send` or `res.json`: Express |
+|---|---|---|---|---|---|
+| hello | 12.5 µs | 12.7 µs | 13.5 µs | | 13.9 µs |
+| mw10 | 12.5 µs | 12.7 µs | 14.5 µs | | 15.3 µs |
+| routes100 | 12.7 µs | 12.8 µs | 14.8 µs | | 15.4 µs |
+| post-json | 18.1 µs | 18.4 µs | 19.2 µs | 20.8 µs | 21.3 µs |
+
+On that CPU, Express's own work is 1.4 to 3.2 µs of a request. The JSON body parser is the largest single part of a JSON POST on the five Intel runners (1.6 to 3.9 µs), and 0.6 µs on the one AMD runner.
+
 | Status | Item | Upstream | Line | Size | Proof | PR |
 |---|---|---|---|---|---|---|
 | [x] | `res.send` and `res.json`: an ASCII body leaves in one write with its headers. Express makes a Buffer of the body to hash it, and Node then writes the headers and the body as two pieces | | master | Small | test/fork-res-send-one-write.ts compares the bytes with those of a Buffer body for 14 kinds of response, HEAD and a 304, with latin1 header values; a replaced `res.end` and an app's own ETag function still get the Buffer. On one CI runner `hello` went from 54,912 to 60,872 requests per second (18.4 to 16.8 µs of CPU per request) | #295 |

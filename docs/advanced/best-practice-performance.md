@@ -66,6 +66,46 @@ In 6.x, which has no `X-Powered-By`, `res.send()` and `res.json()` are also fast
 
 Keep the `ETag` when clients ask for the same resource again, as browsers do with `GET` requests: a body that hasn't changed is then answered with an empty `304 Not Modified`, which saves more than the hash costs. `express.static()` has [its own `etag` option](/api/express#expressstatic), which this doesn't change.
 
+### Add middleware only where it's needed
+
+Middleware added with `app.use(handler)` runs for every request that gets to it, whether the request needs it or not. In an app with a few packages, they take more time than Express does. This is what each of them adds to a small JSON answer from a router, which takes 15 to 45 µs of CPU time without any (Node.js 24.24.0, six of GitHub's runners, 5 rounds each; the middle result, and the range):
+
+| Package | Adds |
+|---|---|
+| [express-session](https://github.com/expressjs/session), for a visitor without a session | 105% (94% to 155%) |
+| [compression](https://github.com/expressjs/compression), for an answer too small to compress | 65% (62% to 97%) |
+| [express-rate-limit](https://express-rate-limit.github.io/) | 59% (45% to 69%) |
+| [morgan](https://github.com/expressjs/morgan), without writing the line anywhere | 40% (33% to 49%) |
+| [helmet](https://helmet.js.org/) | 39% (37% to 44%) |
+| [cookie-parser](https://github.com/expressjs/cookie-parser), with three cookies | 8% (6% to 10%) |
+| [cors](https://github.com/expressjs/cors) | 7% (5% to 9%) |
+
+So give a package only to the routes that use it. Here the API, which has no sessions, doesn't pay for them:
+
+```js
+app.use(helmet());
+app.use('/api', apiRouter);
+app.use(session({ secret, resave: false, saveUninitialized: false }));
+app.use(pagesRouter);
+```
+
+If you write middleware yourself, [name the functions you put on `res`](/guide/writing-middleware#replacing-a-method-of-the-response) before you assign them. Most of what compression costs above comes from not doing so.
+
+A handler that waits for a database takes milliseconds, and then these microseconds hardly count. Don't leave out a package that protects your app, such as helmet or a rate limit, to save them.
+
+### Look for files last
+
+`express.static()` looks on the disk for every `GET` and `HEAD` request that gets to it, to see if there's a file with that name. Before the routes, it does so for each request to your API too. A small JSON answer then takes 2.1 times the CPU time of the same answer with the files after the route (1.9 to 2.2 times, on six of GitHub's runners with Node.js 24.24.0). Put it after the routes, or give the files a path of their own:
+
+```js
+app.use('/static', express.static('public')); // only looks for requests to /static
+app.use('/api', apiRouter);
+app.use(express.static('public')); // or here, once no route has answered
+app.use(notFoundHandler);
+```
+
+After the routes, a route wins over a file with the same path: with an `app.get('/')`, the folder's `index.html` is no longer sent for `/`. Keep the files before a route that matches everything, such as the one that sends a single-page app's HTML, and before your 404 handler. If the files come after a middleware that asks for a login, visitors who aren't logged in don't get them.
+
 ### Let Node.js skip the body of requests without one
 
 Node.js 24.12 has an option for its server that gives a request without a body, such as a `GET`, a stream that has already ended, which saves the work of ending it. `app.listen()` doesn't set it. On a server you make yourself:

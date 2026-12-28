@@ -106,11 +106,13 @@ describe('res.sendFile etag option (fork)', function () {
   })
 
   it('throws for options that are not an object, as Express 5.3.0 does', function () {
-    for (const from of ['..', 'express-baseline']) {
+    // 5.3.0's is V8's own, about a property it can't create
+    const messages = { '..': 'options must be an object to res.sendFile', 'express-baseline': /etag/ }
+    for (const [from, message] of Object.entries(messages)) {
       const app = require(from)()
       const res = Object.create(app.response, { app: { value: app }, req: { value: { app, headers: {} } } })
       for (const options of ['x', 5, true, Symbol('s'), 10n]) {
-        assert.throws(() => res.sendFile(FILE, options), TypeError, from + ' ' + typeof options)
+        assert.throws(() => res.sendFile(FILE, options), { name: 'TypeError', message }, from + ' ' + typeof options)
       }
     }
   })

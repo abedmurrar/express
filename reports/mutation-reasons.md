@@ -201,3 +201,13 @@ By line of commit dbb65519 (#323).
 
 - 66: `{ weak: false }` replaced with `{}`: `etag()` makes a strong tag of a string or a Buffer by default.
 - 438: a UTF-8 string not hashed as it is: it goes through a Buffer below, which has the same bytes and gives the same tag, slower.
+
+By line of commit 7d442432 (#324).
+
+### `src/router/lib/layer.ts`
+
+- 629: the look at one character left out: the text before the first parameter ends with a slash, so comparing it says no as well, later.
+
+### `src/send/index.ts`
+
+- 981 and 982: when the remembered dates and types are emptied, and remembering them at all: the same text is worked out again.

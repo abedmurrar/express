@@ -1,9 +1,6 @@
 Unreleased (fork)
 =================
 
-## 🧪 Tests
-
-* The Benchmark workflow, run by hand, takes the targets, the scenarios, the rounds and the number of runners, so that a small change can be compared with its base and Fastify on several kinds of CPU at once.
 ## ⚡ Performance
 
 * A router with many routes skips the ones a path can't match with half the work per route, and the same checks. Measured over HTTP, 3% to 7% more requests per second with 500 routes in one router; with 100, up to 3%, within the noise on some machines.
@@ -11,7 +8,8 @@ Unreleased (fork)
 
 ## 🧪 Tests
 
-* The scripts that run the test suites of community middleware and of apps stop a suite that hangs after 20 minutes, and say which suite it was and on which Express.
+* The Benchmark workflow, run by hand, takes the targets, the scenarios, the rounds and the number of runners, so that a small change can be compared with its base and Fastify on several kinds of CPU at once.
+* The scripts that run the test suites of community middleware and of apps stop a suite that hangs after 20 minutes, and say which suite it was and on which Express. For a test that passes on Express 5.3.0 only, they print its error too.
 
 ## 📝 Docs
 

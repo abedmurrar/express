@@ -216,8 +216,14 @@ function useExpress(dir, spec, expressDir) {
   if (linked !== fs.realpathSync(expressDir)) throw new Error('express in ' + dir + ' did not link to ' + expressDir)
 }
 
-// Run the suite and return a map of test title -> 'passed' | 'failed'.
-function runSuite(dir, spec) {
+// How long one run of a suite may take. Mocha waits for whatever a test left
+// open, so a suite can hang, and then only the job's own limit ended it, without
+// saying which suite it was. With --apps, all of them take 17 minutes together.
+const TIMEOUT = 20 * 60 * 1000
+
+// Run the suite and return a map of test title -> 'passed' | 'failed'. `on`
+// says in an error which Express it ran on.
+function runSuite(dir, spec, on) {
   let out
   if (spec.pretest) sh(spec.pretest[0], spec.pretest[1], dir)
   const bin = path.join(dir, 'node_modules', '.bin', spec.runner)
@@ -234,9 +240,20 @@ function runSuite(dir, spec) {
   fs.rmSync(report, { force: true })
   try {
     out = sh(bin, args, dir, {
-      env: Object.assign({}, process.env, { NODE_ENV: 'test', FORCE_COLOR: '0', ECOSYSTEM_REPORT: report }, spec.env)
+      env: Object.assign({}, process.env, { NODE_ENV: 'test', FORCE_COLOR: '0', ECOSYSTEM_REPORT: report }, spec.env),
+      timeout: TIMEOUT
     })
   } catch (err) {
+    if (err.code === 'ETIMEDOUT')
+      throw new Error(
+        path.basename(dir) +
+          ' was still running on ' +
+          on +
+          ' after ' +
+          TIMEOUT / 60000 +
+          ' minutes:\n' +
+          err.stdout.slice(-4000)
+      )
     out = err.stdout // a non-zero exit only means some tests failed
     if (!fs.existsSync(report) && out.indexOf('{') === -1)
       throw new Error('no test report from ' + dir + ':\n' + err.stderr)
@@ -303,9 +320,9 @@ function main() {
     if (!spec) throw new Error('unknown package: ' + name)
     const co = checkout(name, spec)
     useExpress(co.dir, spec, baseline)
-    const before = runSuite(co.dir, spec)
+    const before = runSuite(co.dir, spec, 'Express 5.3.0')
     useExpress(co.dir, spec, root)
-    const after = runSuite(co.dir, spec)
+    const after = runSuite(co.dir, spec, 'this fork')
     const titles = Object.keys(before)
     const regressed = titles.filter(function (t) {
       return before[t] === 'passed' && after[t] !== 'passed'

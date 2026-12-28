@@ -418,7 +418,7 @@ export function match<P extends ParamData>(
 
       const key = keys[i - 1] as Key
       const decoder = decoders[i - 1] as (value: string) => unknown
-      params[key.name] = decoder(m[i] as string)
+      Reflect.set(params, key.name, decoder(m[i] as string))
     }
 
     return { path, params }

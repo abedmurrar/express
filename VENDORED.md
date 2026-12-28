@@ -361,7 +361,7 @@ Where Express uses it:
 
 ### etag
 
-The source is our fork's `1.x` at `741e422f` (see above), copied unchanged. `src/etag/LICENSE` is upstream's `LICENSE` (MIT), copied into `lib/etag/` by `scripts/build.js`. Compared with upstream's 1.8.1 `index.js`, the fork:
+The source is our fork's `1.x` at `741e422f` (see above), with one change of ours: `etag()` takes the body's length in bytes as a third argument, which `res.send()` has counted already (undocumented, and not in the fork's own package). `src/etag/LICENSE` is upstream's `LICENSE` (MIT), copied into `lib/etag/` by `scripts/build.js`. Compared with upstream's 1.8.1 `index.js`, the fork:
 
 - is strict TypeScript with no `any`, with built-ins loaded through `require` and typed with `typeof import(...)`. It exports the types `Options`, `StatsLike` and `ETag`.
 - exports the function with `export = etag`, and the types in a `declare namespace etag` merged with it, so the compiled file is `module.exports = etag` with no `__esModule` marker, and `import` lists the names 1.8.1 has (abedmurrar/etag#4). tsc adds that marker to any file with an ES `export`, even of types only. `tsconfig.build.json` no longer sets `erasableSyntaxOnly`, which rejects `export =`; nothing runs `src/` without compiling it, and the benchmarks that Node runs as `.ts` keep it in their own tsconfigs.

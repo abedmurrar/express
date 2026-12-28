@@ -1,9 +1,10 @@
 'use strict'
 
 // Runs an app under monitoring tools (Sentry, Datadog, New Relic, Elastic,
-// OpenTelemetry), on Express 5.3.0 and on this repository's package, and fails if
-// they record anything else (route names, middleware, errors) or if Datadog's
-// protection lets another attack through. The tools patch Express by
+// OpenTelemetry) and two that block attacks (Datadog's protection, Aikido's
+// firewall), on Express 5.3.0 and on this repository's package, and fails if they
+// record anything else (route names, middleware, errors) or let another attack
+// through. The tools patch Express by
 // file path and version, so this uses the package as it would be published
 // (scripts/build.js --package), installed under the name `express`.
 //
@@ -17,13 +18,13 @@ const path = require('node:path')
 
 const root = path.join(__dirname, '..')
 const major = Number.parseInt(require('../package.json').version, 10)
-// Elastic and OpenTelemetry's Express instrumentation support Express 4 and 5 only.
+// Elastic, Aikido and OpenTelemetry's Express instrumentation support Express 4 and 5 only.
 const TOOLS = [
   'sentry',
   'datadog',
   'datadog-protection',
   'newrelic',
-  ...(major < 6 ? ['elastic', 'opentelemetry'] : [])
+  ...(major < 6 ? ['elastic', 'aikido', 'opentelemetry'] : [])
 ]
 
 // What 5.3.0 has to show under each tool, so a tool that sees nothing on
@@ -35,6 +36,7 @@ const SEEN = {
     'response POST /attack/json 403',
     'response POST /attack/form 403',
     'response POST /attack/text 403',
+    'response POST /attack/use 403',
     /^response GET \/attack\/query\S* 403$/,
     /^response GET \/attack\/param\/\S* 403$/,
     'response POST /api/items 201'
@@ -44,6 +46,15 @@ const SEEN = {
     'transaction GET /api/users/:id HTTP 2xx',
     'error unhandled thrown in GET /unhandled/thrown/:x',
     'error unhandled rejected in GET /unhandled/rejected/:x'
+  ],
+  // the error of the read it blocked
+  aikido: [
+    'response POST /attack/json 500',
+    'response POST /attack/form 500',
+    'response POST /attack/text 500',
+    'response POST /attack/use 500',
+    /^response GET \/attack\/query\S* 500$/,
+    /^response GET \/attack\/param\/\S* 500$/
   ],
   opentelemetry: ['span GET /api/users/:id route /api/users/:id']
 }
@@ -55,6 +66,7 @@ const HOOKS = {
   'datadog-protection': ['--import', 'dd-trace/register.js'],
   newrelic: ['--import', 'newrelic/esm-loader.mjs'],
   elastic: ['--experimental-loader', 'elastic-apm-node/loader.mjs'],
+  aikido: ['-r', '@aikidosec/firewall/instrument'],
   opentelemetry: ['--experimental-loader', '@opentelemetry/instrumentation/hook.mjs']
 }
 
@@ -89,7 +101,8 @@ function record(tool, folder, how) {
     args.push('run.cjs', tool, path.join(project, folder))
     if (how === 'subscribe') args.push('subscribe')
   }
-  const out = execFileSync(process.execPath, args, { cwd: project, encoding: 'utf8', timeout: 60000 })
+  const env = { ...process.env, AIKIDO_BLOCK: 'true' }
+  const out = execFileSync(process.execPath, args, { cwd: project, encoding: 'utf8', env, timeout: 60000 })
   // A layer has a `path` here, as in router 2.2.0; 2.3.0 has none.
   // OpenTelemetry adds it to a handler's name: `request handler - /users/:id`.
   return JSON.parse(out.trim().split('\n').at(-1)).map((line) => line.replace(/^(span request handler) - \S+/, '$1'))

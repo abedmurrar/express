@@ -2,16 +2,19 @@
 
 // The apps each tool watches, and the requests they get, one at a time.
 
+const fs = require('node:fs')
 const http = require('node:http')
 
-// What a tool that looks for attacks (Datadog) has to find, wherever it is.
-const ATTACK = '<script>alert(1)</script>'
+// What a tool that looks for attacks has to find, wherever it is: Datadog in the
+// request, Aikido in the name of the file that open() reads.
+const ATTACK = '../../../etc/passwd'
 
 const BODIES = {
   'POST /api/items': ['application/json', '{"a":1}'],
   'POST /attack/json': ['application/json', JSON.stringify({ a: ATTACK })],
   'POST /attack/form': ['application/x-www-form-urlencoded', 'a=' + encodeURIComponent(ATTACK)],
-  'POST /attack/text': ['text/plain', ATTACK]
+  'POST /attack/text': ['text/plain', ATTACK],
+  'POST /attack/use': ['application/json', JSON.stringify({ a: ATTACK })]
 }
 
 const REQUESTS = [
@@ -38,6 +41,7 @@ const REQUESTS = [
   'POST /attack/json',
   'POST /attack/form',
   'POST /attack/text',
+  'POST /attack/use',
   'GET /attack/query?a=' + encodeURIComponent(ATTACK),
   'GET /attack/param/' + encodeURIComponent(ATTACK),
   'GET /none'
@@ -119,13 +123,24 @@ function addRoutes(express, app) {
     })
   }
 
-  app.post('/attack/json', express.json(), answer)
-  app.post('/attack/form', express.urlencoded(), answer)
-  app.post('/attack/text', express.text(), answer)
-  app.get('/attack/query', function query(req, res) {
-    res.json(req.query)
+  app.post('/attack/json', express.json(), function json(req, res) {
+    open(req.body.a, res)
   })
-  app.get('/attack/param/:x', answer)
+  app.post('/attack/form', express.urlencoded(), function form(req, res) {
+    open(req.body.a, res)
+  })
+  app.post('/attack/text', express.text(), function text(req, res) {
+    open(req.body, res)
+  })
+  app.use('/attack/use', express.json(), function use(req, res) {
+    open(req.body.a, res)
+  })
+  app.get('/attack/query', function query(req, res) {
+    open(req.query.a, res)
+  })
+  app.get('/attack/param/:x', function param(req, res) {
+    open(req.params.x, res)
+  })
 
   app.get('/thrown/:x', function thrown() {
     throw new Error('thrown')
@@ -144,8 +159,13 @@ function addRoutes(express, app) {
   })
 }
 
-function answer(_req, res) {
-  res.send('answer')
+function open(name, res) {
+  try {
+    fs.readFileSync(__dirname + '/' + name)
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err
+  }
+  res.send('opened')
 }
 
 function addUnhandled(_express, app) {

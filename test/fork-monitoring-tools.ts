@@ -1,19 +1,23 @@
 import assert from 'node:assert'
 import { tracingChannel } from 'node:diagnostics_channel'
+import fs from 'node:fs'
+import Module from 'node:module'
 import path from 'node:path'
 import request from 'supertest'
 
 // Not in upstream's tests. Monitoring tools (Sentry, Datadog) wrap the
 // router's Layer.prototype.handleRequest and handleError as lib/router/lib/layer
 // loads, and replace what lib/body-parser/lib/read (Datadog) and
-// lib/finalhandler (Elastic) export. These do the same;
-// scripts/monitoring-tools.js runs the tools themselves.
+// lib/finalhandler (Elastic) export. Aikido's firewall rewrites the source of
+// app.use. These do the same; scripts/monitoring-tools.js runs the tools
+// themselves.
 
 const lib = path.join(__dirname, '..', 'lib')
 const LAYER = path.join(lib, 'router', 'lib', 'layer.js')
 const SYMBOLS = path.join(lib, 'router', 'lib', 'symbols.js')
 const READ = path.join(lib, 'body-parser', 'lib', 'read.js')
 const FINALHANDLER = path.join(lib, 'finalhandler', 'index.js')
+const APPLICATION = path.join(lib, 'application.js')
 
 interface Call {
   method: string
@@ -281,5 +285,58 @@ describe('a monitoring tool that wraps finalhandler', function () {
     await request(app).get('/rejected').expect(500)
     await request(app).get('/none').expect(404)
     assert.deepStrictEqual(seen, [error, error, undefined])
+  })
+})
+
+describe('a firewall that rewrites app.use() as it loads', function () {
+  // As Aikido does: the arguments object changes before the function runs.
+  function load(wrapArgs: (args: unknown[]) => unknown[]) {
+    const start = /^app\.use = function use\(fn\) \{$/m
+    const code = fs.readFileSync(APPLICATION, 'utf8')
+    assert.match(code, start)
+    return loadPatched(function () {
+      const loaded = new Module(APPLICATION)
+      loaded.filename = APPLICATION
+      loaded.paths = module.paths
+      require.cache[APPLICATION] = loaded
+      Object.assign(loaded, { wrapArgs })
+      const compile = Reflect.get(loaded, '_compile') as (code: string, file: string) => void
+      compile.call(
+        loaded,
+        code.replace(start, '$&\nObject.assign(arguments, module.wrapArgs(Array.from(arguments)))'),
+        APPLICATION
+      )
+      loaded.loaded = true
+    })
+  }
+
+  it('runs the handlers it put in place of the ones given', async function () {
+    const wrapped: string[] = []
+    function wrap(arg) {
+      if (Array.isArray(arg)) return arg.map(wrap)
+      if (typeof arg !== 'function') return arg
+      return function (req, res, next) {
+        wrapped.push(arg.name)
+        return arg(req, res, next)
+      }
+    }
+    const express = load((args) => args.map(wrap))
+    const app = express()
+    app.use(function first(_req, _res, next) {
+      next()
+    })
+    app.use(
+      '/path',
+      function second(_req, _res, next) {
+        next()
+      },
+      [
+        function third(_req, res) {
+          res.send('ok')
+        }
+      ]
+    )
+    await request(app).get('/path').expect(200, 'ok')
+    assert.deepStrictEqual(wrapped, ['first', 'second', 'third'])
   })
 })

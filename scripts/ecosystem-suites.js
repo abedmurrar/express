@@ -221,10 +221,14 @@ function useExpress(dir, spec, expressDir) {
 // saying which suite it was. With --apps, all of them take 17 minutes together.
 const TIMEOUT = 20 * 60 * 1000
 
+// The error of each test that failed in the latest run, for a regression.
+const errors = new Map()
+
 // Run the suite and return a map of test title -> 'passed' | 'failed'. `on`
 // says in an error which Express it ran on.
 function runSuite(dir, spec, on) {
   let out
+  errors.clear()
   if (spec.pretest) sh(spec.pretest[0], spec.pretest[1], dir)
   const bin = path.join(dir, 'node_modules', '.bin', spec.runner)
   // The JSON report goes to a file, so what the tests print can't corrupt it.
@@ -263,27 +267,28 @@ function runSuite(dir, spec, on) {
     : JSON.parse(out.slice(out.lastIndexOf('{\n  "stats"')))
   const results = {}
   // A title used by more than one test gets a number, so each one is compared.
-  function add(title, status) {
+  function add(title, status, error) {
     let key = title
     for (let n = 2; key in results; n++) key = title + ' (' + n + ')'
     results[key] = status
+    if (status === 'failed') errors.set(key, String(error).slice(0, 600).trimEnd().replaceAll('\n', '\n    '))
   }
   if (spec.runner === 'mocha') {
     json.passes.forEach(function (t) {
       add(t.fullTitle, 'passed')
     })
     json.failures.forEach(function (t) {
-      add(t.fullTitle, 'failed')
+      add(t.fullTitle, 'failed', t.err.message)
     })
   } else if (spec.runner === 'jasmine') {
     json.forEach(function (t) {
-      add(t.fullName, t.status)
+      add(t.fullName, t.status, t.message)
     })
     printReasons(json)
   } else {
     json.testResults.forEach(function (file) {
       file.assertionResults.forEach(function (t) {
-        if (t.status === 'passed' || t.status === 'failed') add(t.fullName, t.status)
+        if (t.status === 'passed' || t.status === 'failed') add(t.fullName, t.status, (t.failureMessages || [])[0])
       })
     })
   }
@@ -350,7 +355,7 @@ function main() {
           : '')
     )
     regressed.concat(missing).forEach(function (t) {
-      console.log('  REGRESSION: ' + t)
+      console.log('  REGRESSION: ' + t + '\n    ' + (errors.get(t) || 'not run'))
     })
     problems += regressed.length + missing.length
   })

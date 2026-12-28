@@ -108,6 +108,8 @@ jobs:
           elif [ "$SCENARIOS" = api ]; then
             builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
             ONLY=api@50,api-mounted@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          elif [ "$SCENARIOS" = hash ]; then
+            node benchmarks/compare/hash.mjs
           elif [ "$SCENARIOS" = app ]; then
             export LEAN=1
             builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")

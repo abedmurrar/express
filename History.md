@@ -7,6 +7,10 @@ Unreleased (fork)
 * A router with many routes skips the ones a path can't match with half the work per route, and the same checks. Measured over HTTP, 3% to 7% more requests per second with 500 routes in one router; with 100, up to 3%, within the noise on some machines.
 * `express.json()` and the other body parsers match a `Content-Type` that is exactly their own type, such as `application/json`, without parsing it, and look for a charset only when the header has parameters. Measured over HTTP, 1% to 4% more JSON POSTs per second, depending on the machine.
 
+## 🐞 Bug fixes
+
+* The default 404 and error pages are sent on a server made with Node's `optimizeEmptyRequests` option (24.12). A request without a body never ends there, and the pages waited for its end, so the client got no answer. On Express 5.3.0 too.
+
 ## 🧪 Tests
 
 * The Benchmark workflow, run by hand, takes the targets, the scenarios, the rounds and the number of runners, so that a small change can be compared with its base and Fastify on several kinds of CPU at once.

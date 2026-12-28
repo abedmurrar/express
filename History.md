@@ -18,11 +18,8 @@ Unreleased (fork)
 
 ## 📝 Docs
 
-* The compatibility page says what to do when a package loads something only Express 5.3.0 installs: Parse Server 9 needs `npm install router@2.2.0` next to the fork.
-
-## 📝 Docs
-
 * The performance guide says when to turn off the `ETag` and `X-Powered-By` headers, and what it gains: 8% to 17% more requests per second in our benchmark. The benchmark has a row with both off, the same work as Fastify does by default.
+* The compatibility page says what to do when a package loads something only Express 5.3.0 installs: Parse Server 9 needs `npm install router@2.2.0` next to the fork.
 
 5.5.7 / 2026-12-27
 ==================

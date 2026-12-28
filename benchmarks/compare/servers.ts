@@ -439,7 +439,19 @@ const express: Start = async (scenario, port, dir) => {
     })
   // app.listen() is what most apps call, and what upstream PR #7555 optimises
   await new Promise<void>((resolve) => {
-    if (process.env.HOW === 'create') http.createServer(app).listen(port, '127.0.0.1', () => resolve())
+    const how = process.env.HOW
+    if (how === 'create') http.createServer(app).listen(port, '127.0.0.1', () => resolve())
+    else if (how === 'function')
+      http.createServer((req, res) => app(req as Request, res as Response)).listen(port, '127.0.0.1', () => resolve())
+    else if (how === 'upgrade')
+      http
+        .createServer(app)
+        .on('upgrade', (_req, socket) => socket.destroy())
+        .listen(port, '127.0.0.1', () => resolve())
+    else if (how === 'mounted')
+      createApp()
+        .use(app)
+        .listen(port, '127.0.0.1', () => resolve())
     else app.listen(port, '127.0.0.1', () => resolve())
   })
 }

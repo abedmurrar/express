@@ -27,7 +27,10 @@ const ALL = FLAGS
       ...FLAGS.map((f) => [`fastify ${f.join(' ')}`, F, f])
     ]
   : [
-      ...builds.map(([n, d]) => [n, B(d), []]),
+      // WAYS="listen create …": each build once for every way to start its server
+      ...builds.flatMap(([n, d]) =>
+        process.env.WAYS ? process.env.WAYS.split(' ').map((w) => [`${n}-${w}`, B(d), [], { HOW: w }]) : [[n, B(d), []]]
+      ),
       // LEAN=1: the last build again, without ETag and X-Powered-By
       ...(process.env.LEAN ? [[`${builds.at(-1)[0]}-lean`, B(builds.at(-1)[1]), [], { LEAN_HEADERS: '1' }]] : []),
       // QUIET=1: every build again, without X-Powered-By only

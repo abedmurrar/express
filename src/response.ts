@@ -484,7 +484,7 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
     const etagFn = app.get('etag fn') as ETagFunction | undefined
     const status = this.statusCode
     const generateETag =
-      status !== 204 && status !== 205 && status !== 304 && !this.get('ETag') && typeof etagFn === 'function'
+      status !== 204 && status !== 205 && status !== 304 && typeof etagFn === 'function'
 
     // chunk is a string or an ArrayBufferView here, or any other value that
     // passed the switch untouched (a function, symbol or bigint), which Buffer
@@ -522,9 +522,7 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
 
       // Because Content-Length and Transfer-Encoding can't be present in the response headers together,
       // Content-Length should be added only if there is no Transfer-Encoding header
-      if (!this.get('Transfer-Encoding')) {
-        this.set('Content-Length', len)
-      }
+      this.setHeader('Content-Length', String(len))
     }
 
     // populate ETag
@@ -533,7 +531,7 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
     let etag: string
     if (generateETag && len !== undefined) {
       if ((etag = etagFn(chunk as string | Buffer, undefined))) {
-        this.set('ETag', etag)
+        this.setHeader('ETag', etag)
       }
     }
 

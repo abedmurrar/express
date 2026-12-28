@@ -25,6 +25,7 @@ import fastifyStatic from '@fastify/static'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { Readable } from 'node:stream'
 import { createGunzip } from 'node:zlib'
 import querystring from 'node:querystring'
 
@@ -59,6 +60,15 @@ export type Scenario =
   | 'json-304'
   | 'post-count'
   | 'post-form'
+  | 'k-error'
+  | 'k-async-error'
+  | 'k-404'
+  | 'k-redirect'
+  | 'k-query'
+  | 'k-buffer'
+  | 'k-stream'
+  | 'k-proxy'
+  | 'k-204'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -83,12 +93,21 @@ export const SCENARIOS: readonly Scenario[] = [
   'sendfile-root',
   'json-304',
   'post-count',
-  'post-form'
+  'post-form',
+  'k-error',
+  'k-async-error',
+  'k-404',
+  'k-redirect',
+  'k-query',
+  'k-buffer',
+  'k-stream',
+  'k-proxy',
+  'k-204'
 ]
 
 export interface Check {
   path: string
-  method: 'GET' | 'POST'
+  method: 'GET' | 'POST' | 'DELETE'
   body?: string
   headers?: Record<string, string>
   status: number
@@ -145,6 +164,25 @@ export const CHECKS: Record<Scenario, Check> = {
     status: 200,
     text: '{"n":6}'
   },
+  'k-error': { path: '/', method: 'GET', status: 500, json: { error: 'broken' } },
+  'k-async-error': { path: '/', method: 'GET', status: 500, json: { error: 'broken' } },
+  'k-404': { path: '/nope', method: 'GET', status: 404, json: { error: 'not found' } },
+  'k-redirect': { path: '/', method: 'GET', status: 302 },
+  'k-query': { path: `/search?${QUERY}`, method: 'GET', status: 200, json: QUERY_RESULT },
+  'k-buffer': { path: '/', method: 'GET', status: 200 },
+  'k-stream': { path: '/', method: 'GET', status: 200, text: 'one two three' },
+  'k-proxy': {
+    path: '/',
+    method: 'GET',
+    headers: {
+      'x-forwarded-for': '203.0.113.7',
+      'x-forwarded-proto': 'https',
+      'x-forwarded-host': 'example.com'
+    },
+    status: 200,
+    json: { ip: '203.0.113.7', protocol: 'https', host: 'example.com' }
+  },
+  'k-204': { path: '/users/7', method: 'DELETE', status: 204 },
   app: {
     path: '/api/users/7',
     method: 'GET',
@@ -196,6 +234,8 @@ function files() {
   writeFileSync(path.join(PUBLIC, 'small.txt'), 'Hello World!')
   writeFileSync(path.join(PUBLIC, 'large.js'), 'const answer = 42 // the answer\n'.repeat(3200))
 }
+
+const CHUNK = Buffer.alloc(1024, 'x')
 
 type ExpressModule = typeof expressOriginal
 type Start = (scenario: Scenario, port: number, dir?: string) => Promise<void>
@@ -338,6 +378,34 @@ const express: Start = async (scenario, port, dir) => {
       res.send(req.params.slug)
     })
   }
+  if (scenario === 'k-error')
+    app.get('/', () => {
+      throw new Error('broken')
+    })
+  if (scenario === 'k-async-error')
+    app.get('/', async () => {
+      throw new Error('broken')
+    })
+  if (scenario === 'k-redirect') app.get('/', (req, res) => res.redirect('/login'))
+  if (scenario === 'k-query') app.get('/search', (req, res) => void res.json(req.query))
+  if (scenario === 'k-buffer') app.get('/', (req, res) => void res.type('application/octet-stream').send(CHUNK))
+  if (scenario === 'k-stream')
+    app.get('/', (req, res) => void Readable.from(['one ', 'two ', 'three']).pipe(res.type('text/plain')))
+  if (scenario === 'k-proxy') {
+    app.set('trust proxy', 'loopback')
+    app.get('/', (req, res) => void res.json({ ip: req.ip, protocol: req.protocol, host: req.hostname }))
+  }
+  if (scenario === 'k-204') app.delete('/users/:id', (req, res) => void res.status(204).end())
+  if (scenario === 'k-404') {
+    for (const p of ['/', '/users', '/users/:id', '/posts', '/posts/:id'])
+      app.get(p, (req, res) => void res.json(PAYLOAD))
+    app.use((req: Request, res: Response) => void res.status(404).json({ error: 'not found' }))
+  }
+  if (scenario === 'k-error' || scenario === 'k-async-error')
+    app.use(
+      (err: Error, req: Request, res: Response, _next: NextFunction) =>
+        void res.status(500).json({ error: err.message })
+    )
   if (scenario === 'json' || scenario === 'json-304')
     app.get('/', (req: Request, res: Response) => {
       res.json(PAYLOAD)
@@ -377,7 +445,7 @@ const express: Start = async (scenario, port, dir) => {
 }
 
 const fastify: Start = async (scenario, port) => {
-  const app = Fastify()
+  const app = Fastify(scenario === 'k-proxy' ? { trustProxy: 'loopback' } : {})
   if (scenario === 'mw10') {
     app.decorateRequest('hits', 0)
     for (let i = 0; i < MIDDLEWARE; i++)
@@ -443,6 +511,27 @@ const fastify: Start = async (scenario, port) => {
     )
   }
   if (scenario === 'params') app.get<{ Params: { id: string } }>('/user/:id', async (req) => req.params.id)
+  if (scenario === 'k-error')
+    app.get('/', () => {
+      throw new Error('broken')
+    })
+  if (scenario === 'k-async-error')
+    app.get('/', async () => {
+      throw new Error('broken')
+    })
+  if (scenario === 'k-redirect') app.get('/', (req, reply) => reply.redirect('/login'))
+  if (scenario === 'k-query') app.get('/search', async (req) => req.query)
+  if (scenario === 'k-buffer') app.get('/', (req, reply) => reply.type('application/octet-stream').send(CHUNK))
+  if (scenario === 'k-stream')
+    app.get('/', (req, reply) => reply.type('text/plain').send(Readable.from(['one ', 'two ', 'three'])))
+  if (scenario === 'k-proxy') app.get('/', async (req) => ({ ip: req.ip, protocol: req.protocol, host: req.hostname }))
+  if (scenario === 'k-204') app.delete('/users/:id', (req, reply) => reply.code(204).send())
+  if (scenario === 'k-404') {
+    for (const p of ['/', '/users', '/users/:id', '/posts', '/posts/:id']) app.get(p, async () => PAYLOAD)
+    app.setNotFoundHandler((req, reply) => reply.code(404).send({ error: 'not found' }))
+  }
+  if (scenario === 'k-error' || scenario === 'k-async-error')
+    app.setErrorHandler((err: any, req, reply) => reply.code(500).send({ error: err.message }))
   if (scenario === 'json') app.get('/', async () => PAYLOAD)
   // written by hand: Fastify has no ETag of its own
   if (scenario === 'json-304') app.get('/', async (req, reply) => reply.code(304).send())

@@ -64,6 +64,15 @@ Part of that is what each sends: Express answers with an `ETag` and an `X-Powere
 
 Over the four machines, `6.x` serves 34% to 96% more requests per second than Express 5.3.0, and 34% to 51% more 404s. Fastify is 1.00 to 1.24 times faster, and as fast on 404s (0.97 to 1.01). With `ETag` turned off, which leaves both with the same headers, Fastify is 1.00 to 1.11 times faster. [The files](https://github.com/abedmurrar/express/tree/master/benchmarks/results) of all four runs start with `6x-2026-12-28`.
 
+Two more kinds of request, measured later that day on the version after 6.0.0-rc.6, on six runners with five kinds of CPU, 9 rounds each; the middle result, and the range:
+
+| Request | Change from Express 5.3.0 | Fastify is |
+|---|---|---|
+| Six routers of five routes each, `GET /api/reviews/7` | +81% (44% to 85%) | 1.18× (1.09 to 1.25) |
+| A small JSON answer the client already has, a `304` | +77% (43% to 83%) | 1.39× (1.15 to 1.59) |
+
+Fastify makes no `ETag`, so its `304` is written by hand here and does less: it neither builds the answer nor compares anything.
+
 ## Apps with many routes
 
 The router tries routes in order, as Express always has, where Fastify looks a route up in a tree. Since the version after 5.5.11 the fork looks in a tree too, only to skip the routes that can't match, so the order stays. Measured on 2026-12-28, each app on six of GitHub's runners, 9 rounds each, one server after the other; the middle result, and the range:

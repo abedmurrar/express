@@ -77,7 +77,6 @@ class Branch {
 }
 
 interface PathIndex {
-  stack: readonly unknown[]
   /** The layers as they were indexed, and their matchers. */
   layers: IndexedLayer[]
   matchers: Array<IndexedLayer['matchers'] | undefined>
@@ -171,7 +170,6 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match']): Pa
   })
 
   return {
-    stack,
     layers,
     matchers: Array.from(layers, (layer: IndexedLayer | undefined) => layer?.matchers),
     always,
@@ -215,38 +213,37 @@ function firstMatch(branch: Branch, path: string, at: number, from: number, best
   return any === undefined ? best : firstMatch(any, path, to, from, best)
 }
 
-/** Each router's index of its stack. */
-const indexes = new WeakMap<object, PathIndex>()
+/** The index of each router's stack, by the stack: routers can share one. */
+const indexes = new WeakMap<readonly IndexedLayer[], PathIndex>()
 
 /**
- * Drop `owner`'s index, after the router itself has given its layers other
+ * Drop the index of `stack`, after the router itself has given its layers other
  * matchers (lib/configure.ts): it is made again for the next request.
  */
 
-function forget(owner: object): void {
-  indexes.delete(owner)
+function forget(stack: readonly IndexedLayer[]): void {
+  indexes.delete(stack)
 }
 
 /**
- * A cursor over the index of `owner`'s `stack`, or undefined when it isn't worth
- * using. The index is made again when the stack is another array or
- * has another length; a change that keeps the length is found when a
- * request would skip a changed layer. `match` is `Layer.prototype.match`, and
- * `watch` the watch over the stack, if it is the router's own.
+ * A cursor over the index of `stack`, or undefined when it isn't worth using.
+ * The index is made again when the stack has another length; a change that
+ * keeps the length is found when a request would skip a changed layer. `match`
+ * is `Layer.prototype.match`, and `watch` the watch over the stack, if it is a
+ * router's own.
  */
 
 function cursorFor(
-  owner: object,
   stack: readonly IndexedLayer[],
   match: IndexedLayer['match'],
   watch: StackWatch | undefined
 ): Cursor | undefined {
-  let index = indexes.get(owner)
-  if (index === undefined || index.stack !== stack || index.layers.length !== stack.length) {
+  let index = indexes.get(stack)
+  if (index === undefined || index.layers.length !== stack.length) {
     index = build(stack, match)
-    indexes.set(owner, index)
+    indexes.set(stack, index)
   }
-  return index.used ? new Cursor(owner, index, match, watch) : undefined
+  return index.used ? new Cursor(index, match, watch) : undefined
 }
 
 /**
@@ -274,13 +271,11 @@ function unchanged(
 /** One request's walk through an indexed stack. */
 
 class Cursor {
-  owner: object
   index: PathIndex | undefined
   match: IndexedLayer['match']
   watch: StackWatch | undefined
 
-  constructor(owner: object, index: PathIndex, match: IndexedLayer['match'], watch: StackWatch | undefined) {
-    this.owner = owner
+  constructor(index: PathIndex, match: IndexedLayer['match'], watch: StackWatch | undefined) {
     this.index = index
     this.match = match
     this.watch = watch
@@ -306,7 +301,7 @@ class Cursor {
     const checked = to > from && this.watch !== undefined && !this.watch.touched ? from + 1 : to
 
     if (!unchanged(stack, from, checked, index, this.match)) {
-      indexes.delete(this.owner)
+      indexes.delete(stack)
       this.index = undefined
       return from
     }

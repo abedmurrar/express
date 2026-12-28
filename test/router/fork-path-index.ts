@@ -543,6 +543,26 @@ describe('router path index (fork)', function () {
       assert.deepStrictEqual((await run(router, '/r11')).trace, ['R11  /r11 {}'])
     })
 
+    it('runs a layer whose matchers configureRouter rebuilt, in every router with that stack', async function () {
+      const router = new Router({ caseSensitive: true })
+      const other = new Router({ caseSensitive: true })
+      for (let i = 0; i < 12; i++) router.route('/R' + i).all(record('R' + i))
+      other.stack = router.stack
+      assert.deepStrictEqual((await run(other, '/r11')).trace, [])
+      configureRouter(router, { caseSensitive: false, strict: false, strictMount: false })
+      assert.deepStrictEqual((await run(other, '/r11')).trace, ['R11  /r11 {}'])
+    })
+
+    it('runs a layer whose matchers configureRouter rebuilt during the request', async function () {
+      const router = new Router({ caseSensitive: true })
+      router.route('/r11').all(function (req, res, next) {
+        configureRouter(router, { caseSensitive: false, strict: false, strictMount: false })
+        next()
+      })
+      for (let i = 0; i < 12; i++) router.route('/R' + i).all(record('R' + i))
+      assert.deepStrictEqual((await run(router, '/r11')).trace, ['R11  /r11 {}'])
+    })
+
     it('tries every layer once Layer.prototype.match is replaced', async function () {
       const router = literalRouter()
       await run(router, '/r11')

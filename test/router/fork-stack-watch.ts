@@ -58,6 +58,8 @@ const touched = (router) => (watchOf(router) as any).touched
 
 describe('a watched router.stack', function () {
   describe('runs the handlers Express 5.3.0 runs', function () {
+    this.timeout(timeout(RUNS, 60))
+
     const position = fc.nat({ max: 1000 })
     const change = fc.record({
       // how the change gets its layer
@@ -158,7 +160,6 @@ describe('a watched router.stack', function () {
     }
 
     it('after random changes, before and during requests', async function () {
-      this.timeout(timeout(RUNS, 60))
       const url = fc.tuple(fc.nat({ max: ROUTES - 1 }), fc.boolean()).map(([i, id]) => '/r' + i + (id ? '/x' : ''))
       const steps = fc.array(fc.tuple(change, fc.array(url, { minLength: 1, maxLength: 3 })), {
         minLength: 1,
@@ -292,6 +293,10 @@ describe('a watched router.stack', function () {
       router.param('id', (req, res, next) => next())
       app.use(router)
       app.get('/app', record('app'))
+      // 6.x: mounting an app gives its router the settings it inherits
+      const parent = express()
+      parent.enable('case sensitive routing')
+      parent.use('/app', app)
       router.listRoutes()
       app.listRoutes()
       inspect(router, { depth: 5 })

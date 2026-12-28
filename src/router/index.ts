@@ -311,10 +311,10 @@ proto.handle = function handleRequest(req, res, callback) {
   const watch = watchOf(this)
   const stack = watch === undefined ? this.stack : watch.layers
 
-  // Not in router 2.2.0: the index of the stack's literal paths, to skip the
-  // layers a path can't match (lib/path-index.ts)
+  // Not in router 2.2.0: the index of the stack's paths, to skip the layers a
+  // path can't match (lib/path-index.ts)
   const cursor: Cursor | undefined =
-    stack.length < pathIndex.MIN_INDEXED ? undefined : pathIndex.cursorFor(this, stack, layerMatch, watch)
+    stack.length < pathIndex.MIN_INDEXED ? undefined : pathIndex.cursorFor(stack, layerMatch, watch)
 
   // manage inter-router variables
   const parentParams = req.params

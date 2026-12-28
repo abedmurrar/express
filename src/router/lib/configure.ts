@@ -55,9 +55,10 @@ export function configureRouter(router: Router, options: RoutingOptions): void {
   }
 
   if (rematch) {
-    forget(router)
+    const layers = layersOf(router)
+    forget(layers)
 
-    for (const layer of layersOf(router)) {
+    for (const layer of layers) {
       const route = layer.route !== undefined
       const fresh = new Layer(
         layer.rawPath,

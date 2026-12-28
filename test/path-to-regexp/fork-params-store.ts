@@ -1,12 +1,14 @@
-// Not from upstream. The params of a match are made with setPrototypeOf(), so
-// that V8 keeps them in its fast form. They have to be the objects
-// Object.create(null) gave: no prototype, and the same names in the same order.
+// Not from upstream. match() stores each parameter with Reflect.set(), because
+// V8 never settles on the assignment 8.4.2 has: with one parameter name, it
+// misses its cache on every request. The params have to stay the objects the
+// assignment gave: no prototype, and the same names in the same order.
 
 import assert from 'node:assert'
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { inspect } from 'node:util'
-import v8 from 'node:v8'
-import express from '../..'
-import request from 'supertest'
 import { match } from '../../lib/path-to-regexp'
 
 /** What path-to-regexp 8.4.2 builds for these names and values. */
@@ -16,7 +18,7 @@ function upstream(entries: Array<[name: string, value: string | string[]]>): Rec
   return params
 }
 
-const CASES: Array<[path: string, url: string, entries: Array<[string, string | string[]]>]> = [
+const CASES: Array<[route: string, url: string, entries: Array<[string, string | string[]]>]> = [
   ['/about', '/about', []],
   ['/user/:id', '/user/7', [['id', '7']]],
   [
@@ -64,10 +66,10 @@ const CASES: Array<[path: string, url: string, entries: Array<[string, string | 
   ]
 ]
 
-describe('path-to-regexp fork: the form of the params', () => {
-  for (const [path, url, entries] of CASES) {
-    it(`gives ${path} the params Object.create(null) gave`, () => {
-      const result = match(path)(url)
+describe('path-to-regexp fork: how the params are stored', () => {
+  for (const [route, url, entries] of CASES) {
+    it(`gives ${route} the params an assignment gave`, () => {
+      const result = match(route)(url)
       assert.ok(result)
       const params = result.params as Record<string, unknown>
       const expected = upstream(entries)
@@ -93,14 +95,27 @@ describe('path-to-regexp fork: the form of the params', () => {
     assert.deepStrictEqual(Object.keys(third.params), ['id'])
   })
 
-  it('keeps req.params in the fast form', async () => {
-    v8.setFlagsFromString('--allow-natives-syntax')
-    const isFast = new Function('object', 'return %HasFastProperties(object)') as (object: object) => boolean
-    v8.setFlagsFromString('--no-allow-natives-syntax')
-    assert.strictEqual(isFast(Object.create(null)), false)
-    const app = express()
-    app.get('/user/:id/:tab', (req, res) => void res.json([isFast(req.params), 'toString' in req.params, req.params]))
-    const res = await request(app).get('/user/7/posts')
-    assert.deepStrictEqual(res.body, [true, false, { id: '7', tab: 'posts' }])
+  it("doesn't miss V8's cache on every match", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'params-store-'))
+    try {
+      const log = path.join(dir, 'v8.log')
+      const code = `
+        const { match } = require(${JSON.stringify(path.resolve(__dirname, '../../lib/path-to-regexp'))})
+        const matcher = match('/user/:onlyname')
+        for (let i = 0; i < 1000; i++) matcher('/user/7')`
+      const flags = ['--log-ic', `--logfile=${log}`, '--no-logfile-per-isolate']
+      const child = spawnSync(process.execPath, [...flags, '-e', code], { encoding: 'utf8' })
+      assert.strictEqual(child.status, 0, child.stderr)
+      const misses = fs
+        .readFileSync(log, 'utf8')
+        .split('\n')
+        .filter((line) => /^Keyed\w*IC,/.test(line))
+      assert.ok(misses.length > 0, 'V8 logged no miss at all')
+      const ours = misses.filter((line) => line.includes(',onlyname,')).length
+      // An assignment: about 1,000, on Express 5.3.0 too
+      assert.ok(ours < 50, `${ours} misses in 1,000 matches`)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

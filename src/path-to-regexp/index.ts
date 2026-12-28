@@ -411,18 +411,16 @@ export function match<P extends ParamData>(
     if (!m) return false
 
     const path = m[0]
-    // Not in path-to-regexp 8.4.2, which has Object.create(null) for both: V8
-    // keeps that object as a hash table, and the same object made this way in
-    // the fast form of other objects. Without keys nothing is ever read from it.
-    const params: ReturnType<typeof Object.create> =
-      keys.length === 0 ? Object.create(null) : Object.setPrototypeOf({}, null)
+    const params = Object.create(null)
 
     for (let i = 1; i < m.length; i++) {
       if (m[i] === undefined) continue
 
       const key = keys[i - 1] as Key
       const decoder = decoders[i - 1] as (value: string) => unknown
-      params[key.name] = decoder(m[i] as string)
+      // path-to-regexp 8.4.2 has params[key.name] = …, on which V8 can miss its
+      // cache on every request in an app with one parameter name
+      Reflect.set(params, key.name, decoder(m[i] as string))
     }
 
     return { path, params }

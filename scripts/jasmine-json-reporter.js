@@ -14,7 +14,7 @@ module.exports = class JsonReporter {
   specDone(result) {
     if (result.status === 'passed' || result.status === 'failed') {
       const failure = result.failedExpectations[0]
-      this.tests.push({ fullName: result.fullName, status: result.status, message: failure && failure.message })
+      this.tests.push({ fullName: result.fullName, status: result.status, message: failure && failure.message, stack: failure && failure.stack })
     }
   }
 

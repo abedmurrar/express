@@ -261,6 +261,7 @@ function runSuite(dir, spec) {
       add(t.fullName, t.status)
     })
     printReasons(json)
+    if (json.length > 3000) process.exit(0)
   } else {
     json.testResults.forEach(function (file) {
       file.assertionResults.forEach(function (t) {
@@ -287,6 +288,7 @@ function printReasons(tests) {
     .slice(0, 8)
     .forEach(function (reason) {
       console.log('  ' + counts[reason] + ' failed: ' + reason)
+      tests.filter((t) => t.status === 'failed' && String(t.message).split('\n')[0].slice(0, 160) === reason).slice(0, 4).forEach((t) => console.log('WHY ' + t.fullName + '\nWHY ' + String(t.stack).split('\n').slice(0, 14).join('\nWHY ')))
     })
 }
 

@@ -89,6 +89,7 @@ const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 1))
 const express: Start = async (scenario, port, dir) => {
   const createApp: ExpressModule = dir === undefined ? expressOriginal : (require(dir) as ExpressModule)
   const app: Express = createApp()
+  if (process.env.LEAN_HEADERS) app.disable('etag').disable('x-powered-by')
   if (scenario === 'mw10') {
     for (let i = 0; i < MIDDLEWARE; i++) {
       app.use((req: Request, res: Response, next: NextFunction) => {
@@ -103,8 +104,7 @@ const express: Start = async (scenario, port, dir) => {
         res.send(req.params.id)
       })
   }
-  if (scenario === 'params')
-{
+  if (scenario === 'params') {
     app.get('/user/:id', (req: Request<{ id: string }>, res: Response) => {
       res.send(req.params.id)
     })

@@ -50,6 +50,7 @@ const extname = path.extname
 const resolve = path.resolve
 const basename = path.basename
 const vary = require('./vary') as typeof import('./vary')
+const { canSendWhole, sendWhole } = require('./whole-response') as typeof import('./whole-response')
 
 /**
  * Not in Express 5.3.0: whether the res.send(object) deprecation has
@@ -449,6 +450,25 @@ function isPlain(response: ExpressResponse): boolean {
 }
 
 /**
+ * Send a string with every header at once, if this response allows it (see
+ * whole-response.ts), and return whether it was sent. An app's own ETag function
+ * gets a Buffer, from res.send().
+ * @private
+ */
+
+function sentWhole(res: ExpressResponse, type: string, body: string): boolean {
+  const app = res.app
+  if (app === undefined || res.req === undefined || !canSendWhole(res) || !isPlain(res) || res.type !== plainType) {
+    return false
+  }
+  let tag = app.get('etag fn') as ETagFunction | undefined
+  if (tag !== undefined && tag !== weakETag && tag !== strongETag) return false
+  const method = res.req.method
+  if ((method !== 'GET' && method !== 'QUERY') || res.statusCode >= 300) tag = undefined
+  return sendWhole(res, type, body, tag)
+}
+
+/**
  * Send a response.
  *
  * Examples:
@@ -463,6 +483,9 @@ function isPlain(response: ExpressResponse): boolean {
 
 res.send = function send(this: ExpressResponse, body?: unknown) {
   try {
+    if (typeof body === 'string' && typedByJson !== this && sentWhole(this, 'text/html; charset=utf-8', body))
+      return this
+
     let chunk: unknown = body
     let encoding: BufferEncoding | undefined
     const req = this.req
@@ -631,6 +654,8 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
 res.json = function json(this: ExpressResponse, obj?: unknown) {
   try {
     const body = jsonText(this, obj)
+
+    if (typeof body === 'string' && sentWhole(this, 'application/json; charset=utf-8', body)) return this
 
     // content-type
     if (!this.get('Content-Type')) {
@@ -1622,4 +1647,4 @@ function isInteger(value: unknown): value is number {
 }
 
 /** This file's own methods: see isPlain. @private */
-const { get: plainGet, send: plainSend, set: plainSet } = res
+const { get: plainGet, send: plainSend, set: plainSet, type: plainType } = res

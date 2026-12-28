@@ -1552,7 +1552,7 @@ Without them, Node.js makes `req` and `res` with its own classes, and the app ch
 on every request. On Node.js 24 that takes about 2.5 µs per request: timed on a CI runner on 2026-12-27
 (Node.js 24.24, without the network or HTTP parsing), a route that sends "Hello World!" took 7.8 µs,
 against 5.3 µs with the app's classes. On Node.js 20 to 23 it makes a small app
-[three to four times slower](/fork/benchmarks#on-node-js-22). Responses are the same either way.
+[three to four times slower](/fork/benchmarks#on-nodejs-22). Responses are the same either way.
 
 `http.createServer(app)` needs no options: the app gives the server its classes on the first request. It
 does that only when it is the server's one `request` listener. So use `app.serverOptions()` when a

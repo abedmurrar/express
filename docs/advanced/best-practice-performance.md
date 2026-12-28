@@ -302,7 +302,7 @@ For more information, see [Using Environment Variables In systemd Units](https:/
 * A function of your own that calls the app, as in `http.createServer((req, res) => app(req, res))`. Pass [`app.serverOptions()`](/api/application#appserveroptions) as the first argument.
 * An app made with `express()` and mounted in another app with `app.use()`. Unless it needs settings of its own, make it with [`express.Router()`](/api/router).
 
-On Node.js 24 and later that costs a few microseconds per request. On Node.js 20 to 23 it makes a small app [three to four times slower](/fork/benchmarks#on-node-js-22).
+On Node.js 24 and later that costs a few microseconds per request. On Node.js 20 to 23 it makes a small app [three to four times slower](/fork/benchmarks#on-nodejs-22).
 
 ### Use the latest LTS version of Node.js
 

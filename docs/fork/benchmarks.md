@@ -134,6 +134,22 @@ A `POST` that is read with `express.json()` or `express.urlencoded()` and answer
 
 The larger the JSON, the more of the time is `JSON.parse()`, which is the same for all three.
 
+## On Node.js 22
+
+The gap is much larger on Node.js 20 to 23. Express 5.3.0 changes the prototypes of every request's `req` and `res`, and in those versions V8 then makes a new hidden class for each property that's added to the object, so none of its caches fit the next request. Node.js 24 and 26 don't do that. The fork avoids it by letting the server make `req` and `res` [with the app's prototypes](/api/application#appserveroptions). Measured on 2026-12-28 and 29 with Node.js 22.24.0, twice on six of GitHub's runners with four and five kinds of CPU, 7 rounds each; the middle result, and the range:
+
+| App | Server | Change from Express 5.3.0 | Fastify was | Fastify is |
+|---|---|---|---|---|
+| hello | `app.listen()` | +276% (209% to 309%) | 4.5× | 1.23× |
+| json | `app.listen()` | +278% (192% to 310%) | 4.5× | 1.24× |
+| post-json | `app.listen()` | +254% (171% to 276%) | 4.3× | 1.23× |
+| helmet and cors | `app.listen()` | +241% (164% to 264%) | 2.9× | 0.89× (slower) |
+| hello | `http.createServer(app)` | +258% (205% to 307%) | 4.6× | 1.29× |
+| post-json | `http.createServer(app)` | +242% (169% to 260%) | 4.2× | 1.24× |
+| helmet and cors | `http.createServer(app)` | +216% (170% to 245%) | 2.9× | 0.91× (slower) |
+
+"Fastify was" is how many times Express 5.3.0's requests per second Fastify serves there, and "Fastify is" the fork's. `http.createServer(app)` is this fast since the version after 5.5.11. Without that change the same version was 4% to 14% faster than Express 5.3.0, and Fastify 2.8 to 4.5 times faster than the fork.
+
 ## Other kinds of request
 
 What an app also answers, on 5.x, the version after 5.5.11. Each app gives the same answer in Express and in Fastify, apart from the headers that only Express sends, and the short text that Express puts in a redirect. Measured on 2026-12-29 on six of GitHub's runners with three kinds of CPU, 5 rounds each, one server after the other; the middle result, and the range:

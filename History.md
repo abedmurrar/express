@@ -17,6 +17,11 @@ Unreleased (fork)
 * The benchmarks have two new scenarios: `api100`, 100 routes that all start with `/repos/:owner/:repo/`, and `mounted`, 16 routes in a router mounted at `/users`. The instruction count on pull requests runs them too.
 * The random apps that are compared with Express 5.3.0 now also have long route tables, long enough for the router to skip routes, and routers inside routers. 20,000 of them gave the same answers.
 
+## 📝 Docs
+
+* The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks#an-app-with-the-usual-middleware) measures an app with helmet, cors, a JSON body parser and a mounted router, where Fastify is 1.04 times faster than 5.x, and slower than 6.x; and JSON answers of 1 to 100 KB, where the `ETag` is most of the difference.
+* The [performance page](https://abedmurrar.github.io/express/advanced/best-practice-performance#turn-off-the-headers-you-dont-use) says to turn `x-powered-by` off with helmet, which takes the header away anyway: 7% to 14% more requests per second on Node.js 24.24.0.
+
 5.5.11 / 2026-12-28
 ===================
 

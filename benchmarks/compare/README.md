@@ -47,5 +47,5 @@ Results go to `benchmarks/results/<branch>.md` and `.json`. Commit both with the
 - Run it on an idle machine: no builds, test runs or other benchmarks at the same time. The load average at the start is written into the results.
 - On Linux, the server runs on CPUs 0 and 4 (one physical core), and the load generator runs on the other CPUs.
 - Targets run in a different order each round, and the median of the rounds is reported.
-- Each server gets `--max-old-space-size=256`.
+- Servers run with Node's own settings. Until 2026-12-28 each had `--max-old-space-size=256`, which made `not-found` swing by 40% between rounds: with so little memory and an app this small, V8's first full collection can fall on the first requests, take their objects for long-lived ones and allocate them the slow way from then on (see "404s that are slow from the start" in `ROADMAP.md`).
 - Everything is strict TypeScript that Node 24 runs directly. Check it with `npm --prefix benchmarks/compare run typecheck`.

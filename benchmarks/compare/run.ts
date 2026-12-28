@@ -151,7 +151,7 @@ function cleanupBase(): void {
 function startServer(target: Target, scenario: Scenario): Promise<ChildProcess> {
   const child = path.join(here, 'child.ts')
   const argv = [child, target.framework, scenario, String(PORT), ...(target.dir === undefined ? [] : [target.dir])]
-  const node = [process.execPath, '--max-old-space-size=256', ...argv]
+  const node = [process.execPath, ...argv]
   const proc = hasTaskset
     ? spawn('taskset', ['-c', layout?.server ?? '0', ...node], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] })
     : spawn(node[0] ?? process.execPath, node.slice(1), { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] })

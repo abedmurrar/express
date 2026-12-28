@@ -93,16 +93,6 @@ function getDecoder(encoding: unknown): Decoder | null {
 }
 
 /**
- * Convert the expected length to an integer: isNaN() and parseInt() get the
- * option as it is, as in 3.0.2, so '' and true make NaN, and a Symbol throws.
- * @private
- */
-
-export function toLength(value: unknown): number | null {
-  return value != null && !isNaN(value as number) ? parseInt(value as string, 10) : null
-}
-
-/**
  * Halt a stream.
  *
  * @param {Object} stream

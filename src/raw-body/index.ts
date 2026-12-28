@@ -32,7 +32,7 @@ interface OptionsLike {
  */
 
 const bytes = require('../bytes') as typeof import('../bytes')
-const { readStream, toLength, wrap } = require('./read-stream') as typeof import('./read-stream')
+const { readStream, wrap } = require('./read-stream') as typeof import('./read-stream')
 
 import type { ReadCallback, StreamLike } from './read-stream'
 
@@ -97,7 +97,10 @@ function getRawBody(stream: unknown, options?: unknown, callback?: unknown): Pro
   // returns null for what it can't parse)
   const limit = bytes.parse(opts.limit as string | number)
 
-  const length = toLength(opts.length)
+  // convert the expected length to an integer: isNaN() and parseInt() get
+  // the option as it is, as in 3.0.2, so '' and true make NaN, and a
+  // Symbol throws
+  const length = opts.length != null && !isNaN(opts.length as number) ? parseInt(opts.length as string, 10) : null
 
   const readable = stream as StreamLike
 

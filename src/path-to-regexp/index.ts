@@ -418,7 +418,7 @@ export function match<P extends ParamData>(
 
       const key = keys[i - 1] as Key
       const decoder = decoders[i - 1] as (value: string) => unknown
-      params[key.name] = decoder(m[i] as string)
+      setParam(params, key.name, decoder(m[i] as string))
     }
 
     return { path, params }
@@ -639,3 +639,8 @@ function stringifyName(name: string, next: Token | undefined): string {
 
   return name
 }
+
+function setParam(params: Record<string, unknown>, name: string, value: unknown): void {
+  params[name] = value
+}
+for (let i = 0; i < 40; i++) setParam(Object.create(null), i % 2 === 0 ? 'a' : 'b', '')

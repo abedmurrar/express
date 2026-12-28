@@ -16,7 +16,6 @@ Unreleased (fork)
 
 * The performance guide says when to turn off the `ETag` and `X-Powered-By` headers, and what it gains: 8% to 17% more requests per second in our benchmark. The benchmark has a row with both off, the same work as Fastify does by default.
 
-
 5.5.7 / 2026-12-27
 ==================
 

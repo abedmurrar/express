@@ -49,7 +49,16 @@ const PACKAGES = {
     repo: 'cdimascio/express-openapi-validator',
     runner: 'mocha',
     lockfile: true,
+    // Three of its tests race, on Express 5.3.0 as often as here. Two send a file
+    // to a server that answers without reading it and closes (write EPIPE). One
+    // sends a file before supertest listens for the answer: when that comes
+    // first, the test times out and its server stays open, so without --exit
+    // mocha never ends (5% of 915 runs on 5.3.0 on a busy runner, 6% of 883
+    // here). A test that fails because of Express fails each time.
     args: [
+      '--retries',
+      '2',
+      '--exit',
       '--require',
       'source-map-support/register',
       '--require',

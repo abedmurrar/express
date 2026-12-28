@@ -25,7 +25,8 @@ const NAMES = ['query', 'path', 'ip', 'ips', 'host', 'hostname', 'protocol', 'se
 
 const SERVERS: Record<string, (app: Express) => http.Server> = {
   'app.listen()': (app) => app.listen(0, '127.0.0.1'),
-  'http.createServer(app)': (app) => http.createServer(app).listen(0, '127.0.0.1')
+  'http.createServer(app)': (app) => http.createServer(app).listen(0, '127.0.0.1'),
+  'app.serverOptions()': (app) => http.createServer(app.serverOptions?.() ?? {}, app).listen(0, '127.0.0.1')
 }
 
 function helloApp(create: typeof express): Express {

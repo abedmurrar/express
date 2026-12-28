@@ -45,18 +45,22 @@ function adopt<T extends object>(Base: AnyConstructor, Class: AnyConstructor, pa
 type UpgradeCheck = (this: object, req: object) => boolean
 type UpgradingServer = import('node:http').Server & { shouldUpgradeCallback?: UpgradeCheck }
 
-/** The upgrade checks made by returnUpgrades(). */
+/** The upgrade checks made by returnsUpgrades(). */
 const upgradeChecks = new WeakSet<object>()
 
 /**
- * Give a request that `server` hands to an 'upgrade' listener Node's own prototype
- * back. Node asks `server.shouldUpgradeCallback` first, since 22.21 and 24.9; on
- * older ones hasOtherListeners() finds the listener.
+ * Whether `server` gives a request that it hands to an 'upgrade' listener Node's own
+ * prototype back. Node asks `server.shouldUpgradeCallback` before it does, since
+ * 22.21 and 24.9: the first call here puts a check around it.
+ *
+ * @private
  */
-export function returnUpgrades(made: import('node:http').Server): void {
-  const server = made as UpgradingServer
+
+function returnsUpgrades(server: UpgradingServer): boolean {
   const check = server.shouldUpgradeCallback
-  if (typeof check !== 'function') return
+  if (typeof check !== 'function') return false
+  if (upgradeChecks.has(check)) return true
+
   const own: UpgradeCheck = function shouldUpgradeCallback(req) {
     const upgrades = Reflect.apply(check, this, [req])
     if (upgrades) Object.setPrototypeOf(req, http.IncomingMessage.prototype)
@@ -64,6 +68,7 @@ export function returnUpgrades(made: import('node:http').Server): void {
   }
   upgradeChecks.add(own)
   server.shouldUpgradeCallback = own
+  return true
 }
 
 /**
@@ -79,7 +84,7 @@ function hasOtherListeners(socket?: object): boolean {
   const server = (socket as { server?: UpgradingServer | null } | undefined)?.server
   return (
     typeof server?.listenerCount === 'function' &&
-    ((server.listenerCount('upgrade') > 0 && !upgradeChecks.has(server.shouldUpgradeCallback as object)) ||
+    ((server.listenerCount('upgrade') > 0 && !returnsUpgrades(server)) ||
       server.listenerCount('connect') > 0 ||
       server.listenerCount('checkContinue') > 0 ||
       server.listenerCount('checkExpectation') > 0)
@@ -193,9 +198,7 @@ export function adoptServer(req: { socket?: object }, app: { request: object; re
   const { IncomingMessage, ServerResponse } = serverClasses(app)
   const store = server as unknown as Record<symbol, unknown>
   for (const key of Object.getOwnPropertySymbols(server)) {
-    if (store[key] === http.IncomingMessage) {
-      store[key] = IncomingMessage
-      returnUpgrades(server)
-    } else if (store[key] === http.ServerResponse) store[key] = ServerResponse
+    if (store[key] === http.IncomingMessage) store[key] = IncomingMessage
+    else if (store[key] === http.ServerResponse) store[key] = ServerResponse
   }
 }

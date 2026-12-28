@@ -75,8 +75,7 @@ const methods = (require('./utils') as typeof import('./utils')).methods as Http
 const compileETag = (require('./utils') as typeof import('./utils')).compileETag
 const compileQueryParser = (require('./utils') as typeof import('./utils')).compileQueryParser
 const compileTrust = (require('./utils') as typeof import('./utils')).compileTrust
-const { adoptServer, changePrototype, returnUpgrades, serverClasses } =
-  require('./server-classes') as typeof import('./server-classes')
+const { adoptServer, changePrototype, serverClasses } = require('./server-classes') as typeof import('./server-classes')
 const resolve = (require('node:path') as typeof import('node:path')).resolve
 const Router = require('./router') as RouterConstructor
 const { withCode } = require('./error-code') as typeof import('./error-code')
@@ -873,7 +872,6 @@ app.render = function render(
 
 app.listen = function listen(this: Application, ...args: unknown[]) {
   const server = http.createServer(serverClasses(this), this)
-  returnUpgrades(server)
   if (typeof args[args.length - 1] === 'function') {
     const done = args[args.length - 1] as ListenCallback
     // The error listener only reports a failed start. Once the server is

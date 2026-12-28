@@ -69,6 +69,7 @@ export interface Layer {
   paramNames: Array<string[] | null | undefined> // per matcher: see the constructor
   rawPath: string | RegExp | Array<string | RegExp> // the path it was registered with, arrays flattened
   rawMatchers: Array<MatchFunction<Params>> // one per rawPath entry
+  checked: { handle: LayerHandler | undefined } // the handler handleRequest found to take at most 3 arguments
   method?: string | undefined // set by the route
   route?: Route | undefined // set by the router
   errorOnly: boolean // registered with error(): an error handler whatever its length (false on the prototype)
@@ -113,6 +114,7 @@ function Layer(this: Layer, path: PathParams, options: LayerOptions | undefined,
   this.params = undefined
   this.path = undefined
   this.slash = path === '/' && opts.end === false
+  this.checked = { handle: undefined }
 
   function matcher(_path: string | RegExp): MatchFunction<Params> {
     if (_path instanceof RegExp) {
@@ -161,12 +163,13 @@ function Layer(this: Layer, path: PathParams, options: LayerOptions | undefined,
     }
 
     const text = opts.strict ? _path : loosen(_path)
-    const fn = pathRegexp.match(text, {
+    const match = pathRegexp.match(text, {
       sensitive: opts.sensitive,
       end: opts.end,
       trailing: !opts.strict,
       decode: decodeParam
     } as MatchOptions)
+    const fn = typeof text === 'string' ? textMatcher(text, match) : match
 
     // Not in router 2.2.0: what the path requires, for the router's index
     // (path-index.ts). path-to-regexp's defaults: end true, sensitive false.
@@ -276,8 +279,21 @@ proto.handleRequest = function handleRequest(req, res, next) {
 
   const fn = this.handle as RequestHandler
 
-  if (fn.length > 3 || this.errorOnly) {
-    // not a standard request handler
+  // Not in router 2.2.0, which reads the handler's length every time: V8 keeps
+  // a function's length behind an accessor in C++, which optimized code calls
+  // for each read. So a handler is asked once, and again when a tool has put
+  // another one in its place. The answer is in an object of its own, as the
+  // layer may be frozen, or be an object that the constructor didn't make.
+  const checked = this.checked as Layer['checked'] | undefined
+  if (checked === undefined || checked.handle !== fn) {
+    if (fn.length > 3) {
+      // not a standard request handler
+      return next()
+    }
+    if (checked !== undefined) checked.handle = fn
+  }
+
+  if (this.errorOnly) {
     return next()
   }
 
@@ -489,7 +505,9 @@ proto.match = function match(path) {
   this.params = match.params
   this.path = match.path
   const names = this.paramNames[i - 1]
-  this.keys = names ? names.slice() : Object.keys(match.params)
+  // most paths with params have one: writing the copy out runs less code than
+  // slice()
+  this.keys = names ? (names.length === 1 ? [names[0] as string] : names.slice()) : Object.keys(match.params)
   if (names === null) this.paramNames[i - 1] = this.keys.slice()
 
   return true
@@ -521,6 +539,63 @@ function decodeParam(val: string | undefined): string | undefined {
     }
 
     throw err
+  }
+}
+
+/**
+ * Makes params as path-to-regexp 9 makes them: objects without the members of
+ * `Object.prototype`, from a class (which it doesn't export), so V8 keeps their
+ * properties as those of any object, where it treats an `Object.create(null)`
+ * as a dictionary. It has that class's name too, which console.log() prints.
+ */
+const NoParams = (() => {
+  const C = function () {}
+  C.prototype = Object.getPrototypeOf((pathRegexp.match('/')('/') as { params: Params }).params)
+  return C as unknown as new () => Params
+})()
+
+/** A path that is plain up to a parameter at its end, such as "/users/:id". */
+const ONE_PARAM = /^([^\\:*{}()[\]+?!]*\/):([A-Za-z_$][\w$]*)$/
+
+/**
+ * `match` for a path that comparing text can answer, without a regular
+ * expression: one without path-to-regexp's syntax, such as "/health", for a
+ * request for exactly that path, and one with a single parameter at its end,
+ * such as "/users/:id", for a request that starts with the same text and has
+ * no slash after it. Any other request goes to `match`: with a slash at the
+ * end, in upper case, or below a mount path. Not in router 2.2.0: running a
+ * regular expression takes more code than the rest of the match, which a
+ * processor's instruction cache doesn't hold from one request to the next.
+ *
+ * @private
+ */
+function textMatcher(text: string, match: MatchFunction<Params>): MatchFunction<Params> {
+  if (pathIndex.isPlain(text)) {
+    return function plainPathMatcher(path) {
+      return path === text ? { path, params: new NoParams() } : match(path)
+    }
+  }
+
+  const parts = ONE_PARAM.exec(text)
+  if (parts === null) return match
+
+  const start = parts[1] as string
+  // V8's shared copy of the name: see match() in path-to-regexp
+  const name = Object.keys({ [parts[2] as string]: true })[0] as string
+
+  return function oneParamMatcher(path) {
+    if (
+      typeof path !== 'string' ||
+      path.length === start.length ||
+      !path.startsWith(start) ||
+      path.indexOf('/', start.length) !== -1
+    ) {
+      return match(path)
+    }
+
+    const params = new NoParams()
+    params[name] = decodeParam(path.slice(start.length))
+    return { path, params }
   }
 }
 

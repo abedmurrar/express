@@ -342,7 +342,10 @@ proto.handle = function handleRequest(req, res, callback) {
   next()
 
   function next(err?: unknown): void | NodeJS.Immediate {
-    let layerError = err === 'route' ? null : err
+    // Not in router 2.2.0: whether there is an error at all, before it is
+    // compared with 'route' here and with 'router' below. V8 calls a helper to
+    // compare a value that can be anything, and nearly every call has none.
+    let layerError = err && (err === 'route' ? null : err)
 
     // Router 2.3.0 (tracing): the error has already left its originating
     // callback. Remember it even when that callback was not traced, so
@@ -380,7 +383,7 @@ proto.handle = function handleRequest(req, res, callback) {
     }
 
     // signal to exit router
-    if (layerError === 'router') {
+    if (layerError && layerError === 'router') {
       setImmediate(done, null)
       return
     }

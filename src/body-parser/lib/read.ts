@@ -15,7 +15,7 @@
  */
 
 const createError = require('../../http-errors') as CreateHttpErrorModule
-const getBody = require('../../raw-body') as typeof import('../../raw-body')
+const { readStream, wrap } = require('../../raw-body/read-stream') as typeof import('../../raw-body/read-stream')
 // Express's TextDecoder-based decoding, in place of iconv-lite (see
 // src/charset.ts and VENDORED.md)
 const charset = require('../../charset') as typeof import('../../charset')
@@ -31,7 +31,8 @@ import type { Transform } from 'node:stream'
 import type { Parse } from '../../content-type'
 import type { DebugLogger } from 'node:util'
 import type { CreateHttpErrorModule, HttpError } from '../../http-errors'
-import type { Options as RawBodyOptions, RawBodyError } from '../../raw-body'
+import type { RawBodyError } from '../../raw-body'
+import type { ReadCallback, StreamLike } from '../../raw-body/read-stream'
 import type { OnFinished } from '../../on-finished'
 import type { NormalizedOptions, Utils } from './utils'
 
@@ -183,16 +184,25 @@ function read(
     return next(err)
   }
 
-  // set raw-body options
-  const rawBodyOptions = {
-    length,
-    encoding: verify ? null : encoding,
-    limit: options.limit
-  } as RawBodyOptions
+  // Not in body-parser 2.4.0, which gives raw-body these as options: a length
+  // that isn't a plain number, and a `defaultCharset` of true, which is utf-8,
+  // are converted as raw-body converts them
+  if (typeof length !== 'number') {
+    length = length != null && !isNaN(length as unknown as number) ? parseInt(length, 10) : undefined
+  }
+  const decodeAs = verify ? null : (encoding as unknown) === true ? 'utf-8' : encoding
 
   // read body
   debug('read body')
-  getBody(stream, rawBodyOptions, function (error: RawBodyError, body: Buffer | string) {
+  readStream(
+    stream as unknown as StreamLike,
+    decodeAs,
+    length ?? null,
+    options.limit,
+    wrap(onBody as ReadCallback, 'bound-anonymous-fn')
+  )
+
+  function onBody(error: RawBodyError, body: Buffer | string): void {
     if (error) {
       let _error: HttpError
 
@@ -264,7 +274,7 @@ function read(
     }
 
     next()
-  })
+  }
 }
 
 /**
@@ -321,5 +331,7 @@ function dump(req: IncomingMessage, callback: (err: Error | null) => void): void
 function getCharset(req: IncomingMessage): string | undefined {
   const header = req.headers['content-type']
   if (!header) return undefined
+  // Not in body-parser 2.4.0: without a ";" there are no parameters to parse
+  if (typeof header === 'string' && !header.includes(';')) return undefined
   return contentType.parse(header).parameters.charset?.toLowerCase()
 }

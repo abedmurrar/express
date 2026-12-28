@@ -341,7 +341,7 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
 
   // setup locals
   if (!res.locals) {
-    res.locals = Object.create(null)
+    res.locals = {}
   }
 
   // Not in 5.3.0: the router gives req.next back as it was when the request

@@ -111,7 +111,13 @@ const CASES: Record<string, [raw: string, middleware: Middleware]> = {
     LENGTH,
     (req, _res, next, log) => {
       storage.exit(() => {
-        req.on('readable', () => setTimeout(() => log(`read: ${String(req.read())}`), 5))
+        // 'readable' also comes at the end, with nothing to read: that timer
+        // races with the end of the connection
+        const read = (): void => {
+          const body: unknown = req.read()
+          if (body !== null) log(`read: ${String(body)}`)
+        }
+        req.on('readable', () => setTimeout(read, 5))
       })
       next()
     }

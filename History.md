@@ -6,6 +6,7 @@ Unreleased (fork)
 * `res.send()` and `res.json()` give Node an ASCII body as a string, so the headers and the body leave in one write instead of two, with the same bytes. A body outside ASCII, a replaced `res.end` and an app's own `etag` function get a Buffer, as before.
 * `res.json()` sets its `Content-Type` once: `res.send()` no longer reads it back and sets the same value again. When something has replaced `res.send`, `res.set`, `res.get`, `res.setHeader` or `res.getHeader`, every call is made as before.
 * The router lists the names of a route's parameters on its first match only, and goes straight on for a route whose parameters have no `router.param()` callback.
+* A route's parameters are stored under names V8 finds in its cache. In an app with one parameter name it could miss it on every request. Measured over HTTP, 2% to 8% more requests per second for `/user/:id` and 3% to 8% with 100 routes, depending on the machine. `req.params` is the same object as before.
 * The default 404 and error pages wait for the end of the request with less work: 7% more requests per second for a 404, measured over HTTP. They are written at the same moment, in the same async context.
 * `express.json()`, `express.urlencoded()`, `express.text()` and `express.raw()` read the number in `Content-Length` once per request instead of four times.
 

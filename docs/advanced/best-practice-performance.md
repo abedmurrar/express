@@ -91,6 +91,19 @@ app.use(pagesRouter);
 
 A handler that waits for a database takes milliseconds, and then these microseconds hardly count. Don't leave out a package that protects your app, such as helmet or a rate limit, to save them.
 
+### Look for files last
+
+`express.static()` looks on the disk for every `GET` and `HEAD` request that gets to it, to see if there's a file with that name. Before the routes, it does so for each request to your API too. A small JSON answer then takes 2.1 times the CPU time of the same answer with the files after the route (1.9 to 2.2 times, on six of GitHub's runners with Node.js 24.24.0). Put it after the routes, or give the files a path of their own:
+
+```js
+app.use('/static', express.static('public')); // only looks for requests to /static
+app.use('/api', apiRouter);
+app.use(express.static('public')); // or here, once no route has answered
+app.use(notFoundHandler);
+```
+
+After the routes, a route wins over a file with the same path: with an `app.get('/')`, the folder's `index.html` is no longer sent for `/`. Keep the files before a route that matches everything, such as the one that sends a single-page app's HTML, and before your 404 handler. If the files come after a middleware that asks for a login, visitors who aren't logged in don't get them.
+
 ### Let Node.js skip the body of requests without one
 
 Node.js 24.12 has an option for its server that gives a request without a body, such as a `GET`, a stream that has already ended, which saves the work of ending it. `app.listen()` doesn't set it. On a server you make yourself:

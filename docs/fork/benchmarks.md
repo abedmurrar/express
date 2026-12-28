@@ -129,6 +129,8 @@ A `POST` that is read with `express.json()` or `express.urlencoded()` and answer
 | JSON, 10 KB, with letters outside ASCII | +36% (30% to 47%) | 0.99× (0.97 to 1.04) |
 | JSON, 100 KB | +7% (6% to 7%) | 0.94× (slower) |
 | A form with six fields | +70% (65% to 107%) | 1.15× (1.12 to 1.22) |
+| JSON, 1 KB, compressed with gzip | +41% (32% to 53%) | 1.06× (1.04 to 1.13) |
+| JSON, 10 KB, compressed with gzip | +43% (38% to 46%) | 1.01× (0.97 to 1.02) |
 
 The larger the JSON, the more of the time is `JSON.parse()`, which is the same for all three.
 

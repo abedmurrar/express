@@ -41,7 +41,9 @@ const SETS = {
   'app-post': ALL,
   static: ALL,
   'static-100k': ALL,
-  'static-304': ALL
+  'static-304': ALL,
+  sendfile: ALL,
+  'sendfile-root': ALL
 }
 let targets = SETS.hello
 const BROWSER = {

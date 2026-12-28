@@ -52,6 +52,8 @@ export type Scenario =
   | 'static'
   | 'static-100k'
   | 'static-304'
+  | 'sendfile'
+  | 'sendfile-root'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -70,7 +72,9 @@ export const SCENARIOS: readonly Scenario[] = [
   'app-post',
   'static',
   'static-100k',
-  'static-304'
+  'static-304',
+  'sendfile',
+  'sendfile-root'
 ]
 
 export interface Check {
@@ -119,6 +123,8 @@ export const CHECKS: Record<Scenario, Check> = {
   static: { path: '/small.txt', method: 'GET', status: 200, text: 'Hello World!' },
   'static-100k': { path: '/large.js', method: 'GET', status: 200 },
   'static-304': { path: '/large.js', method: 'GET', headers: { 'if-none-match': '*' }, status: 304 },
+  sendfile: { path: '/file', method: 'GET', status: 200, text: 'Hello World!' },
+  'sendfile-root': { path: '/file', method: 'GET', status: 200, text: 'Hello World!' },
   app: { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },
   'app-post': { path: '/api/users', method: 'POST', body: POST_BODY, status: 200, json: JSON.parse(POST_BODY) }
 }
@@ -230,6 +236,14 @@ const express: Start = async (scenario, port, dir) => {
     for (const [method, path] of USERS) users[method](path, (req, res) => void res.send(req.params.id))
     app.use('/users', users)
   }
+  if (scenario === 'sendfile') {
+    files()
+    app.get('/file', (req, res) => res.sendFile(path.join(PUBLIC, 'small.txt')))
+  }
+  if (scenario === 'sendfile-root') {
+    files()
+    app.get('/file', (req, res) => res.sendFile('small.txt', { root: PUBLIC, maxAge: '1d' }))
+  }
   if (scenario.startsWith('static')) {
     files()
     app.use(createApp.static(PUBLIC))
@@ -320,6 +334,13 @@ const fastify: Start = async (scenario, port) => {
       },
       { prefix: '/users' }
     )
+  if (scenario.startsWith('sendfile')) {
+    files()
+    app.register(fastifyStatic, { root: PUBLIC, serve: false })
+    app.get('/file', async (req, reply) =>
+      scenario === 'sendfile' ? reply.sendFile('small.txt') : reply.sendFile('small.txt', PUBLIC, { maxAge: '1d' })
+    )
+  }
   if (scenario.startsWith('static')) {
     files()
     app.register(fastifyStatic, { root: PUBLIC })

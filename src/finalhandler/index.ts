@@ -381,8 +381,16 @@ function send(
   req.unpipe()
 
   // flush the request
-  onFinished(req, write)
+  if (hasArrived(req)) req.on('end', write)
+  else onFinished(req, write)
   req.resume()
+}
+
+/** Throwaway: 6.x's check. */
+function hasArrived(req: IncomingMessage): boolean {
+  if (req.complete) return true
+  const length = req.headers['content-length']
+  return req.headers['transfer-encoding'] === undefined && (length === undefined || length === '0')
 }
 
 /**

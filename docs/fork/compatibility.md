@@ -23,6 +23,7 @@ Every pull request has to pass all of these before it merges:
 | Shared state | Damages every object a handler can get from a request (`req.accepts*`, `req.range`, `req.query`, `req.params`, `req.body` and the like) and sends the same request again: the answer must not change, and no object may come back. |
 | Ecosystem check | Runs body-parser, cors, helmet, morgan, cookie-parser, express-session, compression, multer, passport and express-rate-limit on both, including multi-request flows such as sessions, and requires byte-identical responses and log lines. |
 | Middleware test suites | Runs the own test suites of cors, express-session, multer, express-rate-limit, http-proxy-middleware, express-openapi-validator, express-fileupload, express-basic-auth, hpp, express-mongo-sanitize, express-http-proxy, express-slow-down, express-list-endpoints, express-static-gzip, express-xss-sanitizer, express-mung and swagger-ui-express (2,080 tests that pass on 5.3.0) against both. Every test that passes on 5.3.0 must pass on the fork. |
+| App test suites | Runs the own test suites of Google's functions-framework (120 tests), firebase-functions (1,000) and Parse Server (5,724) on both, once a week. Every test that passes on 5.3.0 must pass on the fork, and all of them do. |
 | Frameworks | Runs an app of each of NestJS, the MCP SDK, Apollo Server, tRPC and express-ws, one with Socket.IO on its server, and one behind the AWS Lambda adapters `serverless-http` and `@codegenie/serverless-express`, on Express 5.3.0 and on the fork's package, and requires the same status, headers and body for every request. |
 | Jest | Tests an app with Jest on both, with faked timers, spies on Express and on Node's modules, and `express`, `fs` or `http` mocked, and requires the same answers and the same number of calls. |
 | Monitoring tools | Runs an app under Sentry, Datadog and OpenTelemetry on Express 5.3.0 and on the fork's package, and requires them to record the same route names, middleware and errors. See [Monitoring tools](#monitoring-tools). |
@@ -38,7 +39,15 @@ Bug fixes are the one intended difference. Each fix comes with a regression test
 
 ## If something breaks
 
-If your app or a middleware package behaves differently on the fork than on Express 5.3.0, that's a bug in the fork. Please [open an issue](https://github.com/abedmurrar/express/issues) with a small example.
+**`Cannot find module 'router/lib/layer'`, or another package Express 5.3.0 installs?** Some package loads it without listing it as its own dependency. It worked because npm puts Express's dependencies where every package finds them, and the fork has its own copies inside instead. Install the missing one next to it. Parse Server 9 needs this:
+
+```sh
+npm install router@2.2.0
+```
+
+The version matters here: `router` 2.3.0 no longer sets `layer.params`, which Parse Server 9 reads for every batch request, so saving several objects at once fails with it, on Express 5.3.0 as well.
+
+If your app or a middleware package behaves differently on the fork than on Express 5.3.0 in any other way, that's a bug in the fork. Please [open an issue](https://github.com/abedmurrar/express/issues) with a small example.
 
 ## Monitoring tools
 

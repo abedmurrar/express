@@ -4,6 +4,7 @@ Unreleased (fork)
 ## ⚡ Performance
 
 * A router with many routes skips the ones a path can't match with half the work per route, and the same checks. Measured over HTTP, 3% to 7% more requests per second with 500 routes in one router; with 100, up to 3%, within the noise on some machines.
+* `express.json()` and the other body parsers match a `Content-Type` that is exactly their own type, such as `application/json`, without parsing it, and look for a charset only when the header has parameters. Measured over HTTP, 1% to 4% more JSON POSTs per second, depending on the machine.
 
 ## 🧪 Tests
 

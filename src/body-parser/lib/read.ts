@@ -331,5 +331,7 @@ function dump(req: IncomingMessage, callback: (err: Error | null) => void): void
 function getCharset(req: IncomingMessage): string | undefined {
   const header = req.headers['content-type']
   if (!header) return undefined
+  // Not in body-parser 2.4.0: without a ";" there are no parameters to parse
+  if (typeof header === 'string' && !header.includes(';')) return undefined
   return contentType.parse(header).parameters.charset?.toLowerCase()
 }

@@ -1,16 +1,22 @@
 import assert from 'node:assert'
 import { tracingChannel } from 'node:diagnostics_channel'
+import fs from 'node:fs'
 import path from 'node:path'
 import request from 'supertest'
 
 // Not in upstream's tests. Monitoring tools (Sentry, Datadog) wrap the
 // router's Layer.prototype.handleRequest and handleError as lib/router/lib/layer
-// loads. These wrap them the same way; scripts/monitoring-tools.js runs the
-// tools themselves.
+// loads, and replace what lib/body-parser/lib/read (Datadog) and
+// lib/finalhandler (Elastic) export. Aikido's firewall rewrites the source of
+// app.use. These do the same; scripts/monitoring-tools.js runs the tools
+// themselves.
 
 const lib = path.join(__dirname, '..', 'lib')
 const LAYER = path.join(lib, 'router', 'lib', 'layer.js')
 const SYMBOLS = path.join(lib, 'router', 'lib', 'symbols.js')
+const READ = path.join(lib, 'body-parser', 'lib', 'read.js')
+const FINALHANDLER = path.join(lib, 'finalhandler', 'index.js')
+const APPLICATION = path.join(lib, 'application.js')
 
 interface Call {
   method: string
@@ -19,8 +25,8 @@ interface Call {
   pattern: unknown
 }
 
-/** Loads Express again, with every call of a layer's two methods recorded in `calls`. */
-function loadWrapped(calls: Call[]) {
+/** Loads Express again, after `patch()`, which can change its modules first. */
+function loadPatched(patch: () => void) {
   const saved: Record<string, unknown> = {}
   for (const file of Object.keys(require.cache)) {
     if (!file.startsWith(lib + path.sep)) continue
@@ -28,6 +34,19 @@ function loadWrapped(calls: Call[]) {
     delete require.cache[file]
   }
   try {
+    patch()
+    return require(path.join(lib, 'express.js'))
+  } finally {
+    for (const file of Object.keys(require.cache)) {
+      if (file.startsWith(lib + path.sep)) delete require.cache[file]
+    }
+    Object.assign(require.cache, saved)
+  }
+}
+
+/** Loads Express again, with every call of a layer's two methods recorded in `calls`. */
+function loadWrapped(calls: Call[]) {
+  return loadPatched(function () {
     const { matchedRoute } = require(SYMBOLS)
     const { prototype } = require(LAYER)
     for (const method of ['handleRequest', 'handleError']) {
@@ -38,13 +57,17 @@ function loadWrapped(calls: Call[]) {
         return original.apply(this, args)
       }
     }
-    return require(path.join(lib, 'express.js'))
-  } finally {
-    for (const file of Object.keys(require.cache)) {
-      if (file.startsWith(lib + path.sep)) delete require.cache[file]
-    }
-    Object.assign(require.cache, saved)
-  }
+  })
+}
+
+/** Loads Express again, with what `file` exports replaced by `wrap(it)`. */
+function loadReplaced(file: string, wrap: (original) => unknown) {
+  return loadPatched(function () {
+    const original = require(file)
+    const loaded = require.cache[file]
+    assert.ok(loaded)
+    loaded.exports = wrap(original)
+  })
 }
 
 describe("a monitoring tool that wraps the layer's methods", function () {
@@ -197,5 +220,121 @@ describe("a monitoring tool that wraps the layer's methods", function () {
       }
       assert.deepStrictEqual(started, ['open'])
     })
+  })
+})
+
+describe('a security tool that wraps how bodies are read', function () {
+  // As Datadog does: a next() that looks at req.body, and may not go on.
+  function load() {
+    return loadReplaced(
+      READ,
+      (read) =>
+        function (req, res, next, ...rest) {
+          function check(...args) {
+            if (JSON.stringify(req.body)?.includes('attack')) return res.status(403).send('blocked')
+            next(...args)
+          }
+          return read(req, res, check, ...rest)
+        }
+    )
+  }
+
+  for (const [parser, type, attack, fine] of [
+    ['json', 'application/json', '{"a":"attack"}', '{"a":"fine"}'],
+    ['urlencoded', 'application/x-www-form-urlencoded', 'a=attack', 'a=fine'],
+    ['text', 'text/plain', 'attack', 'fine']
+  ] as const) {
+    it('sees each body express.' + parser + '() read before the next handler does', async function () {
+      const express = load()
+      const app = express()
+      app.post('/', express[parser](), function answer(req, res) {
+        res.send(req.body)
+      })
+      await request(app).post('/').set('Content-Type', type).send(attack).expect(403, 'blocked')
+      await request(app).post('/').set('Content-Type', type).send(fine).expect(200)
+    })
+  }
+})
+
+describe('a monitoring tool that wraps finalhandler', function () {
+  it('sees the errors no error handler took', async function () {
+    const seen: unknown[] = []
+    // As Elastic does.
+    const express = loadReplaced(
+      FINALHANDLER,
+      (finalhandler) =>
+        function (...args) {
+          const final = finalhandler.apply(this, args)
+          return function (err) {
+            seen.push(err)
+            return final.call(this, err)
+          }
+        }
+    )
+    const app = express()
+    app.set('env', 'test')
+    const error = new Error('unhandled')
+    app.get('/thrown', function thrown() {
+      throw error
+    })
+    app.get('/rejected', async function rejected() {
+      throw error
+    })
+    await request(app).get('/thrown').expect(500)
+    await request(app).get('/rejected').expect(500)
+    await request(app).get('/none').expect(404)
+    assert.deepStrictEqual(seen, [error, error, undefined])
+  })
+})
+
+describe('a firewall that rewrites app.use() as it loads', function () {
+  // As Aikido does: the arguments object changes before the function runs.
+  function load(wrapArgs: (args: unknown[]) => unknown[]) {
+    const start = /^app\.use = function use\(fn\) \{$/m
+    const code = fs.readFileSync(APPLICATION, 'utf8')
+    assert.match(code, start)
+    return loadPatched(function () {
+      require(APPLICATION)
+      const loaded = require.cache[APPLICATION]
+      assert.ok(loaded)
+      loaded.exports = {}
+      Object.assign(loaded, { wrapArgs })
+      const compile = Reflect.get(loaded, '_compile') as (code: string, file: string) => void
+      compile.call(
+        loaded,
+        code.replace(start, '$&\nObject.assign(arguments, module.wrapArgs(Array.from(arguments)))'),
+        APPLICATION
+      )
+    })
+  }
+
+  it('runs the handlers it put in place of the ones given', async function () {
+    const wrapped: string[] = []
+    function wrap(arg) {
+      if (Array.isArray(arg)) return arg.map(wrap)
+      if (typeof arg !== 'function') return arg
+      return function (req, res, next) {
+        wrapped.push(arg.name)
+        return arg(req, res, next)
+      }
+    }
+    const express = load((args) => args.map(wrap))
+    const app = express()
+    app.use(function first(_req, _res, next) {
+      next()
+    })
+    app.use(
+      '/path',
+      function second(_req, _res, next) {
+        next()
+      },
+      [
+        function third(_req, res) {
+          res.send('ok')
+        }
+      ]
+    )
+    await request(app).get('/path').expect(200, 'ok')
+    assert.deepStrictEqual(wrapped, ['first', 'second', 'third'])
   })
 })

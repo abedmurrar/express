@@ -136,6 +136,45 @@ describe('app.serverOptions() (fork)', function () {
     assert.strictEqual(options.ServerResponse.length, http.ServerResponse.length)
   })
 
+  // Bun's server makes `req` with the method, the URL and more after the socket
+  it('passes on more arguments than Node gives', function () {
+    const { IncomingMessage, ServerResponse } = http
+    let got: unknown[] = []
+    class Request extends IncomingMessage {
+      constructor(socket: net.Socket, ...rest: unknown[]) {
+        super(socket)
+        got = rest
+      }
+    }
+    class Response extends ServerResponse {
+      constructor(req: http.IncomingMessage, ...rest: unknown[]) {
+        super(req)
+        got = rest
+      }
+    }
+    http.IncomingMessage = Request as typeof http.IncomingMessage
+    http.ServerResponse = Response as typeof http.ServerResponse
+    try {
+      const app = express()
+      for (const inherits of [true, false]) {
+        Object.setPrototypeOf(express.request, (inherits ? Request : IncomingMessage).prototype)
+        Object.setPrototypeOf(express.response, (inherits ? Response : ServerResponse).prototype)
+        const options = app.serverOptions() as unknown as Record<string, new (...args: unknown[]) => object>
+        const req = new (options.IncomingMessage as new (...args: unknown[]) => object)(new net.Socket(), '/a', 'GET')
+        assert.deepStrictEqual(got, ['/a', 'GET'])
+        assert.strictEqual(Object.getPrototypeOf(req) === app.request, inherits)
+        const res = new (options.ServerResponse as new (...args: unknown[]) => object)(req, { a: 1 }, 'b')
+        assert.deepStrictEqual(got, [{ a: 1 }, 'b'])
+        assert.strictEqual(Object.getPrototypeOf(res) === app.response, inherits)
+      }
+    } finally {
+      http.IncomingMessage = IncomingMessage
+      http.ServerResponse = ServerResponse
+      Object.setPrototypeOf(express.request, IncomingMessage.prototype)
+      Object.setPrototypeOf(express.response, ServerResponse.prototype)
+    }
+  })
+
   it('makes req and res that app.handle() needn\u2019t swap', async function () {
     const app = helloApp()
     const server = http.createServer(app.serverOptions(), app)

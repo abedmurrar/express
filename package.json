@@ -147,13 +147,14 @@
     "index.mjs",
     "lib/**/*.js",
     "lib/**/LICENSE",
-    "lib/node_modules/router/package.json",
+    "lib/node_modules/*/package.json",
     "typings/*.d.ts",
     "typings/*.d.mts"
   ],
   "scripts": {
     "lint": "biome ci .",
     "check:urls": "node scripts/check-urls.js",
+    "check:advisories": "node scripts/check-advisories.js",
     "lint:fix": "biome check --write .",
     "test": "npm run build && vitest run",
     "test-ci": "npm run build && vitest run --coverage && node scripts/check-coverage-files.js",

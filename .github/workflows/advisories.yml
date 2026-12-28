@@ -1,0 +1,38 @@
+name: advisories
+
+# Fails when npm knows a security advisory for a package this repository has a
+# copy of (scripts/check-advisories.js). Every day and by hand, and on a pull
+# request only when it changes what the check reads: a new advisory isn't the
+# fault of whichever pull request is open.
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/check-advisories.js'
+      - 'VENDORED.md'
+      - 'package.json'
+      - '.github/workflows/advisories.yml'
+  schedule:
+    - cron: '30 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  advisories:
+    name: Advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Look up the copies
+        run: npm run check:advisories

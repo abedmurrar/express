@@ -74,6 +74,7 @@ const { withCode } = require('./error-code') as typeof import('./error-code')
 const { mountedApps, unusedRouterGetters } =
   require('./router/lib/list-routes') as typeof import('./router/lib/list-routes')
 const { configureRouter } = require('./router/lib/configure') as typeof import('./router/lib/configure')
+const { layersOf } = require('./router/lib/stack-watch') as typeof import('./router/lib/stack-watch')
 const { isHttp2, requestPrototype, responsePrototype } = require('./http2') as typeof import('./http2')
 
 /**
@@ -621,7 +622,7 @@ function reconfigureRouters(app: Application): void {
 
   configureRouter(router, routingOptions(app))
 
-  for (const layer of router.stack) {
+  for (const layer of layersOf(router)) {
     const mounted = mountedApps.get(layer.handle)
 
     if (mounted !== undefined) reconfigureRouters(mounted as Application)

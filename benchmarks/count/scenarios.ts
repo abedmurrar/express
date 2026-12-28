@@ -18,6 +18,7 @@ export type Scenario =
   | 'params'
   | 'mw10'
   | 'routes100'
+  | 'api100'
   | 'post-json'
   | 'not-found'
   | 'query'
@@ -33,6 +34,7 @@ export const SCENARIOS: readonly Scenario[] = [
   'params',
   'mw10',
   'routes100',
+  'api100',
   'post-json',
   'not-found',
   'query',
@@ -81,6 +83,7 @@ export const REQUESTS: Record<Scenario, Request> = {
   params: { method: 'GET', path: '/user/abc', status: 200, text: 'abc' },
   mw10: { method: 'GET', path: '/', status: 200, text: 'Hello World!' },
   routes100: { method: 'GET', path: '/r99/abc', status: 200, text: 'abc' },
+  api100: { method: 'GET', path: '/repos/octo/hello/statuses/42', status: 200, text: '42' },
   'post-json': { method: 'POST', path: '/echo', body: POST_BODY, status: 200, text: POST_BODY },
   'not-found': { method: 'GET', path: '/nope', status: 404 },
   query: { method: 'GET', path: `/search?${QUERY}`, status: 200, text: JSON.stringify(QUERY_RESULT) },
@@ -126,8 +129,10 @@ export interface App {
   serverOptions?(): ServerClasses
   set(setting: string, value: unknown): void
   use(handler: Handler): void
-  get(path: string, ...handlers: Handler[]): void
-  post(path: string, ...handlers: Handler[]): void
+  get(path: string, ...handlers: Handler[]): App
+  post(path: string, ...handlers: Handler[]): App
+  patch(path: string, ...handlers: Handler[]): App
+  delete(path: string, ...handlers: Handler[]): App
 }
 
 export interface ExpressModule {
@@ -149,6 +154,30 @@ export function serverClasses(app: App, scenario: Scenario): ServerClasses {
 
 const MIDDLEWARE = 10
 const ROUTES = 100
+// An API like GitHub's, which starts with whose repository it is about: 100
+// routes with the same first three parts
+const API = [
+  'branches',
+  'commits',
+  'issues',
+  'pulls',
+  'labels',
+  'milestones',
+  'releases',
+  'tags',
+  'deployments',
+  'environments',
+  'hooks',
+  'keys',
+  'pages',
+  'actions',
+  'checks',
+  'statuses',
+  'forks',
+  'stargazers',
+  'subscribers',
+  'contributors'
+].map((name) => `/repos/:owner/:repo/${name}`)
 
 export function createApp(express: ExpressModule, scenario: Scenario): App {
   const app = express()
@@ -165,6 +194,15 @@ export function createApp(express: ExpressModule, scenario: Scenario): App {
       app.get(`/r${i}/:id`, (req, res) => {
         res.send(req.params.id as string)
       })
+    }
+  }
+  if (scenario === 'api100') {
+    const send: Handler = (req, res) => {
+      res.send(req.params.id as string)
+    }
+    for (const path of API) {
+      app.get(path, send).post(path, send)
+      app.get(`${path}/:id`, send).patch(`${path}/:id`, send).delete(`${path}/:id`, send)
     }
   }
   if (scenario === 'params') {

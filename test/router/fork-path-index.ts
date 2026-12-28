@@ -30,7 +30,8 @@ function run(router, url, method?) {
     let execs = 0
     const exec = RegExp.prototype.exec
     RegExp.prototype.exec = function () {
-      execs++
+      // path-to-regexp's, not the ones that read a path to index it
+      if (this.source.startsWith('^(?:')) execs++
       return exec.apply(this, arguments)
     }
     router({ method: method || 'GET', url, headers: {}, trace }, {}, function (err) {
@@ -258,6 +259,161 @@ describe('router path index (fork)', function () {
     })
   })
 
+  // Every kind of part a path can have, from so few texts that many paths share
+  // them, and requests made of the same texts. That puts most layers in the same
+  // branches of the index, next to parameters, wildcards and optional groups.
+  describe('runs the same handlers as trying every layer, for paths that share their parts', function () {
+    this.timeout(timeout(RUNS, 60))
+
+    const text = fc.constantFrom('a', 'b', 'A', 'é', 'σ', 'k', '', 'a.b')
+    const part = fc.oneof(
+      { weight: 6, arbitrary: text },
+      { weight: 4, arbitrary: fc.constant(':p') },
+      {
+        weight: 3,
+        arbitrary: fc.constantFrom(
+          'v:p',
+          ':p.b',
+          ':p-:p',
+          '*p',
+          'a*p',
+          ':p*p',
+          'a{:p}',
+          'a{/b}',
+          '{:p}',
+          'a{/:p}',
+          ':"p/q"',
+          ':"p"',
+          'a\\/b',
+          '\\:p',
+          '\\*',
+          'a"b'
+        )
+      }
+    )
+    const sharedPath = fc
+      .array(part, { minLength: 1, maxLength: 4 })
+      .map(function (parts) {
+        let n = 0
+        return '/' + parts.join('/').replace(/([:*]"?)p/g, (all, start) => start + 'p' + n++)
+      })
+      // path-to-regexp refuses some, such as a parameter right after a wildcard
+      .filter(function (path) {
+        try {
+          return Boolean(new Layer(path, {}, function () {}))
+        } catch {
+          return false
+        }
+      })
+    const layer = fc.record({
+      kind: fc.constantFrom('use', 'route', 'route', 'route'),
+      path: fc.oneof({ weight: 8, arbitrary: sharedPath }, { weight: 1, arbitrary: fc.tuple(sharedPath, sharedPath) }),
+      // set between two layers, as an app that changes its settings late does
+      caseSensitive: fc.boolean(),
+      strict: fc.boolean()
+    })
+    const url = fc
+      .array(fc.oneof(text, fc.constantFrom('v1', 'x.b', 'x-y', 'B', 'ς', '\u212A', ':p', '*', 'a"b', 'a%2Fb', '%')), {
+        minLength: 1,
+        maxLength: 5
+      })
+      .map((parts) => '/' + parts.join('/'))
+
+    function router(layers) {
+      const router = new Router()
+      layers.forEach(function (layer, i) {
+        router.caseSensitive = layer.caseSensitive
+        router.strict = layer.strict
+        if (layer.kind === 'use') router.use(layer.path, record('use' + i))
+        else router.route(layer.path).all(record('route' + i))
+      })
+      return router
+    }
+
+    it('for random routers and requests', async function () {
+      let ran = 0
+      let ours = 0
+      let theirs = 0
+
+      await check(
+        fc.asyncProperty(
+          fc.array(layer, { minLength: 10, maxLength: 40 }),
+          fc.array(url, { minLength: 1, maxLength: 10 }),
+          async function (layers, urls) {
+            const indexed = router(layers)
+            const reference = unindexed(router(layers))
+            for (const url of urls) {
+              const one = await run(indexed, url)
+              const all = await run(reference, url)
+              assert.deepStrictEqual([one.trace, one.finished], [all.trace, all.finished], url)
+              if (all.trace.length) ran++
+              ours += one.execs
+              theirs += all.execs
+            }
+          }
+        )
+      )
+
+      // not vacuous: handlers ran, and the index skipped most of the layers
+      assert.ok(ran > RUNS, ran + ' requests ran a handler')
+      assert.ok(ours * 2 < theirs, ours + ' of ' + theirs + ' regular expressions run')
+    })
+  })
+
+  describe('tries only the layers whose path can match', function () {
+    const things = ['branches', 'commits', 'issues', 'pulls', 'labels', 'releases', 'hooks', 'keys']
+
+    function api(router, base) {
+      for (const thing of things) {
+        for (const path of [thing, thing + '/:id', thing + '/:id/events', thing + '/:id/events/:event']) {
+          router.route(base + path).all(record(path))
+        }
+      }
+      return router
+    }
+
+    it('when they all start with the same parameters', async function () {
+      const router = api(new Router(), '/repos/:owner/:repo/')
+      const { trace, execs } = await run(router, '/repos/o/r/keys/7/events')
+      assert.deepStrictEqual(trace, ['keys/:id/events  /repos/o/r/keys/7/events {"owner":"o","repo":"r","id":"7"}'])
+      assert.strictEqual(execs, 1)
+    })
+
+    it('in a router mounted at the resource', async function () {
+      const outer = new Router()
+      outer.use('/repos', api(new Router(), '/:owner/:repo/'))
+      const { trace, execs } = await run(outer, '/repos/o/r/hooks/7')
+      assert.deepStrictEqual(trace, ['hooks/:id /repos /o/r/hooks/7 {"owner":"o","repo":"r","id":"7"}'])
+      // the mount's and the route's
+      assert.strictEqual(execs, 2)
+    })
+
+    it('between middleware, RegExps and wildcards, which it tries every time', async function () {
+      const router = new Router()
+      router.use(record('first'))
+      api(router, '/:owner/')
+      router.route(/^\/o\//).all(record('RegExp'))
+      router.route('/*rest').all(record('wildcard'))
+      api(router, '/:owner/:repo/')
+      router.use(record('last'))
+      const { trace, execs } = await run(router, '/o/keys/7')
+      assert.deepStrictEqual(
+        trace.map((line) => line.split('  ')[0]),
+        ['first', 'keys/:id', 'RegExp', 'wildcard', 'last']
+      )
+      assert.strictEqual(execs, 2)
+    })
+  })
+
+  it('tries a list of paths with a RegExp in it every time', async function () {
+    const router = new Router()
+    for (let i = 0; i < 10; i++) router.route('/r' + i).all(record('r' + i))
+    router.route(['/list', /^\/r\d/]).all(record('list'))
+    router.route([/^\/r3/, '/list']).all(record('other list'))
+    assert.deepStrictEqual((await run(router, '/r3')).trace, ['r3  /r3 {}', 'list  /r3 {}', 'other list  /r3 {}'])
+    assert.deepStrictEqual((await run(router, '/list')).trace, ['list  /list {}', 'other list  /list {}'])
+  })
+
   describe('an auth check among literal routes', function () {
     function app() {
       const router = new Router()
@@ -413,6 +569,21 @@ describe('router path index (fork)', function () {
       assert.deepStrictEqual((await run(router, '/a3')).trace, ['A3  /a3 {}'])
       assert.deepStrictEqual((await run(router, '/B3')).trace, ['B3  /B3 {}'])
       assert.deepStrictEqual((await run(router, '/b3')).trace, [])
+    })
+
+    it('runs routes added during the request, once each', async function () {
+      const router = literalRouter()
+      router.route('/r3').all(function add(req, res, next) {
+        for (const name of ['one', 'two', 'three']) router.route('/r3').all(record(name))
+        router.route('/r4').all(record('not this one'))
+        next()
+      })
+      assert.deepStrictEqual((await run(router, '/r3')).trace, [
+        'r3  /r3 {}',
+        'one  /r3 {}',
+        'two  /r3 {}',
+        'three  /r3 {}'
+      ])
     })
 
     it('indexes routes added after the first request', async function () {

@@ -4,41 +4,41 @@
  */
 
 /**
- * Not in router 2.2.0: an index of the literal paths in a router's stack, so
- * a request skips the layers whose path it can't match without running their
- * regular expressions. After EriksRemess/express 51eb5cbb (Ēriks Remess),
- * written for this router and path-to-regexp 8.4.2 (on 6.x, 9.0.1, whose
- * path syntax, case folding and trailing slash are the same).
+ * Not in router 2.2.0: an index of the paths in a router's stack, so a request
+ * skips the layers whose path it can't match without running their regular
+ * expressions. The idea is EriksRemess/express 51eb5cbb's (Ēriks Remess), which
+ * looks literal paths up; this looks a path up in a tree with a level for each
+ * part between slashes, written for this router and path-to-regexp 8.4.2 (on
+ * 6.x, 9.0.1, whose path syntax, case folding and trailing slash are the same).
  *
- * Only a layer whose one matcher was built from a string is indexed, by what
- * that string requires of a request path:
+ * A layer is in the tree by what its string path requires of a request path:
  *
- * - With no path syntax in it (`\`, `:`, `*`, `{`), the whole path: a route
- *   matches it with or without one trailing slash, and `use()` matches it or
- *   it followed by a slash.
- * - With path syntax, the literal text up to the last slash before the first
- *   syntax character, which every path it matches starts with, followed by a
- *   slash (`/users/:id` gives `/users`).
+ * - A part without path syntax (`\`, `:`, `*`, `{`) requires that text. A part
+ *   with a parameter (`:id`, `v:major.:minor`) takes any text: a parameter
+ *   never matches a slash, so it is still one part.
+ * - From the first part with a wildcard, an optional group or a quoted name,
+ *   which can have slashes in them, anything goes.
+ * - A route needs as many parts as its path has, with or without one trailing
+ *   slash; after the parts of a `use()` path anything can follow.
  *
- * A layer that isn't indexed (a RegExp, an array of paths, `use()` without a
- * path, a path with syntax in its first segment) ends a group. Only groups of
- * at least MIN_GROUP layers whose paths are spread out enough are used.
+ * So `/users/:id/posts` is tried for `/users/1/posts` and `/users/x/POSTS/`, and
+ * not for `/users/1` or `/users/1/photos`. A layer whose path isn't a string (a
+ * RegExp), or has none (`use()` without a path), is tried for every request.
  *
- * Case: without the `sensitive` option the RegExp has the `i` flag but not
- * `u`, and then no character outside ASCII matches one inside it (ECMA-262,
- * Canonicalize). So a layer is indexed case-insensitively only when its
- * literal text is ASCII, by that text lowercased, and a request path is
- * looked up lowercased: any path that matches the layer has the same ASCII
- * text there, and lowercases to the key. Outside ASCII the two foldings
- * differ (the flag matches "ς" to "σ" and "µ" to "μ", toLowerCase() keeps
- * them apart), so such a layer isn't indexed.
+ * Case: both sides are lowercased. Without the `sensitive` option the RegExp has
+ * the `i` flag but not `u`, and then no character outside ASCII matches one
+ * inside it (ECMA-262, Canonicalize), so an ASCII part that matches lowercases to
+ * the same text. Outside ASCII the two foldings differ (the flag matches "ς" to
+ * "σ" and "µ" to "μ", toLowerCase() keeps them apart), so there such a part
+ * takes any text. With `sensitive`, equal texts lowercase to equal ones.
  *
- * Every key starts with a slash, so no indexed layer matches the "" that a
+ * Every path in the tree starts with a slash, so none matches the "" that a
  * strict router below a mount tries first.
  *
  * Skipping a layer that would have matched would skip a handler, such as an
  * auth check, so the index only skips, never decides: a layer it names is
- * still matched with `layer.match()`, and every layer it skips is checked to
+ * still matched with `layer.match()`, and once anything outside the router has
+ * read `router.stack` (lib/stack-watch.ts), every layer it skips is checked to
  * be the same object, with the same matchers and `match`, as when the index
  * was built. Anything else (`router.stack` changed in place, a layer's
  * matchers rebuilt, `Layer.prototype.match` replaced)
@@ -48,13 +48,12 @@
  */
 
 import type { MatchFunction, ParamData } from '../../path-to-regexp'
+import type { StackWatch } from './stack-watch'
 
-/** What a layer's path requires of a request path. */
-interface Literal {
-  /** The text, lowercased unless `sensitive`. */
-  key: string
-  /** The whole path (a route without path syntax); otherwise a prefix that ends at a slash, or the whole path. */
-  exact: boolean
+/** The string a matcher was built from, and how. */
+interface Pattern {
+  text: string
+  end: boolean
   sensitive: boolean
 }
 
@@ -65,69 +64,50 @@ interface IndexedLayer {
   slash: boolean
 }
 
-interface Group {
-  start: number
-  end: number
-  sensitive: boolean
-  layers: IndexedLayer[]
-  matchers: Array<Array<MatchFunction<ParamData>>>
-  exact: Map<string, number[]>
-  prefix: Map<string, number[]>
-  /** The lengths of the texts in `prefix`. */
-  lengths: number[]
-  largest: number
+/** A place in the tree: the parts of a path up to a slash or its end. */
+class Branch {
+  /** The next part's text, lowercased, to where it leads. */
+  texts: Map<string, Branch> | undefined = undefined
+  /** Where any next part leads. */
+  any: Branch | undefined = undefined
+  /** The stack positions of the layers whose path ends here. */
+  ends: number[] = []
+  /** The stack positions of the layers that take anything from here on. */
+  open: number[] = []
 }
 
-export interface PathIndex {
+interface PathIndex {
   stack: readonly unknown[]
-  length: number
-  /** The group each stack position belongs to, for the groups in use. */
-  groups: Array<Group | undefined>
-  /** Whether any group is in use. */
+  /** The layers as they were indexed, and their matchers. */
+  layers: IndexedLayer[]
+  matchers: Array<IndexedLayer['matchers'] | undefined>
+  /** Whether each layer is tried for every request. */
+  always: boolean[]
+  tree: Branch
+  /** Whether enough layers can be skipped. */
   used: boolean
 }
 
-/** The fewest layers in a group worth looking up. */
-const MIN_GROUP = 8
+/** The fewest layers that some request can skip for an index to be worth looking up. */
+const MIN_INDEXED = 8
 
 /** The path syntax of path-to-regexp 8.4.2 and 9 (`}()[]+?!` alone throw). */
 const SYNTAX = /[\\:*{}()[\]+?!]/
 
+/** Syntax that a slash can be in: a wildcard, a group, and a name in quotes. */
+const OPEN = /[*{]|:"/
+
 const NOT_ASCII = /[^\x00-\x7f]/
 
-const literals = new WeakMap<MatchFunction<ParamData>, Literal>()
+const patterns = new WeakMap<MatchFunction<ParamData>, Pattern>()
 
 /**
- * Record what `matcher`, built by path-to-regexp from `text` with these
- * options, requires of a path. `text` is the string the matcher was built
- * from, after the router loosened it.
+ * Record the string `text` that path-to-regexp built `matcher` from, after the
+ * router loosened it, and the options it was given.
  */
 
 function describe(matcher: MatchFunction<ParamData>, text: string, end: boolean, sensitive: boolean): void {
-  if (text.charCodeAt(0) !== 47 /* / */) return
-
-  let key: string
-  let exact: boolean
-  const syntax = text.search(SYNTAX)
-
-  if (syntax === -1) {
-    // use()'s ^text(?=/|$) asks for a slash or the end after the text, which
-    // is what the prefix lookups find, also for a text of slashes ("//")
-    key = text
-    exact = end
-  } else {
-    const cut = text.lastIndexOf('/', syntax)
-    if (cut <= 0) return
-    key = text.slice(0, cut)
-    exact = false
-  }
-
-  if (!sensitive) {
-    if (NOT_ASCII.test(key)) return
-    key = key.toLowerCase()
-  }
-
-  literals.set(matcher, { key, exact, sensitive })
+  if (text.charCodeAt(0) === 47 /* / */) patterns.set(matcher, { text, end, sensitive })
 }
 
 /**
@@ -138,104 +118,141 @@ function isPlain(text: string): boolean {
   return !SYNTAX.test(text)
 }
 
-function literalOf(layer: IndexedLayer, match: IndexedLayer['match']): Literal | undefined {
-  if (layer.slash || layer.match !== match || layer.matchers.length !== 1) return undefined
-  return literals.get(layer.matchers[0] as MatchFunction<ParamData>)
+/** Put the layer at `position` in the tree, for one of its paths. */
+
+function plant(tree: Branch, { text, end, sensitive }: Pattern, position: number): void {
+  let branch = tree
+
+  for (const part of text.slice(1).split('/')) {
+    if (OPEN.test(part)) {
+      branch.open.push(position)
+      return
+    }
+
+    if (!isPlain(part) || (!sensitive && NOT_ASCII.test(part))) {
+      branch = branch.any ??= new Branch()
+      continue
+    }
+
+    const key = part.toLowerCase()
+    const texts = (branch.texts ??= new Map<string, Branch>())
+    let next = texts.get(key)
+    if (next === undefined) texts.set(key, (next = new Branch()))
+    branch = next
+  }
+
+  ;(end ? branch.ends : branch.open).push(position)
 }
 
 /**
  * Index `stack`. `match` is `Layer.prototype.match`: a layer with another
- * `match` isn't indexed.
+ * `match` is tried for every request.
  */
 
 function build(stack: readonly IndexedLayer[], match: IndexedLayer['match']): PathIndex {
-  const groups: Array<Group | undefined> = new Array(stack.length)
-  let group: Group | undefined
-  let used = false
+  const layers = stack.slice()
+  const tree = new Branch()
+  let skippable = 0
 
-  function close() {
-    if (group === undefined) return
-    const size = group.end - group.start
-    // a path most of the group shares is cheaper to scan than to look up
-    if (size >= MIN_GROUP && group.largest * 2 <= size) {
-      groups.fill(group, group.start, group.end)
-      used = true
-    }
-    group = undefined
-  }
-
-  for (let i = 0; i < stack.length; i++) {
-    const layer = stack[i] as IndexedLayer
-    const literal = literalOf(layer, match)
-
-    if (literal === undefined || (group !== undefined && group.sensitive !== literal.sensitive)) close()
-    if (literal === undefined) continue
-
-    group ??= {
-      start: i,
-      end: i,
-      sensitive: literal.sensitive,
-      layers: [],
-      matchers: [],
-      exact: new Map(),
-      prefix: new Map(),
-      lengths: [],
-      largest: 0
+  const always = Array.from(layers, function (layer: IndexedLayer | undefined, position) {
+    // undefined: a hole, after `delete router.stack[i]`. Only a request that
+    // gets there fails, as in Express 5.3.0
+    if (layer !== undefined && !layer.slash && layer.match === match) {
+      const paths = layer.matchers.map((matcher) => patterns.get(matcher))
+      if (!paths.includes(undefined)) {
+        for (const path of paths) plant(tree, path as Pattern, position)
+        skippable++
+        return false
+      }
     }
 
-    const map = literal.exact ? group.exact : group.prefix
-    let bucket = map.get(literal.key)
-    if (bucket === undefined) map.set(literal.key, (bucket = []))
-    bucket.push(i)
-    if (!literal.exact && !group.lengths.includes(literal.key.length)) group.lengths.push(literal.key.length)
+    tree.open.push(position)
+    return true
+  })
 
-    group.layers.push(layer)
-    group.matchers.push(layer.matchers)
-    group.largest = Math.max(group.largest, bucket.length)
-    group.end = i + 1
+  return {
+    stack,
+    layers,
+    matchers: Array.from(layers, (layer: IndexedLayer | undefined) => layer?.matchers),
+    always,
+    tree,
+    used: skippable >= MIN_INDEXED
   }
-
-  close()
-  return { stack, length: stack.length, groups, used }
 }
 
-/** The first of `bucket` at or after `from`, if before `best`. */
+/** The first of `positions` at or after `from`, if before `best`. */
 
-function first(bucket: number[] | undefined, from: number, best: number): number {
-  if (bucket === undefined) return best
+function first(positions: number[], from: number, best: number): number {
   let low = 0
-  let high = bucket.length
+  let high = positions.length
   while (low < high) {
     const middle = (low + high) >>> 1
-    if ((bucket[middle] as number) < from) low = middle + 1
+    if ((positions[middle] as number) < from) low = middle + 1
     else high = middle
   }
-  return low < bucket.length && (bucket[low] as number) < best ? (bucket[low] as number) : best
+  return low < positions.length && (positions[low] as number) < best ? (positions[low] as number) : best
+}
+
+/**
+ * The first stack position at or after `from`, if before `best`, of a layer that
+ * can match `path`, lowercased, when its parts before the slash at `at` (or before
+ * its end) led to `branch`.
+ */
+
+function firstMatch(branch: Branch, path: string, at: number, from: number, best: number): number {
+  best = first(branch.open, from, best)
+
+  // the end, or a slash there
+  if (at >= path.length - 1) best = first(branch.ends, from, best)
+
+  const { any, texts } = branch
+  if (at === path.length || (any === undefined && texts === undefined)) return best
+
+  const slash = path.indexOf('/', at + 1)
+  const to = slash === -1 ? path.length : slash
+  const next = texts?.get(path.slice(at + 1, to))
+  if (next !== undefined) best = firstMatch(next, path, to, from, best)
+  return any === undefined ? best : firstMatch(any, path, to, from, best)
 }
 
 /** Each router's index of its stack. */
 const indexes = new WeakMap<object, PathIndex>()
 
 /**
- * A cursor over the index of `owner`'s `stack`, or undefined when no group
- * of it is used. The index is made again when the stack is another array or
- * has another length; a change that keeps the length is found when a
- * request would skip a changed layer. `match` is `Layer.prototype.match`.
+ * Drop `owner`'s index, after the router itself has given its layers other
+ * matchers (lib/configure.ts): it is made again for the next request.
  */
 
-function cursorFor(owner: object, stack: readonly IndexedLayer[], match: IndexedLayer['match']): Cursor | undefined {
-  let index = indexes.get(owner)
-  if (index === undefined || index.stack !== stack || index.length !== stack.length) {
-    index = build(stack, match)
-    indexes.set(owner, index)
-  }
-  return index.used ? new Cursor(owner, index, match) : undefined
+function forget(owner: object): void {
+  indexes.delete(owner)
 }
 
 /**
- * Whether the layers of `stack` from `from` to `to` are as they were when
- * `group` was indexed. A function of its own, because in the middle of next()
- * V8 reads the group's arrays again for every layer: 68 machine instructions
+ * A cursor over the index of `owner`'s `stack`, or undefined when it isn't worth
+ * using. The index is made again when the stack is another array or
+ * has another length; a change that keeps the length is found when a
+ * request would skip a changed layer. `match` is `Layer.prototype.match`, and
+ * `watch` the watch over the stack, if it is the router's own.
+ */
+
+function cursorFor(
+  owner: object,
+  stack: readonly IndexedLayer[],
+  match: IndexedLayer['match'],
+  watch: StackWatch | undefined
+): Cursor | undefined {
+  let index = indexes.get(owner)
+  if (index === undefined || index.stack !== stack || index.layers.length !== stack.length) {
+    index = build(stack, match)
+    indexes.set(owner, index)
+  }
+  return index.used ? new Cursor(owner, index, match, watch) : undefined
+}
+
+/**
+ * Whether the layers of `stack` from `from` to `to` are as they were when they
+ * were indexed. A function of its own, because in the middle of next()
+ * V8 reads the index's arrays again for every layer: 68 machine instructions
  * for each skipped layer, against 35 here (Node.js 24).
  */
 
@@ -243,14 +260,13 @@ function unchanged(
   stack: readonly IndexedLayer[],
   from: number,
   to: number,
-  group: Group,
+  index: PathIndex,
   match: IndexedLayer['match']
 ): boolean {
-  const { layers, matchers, start } = group
+  const { layers, matchers } = index
   for (let i = from; i < to; i++) {
     const layer = stack[i] as IndexedLayer
-    const at = i - start
-    if (layer !== layers[at] || layer.matchers !== matchers[at] || layer.match !== match) return false
+    if (layer !== layers[i] || layer.matchers !== matchers[i] || layer.match !== match) return false
   }
   return true
 }
@@ -261,41 +277,35 @@ class Cursor {
   owner: object
   index: PathIndex | undefined
   match: IndexedLayer['match']
+  watch: StackWatch | undefined
 
-  constructor(owner: object, index: PathIndex, match: IndexedLayer['match']) {
+  constructor(owner: object, index: PathIndex, match: IndexedLayer['match'], watch: StackWatch | undefined) {
     this.owner = owner
     this.index = index
     this.match = match
+    this.watch = watch
   }
 
   /**
-   * The next position from `from` that `path` can match in the group at
-   * `from`, or the group's end when there is none. `from` itself when the
+   * The next position from `from` whose layer can match `path`, or the end of
+   * the indexed stack when there is none. `from` itself when the
    * index can't say, or when a skipped layer changed since the index was
    * built (then the index is dropped).
    */
 
   next(stack: readonly IndexedLayer[], from: number, path: string): number {
-    const group = this.index?.groups[from]
-    if (group === undefined) return from
+    const { index } = this
+    // past the end: a layer added during the request. A path such as "*" matches
+    // nothing in the tree, but isn't made of parts
+    if (index === undefined || index.always[from] !== false || path.charCodeAt(0) !== 47 /* / */) return from
 
-    const { exact, prefix, lengths } = group
-    const text = group.sensitive ? path : path.toLowerCase()
-    const last = text.length - 1
+    const to = firstMatch(index.tree, path.toLowerCase(), 0, from, index.layers.length)
 
-    // a route matches its path with or without one trailing slash
-    let to = first(exact.get(text), from, group.end)
-    if (last > 0 && text.charCodeAt(last) === 47 /* / */) to = first(exact.get(text.slice(0, last)), from, to)
+    // While nothing outside the router has had a layer, the first one skipped
+    // answers for all of them: their one `match` is on the prototype.
+    const checked = to > from && this.watch !== undefined && !this.watch.touched ? from + 1 : to
 
-    // use(), and the literal start of a path with syntax, end at a slash
-    for (let i = 0; i < lengths.length; i++) {
-      const length = lengths[i] as number
-      if (length === text.length || text.charCodeAt(length) === 47) {
-        to = first(prefix.get(text.slice(0, length)), from, to)
-      }
-    }
-
-    if (!unchanged(stack, from, to, group, this.match)) {
+    if (!unchanged(stack, from, checked, index, this.match)) {
       indexes.delete(this.owner)
       this.index = undefined
       return from
@@ -306,4 +316,4 @@ class Cursor {
 }
 
 export type { Cursor }
-export { cursorFor, describe, isPlain, MIN_GROUP }
+export { cursorFor, describe, forget, isPlain, MIN_INDEXED }

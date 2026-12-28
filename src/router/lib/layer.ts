@@ -21,6 +21,7 @@ const debug = (require('node:util') as typeof import('node:util')).debuglog('rou
 const { withCode } = require('../../error-code') as typeof import('../../error-code')
 const symbols = require('./symbols') as typeof import('./symbols')
 const pathIndex = require('./path-index') as typeof import('./path-index')
+const { layerMethods } = require('./stack-watch') as typeof import('./stack-watch')
 const { handoff, publishEnd, recordThrown, requestChannel, traceAsyncEnd, wrapNext } =
   require('./tracing') as typeof import('./tracing')
 const matchedRoute: typeof symbols.matchedRoute = symbols.matchedRoute
@@ -512,6 +513,9 @@ proto.match = function match(path) {
 
   return true
 }
+
+// for lib/stack-watch.ts: these three are given a layer as `this`
+Object.assign(layerMethods, { handleError: proto.handleError, handleRequest: proto.handleRequest, match: proto.match })
 
 /**
  * Decode param value.

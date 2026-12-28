@@ -20,6 +20,8 @@
 import type { Router } from '../index'
 import type { Layer } from './layer'
 
+const { layersOf } = require('./stack-watch') as typeof import('./stack-watch')
+
 /** A mounted router or Express app, as it was passed to `use()`. */
 export interface MountedRouter {
   listRoutes?(): RouteInfo[]
@@ -51,7 +53,7 @@ export function hasRouter(app: object): boolean {
 export function listRoutes(router: Router): RouteInfo[] {
   const routes: RouteInfo[] = []
 
-  for (const layer of router.stack) {
+  for (const layer of layersOf(router)) {
     const route = layer.route
     const mounted = route ? undefined : mountedRouter(layer)
 

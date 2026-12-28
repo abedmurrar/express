@@ -81,11 +81,11 @@ jobs:
           builds=()
           for ref in $TESTS; do
             dir="$RUNNER_TEMP/$(echo "$ref" | tr / _)"
-            git worktree add --detach "$dir" "origin/$ref"
+            git worktree add --detach "$dir" "$(git rev-parse --verify -q "origin/$ref" || git rev-parse "$ref")"
             (cd "$dir" && npm install --no-audit --no-fund --no-package-lock && npm run build)
             builds+=("$ref=$dir")
           done
-          node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          ONLY=not-found,hello node benchmarks/compare/gc.mjs "$RUNS" "${builds[@]}"
 
       - name: Time per request
         if: inputs.task == 'time'

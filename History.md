@@ -3,12 +3,12 @@ Unreleased (fork)
 
 ## ⚡ Performance
 
+* Everything in 5.5.9 (its section is further down): simple paths are matched without a regular expression, `req` and `res` are made in fewer steps, the router does less for each middleware and for the routes a path can't match, and the body parsers read a body in fewer steps. Measured over HTTP on 6.x against 6.0.0-rc.5, on six machines, the middle results are 2% more requests per second for a short answer, 2% for a route with a parameter, 3% with ten middleware, 3% to 4% with 100 routes and 5% to 6% for a JSON POST.
 * `res.send()`, `res.json()` and the methods that use them make an `ETag` only where a `304` can follow: for a successful response to a `GET`, `HEAD` or `QUERY` request (6.x). Express 5 hashed errors and the answers to a `POST`, `PUT`, `PATCH` or `DELETE` too. Nothing in Express can use those, and for a request that changes something, an `ETag` stands for the resource's new state, not for the answer's body. An `ETag` the app sets is kept. See MIGRATING-6.md.
 
 ## 🐞 Bug fixes
 
 * A header value outside ASCII, such as `res.set('X-Name', 'café')`, is sent as latin1 with every body (6.x), as Node sends it. Express 5 sends it as UTF-8 when a response has no generated `ETag` and a body under 1,000 characters.
-* Everything in 5.5.9 (its section is further down): simple paths are matched without a regular expression, `req` and `res` are made in fewer steps, the router does less for each middleware and for the routes a path can't match, and the body parsers read a body in fewer steps. Measured over HTTP on 6.x against 6.0.0-rc.5, on six machines, the middle results are 2% more requests per second for a short answer, 2% for a route with a parameter, 3% with ten middleware, 3% to 4% with 100 routes and 5% to 6% for a JSON POST.
 
 6.0.0-rc.5 / 2026-12-28
 =======================

@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* Express loads a little faster: it scores a MIME type only when its file extension has more than one, which 48 of 1,239 have. From loading Express to the first answer takes 50.0 ms, against 51.2 before, 60.0 on Express 5.3.0 and 82.8 on Fastify (GitHub's AMD EPYC 9V45, the middle of 41 new processes).
+
 ## 🐞 Bug fixes
 
 * Monitoring and security tools find Express when pnpm installed it, with nothing to configure. pnpm keeps the package in `node_modules/@abedmurrar/express/`, and the tools look for a folder named `express`. From 5.4.0 to 5.5.10, unless `nodeLinker: hoisted` is set, Aikido's firewall doesn't block an attack in a body or a route parameter there, Datadog's Code Security finds no weakness, Datadog and OpenTelemetry record no routes, Elastic leaves out the path a router is mounted at, and New Relic doesn't time `res.render()`. The package has Express's own files in `lib/node_modules/express/` too now, for such a folder.
@@ -8,12 +12,6 @@ Unreleased (fork)
 ## 🧪 Tests
 
 * `npm run test:monitoring` and `npm run test:package` also run in the layout that pnpm makes.
-## ⚡ Performance
-
-* Express loads a little faster: it scores a MIME type only when its file extension has more than one, which 48 of 1,239 have. From loading Express to the first answer takes 50.0 ms, against 51.2 before, 60.0 on Express 5.3.0 and 82.8 on Fastify (GitHub's AMD EPYC 9V45, the middle of 41 new processes).
-
-## 🧪 Tests
-
 * The Measure workflow has a `start` task: the time from loading the framework to its first answer, next to the merge-base and other frameworks.
 * `npm run test:frameworks` also renders pages with eight view engines, runs 28 more middleware packages, such as express-validator, express-winston, pino-http and Feathers, and runs Express together with connect, polka, Fastify, Koa, Hono and h3. It requires the same answers as on Express 5.3.0, and all of them already gave them.
 

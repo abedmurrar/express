@@ -17,7 +17,7 @@ for (const s of (process.env.ONLY ?? 'not-found').split(',')) {
   const got = targets.map(() => [])
   for (let r = 0; r < rounds; r++) for (let i = 0; i < targets.length; i++) {
     const t = (i + r) % targets.length
-    const p = await new Promise((res, rej) => { const q = spawn('taskset', ['-c', '0,1', process.execPath, path.join(here, 'child.ts'), ...targets[t][1](s)], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] }); q.once('message', () => res(q)); q.once('exit', rej) })
+    const p = await new Promise((res, rej) => { const q = spawn('taskset', ['-c', '0,1', process.execPath, '--max-old-space-size=256', path.join(here, 'child.ts'), ...targets[t][1](s)], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] }); q.once('message', () => res(q)); q.once('exit', rej) })
     await load(s, Math.min(D, 2)); const a = cpu(p); const l = await load(s, D); const b = cpu(p); await new Promise((r2) => { p.removeAllListeners('exit'); p.once('exit', r2); p.kill() })
     got[t].push({ cpu: (b - a) / l.requests.total, rps: l.requests.average, p99: l.latency.p99, max: l.latency.max })
   }

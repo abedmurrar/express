@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.9 / 2026-12-28
+==================
+
 ## ⚡ Performance
 
 * Each middleware costs the router less: it reads a handler's number of arguments on the layer's first request only, and compares an error with `'route'` and `'router'` only when there is one. Measured over HTTP, 1% to 5% more requests per second with ten middleware, depending on the machine.

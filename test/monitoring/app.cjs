@@ -1,8 +1,21 @@
 'use strict'
 
-// The app each tool watches, and the requests it gets, one at a time.
+// The apps each tool watches, and the requests they get, one at a time.
 
+const fs = require('node:fs')
 const http = require('node:http')
+
+// What a tool that looks for attacks has to find, wherever it is: Datadog in the
+// request, Aikido in the name of the file that open() reads.
+const ATTACK = '../../../etc/passwd'
+
+const BODIES = {
+  'POST /api/items': ['application/json', '{"a":1}'],
+  'POST /attack/json': ['application/json', JSON.stringify({ a: ATTACK })],
+  'POST /attack/form': ['application/x-www-form-urlencoded', 'a=' + encodeURIComponent(ATTACK)],
+  'POST /attack/text': ['text/plain', ATTACK],
+  'POST /attack/use': ['application/json', JSON.stringify({ a: ATTACK })]
+}
 
 const REQUESTS = [
   'GET /hello',
@@ -25,8 +38,17 @@ const REQUESTS = [
   'GET /rejected/1',
   'GET /passed',
   'GET /teapot',
+  'POST /attack/json',
+  'POST /attack/form',
+  'POST /attack/text',
+  'POST /attack/use',
+  'GET /attack/query?a=' + encodeURIComponent(ATTACK),
+  'GET /attack/param/' + encodeURIComponent(ATTACK),
   'GET /none'
 ]
+
+// to an app without an error handler
+const UNHANDLED = ['GET /unhandled/thrown/1', 'GET /unhandled/rejected/1', 'GET /unhandled/none']
 
 function addRoutes(express, app) {
   app.set('env', 'test')
@@ -101,6 +123,25 @@ function addRoutes(express, app) {
     })
   }
 
+  app.post('/attack/json', express.json(), function json(req, res) {
+    open(req.body.a, res)
+  })
+  app.post('/attack/form', express.urlencoded(), function form(req, res) {
+    open(req.body.a, res)
+  })
+  app.post('/attack/text', express.text(), function text(req, res) {
+    open(req.body, res)
+  })
+  app.use('/attack/use', express.json(), function use(req, res) {
+    open(req.body.a, res)
+  })
+  app.get('/attack/query', function query(req, res) {
+    open(req.query.a, res)
+  })
+  app.get('/attack/param/:x', function param(req, res) {
+    open(req.params.x, res)
+  })
+
   app.get('/thrown/:x', function thrown() {
     throw new Error('thrown')
   })
@@ -118,10 +159,30 @@ function addRoutes(express, app) {
   })
 }
 
+function open(name, res) {
+  try {
+    fs.readFileSync(__dirname + '/' + name)
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err
+  }
+  res.send('opened')
+}
+
+function addUnhandled(_express, app) {
+  app.set('env', 'test')
+  app.get('/unhandled/thrown/:x', function unhandledThrown() {
+    throw new Error('unhandled thrown')
+  })
+  app.get('/unhandled/rejected/:x', async function unhandledRejected() {
+    throw new Error('unhandled rejected')
+  })
+}
+
 function send(port, line) {
   const [method, path] = line.split(' ')
-  const body = method === 'POST' ? '{"a":1}' : undefined
-  const headers = body ? { 'content-type': 'application/json' } : {}
+  const [type, body] = BODIES[line] ?? []
+  // Datadog's rules take a request without a user agent for an attack
+  const headers = { 'user-agent': 'test', ...(body && { 'content-type': type }) }
   return new Promise((resolve, reject) => {
     http
       .request({ host: '127.0.0.1', port, method, path, headers, agent: false }, (res) => {
@@ -135,18 +196,23 @@ function send(port, line) {
 }
 
 /**
- * Runs the app on `express` and sends it the requests. Returns a line for each
+ * Runs the apps on `express` and sends them the requests. Returns a line for each
  * response. `onRequest(line)` is called before each request.
  */
 module.exports = async function run(express, onRequest) {
-  const app = express()
-  addRoutes(express, app)
-  const server = app.listen(0, '127.0.0.1')
-  await new Promise((resolve) => server.once('listening', resolve))
   const lines = []
-  for (const line of REQUESTS) {
-    onRequest?.(line)
-    lines.push('response ' + line + ' ' + (await send(server.address().port, line)))
+  for (const [addTo, requests] of [
+    [addRoutes, REQUESTS],
+    [addUnhandled, UNHANDLED]
+  ]) {
+    const app = express()
+    addTo(express, app)
+    const server = app.listen(0, '127.0.0.1')
+    await new Promise((resolve) => server.once('listening', resolve))
+    for (const line of requests) {
+      onRequest?.(line)
+      lines.push('response ' + line + ' ' + (await send(server.address().port, line)))
+    }
   }
   return lines
 }

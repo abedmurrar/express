@@ -280,6 +280,8 @@ Since npm@6, npm automatically reviews every install request. Also, you can use 
 $ npm audit
 ```
 
+This fork includes its own copies of most of the packages Express uses, such as `qs`, `send` and `path-to-regexp`. `npm audit` and similar tools look packages up by name, so they don't report an advisory for one of those copies. The fork checks them itself every day against npm's advisories, and releases a fix when one applies. So keep `@abedmurrar/express` up to date, and follow [its releases](https://github.com/abedmurrar/express/releases).
+
 If you want to stay more secure, consider [Snyk](https://snyk.io/).
 
 Snyk offers both a [command-line tool](https://www.npmjs.com/package/snyk) and a [GitHub integration](https://docs.snyk.io/discover-snyk/getting-started) that checks your application against [Snyk's open source vulnerability database](https://security.snyk.io/) for any known vulnerabilities in your dependencies. Install the CLI as follows:

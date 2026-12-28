@@ -45,16 +45,17 @@ function adopt<T extends object>(Base: AnyConstructor, Class: AnyConstructor, pa
 // Each object is checked as it's made: if the app's prototype no longer
 // inherits from Node's (its chain was pointed somewhere else, as in the
 // "Prototype" section of the overriding guide), a plain Node object is made and
-// app.handle() swaps its prototype. The two functions below are alike, and
-// apart so that V8 sees one class in each and can compile Node's constructor
-// into it.
+// app.handle() swaps its prototype. Every argument is passed on: Node gives
+// `IncomingMessage` the socket alone, and Bun the method and the URL too. The two
+// functions below are alike, and apart so that V8 sees one class in each and can
+// compile Node's constructor into it.
 
 /** `Object.create(parent)`, for an app's `request`. */
 export function requestPrototype<T extends object>(parent: T): T {
   const Base = http.IncomingMessage
   const Class = class IncomingMessage extends Base {}
-  const proto = adopt(Base, Class, parent, function IncomingMessage(socket: import('node:net').Socket) {
-    return isPrototypeOf.call(Base.prototype, proto) ? new Class(socket) : new Base(socket)
+  const proto = adopt(Base, Class, parent, function IncomingMessage(socket: import('node:net').Socket, ...rest: []) {
+    return isPrototypeOf.call(Base.prototype, proto) ? new Class(socket, ...rest) : new Base(socket, ...rest)
   })
   return proto
 }
@@ -63,8 +64,10 @@ export function requestPrototype<T extends object>(parent: T): T {
 export function responsePrototype<T extends object>(parent: T): T {
   const Base = http.ServerResponse as new (req: unknown, options?: unknown) => object
   const Class = class ServerResponse extends Base {}
-  const proto = adopt(Base, Class, parent, function ServerResponse(req: unknown, options?: unknown) {
-    return isPrototypeOf.call(Base.prototype, proto) ? new Class(req, options) : new Base(req, options)
+  const proto = adopt(Base, Class, parent, function ServerResponse(req: unknown, options?: unknown, ...rest: []) {
+    return isPrototypeOf.call(Base.prototype, proto)
+      ? new Class(req, options, ...rest)
+      : new Base(req, options, ...rest)
   })
   return proto
 }

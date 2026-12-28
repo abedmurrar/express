@@ -139,7 +139,8 @@ describe('a file the client has (fork)', function () {
       for (const date of [DATE, new Date(0), new Date(DATE.getTime() + 1000), DATE, new Date('1969-07-20T20:17:40Z')]) {
         fs.utimesSync(file, date, date)
         const { bytes } = await same(files, get('changing.txt'))
-        assert.strictEqual(lastModified(bytes), date.toUTCString())
+        // what Node says: on Windows it reads a date before 1970 as one after 2100
+        assert.strictEqual(lastModified(bytes), fs.statSync(file).mtime.toUTCString())
       }
     })
 

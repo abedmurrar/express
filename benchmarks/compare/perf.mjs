@@ -15,19 +15,23 @@ const stop = (p) => new Promise((r) => { p.removeAllListeners('exit'); p.once('e
 const lines = []; const say = (x) => { lines.push(x); console.log(x) }
 const clean = (k) => k.replace(/\+0x[0-9a-f]+$/, '').replace(/^JS:[*~^+']*/, 'JS:').replace(/file:\/\/\S*\/|\/home\/runner\/\S*\/(?=lib\/|node_modules\/)/g, '')
 const HELPERS = [[/TryStringToIndexOrLookupExisting/, 'string table lookup'], [/^Builtins_KeyedLoadIC/, 'KeyedLoadIC'], [/^Builtins_KeyedStoreIC/, 'KeyedStoreIC'], [/^Builtins_LoadIC/, 'LoadIC'], [/^Builtins_StoreIC/, 'StoreIC'], [/^Builtins_StringToLower/, 'toLowerCase'], [/^Builtins_RegExp|^RegExp/, 'RegExp'], [/^Builtins_StringAdd|WriteToFlat/, 'string concatenation'], [/^Builtins_RecordWrite/, 'write barrier'], [/^Builtins_FindOrdered/, 'Map lookup'], [/ApiGetter|FunctionLengthGetter/, 'function length'], [/GetDerivedMap|PrototypeTransition|SetPrototype/, 'setPrototypeOf']]
-const RUNS = [['post-json', 'express'], ['post-json', 'fastify'], ['hello', 'express'], ['hello', 'fastify'], ['mw10', 'express'], ['routes100', 'express']]
-for (const [s, f] of RUNS) {
-  const p = await start(f, s, ['--perf-basic-prof']); await load(s, 4); const out = `/tmp/perf-${s}-${f}.data`
+const FAST = ['--hash-seed=1', '--random-seed=1', '--single-threaded', '--predictable', '--initial-old-space-size=512', '--no-allocation-site-pretenuring']
+const all = []
+for (const [label, flags] of [['default', []], ['fast', FAST], ['default again', []], ['fast again', FAST]]) {
+  const s = 'params'; const p = await start('express', s, ['--perf-basic-prof', ...flags]); await load(s, 4); const out = `/tmp/perf-${label.replace(' ', '-')}.data`
   const rec = spawn('sudo', [perf, 'record', '-g', '-e', 'cpu-clock', '-F', '2999', '-p', String(p.pid), '-o', out, '--', 'sleep', '14'], { stdio: 'ignore' }); const l = await load(s, 16); await new Promise((r) => (rec.exitCode === null ? rec.once('exit', r) : r())); const us = 1e6 / l.requests.average
-  const self = new Map(); const incl = new Map(); let n = 0; const add = (m, k) => m.set(k, (m.get(k) ?? 0) + 1)
+  const js = new Map(); const leaf = new Map(); let n = 0; const add = (m, k) => m.set(k, (m.get(k) ?? 0) + 1)
   const sample = (b) => { const st = b.split('\n').map((x) => /^\s*[0-9a-f]+\s+(.*)$/.exec(x)?.[1]).filter(Boolean).map(clean); if (!st.length) return; n++
-    const js = st.filter((x) => x.startsWith('JS:')); const kernel = st.some((x) => /^__x64_sys_|^do_syscall_64/.test(x))
-    add(self, kernel ? '(system calls)' : js[0] ?? `(no JS) ${/http_parser|llhttp/.test(st.join()) ? 'HTTP parser' : 'other'}`); if (!kernel) for (const x of new Set(js)) add(incl, x) }
+    const kernel = st.some((x) => /^__x64_sys_|^do_syscall_64/.test(x)); add(js, kernel ? '(system calls)' : st.find((x) => x.startsWith('JS:')) ?? '(no JS)'); add(leaf, kernel ? `(kernel) ${st[0]}` : st[0]) }
   const txt = spawn('sudo', [perf, 'script', '--no-inline', '-i', out, '-F', 'ip,sym'], { stdio: ['ignore', 'pipe', 'ignore'] }); let buf = ''
   for await (const c of txt.stdout) { buf += c; let i; while ((i = buf.indexOf('\n\n')) !== -1) { sample(buf.slice(0, i)); buf = buf.slice(i + 2) } }
-  say(`\n## ${s} ${f}: ${us.toFixed(2)} µs per request, ${n} samples\n`); say('| own µs, V8 helpers included | with callees | function |'); say('|---|---|---|')
-  for (const [k, c] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 55)) say(`| ${(c / n * us).toFixed(2)} | ${((incl.get(k) ?? 0) / n * us).toFixed(2)} | ${k.slice(0, 120)} |`)
-  await stop(p)
+  const us1 = (m) => new Map([...m].map(([k, c]) => [k, c / n * us])); all.push({ label, us, js: us1(js), leaf: us1(leaf) }); say(`${label}: ${us.toFixed(2)} µs per request, ${n} samples`); await stop(p)
+}
+const mean = (kind, k, a, b) => ((all[a][kind].get(k) ?? 0) + (all[b][kind].get(k) ?? 0)) / 2
+for (const kind of ['js', 'leaf']) {
+  const keys = [...new Set(all.flatMap((x) => [...x[kind].keys()]))].map((k) => [k, mean(kind, k, 0, 2), mean(kind, k, 1, 3)]).sort((x, y) => Math.abs(y[1] - y[2]) - Math.abs(x[1] - x[2]))
+  say(`\n## ${kind === 'js' ? 'by JS function, helpers included' : 'by symbol'}\n`); say('| difference | default | fast | what |'); say('|---|---|---|---|')
+  for (const [k, a, b] of keys.slice(0, 45)) say(`| ${(a - b).toFixed(2)} | ${a.toFixed(2)} | ${b.toFixed(2)} | ${k.slice(0, 130)} |`)
 }
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n')
 process.exit(0)

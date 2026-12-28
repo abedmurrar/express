@@ -41,7 +41,7 @@ function files(dir) {
 // Every source file compiled, every licence, the entries and the types; nothing
 // else. Three packages are there twice, for monitoring tools and for packagers
 // (scripts/build.js).
-const TWICE = ['body-parser', 'finalhandler', 'router']
+const TWICE = ['body-parser', 'etag', 'finalhandler', 'router']
 
 function expectedFiles() {
   const compiled = files(path.join(root, 'src'))

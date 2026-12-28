@@ -23,6 +23,7 @@ const TOOLS = [
   'sentry',
   'datadog',
   'datadog-protection',
+  'datadog-code-security',
   'newrelic',
   ...(major < 6 ? ['elastic', 'aikido', 'opentelemetry'] : [])
 ]
@@ -40,6 +41,11 @@ const SEEN = {
     /^response GET \/attack\/query\S* 403$/,
     /^response GET \/attack\/param\/\S* 403$/,
     'response POST /api/items 201'
+  ],
+  'datadog-code-security': [
+    /^weakness PATH_TRAVERSAL in app\.cjs at POST \/attack\/json$/,
+    /^weakness PATH_TRAVERSAL in app\.cjs at POST \/attack\/form$/,
+    /^weakness PATH_TRAVERSAL in app\.cjs at POST \/attack\/text$/
   ],
   newrelic: [/^WebTransaction\/Expressjs\/GET\/\/thrown\/:x 500 errors thrown .*\/Expressjs\/logger /],
   elastic: [
@@ -64,6 +70,7 @@ const HOOKS = {
   sentry: [],
   datadog: ['--import', 'dd-trace/register.js'],
   'datadog-protection': ['--import', 'dd-trace/register.js'],
+  'datadog-code-security': ['--import', 'dd-trace/register.js'],
   newrelic: ['--import', 'newrelic/esm-loader.mjs'],
   elastic: ['--experimental-loader', 'elastic-apm-node/loader.mjs'],
   aikido: ['-r', '@aikidosec/firewall/instrument'],

@@ -66,7 +66,9 @@ const PATCHED = {
   // bodies, which Datadog's protection searches for attacks
   'body-parser': '2.4.0',
   // errors that no error handler took: Elastic
-  finalhandler: '2.1.1'
+  finalhandler: '2.1.1',
+  // the SHA-1 of a body, which Datadog and Contrast report as a weak hash anywhere else
+  etag: '1.8.1'
 }
 
 if (process.argv.includes('--package')) copyPackages()

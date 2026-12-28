@@ -260,6 +260,7 @@ function runSuite(dir, spec) {
     json.forEach(function (t) {
       add(t.fullName, t.status)
     })
+    printReasons(json)
   } else {
     json.testResults.forEach(function (file) {
       file.assertionResults.forEach(function (t) {
@@ -268,6 +269,25 @@ function runSuite(dir, spec) {
     })
   }
   return results
+}
+
+// The most common failure messages, so a run says why tests fail on Express
+// 5.3.0 as well, such as a service this machine doesn't have.
+function printReasons(tests) {
+  const counts = {}
+  tests.forEach(function (t) {
+    if (t.status !== 'failed') return
+    const reason = String(t.message).split('\n')[0].slice(0, 160)
+    counts[reason] = (counts[reason] || 0) + 1
+  })
+  Object.keys(counts)
+    .sort(function (a, b) {
+      return counts[b] - counts[a]
+    })
+    .slice(0, 8)
+    .forEach(function (reason) {
+      console.log('  ' + counts[reason] + ' failed: ' + reason)
+    })
 }
 
 function main() {
@@ -306,7 +326,9 @@ function main() {
         ' pass on Express 5.3.0; ' +
         (passed - regressed.length) +
         ' of those pass on this fork' +
-        (alsoFailOn530.length ? '; ' + alsoFailOn530.length + ' fail on 5.3.0 as well (written for Express 4)' : '')
+        (alsoFailOn530.length
+          ? '; ' + alsoFailOn530.length + ' fail on 5.3.0 as well' + (suites === APPS ? '' : ' (written for Express 4)')
+          : '')
     )
     regressed.concat(missing).forEach(function (t) {
       console.log('  REGRESSION: ' + t)

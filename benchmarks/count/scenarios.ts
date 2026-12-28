@@ -1,13 +1,14 @@
 // The Express apps that the instruction counter drives, one per scenario.
 // They match the Express servers in benchmarks/compare/servers.ts, so both
 // benchmarks measure the same work: the throughput one over real sockets,
-// this one in-process (see worker.ts). Four are only counted here: `format`,
+// this one in-process (see worker.ts). Six are only counted here: `format`,
 // content negotiation (`res.format` on a browser's Accept header), which the
 // other frameworks there don't have built in, `post-form`, a flat form body
 // read with `express.urlencoded()`, `static`, a 12-byte file sent by
 // `express.static()`, `listen`, `hello` with its request and response made as
-// `app.listen()` makes them, and `static-304`, `static` for a client that has
-// the file already.
+// `app.listen()` makes them, `static-304`, `static` for a client that has
+// the file already, and `sendfile`, the same file sent by `res.sendFile()` with
+// options.
 
 import { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
@@ -28,6 +29,7 @@ export type Scenario =
   | 'static'
   | 'listen'
   | 'static-304'
+  | 'sendfile'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -44,7 +46,8 @@ export const SCENARIOS: readonly Scenario[] = [
   'post-form',
   'static',
   'listen',
-  'static-304'
+  'static-304',
+  'sendfile'
 ]
 
 export interface Request {
@@ -101,7 +104,8 @@ export const REQUESTS: Record<Scenario, Request> = {
   },
   static: { method: 'GET', path: '/hello.txt', status: 200, text: 'Hello World!' },
   listen: { method: 'GET', path: '/', status: 200, text: 'Hello World!' },
-  'static-304': { method: 'GET', path: '/hello.txt', headers: { 'if-none-match': '*' }, status: 304, text: '' }
+  'static-304': { method: 'GET', path: '/hello.txt', headers: { 'if-none-match': '*' }, status: 304, text: '' },
+  sendfile: { method: 'GET', path: '/file', status: 200, text: 'Hello World!' }
 }
 
 // The parts of Express these apps use. The harness loads Express from a
@@ -117,6 +121,7 @@ export interface ExpressResponse extends ServerResponse {
   send(body: string): void
   json(body: unknown): void
   format(handlers: Record<string, () => void>): void
+  sendFile(path: string, options?: { root?: string; maxAge?: string }): void
 }
 
 export interface ServerClasses {
@@ -263,6 +268,12 @@ export function createApp(express: ExpressModule, scenario: Scenario): App {
   }
   if (scenario === 'static' || scenario === 'static-304') {
     app.use(express.static(path.join(import.meta.dirname, 'public')))
+  }
+  if (scenario === 'sendfile') {
+    app.get('/file', (req, res) => {
+      // a new options object for each request, as handlers write it
+      res.sendFile('hello.txt', { root: path.join(import.meta.dirname, 'public'), maxAge: '1d' })
+    })
   }
   if (scenario === 'query') {
     app.set('query parser', 'extended')

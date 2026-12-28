@@ -27,8 +27,8 @@ features:
     details: Ten popular middleware packages run on both and must behave identically, and the own test suites of 17 middleware packages and 3 apps, 8,360 tests, pass on the fork as on Express 5.3.0.
     link: /fork/differences
     linkText: Differences from Express 5.3.0
-  - title: Measured on every change
-    details: A benchmark against Express 5.3.0, Fastify, Koa, Hono, polka and plain node:http runs on every pull request that changes code.
+  - title: Faster, and measured on every change
+    details: Small apps serve 1.4 to 1.7 times as many requests per second as on Express 5.3.0. A benchmark against it, Fastify, Koa, Hono, polka and plain node:http runs on every pull request that changes code.
     link: /fork/benchmarks
     linkText: Benchmarks
 ---

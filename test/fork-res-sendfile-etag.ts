@@ -105,6 +105,16 @@ describe('res.sendFile etag option (fork)', function () {
       .expect(200, 'tobi', done)
   })
 
+  it('throws for options that are not an object, as Express 5.3.0 does', function () {
+    for (const from of ['..', 'express-baseline']) {
+      const app = require(from)()
+      const res = Object.create(app.response, { app: { value: app }, req: { value: { app, headers: {} } } })
+      for (const options of ['x', 5, true, Symbol('s'), 10n]) {
+        assert.throws(() => res.sendFile(FILE, options), TypeError, from + ' ' + typeof options)
+      }
+    }
+  })
+
   it('passes etag: false through res.download', function (done) {
     const app = express()
     app.get('/', function (req, res) {

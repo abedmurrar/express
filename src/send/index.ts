@@ -914,7 +914,7 @@ proto.type = function type(path) {
   if (res.getHeader('Content-Type')) return
 
   const ext = extname(path)
-  const type = mime.contentType(ext) || 'application/octet-stream'
+  const type = types.get(ext) ?? remember(types, ext, mime.contentType(ext) || 'application/octet-stream')
 
   debug('content-type %s', type)
   res.setHeader('Content-Type', type)
@@ -951,7 +951,10 @@ proto.setHeader = function setHeader(path, stat) {
   }
 
   if (this._lastModified && !res.getHeader('Last-Modified')) {
-    const modified = httpDate(stat.mtime)
+    // remembered, as most requests are for the same few files, and V8 works out the
+    // local time zone too, for a text that has GMT
+    const time = stat.mtime.getTime()
+    const modified = httpDates.get(time) ?? remember(httpDates, time, stat.mtime.toUTCString())
     debug('modified %s', modified)
     res.setHeader('Last-Modified', modified)
   }
@@ -963,26 +966,21 @@ proto.setHeader = function setHeader(path, stat) {
   }
 }
 
-/** The dates written last, by their time. */
+/** The text of the last dates, by their time, and the last types, by file extension. */
 const httpDates = new Map<number, string>()
+const types = new Map<string, string>()
 
 /**
- * `date.toUTCString()`, remembered: most requests are for the same few files. V8
- * works out the local time zone too, for a text that has GMT.
+ * Keep `value` for `key`. A full cache is emptied, so files can't grow it without
+ * bound.
  *
- * @param {Date} date
  * @private
  */
 
-function httpDate(date: Date): string {
-  const time = date.getTime()
-  let text = httpDates.get(time)
-  if (text === undefined) {
-    text = date.toUTCString()
-    if (httpDates.size >= 1000) httpDates.clear()
-    httpDates.set(time, text)
-  }
-  return text
+function remember<K>(cache: Map<K, string>, key: K, value: string): string {
+  if (cache.size >= 1000) cache.clear()
+  cache.set(key, value)
+  return value
 }
 
 /**

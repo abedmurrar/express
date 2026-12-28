@@ -23,6 +23,7 @@ on:
           - time
           - profile
           - test
+          - ladder
       against:
         description: 'time and profile: the branch to compare with (its merge-base with this one)'
         required: false
@@ -72,6 +73,12 @@ jobs:
         run: |
           npm install --no-audit --no-fund --no-package-lock
           npm run build
+
+      - name: Ladder
+        if: inputs.task == 'ladder'
+        run: |
+          npm --prefix benchmarks/compare install --no-audit --no-fund --no-package-lock
+          node benchmarks/compare/ladder.mjs "$RUNS"
 
       - name: Time per request
         if: inputs.task == 'time'

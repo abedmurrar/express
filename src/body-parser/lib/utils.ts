@@ -66,10 +66,19 @@ module.exports = {
  * @private
  */
 function typeChecker(type: string | string[]): ShouldParse {
+  // Not in body-parser 2.4.0: a header that is the parser's own type, letter
+  // for letter, has one answer, worked out here once. Most JSON clients send
+  // exactly "application/json". A type that type-is doesn't match with itself
+  // ("json", "text/*", "Text/Plain") has none
+  const exact = typeof type === 'string' && typeis.is(type, [type]) !== false ? type : undefined
+
   return function checkType(req) {
+    const header = req.headers['content-type']
+    if (exact !== undefined && header === exact) return true
+
     // Not in body-parser 2.4.0, which passes `req`: type-is then looks for a
     // body first, as read() just did
-    return Boolean(typeis.is(req.headers['content-type'] as string, type as string[]))
+    return Boolean(typeis.is(header as string, type as string[]))
   }
 }
 

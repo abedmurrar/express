@@ -102,6 +102,27 @@ See MIGRATING-6.md for what to change in an app.
 * A `json serializer` setting (6.x; #2422): a function, called as `serializer(value, res)`, that `res.json()`, `res.jsonp()` and `res.send(object)` use in place of `JSON.stringify`, such as a schema-compiled fast-json-stringify function, or one that reads `res.req` or `res.locals`. `json escape` still applies to what it returns; `json replacer` and `json spaces` are not used. Sub-apps inherit it.
 * Express apps run on Node's HTTP/2 compatibility API (6.x; #5462, discussions#407): `http2.createServer(app)` and `http2.createSecureServer({ allowHTTP1: true, ... }, app)`. An HTTP/2 request and response get prototypes made from `app.request` and `app.response` that keep `Http2ServerRequest`'s and `Http2ServerResponse`'s own members, where Express 5.3.0 replaced them and lost the request's URL (upstream PR #3730 by sogaani gave the app separate HTTP/2 objects instead). `req.host` reads the `:authority` pseudo-header, and the body parsers read a body sent without `Content-Length` (`hasBody` checks `Http2Stream#endAfterHeaders`, from jshttp/type-is#36 by sogaani). The types accept the app as an HTTP/2 request listener. The default error page leaves out the HTTP/1 connection headers HTTP/2 forbids (`Keep-Alive`, `Transfer-Encoding`, `Upgrade` and the like), so an app that set one gets the page instead of a second `ERR_HTTP2_INVALID_CONNECTION_HEADERS`, thrown where nothing caught it, ending the process.
 * Status messages come from Node's `http.STATUS_CODES` (6.x; [#169](https://github.com/abedmurrar/express/pull/169)): `res.sendStatus()`, the `res.redirect()` bodies, the default error page and its status message, and the static-file error pages, where Express 5 used the `statuses` package. The text is the same: the two tables match for all 63 codes on Node 22.23.4, 24.17.0 and 26.15.1, and Node already writes this text in the status line. `statuses` is no longer a dependency of Express; `http-errors` still installs it.
+## ⚡ Performance
+
+* Each middleware costs the router less: it reads a handler's number of arguments on the layer's first request only, and compares an error with `'route'` and `'router'` only when there is one. Measured over HTTP, 1% to 5% more requests per second with ten middleware, depending on the machine.
+* A router with many routes skips the ones a path can't match with half the work per route, and the same checks. Measured over HTTP, 3% to 7% more requests per second with 500 routes in one router; with 100, up to 3%, within the noise on some machines.
+* A request runs less code: a path without parameters, such as `/health`, or with one at its end, such as `/users/:id`, is matched by comparing text, without a regular expression, and `req` and `res` are made in fewer steps. Measured over HTTP on six machines, 1% to 7% more requests per second, the most on an AMD EPYC 7763; for a route with a parameter another 1% to 4%, and with 100 of them another 2% to 6%.
+* `express.json()` and the other body parsers read a body without checking and converting the same options twice. Measured over HTTP, up to 1% more JSON POSTs per second.
+* `express.json()` and the other body parsers match a `Content-Type` that is exactly their own type, such as `application/json`, without parsing it, and look for a charset only when the header has parameters. Measured over HTTP, 1% to 4% more JSON POSTs per second, depending on the machine.
+
+## 🐞 Bug fixes
+
+* The default 404 and error pages are sent on a server made with Node's `optimizeEmptyRequests` option (24.12). A request without a body never ends there, and the pages waited for its end, so the client got no answer. On Express 5.3.0 too.
+
+## 🧪 Tests
+
+* The Benchmark workflow, run by hand, takes the targets, the scenarios, the rounds and the number of runners, so that a small change can be compared with its base and Fastify on several kinds of CPU at once.
+* The scripts that run the test suites of community middleware and of apps stop a suite that hangs after 20 minutes, and say which suite it was and on which Express. For a test that passes on Express 5.3.0 only, they print its error too.
+
+## 📝 Docs
+
+* The compatibility page says how the test suites of real apps do on 6.x: all pass but 5 of Parse Server's 5,724 tests, which fail by two breaking changes.
+* The performance guide covers Node's `optimizeEmptyRequests` option, what it gains and what it breaks, and has new numbers for turning off `ETag` and `X-Powered-By`: 10% to 21% more requests per second.
 
 5.5.8 / 2026-12-28
 ==================

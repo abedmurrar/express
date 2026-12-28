@@ -92,7 +92,7 @@ What a serverless cold start or a restart waits for after Node.js itself has sta
 | Hono | 29 | 42.0 ms | 38.5 ms |
 | `node:http` | 0 | 13.9 ms | 14.0 ms |
 
-"This fork" is the version after 5.5.9; 5.5.9 with the same fixes took 51.2 ms. To run it, start the Measure workflow with the task `start`: see [`benchmarks/compare`](https://github.com/abedmurrar/express/tree/master/benchmarks/compare#starting).
+"This fork" is the version after 5.5.10, which took 51.2 ms. To run it, start the Measure workflow with the task `start`: see [`benchmarks/compare`](https://github.com/abedmurrar/express/tree/master/benchmarks/compare#starting).
 
 ## Earlier runs
 

@@ -111,6 +111,20 @@ The answers above are small. The larger they are, the more of the difference is 
 
 On `6.x`, which makes no `ETag` for a `POST`, Fastify is as fast on those (0.99 to 1.01, six other runners). On the `GET` requests it's 1.16 to 1.21 times faster there, and 0.97 to 0.99 with the `ETag` off.
 
+## Larger request bodies
+
+A `POST` that is read with `express.json()` or `express.urlencoded()` and answered with a number. On 5.x, the version after 5.5.11, on six of GitHub's runners with four kinds of CPU, 9 rounds each, one server after the other; the middle result, and the range:
+
+| Body | Change from Express 5.3.0 | Fastify is |
+|---|---|---|
+| JSON, 1 KB | +41% (36% to 67%) | 1.10× (1.07 to 1.18) |
+| JSON, 10 KB | +19% (15% to 31%) | 0.99× (0.98 to 1.05) |
+| JSON, 10 KB, with letters outside ASCII | +36% (30% to 47%) | 0.99× (0.97 to 1.04) |
+| JSON, 100 KB | +7% (6% to 7%) | 0.94× (slower) |
+| A form with six fields | +70% (65% to 107%) | 1.15× (1.12 to 1.22) |
+
+The larger the JSON, the more of the time is `JSON.parse()`, which is the same for all three.
+
 ## Files
 
 `express.static()` and `res.sendFile()` next to Fastify's `@fastify/static`, on the version after 5.5.11. Express is ahead here, and most of all for a file the browser already has, which it asks for with the `ETag` and gets a `304 Not Modified` for. Measured on 2026-12-28 on six of GitHub's runners with three or four kinds of CPU, 9 rounds each, one server after the other; the middle result, and the range:

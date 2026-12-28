@@ -51,79 +51,19 @@ concurrency:
 jobs:
   measure:
     name: ${{ inputs.task }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
+    runs-on: windows-latest
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        try: [1, 2, 3, 4, 5, 6]
-    env:
-      AGAINST: ${{ inputs.against }}
-      SCENARIOS: ${{ inputs.scenarios }}
-      RUNS: ${{ inputs.runs }}
-      TESTS: ${{ inputs.tests }}
+        try: [1, 2, 3]
+        node: [22, 24]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
-
-      - name: Install dependencies and build
-        run: |
-          npm install --no-audit --no-fund --no-package-lock
-          npm run build
-
-      - name: Ladder
-        if: inputs.task == 'ladder'
-        run: |
-          npm --prefix benchmarks/compare install --no-audit --no-fund --no-package-lock
-          builds=()
-          for ref in $TESTS; do
-            dir="$RUNNER_TEMP/$(echo "$ref" | tr / _)"
-            git worktree add --detach "$dir" "origin/$ref"
-            (cd "$dir" && npm install --no-audit --no-fund --no-package-lock && npm run build)
-            builds+=("$ref=$dir")
-          done
-          node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
-
-      - name: Time per request
-        if: inputs.task == 'time'
-        run: >
-          node benchmarks/count/run.ts --counter time --against "origin/$AGAINST"
-          --runs "$RUNS" --target 2e9 --jobs 1 ${SCENARIOS:+--scenarios "$SCENARIOS"}
-
-      - name: Build the merge-base to profile against
-        if: inputs.task == 'profile'
-        run: |
-          git worktree add --detach "$RUNNER_TEMP/base" "$(git merge-base HEAD "origin/$AGAINST")"
-          cd "$RUNNER_TEMP/base"
-          npm install --no-audit --no-fund --no-package-lock
-          npm run build
-
-      - name: Profile
-        if: inputs.task == 'profile'
-        run: node benchmarks/count/profile.ts --baseline "$RUNNER_TEMP/base" ${SCENARIOS:+--scenarios "$SCENARIOS"}
-
-      - name: Upload the profiles
-        if: inputs.task == 'profile'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: cpu-profiles
-          path: benchmarks/results/profiles
-          retention-days: 14
-
-      - name: Test files
-        if: inputs.task == 'test'
-        run: |
-          if [ -z "$TESTS" ]; then echo "Give the test files in the tests input"; exit 1; fi
-          # word splitting on purpose: a space-separated list of files
-          # shellcheck disable=SC2086
-          npx vitest run $TESTS 2>&1 | tee "$RUNNER_TEMP/tests.txt"
-          status=${PIPESTATUS[0]}
-          { echo "## Tests"; echo; echo "\`$TESTS\` at $(git rev-parse --short=8 HEAD)"; echo; echo '```'; grep -E "Test Files|Tests |FAIL" "$RUNNER_TEMP/tests.txt" | head -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
+          node-version: ${{ matrix.node }}
+      - run: node benchmarks/compare/localhost.mjs 0
+      - run: node benchmarks/compare/localhost.mjs 8

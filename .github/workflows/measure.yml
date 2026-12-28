@@ -71,7 +71,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: ${{ contains(inputs.scenarios, 'node22') && 22 || 24 }}
+          node-version: ${{ contains(inputs.scenarios, 'node22') && 22 || contains(inputs.scenarios, 'node26') && 26 || 24 }}
 
       - name: Install dependencies and build
         run: |
@@ -155,6 +155,10 @@ jobs:
             export HOW=create
             builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
             ONLY=hello@50,post-json@50,app@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          elif [ "$SCENARIOS" = node26 ]; then
+            node -v
+            builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
+            ONLY=hello@50,json@50,mw10@50,post-json@50,shop@50,app@50,static@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = node22-ways ] || [ "$SCENARIOS" = ways ]; then
             node -v
             export WAYS="listen create function upgrade mounted"

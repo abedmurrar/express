@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.10 / 2026-12-28
+===================
+
 ## 🐞 Bug fixes
 
 * Datadog's App and API Protection sees request bodies again. It finds `body-parser` by its path, `node_modules/body-parser/`, and wraps the function that reads a body; since 5.4.0 this package has its own `body-parser`, where Datadog didn't look, so an attack in a JSON, form or text body was **neither reported nor blocked** (one in the URL, the query or a parameter was). The published package now has it in `lib/node_modules/body-parser/`, as it has the router. If you use that product, update.

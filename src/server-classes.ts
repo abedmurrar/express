@@ -98,3 +98,33 @@ export function serverClasses(app: { request: object; response: object }) {
     ServerResponse: classFor(http.ServerResponse, app.response)
   }
 }
+
+/** The servers that adoptServer() has looked at. */
+const servers = new WeakSet<object>()
+
+/**
+ * Let the server that made `req` make its next requests with the app's classes, as
+ * one from app.listen() does. This is for `http.createServer(app)`, where nothing
+ * tells Node that the server is for an Express app, and only while the app is the
+ * server's one 'request' listener: another would see the difference.
+ *
+ * Node keeps the two classes under symbols of its own. They are found by what they
+ * hold, so a class given to createServer() stays, and where a runtime keeps them
+ * somewhere else nothing happens and app.handle() swaps each request's prototypes.
+ */
+export function adoptServer(req: { socket?: object }, app: { request: object; response: object }): void {
+  // null on a socket that isn't a server's, and anything on a made-up request
+  const server = (req.socket as { server?: import('node:http').Server | null } | undefined)?.server
+  if (typeof server?.listeners !== 'function' || servers.has(server)) return
+  servers.add(server)
+
+  const listeners: unknown[] = server.listeners('request')
+  if (listeners.length !== 1 || listeners[0] !== app) return
+
+  const { IncomingMessage, ServerResponse } = serverClasses(app)
+  const store = server as unknown as Record<symbol, unknown>
+  for (const key of Object.getOwnPropertySymbols(server)) {
+    if (store[key] === http.IncomingMessage) store[key] = IncomingMessage
+    else if (store[key] === http.ServerResponse) store[key] = ServerResponse
+  }
+}

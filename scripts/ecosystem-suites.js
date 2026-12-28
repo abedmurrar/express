@@ -105,7 +105,9 @@ const PACKAGES = {
 }
 
 // version: the release to test, since none of these is installed here;
-// env: added to the suite's environment; alsoInstall: installed with express.
+// env: added to the suite's environment; alsoInstall: installed with express;
+// expected: the tests a breaking change of 6.x makes fail, by its section in
+// MIGRATING-6.md. Each must still fail, so the list never goes stale.
 const APPS = {
   'functions-framework': {
     repo: 'GoogleCloudPlatform/functions-framework-nodejs',
@@ -141,7 +143,21 @@ const APPS = {
     lockfile: true,
     before: ['npm', ['run', 'build']],
     runner: 'jasmine',
-    args: ['--seed=1'],
+    // Left out: "can set trust proxy" sets a hop count, which throws on 6.x
+    // (MIGRATING-6.md, "trust proxy no longer takes a hop count"). Parse Server
+    // is listening by then, so the test leaves that server running, and it
+    // answers the later tests that start one with other options.
+    args: ['--seed=1', '--filter=^(?!middlewares can set trust proxy$)'],
+    // Refused by express.json() before Parse Server sees them: a 400 as well,
+    // without Parse Server's own error code
+    expected: {
+      'JSON bodies with `__proto__` get a 400': [
+        'Vulnerabilities Request denylist (GHSA-q342-9w2p-57fp) Denylist bypass via sibling nested objects denies constructor after a sibling nested object',
+        'Vulnerabilities Request denylist (GHSA-q342-9w2p-57fp) Denylist bypass via sibling nested objects denies __proto__ after a sibling nested object',
+        'Vulnerabilities (GHSA-c442-97qw-j6c6) SQL Injection via $regex query operator field name in PostgreSQL adapter (GHSA-9ccr-fpp6-78qf) Schema poisoning via __proto__ bypassing requestKeywordDenylist and addField CLP rejects __proto__ in request body via HTTP',
+        'Vulnerabilities Object prototype pollution denies object prototype to be polluted with keyword "constructor"'
+      ]
+    },
     env: { TESTING: '1', MONGODB_VERSION: '8.0.4', MONGODB_TOPOLOGY: 'standalone' },
     // It loads router/lib/layer without listing router, which it finds only
     // where npm puts Express 5.3.0's: neither run here has it there, and an app
@@ -313,8 +329,12 @@ function main() {
     useExpress(co.dir, spec, root)
     const after = runSuite(co.dir, spec)
     const titles = Object.keys(before)
+    const expected = Object.values(spec.expected || {}).flat()
     const regressed = titles.filter(function (t) {
-      return before[t] === 'passed' && after[t] !== 'passed'
+      return before[t] === 'passed' && after[t] !== 'passed' && !expected.includes(t)
+    })
+    const stale = expected.filter(function (t) {
+      return before[t] !== 'passed' || after[t] !== 'failed'
     })
     const alsoFailOn530 = titles.filter(function (t) {
       return before[t] === 'failed'
@@ -332,8 +352,9 @@ function main() {
         ' tests; ' +
         passed +
         ' pass on Express 5.3.0; ' +
-        (passed - regressed.length) +
+        (passed - regressed.length - expected.length + stale.length) +
         ' of those pass on this fork' +
+        (expected.length ? '; ' + (expected.length - stale.length) + ' fail by a breaking change' : '') +
         (alsoFailOn530.length
           ? '; ' + alsoFailOn530.length + ' fail on 5.3.0 as well' + (suites === APPS ? '' : ' (written for Express 4)')
           : '')
@@ -341,10 +362,13 @@ function main() {
     regressed.concat(missing).forEach(function (t) {
       console.log('  REGRESSION: ' + t)
     })
-    problems += regressed.length + missing.length
+    stale.forEach(function (t) {
+      console.log('  NO LONGER DIFFERENT, remove it from `expected`: ' + t)
+    })
+    problems += regressed.length + missing.length + stale.length
   })
   if (problems) {
-    console.log(problems + ' test(s) pass on Express 5.3.0 but not on this fork')
+    console.log(problems + ' test(s) differ from Express 5.3.0')
     process.exit(1)
   }
 }

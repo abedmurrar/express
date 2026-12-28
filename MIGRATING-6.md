@@ -173,6 +173,8 @@ app.set('trust proxy', '10.0.0.0/8')
 
 If you can't name them, a function still counts hops, the same way `1` did, with the same risk: `app.set('trust proxy', (addr, i) => i < 1)`. A string such as `'1'` (from an environment variable, say) was already read as an address list in Express 5, the IPv4 address `0.0.0.1`, and still is: it trusts no real proxy. Master's 5.x line warns about a number once per call site.
 
+A package that makes the app for you passes your value on. Parse Server's `trustProxy: 1` fails the same way when it starts; its `trustProxy: 'loopback'`, or your load balancer's subnet, works.
+
 ## req.query is kept for the request
 
 `req.query` is parsed on the first read, and later reads in the same request return the same object. In Express 5 each read parsed the query string again and returned a new object, so this did nothing:
@@ -252,7 +254,7 @@ Express 5   req.body.user has an own "__proto__" property; Object.assign or a de
 Express 6   400, err.type 'entity.parse.failed', err.message 'Object contains forbidden prototype property'
 ```
 
-The keys count however their letters are written (`"\u005f_proto__"` is the same key). `{"constructor": "x"}` and `{"constructor": {"name": "x"}}` are parsed as before. This is what [secure-json-parse](https://www.npmjs.com/package/secure-json-parse) does by default; an app that needs such a key has to read the raw body itself (`express.text({ type: 'application/json' })`, then its own `JSON.parse`).
+The keys count however their letters are written (`"\u005f_proto__"` is the same key). `{"constructor": "x"}` and `{"constructor": {"name": "x"}}` are parsed as before. This is what [secure-json-parse](https://www.npmjs.com/package/secure-json-parse) does by default; an app that needs such a key has to read the raw body itself (`express.text({ type: 'application/json' })`, then its own `JSON.parse`). An app that refused such keys itself after parsing still answers 400, now with Express's error: Parse Server's code 105 is missing from it.
 
 ## Sub-apps follow the routing settings they inherit
 

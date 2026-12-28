@@ -5,6 +5,10 @@ Unreleased (fork)
 
 * Everything in 5.5.8 (its section is further down): `res.send()` and `res.json()` write the headers and an ASCII body at once, `res.json()` sets its `Content-Type` once, a route's parameters no longer miss V8's cache (in path-to-regexp 9 too, which 6.x routes with), and the body parsers read `Content-Length` once. Its change to 404s isn't needed here: 6.x answers a request that has arrived at once.
 
+## 🧪 Tests
+
+* The test suites of apps built on Express run on 6.x too. All 120 tests of functions-framework and all 1,000 of firebase-functions pass, and 5,719 of Parse Server's 5,724. The other 5 fail by two breaking changes: a hop count in `trust proxy`, and JSON bodies with a `__proto__` key. MIGRATING-6.md says what each means for a Parse Server app.
+
 6.0.0-rc.4 / 2026-12-27
 =======================
 

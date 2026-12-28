@@ -32,6 +32,12 @@
   ],
   "main": "index.js",
   "types": "typings/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "index": ["typings/index.d.ts"],
+      "index.js": ["typings/index.d.ts"]
+    }
+  },
   "exports": {
     ".": {
       "import": {

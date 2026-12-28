@@ -89,6 +89,8 @@ app.use(session({ secret, resave: false, saveUninitialized: false }));
 app.use(pagesRouter);
 ```
 
+If you write middleware yourself, [name the functions you put on `res`](/guide/writing-middleware#replacing-a-method-of-the-response) before you assign them. Most of what compression costs above comes from not doing so.
+
 A handler that waits for a database takes milliseconds, and then these microseconds hardly count. Don't leave out a package that protects your app, such as helmet or a rate limit, to save them.
 
 ### Look for files last

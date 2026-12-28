@@ -28,6 +28,7 @@ Unreleased (fork)
 * The performance page has [what the usual packages cost](https://abedmurrar.github.io/express/advanced/best-practice-performance#add-middleware-only-where-its-needed): on a small JSON answer, express-session doubles the time, compression, express-rate-limit, morgan and helmet add 39% to 65%, and cookie-parser and cors under 10%.
 * The benchmarks page has [larger request bodies](https://abedmurrar.github.io/express/fork/benchmarks#larger-request-bodies), and an app with seven of the usual packages.
 * The performance page says to [look for files last](https://abedmurrar.github.io/express/advanced/best-practice-performance#look-for-files-last): with `express.static()` before the routes, the file system is asked about every request, and a small JSON answer takes twice the CPU time.
+* The page on writing middleware shows [how to replace a method of the response](https://abedmurrar.github.io/express/guide/writing-middleware#replacing-a-method-of-the-response) without keeping every request in memory: V8 treats `res.end = function () {}` as the setup of a prototype. compression does that four times per request, and the same app gets 10% to 33% more requests per second without it.
 
 5.5.11 / 2026-12-28
 ===================

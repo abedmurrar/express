@@ -140,6 +140,19 @@ describe('a response in one writeHead() call (fork)', () => {
       it(name + ', to a POST', () => same(all(handler), true, 'POST / HTTP/1.1\r\n'))
       it(name + ', to a QUERY', () => same(all(handler), true, 'QUERY / HTTP/1.1\r\n'))
       it(name + ', without an ETag', () => same((app) => all(handler)(app.disable('etag')), true))
+      for (const header of [
+        'If-None-Match: *',
+        'If-None-Match: "x"',
+        'If-Modified-Since: Mon, 28 Dec 2026 10:00:00 GMT'
+      ]) {
+        it(name + ', to a GET with ' + header, () => same(all(handler), true, GET + header + '\r\n'))
+        it(name + ', to a QUERY with ' + header, () =>
+          same(all(handler), true, 'QUERY / HTTP/1.1\r\n' + header + '\r\n')
+        )
+        it(name + ', without an ETag, with ' + header, () =>
+          same((app) => all(handler)(app.disable('etag')), true, GET + header + '\r\n')
+        )
+      }
     }
 
     it('with an ETag for a GET or a QUERY below 300 only', async () => {
@@ -164,6 +177,50 @@ describe('a response in one writeHead() call (fork)', () => {
     })
     it('with a strong ETag', () =>
       same((app) => all((_req, res) => res.send('Hello'))(app.set('etag', 'strong')), true))
+    it('with a 304 for the ETag the client has', async () => {
+      const text = all((_req, res) => res.send('Hello'))
+      const request = GET + 'If-None-Match: W/"5-9/+ei3uy4Jtwk1pdeF4MxdnQq/A"\r\n'
+      await same(text, true, request)
+      const { answer } = await run(text, request)
+      assert.strictEqual(
+        answer.bytes,
+        'HTTP/1.1 304 Not Modified\r\nETag: W/"5-9/+ei3uy4Jtwk1pdeF4MxdnQq/A"\r\nConnection: close\r\n\r\n'
+      )
+      assert.deepStrictEqual(answer.logged[0]?.names, ['etag'])
+    })
+    it("when the app's req.fresh is true", () =>
+      same((app) => {
+        // it reads the headers of the response, as Express's own does
+        Object.defineProperty(app.request, 'fresh', {
+          get(this: express.Request) {
+            const res = this.res as Res
+            return /^W\//.test(res.get('ETag') as string) && res.hasHeader('Content-Length')
+          }
+        })
+        all((_req, res) => res.send('Hello'))(app)
+      }, true))
+    it("when the app's req.fresh throws, for the response to the error", async () => {
+      const prepare: Prepare = (app) => {
+        Object.defineProperty(app.request, 'fresh', {
+          get(this: express.Request) {
+            if (this.res?.statusCode === 200) throw new Error('no')
+            return false
+          }
+        })
+        all((_req, res) => res.send('Hello'))(app)
+        app.use(((err, _req, res, _next) => {
+          assert.deepStrictEqual(res.getHeaderNames(), [])
+          res.status(500).json({ error: err.message })
+        }) as express.ErrorRequestHandler)
+      }
+      const { answer, whole } = await run(prepare, GET)
+      assert.strictEqual(
+        answer.bytes,
+        'HTTP/1.1 500 Internal Server Error\r\nContent-Type: application/json; charset=utf-8\r\n' +
+          'Content-Length: 14\r\nConnection: close\r\n\r\n{"error":"no"}'
+      )
+      assert.strictEqual(whole, true)
+    })
     it('to HTTP/1.0', () =>
       same(
         all((_req, res) => res.send('Hello')),
@@ -212,16 +269,6 @@ describe('a response in one writeHead() call (fork)', () => {
         all((_req, res) => res.send('Hello'))(
           app.set('etag', (body: unknown, encoding: unknown) => `"${Buffer.isBuffer(body)} ${encoding}"`)
         ),
-      "when the app's req.fresh is true": (app) => {
-        // it reads the headers of the response, as Express's own does
-        Object.defineProperty(app.request, 'fresh', {
-          get(this: express.Request) {
-            const res = this.res as Res
-            return /^W\//.test(res.get('ETag') as string) && res.hasHeader('Content-Length')
-          }
-        })
-        all((_req, res) => res.send('Hello'))(app)
-      },
       'when res.type is replaced': (app) => {
         app.response.type = function (this: express.Response, type: string) {
           return this.set('Content-Type', 'x/' + type)
@@ -264,10 +311,19 @@ describe('a response in one writeHead() call (fork)', () => {
 
     const text = all((_req, res) => res.send('Hello'))
     it('for a HEAD request', () => same(text, false, 'HEAD / HTTP/1.1\r\n'))
-    it('for a request that gets a 304', () => same(text, false, GET + 'If-None-Match: *\r\n'))
-    it('for a request with another ETag', () => same(text, false, GET + 'If-None-Match: "x"\r\n'))
-    it('for a request with a date', () =>
-      same(text, false, GET + 'If-Modified-Since: Mon, 28 Dec 2026 10:00:00 GMT\r\n'))
+    it('when res.status is replaced, which a 304 calls', () =>
+      same(
+        (app) => {
+          const { status } = app.response
+          app.response.status = function (this: express.Response, code: number) {
+            this.setHeader('X-Status', String(code))
+            return status.call(this, code)
+          } as typeof status
+          text(app)
+        },
+        false,
+        GET + 'If-None-Match: *\r\n'
+      ))
 
     it("for a response that isn't Node's", () => {
       const calls: string[] = []

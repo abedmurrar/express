@@ -62,17 +62,13 @@ export function canSendWhole(res: ExpressResponse): boolean {
     return false
   }
   const status = res.statusCode
-  const { headers, method } = res.req
   return (
     status >= 200 &&
     status <= 999 &&
     status !== 204 &&
     status !== 205 &&
     status !== 304 &&
-    method !== 'HEAD' &&
-    // a request that may get a 304
-    !headers['if-none-match'] &&
-    !headers['if-modified-since'] &&
+    res.req.method !== 'HEAD' &&
     res.statusMessage === undefined &&
     !res.headersSent
   )
@@ -80,10 +76,9 @@ export function canSendWhole(res: ExpressResponse): boolean {
 
 /**
  * Send `body`, for a response that canSendWhole(), with the ETag `tag` makes of
- * it. Returns false, with nothing sent, if the app's own `req.fresh` says that the
- * client has this response already.
+ * it, or a 304 without the body if `req.fresh` says that the client has it already.
  */
-export function sendWhole(res: ExpressResponse, type: string, body: string, tag: OwnETagFunction | undefined): boolean {
+export function sendWhole(res: ExpressResponse, type: string, body: string, tag: OwnETagFunction | undefined): void {
   const length = Buffer.byteLength(body)
   const headers = ['Content-Type', type, 'Content-Length', String(length)]
   if (tag !== undefined) headers.push('ETag', tag(body, undefined, length))
@@ -97,17 +92,28 @@ export function sendWhole(res: ExpressResponse, type: string, body: string, tag:
   sent.getRawHeaderNames = sentRawHeaderNames
   sent.hasHeader = hasSentHeader
 
-  if (res.req.fresh) {
+  let fresh: boolean
+  try {
+    fresh = res.req.fresh
+  } catch (err) {
+    // an app's own; the error's response starts without these headers
     for (const name of ['getHeader', 'getHeaders', 'getHeaderNames', 'getRawHeaderNames', 'hasHeader'] as const) {
       delete (sent as Partial<SentResponse>)[name]
     }
-    return false
+    throw err
+  }
+
+  if (fresh) {
+    res.status(304)
+    sent[sentHeaders] = headers.slice(4)
+    res.writeHead(304, sent[sentHeaders])
+    res.end()
+    return
   }
 
   res.writeHead(res.statusCode, headers)
   // as many bytes as characters means ASCII, which is the same in latin1
   res.end(body, length === body.length ? 'latin1' : 'utf8')
-  return true
 }
 
 function sentHeader(this: SentResponse, name: string): string | undefined {

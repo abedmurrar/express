@@ -71,7 +71,32 @@ const PATCHED = {
   etag: '1.8.1'
 }
 
-if (process.argv.includes('--package')) copyPackages()
+// Express's own files, as Express 5.3.0 has them in lib/. The tools patch
+// `express` itself and most of these, or skip them in a stack trace.
+const OWN = ['application', 'express', 'request', 'response', 'utils', 'view']
+
+const requires = /\brequire\('(\.{1,2}\/[^']+)'\)/g
+
+// Not a plain require(), so that a bundler leaves the second copy out of a bundle,
+// where it would never be used.
+const OWN_FILES = `
+  // Give a file of Express the exports of its copy, in a folder that isn't named
+  // express, such as pnpm's.
+  own(module, name) {
+    if (!/[\\\\/]node_modules[\\\\/]@[^\\\\/]+[\\\\/]express[\\\\/]lib$/.test(__dirname)) return
+    const folder = require('node:path').join(__dirname, 'node_modules/express')
+    try {
+      module.exports = require('node:module').createRequire(__filename)(folder + (name === 'express' ? '' : '/lib/' + name))
+    } catch (err) {
+      if (err.code !== 'MODULE_NOT_FOUND') throw err
+    }
+  }
+`
+
+if (process.argv.includes('--package')) {
+  copyPackages()
+  copyExpress()
+}
 
 // The tools find a package by its path, such as `node_modules/router/`, and its
 // version, and patch it as it loads. In lib/router/ they don't see it: no route
@@ -90,8 +115,6 @@ if (process.argv.includes('--package')) copyPackages()
 // scripts/framework-apps.js and scripts/monitoring-tools.js test the published
 // layout.
 function copyPackages() {
-  const requires = /\brequire\('(\.{1,2}\/[^']+)'\)/g
-
   // Every file gets the modules of these packages from the same copy: Express's
   // own files, and the packages that use another, as send uses etag.
   const modules = new Set()
@@ -127,15 +150,7 @@ function copyPackages() {
       fs.writeFileSync(copy, code)
     }
 
-    const manifest = {
-      name,
-      version,
-      private: true,
-      description: "Express's own copy of " + name + ', changed: see VENDORED.md in its repository',
-      license: 'MIT',
-      main: 'index.js'
-    }
-    fs.writeFileSync(path.join(to, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
+    writeManifest(to, name, version, "Express's own copy of " + name + ', changed: see VENDORED.md in its repository')
   }
 
   // Each path is written out, so that bundlers find the files. A getter, so a
@@ -160,6 +175,40 @@ function copyPackages() {
       '// folder when a packager left out node_modules (made by scripts/build.js).\n' +
       'module.exports = {\n' +
       getters.join(',\n') +
-      '\n}\n'
+      ',\n' +
+      OWN_FILES +
+      '}\n'
   )
+}
+
+// pnpm keeps a package in a folder with its real name, so there the fork is in
+// node_modules/@abedmurrar/express/, and no tool sees that it's `express`:
+// Datadog, Elastic and OpenTelemetry recorded no routes, and Aikido's firewall
+// blocked no attack in a body. So the package has Express's own files a second
+// time, in lib/node_modules/express/, for a folder with another name. Each file
+// in lib/ then ends with the exports of its copy, so there is one Express,
+// however a file is reached (`express/lib/request` too).
+//
+// They are whole copies because some tools rewrite the source, and expect the
+// functions and variables that are in it.
+function copyExpress() {
+  const to = path.join(lib, 'node_modules', 'express')
+  fs.mkdirSync(path.join(to, 'lib'), { recursive: true })
+  for (const name of OWN) {
+    const file = path.join(lib, name + '.js')
+    const code = fs.readFileSync(file, 'utf8')
+    const copy = code.replace(requires, (call, id) =>
+      OWN.includes(id.slice('./'.length)) ? call : "require('../../../" + id.slice('./'.length) + "')"
+    )
+    fs.writeFileSync(path.join(to, 'lib', name + '.js'), copy)
+    fs.writeFileSync(file, code + "\nrequire('./find-packages').own(module, '" + name + "')\n")
+  }
+  fs.copyFileSync(path.join(root, 'index.js'), path.join(to, 'index.js'))
+  const { version } = require('../package.json')
+  writeManifest(to, 'express', version, "Express's own files, for tools that look for a folder named express")
+}
+
+function writeManifest(folder, name, version, description) {
+  const manifest = { name, version, private: true, description, license: 'MIT', main: 'index.js' }
+  fs.writeFileSync(path.join(folder, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
 }

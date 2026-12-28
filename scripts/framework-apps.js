@@ -6,8 +6,10 @@
 // Express 5.3.0 and on this repository's package, and fails if any status,
 // header or body differs. They use more of Express than an app does: NestJS
 // reads the router's stack and options, express-ws adds methods to routers,
-// and Socket.IO runs middleware on a response that isn't Node's. The last one
-// is an app under Jest, with faked timers, spies and mocks.
+// and Socket.IO runs middleware on a response that isn't Node's. One is an app
+// under Jest, with faked timers, spies and mocks. The last two render a page with
+// each of eight view engines, and run 28 middleware packages, each in an app of
+// its own.
 //
 // Then runs an app of Express alone under Bun, under Deno, and on Node.js as one
 // file that esbuild made of it.
@@ -24,7 +26,7 @@ const { promisify } = require('node:util')
 const root = path.join(__dirname, '..')
 const source = path.join(root, 'test', 'frameworks')
 const major = Number.parseInt(require('../package.json').version, 10)
-const APPS = ['nest', 'mcp', 'apollo', 'trpc', 'express-ws', 'socketio', 'lambda', 'jest']
+const APPS = ['nest', 'mcp', 'apollo', 'trpc', 'express-ws', 'socketio', 'lambda', 'jest', 'engines', 'middleware']
 
 // npm runs scripts with the path of its own cli.js, which needs no shell on Windows.
 const npmCli = process.env.npm_execpath

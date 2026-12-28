@@ -15,6 +15,7 @@ Unreleased (fork)
 ## 📝 Docs
 
 * The compatibility page says how the test suites of real apps do on 6.x: all pass but 5 of Parse Server's 5,724 tests, which fail by two breaking changes.
+* The performance guide covers Node's `optimizeEmptyRequests` option, what it gains and what it breaks, and has new numbers for turning off `ETag` and `X-Powered-By`: 10% to 21% more requests per second.
 
 5.5.8 / 2026-12-28
 ==================

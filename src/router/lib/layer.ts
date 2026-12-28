@@ -170,7 +170,7 @@ function Layer(this: Layer, path: PathParams, options: LayerOptions | undefined,
       trailing: !opts.strict,
       decode: decodeParam
     } as MatchOptions)
-    const fn = typeof text === 'string' ? textMatcher(text, match) : match
+    const fn = typeof text === 'string' ? textMatcher(text, opts.end !== false, match) : match
 
     // Not in router 2.2.0: what the path requires, for the router's index
     // (path-index.ts). path-to-regexp's defaults: end true, sensitive false.
@@ -558,48 +558,70 @@ const NoParams = (() => {
   return C as unknown as new () => Params
 })()
 
-/** A path that is plain up to a parameter at its end, such as "/users/:id". */
-const ONE_PARAM = /^([^\\:*{}()[\]+?!]*\/):([A-Za-z_$][\w$]*)$/
+/** A path of plain text and parameters that are whole parts, such as "/users/:id/posts". */
+const WHOLE_PARTS = /^(?:\/(?:[^\\/:*{}()[\]+?!]*|:[A-Za-z_$][\w$]*))+$/
+
+/** The parameters in such a path. */
+const PARAM = /:([A-Za-z_$][\w$]*)/
 
 /**
  * `match` for a path that comparing text can answer, without a regular
- * expression: one without path-to-regexp's syntax, such as "/health", for a
- * request for exactly that path, and one with a single parameter at its end,
- * such as "/users/:id", for a request that starts with the same text and has
- * no slash after it. Any other request goes to `match`: with a slash at the
- * end, in upper case, or below a mount path. Not in router 2.2.0: running a
- * regular expression takes more code than the rest of the match, which a
- * processor's instruction cache doesn't hold from one request to the next.
+ * expression: one of plain text and parameters that are whole parts, for a
+ * request with the same text, in the same case. On a mount path (`end` false),
+ * another part has to follow. Any other request goes to `match`: with a slash at
+ * the end, in upper case, with an encoded character, or one that doesn't match.
+ * Not in router 2.2.0: running a regular expression takes more code than the
+ * rest of the match, and each has code of its own, which a processor's
+ * instruction cache doesn't hold from one request to the next.
  *
  * @private
  */
-function textMatcher(text: string, match: MatchFunction<Params>): MatchFunction<Params> {
-  if (pathIndex.isPlain(text)) {
-    return function plainPathMatcher(path) {
-      return path === text ? { path, params: new NoParams() } : match(path)
+function textMatcher(text: string, end: boolean, match: MatchFunction<Params>): MatchFunction<Params> {
+  if (!WHOLE_PARTS.test(text)) return match
+
+  // [text, name, text, name, ... text]: split() keeps what a group matched
+  const parts = text.split(PARAM)
+  const start = parts[0] as string
+
+  if (parts.length === 1) {
+    if (end) {
+      return function plainPathMatcher(path) {
+        return path === start ? { path, params: new NoParams() } : match(path)
+      }
+    }
+
+    const below = start + '/'
+
+    return function mountPathMatcher(path) {
+      return typeof path === 'string' && path.length > below.length && path.startsWith(below)
+        ? { path: start, params: new NoParams() }
+        : match(path)
     }
   }
 
-  const parts = ONE_PARAM.exec(text)
-  if (parts === null) return match
+  // V8's shared copies of the names: see match() in path-to-regexp
+  const names = parts.filter((_, i) => i % 2 === 1).map((name) => Object.keys({ [name]: true })[0] as string)
+  /** What follows each parameter. */
+  const texts = parts.filter((_, i) => i % 2 === 0).slice(1)
 
-  const start = parts[1] as string
-  // V8's shared copy of the name: see match() in path-to-regexp
-  const name = Object.keys({ [parts[2] as string]: true })[0] as string
-
-  return function oneParamMatcher(path) {
-    if (
-      typeof path !== 'string' ||
-      path.length === start.length ||
-      !path.startsWith(start) ||
-      path.indexOf('/', start.length) !== -1
-    ) {
-      return match(path)
-    }
+  return function partsMatcher(path) {
+    if (typeof path !== 'string' || !path.startsWith(start) || path.indexOf('%') !== -1) return match(path)
 
     const params = new NoParams()
-    params[name] = decodeParam(path.slice(start.length))
-    return { path, params }
+    let at = start.length
+
+    for (let i = 0; i < names.length; i++) {
+      const slash = path.indexOf('/', at)
+      const to = slash === -1 ? path.length : slash
+      const text = texts[i] as string
+      if (to === at || (text !== '' && !path.startsWith(text, to))) return match(path)
+
+      params[names[i] as string] = path.slice(at, to)
+      at = to + text.length
+    }
+
+    if (at === path.length) return { path, params }
+    return !end && path.length > at + 1 && path.startsWith('/', at) ? { path: path.slice(0, at), params } : match(path)
   }
 }
 

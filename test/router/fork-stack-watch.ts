@@ -323,6 +323,8 @@ describe('a watched router.stack', function () {
   })
 
   it('looks as it does in Express 5.3.0', function () {
+    // Node.js 26 prints a Proxy of an array as "Proxy([ ... ])", 22 and 24 as the array
+    const print = (value, depth) => inspect(value, { depth }).replace(/Proxy\((\[.*\])\)/, '$1')
     const looks = [express, baseline].map(function (from) {
       const router = from.Router() as any
       router.use(function first() {})
@@ -333,8 +335,8 @@ describe('a watched router.stack', function () {
         property: { ...Object.getOwnPropertyDescriptor(router, 'stack'), value: undefined },
         same: router.stack === stack && router.stack[0] === stack[0],
         isArray: Array.isArray(stack) && stack instanceof Array && Object.prototype.toString.call(stack),
-        printed: inspect(router, { depth: 1 }).replace(/\(anonymous\)|router/g, ''),
-        printedStack: inspect(stack, { depth: 0 }),
+        printed: print(router, 1).replace(/\(anonymous\)|router/g, ''),
+        printedStack: print(stack, 0),
         names: stack.map((layer) => layer.name),
         entries: Object.entries(stack).map(([key, layer]: any) => key + layer.name),
         concat: ([] as any[]).concat(stack).length,

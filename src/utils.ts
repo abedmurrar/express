@@ -30,6 +30,9 @@ const { withCode } = require('./error-code') as typeof import('./error-code')
 /** A body ETag generator: the body and, for strings, its encoding. */
 export type ETagFunction = (body: string | Buffer, encoding?: BufferEncoding) => string
 
+/** One of Express's own, which takes the body's length in bytes when `res.send` has counted it. */
+export type OwnETagFunction = (body: string | Buffer, encoding?: BufferEncoding, length?: number) => string
+
 /** A query string parser. */
 export type QueryParser = (str: string) => object
 
@@ -127,7 +130,7 @@ export function deprecate(code: string, message: string): void {
  * @api private
  */
 
-const etagStrong: ETagFunction = createETagGenerator({ weak: false })
+const etagStrong: OwnETagFunction = createETagGenerator({ weak: false })
 export { etagStrong as etag }
 
 /**
@@ -139,7 +142,7 @@ export { etagStrong as etag }
  * @api private
  */
 
-export const wetag: ETagFunction = createETagGenerator({ weak: true })
+export const wetag: OwnETagFunction = createETagGenerator({ weak: true })
 
 /**
  * Normalize the given `type`, for example "html" becomes "text/html".
@@ -487,13 +490,13 @@ export function remember<V>(cache: Map<string, V>, key: string, value: V): V {
  * @private
  */
 
-function createETagGenerator(options: { weak: boolean }): ETagFunction {
-  return function generateETag(body, encoding) {
+function createETagGenerator(options: { weak: boolean }): OwnETagFunction {
+  return function generateETag(body, encoding, length) {
     // UTF-8 strings are hashed as they are, which skips copying them into a
     // Buffer first; crypto.hash encodes strings as UTF-8 exactly as
     // Buffer.from does. Other encodings still go through a Buffer.
     if (typeof body === 'string' && (encoding === undefined || encoding === 'utf8' || encoding === 'utf-8')) {
-      return etag(body, options)
+      return etag(body, options, length)
     }
 
     return etag(!Buffer.isBuffer(body) ? Buffer.from(body, encoding) : body, options)

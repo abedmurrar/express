@@ -1,20 +1,26 @@
-// Not from upstream. A request for exactly the path of a route without path
-// syntax, and one for a route with a single parameter at its end, match without
-// the route's regular expression (textMatcher in src/router/lib/layer.ts). What
-// a handler sees is compared with Express 5.3.0's, for the paths and requests
-// where the two could part: one that is the text of a pattern, another case,
-// slashes at the end, encoded parameters, and mount paths. (A path
-// of slashes alone differs from 5.3.0 on purpose: see fork-slash-mounts.ts.)
+// Not from upstream. A path of plain text and parameters that are whole parts,
+// such as "/users/:id/posts", matches most requests without the route's regular
+// expression (textMatcher in src/router/lib/layer.ts). What a handler sees is
+// compared with Express 5.3.0's, for the paths and requests where the two could
+// part: one that is the text of a pattern, another case, slashes at the end,
+// encoded parameters, and mount paths. (A path of slashes alone differs from
+// 5.3.0 on purpose: see fork-slash-mounts.ts.)
 
 import assert from 'node:assert'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import util from 'node:util'
+import fc from 'fast-check'
 import express from '../..'
 import baseline from 'express-baseline'
+import Layer from '../../lib/router/lib/layer'
+import { check, timeout } from '../property/support'
+
+const { PROPERTY_RUNS } = process.env
+const RUNS = PROPERTY_RUNS ? Number(PROPERTY_RUNS) : 300
 
 type Express = typeof express
-type Layer = {
+type MatchLayer = {
   match(path: unknown): boolean
   matchers: Array<(path: unknown) => { path: string; params: object } | false>
   params?: Record<string, unknown>
@@ -48,6 +54,16 @@ const paths = [
   '/a-:id',
   '/a/:id.b',
   '/a/:x/:y',
+  '/:x/:y',
+  '/:x/b',
+  '/:x/:x',
+  '/a/:x/b',
+  '/a/:x/b/',
+  '/a/:x/b/:y',
+  '/a/:x//:y',
+  '/a/:x/b.c',
+  '/a/:x/b-:y',
+  '/a/:x/*all',
   'a/:id',
   '/*all',
   '/a{/b}',
@@ -70,6 +86,21 @@ const urls = [
     '/%C3%A9/a',
     '/a/%',
     '/a/b?x=/1',
+    '/a/1/b',
+    '/a/1/B',
+    '/a/1/b/',
+    '/a/1/b//',
+    '/a/1/b/2',
+    '/a/1/b/2/',
+    '/a/1/b/2/3',
+    '/a/1//2',
+    '/a//b/2',
+    '/a/%/b',
+    '/a/%/c',
+    '/a/%/b/2',
+    '/a/1/b/%',
+    '/a/b//',
+    '/a//',
     '/a?x=1',
     '/%C3%A9',
     '/A%20B'
@@ -121,7 +152,7 @@ describe('a path matched by its text (fork)', function () {
   const layerOf = (path: string, register: 'get' | 'use' = 'get') => {
     const router = express.Router()
     router[register](path, (_req, _res, next) => next())
-    return router.stack[0] as unknown as Layer
+    return router.stack[0] as unknown as MatchLayer
   }
 
   it('gives each request params of its own', function () {
@@ -169,8 +200,92 @@ describe('a path matched by its text (fork)', function () {
     assert.throws(() => match('/a/%'), { message: "Failed to decode param '%'", status: 400 })
   })
 
+  describe('gives what the regular expression gives', function () {
+    this.timeout(timeout(RUNS, 40))
+
+    const parts = (...texts: string[]) =>
+      fc.array(fc.constantFrom(...texts), { minLength: 1, maxLength: 5 }).map((all) => '/' + all.join('/'))
+
+    const value = fc.constantFrom('a', 'B', '1', 'é', 'a.b', ':p', '%41', '%', '')
+
+    it('for random paths and requests that share their parts', async function () {
+      let matched = 0
+      await check(
+        fc.property(
+          parts('a', 'b', 'A', 'é', 'a.b', '', ':p', ':q', ':__proto__'),
+          fc.record({ sensitive: fc.boolean(), strict: fc.boolean(), end: fc.boolean() }),
+          fc.array(
+            fc.oneof(
+              // the path with something for each parameter, and something after it
+              fc.record({
+                values: fc.array(value, { minLength: 5, maxLength: 5 }),
+                after: fc.constantFrom('', '', '/', '//', '/a', '/a/', 'a'),
+                upper: fc.boolean()
+              }),
+              parts('a', 'b', 'A', 'é', 'É', 'a.b', 'axb', '', '1', ':p', '%')
+            ),
+            { minLength: 1, maxLength: 20 }
+          ),
+          function (path, options, requests) {
+            const [match] = (new Layer(path, options, () => {}) as unknown as MatchLayer).matchers
+            assert.ok(match)
+            // an array of one path is not a string, and a regular expression reads it as one
+            const answer = (request: unknown) => {
+              try {
+                const found = match(request)
+                return found && [found.path, Object.entries(found.params), Object.getPrototypeOf(found.params)]
+              } catch (err) {
+                return (err as Error).message
+              }
+            }
+            for (const made of requests) {
+              let n = 0
+              const request =
+                typeof made === 'string'
+                  ? made
+                  : (made.upper ? path.toUpperCase() : path).replace(/:\w+/g, () => made.values[n++] as string) +
+                    made.after
+              const own = answer(request)
+              assert.deepStrictEqual(own, answer([request]), JSON.stringify([path, options, request]))
+              if (own) matched++
+            }
+          }
+        )
+      )
+      assert.ok(matched > RUNS, matched + ' matched')
+    })
+  })
+
+  it('runs no regular expression for its text and parameters, or below a mount path', function () {
+    for (const [path, register, request] of [
+      ['/a', 'get', '/a'],
+      ['/a', 'use', '/a/1/b'],
+      ['/a/b', 'use', '/a/b/1'],
+      ['/:id', 'get', '/A'],
+      ['/:id', 'use', '/A/1'],
+      ['/a/:id/b', 'get', '/a/1/b'],
+      ['/a/:id/b/:x', 'use', '/a/1/b/2/c'],
+      ['/:x/:y/:z', 'get', '/1/2/3']
+    ] as const) {
+      const layer = layerOf(path, register)
+      const { exec } = RegExp.prototype
+      let runs = 0
+      // eslint-disable-next-line no-extend-native
+      RegExp.prototype.exec = function (text) {
+        runs++
+        return exec.call(this, text)
+      }
+      try {
+        assert.strictEqual(layer.match(request), true)
+      } finally {
+        RegExp.prototype.exec = exec
+      }
+      assert.strictEqual(runs, 0, path)
+    }
+  })
+
   it('runs no regular expression for exactly its path, or for one parameter', function () {
-    const layers = [layerOf('/a'), layerOf('/a', 'use'), layerOf('/:id'), layerOf('/:id', 'use')]
+    const layers = [layerOf('/a'), layerOf('/a', 'get'), layerOf('/:id'), layerOf('/:id', 'use')]
     const { exec } = RegExp.prototype
     let runs = 0
     // eslint-disable-next-line no-extend-native

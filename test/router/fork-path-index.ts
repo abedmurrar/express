@@ -376,7 +376,8 @@ describe('router path index (fork)', function () {
       const router = api(new Router(), '/repos/:owner/:repo/')
       const { trace, execs } = await run(router, '/repos/o/r/keys/7/events')
       assert.deepStrictEqual(trace, ['keys/:id/events  /repos/o/r/keys/7/events {"owner":"o","repo":"r","id":"7"}'])
-      assert.strictEqual(execs, 1)
+      // the route that matches needs none, and any other tried would run its own
+      assert.strictEqual(execs, 0)
     })
 
     it('in a router mounted at the resource', async function () {
@@ -384,8 +385,7 @@ describe('router path index (fork)', function () {
       outer.use('/repos', api(new Router(), '/:owner/:repo/'))
       const { trace, execs } = await run(outer, '/repos/o/r/hooks/7')
       assert.deepStrictEqual(trace, ['hooks/:id /repos /o/r/hooks/7 {"owner":"o","repo":"r","id":"7"}'])
-      // the mount's and the route's
-      assert.strictEqual(execs, 2)
+      assert.strictEqual(execs, 0)
     })
 
     it('between middleware, RegExps and wildcards, which it tries every time', async function () {
@@ -401,7 +401,8 @@ describe('router path index (fork)', function () {
         trace.map((line) => line.split('  ')[0]),
         ['first', 'keys/:id', 'RegExp', 'wildcard', 'last']
       )
-      assert.strictEqual(execs, 2)
+      // the wildcard's: the count leaves out the app's own RegExp
+      assert.strictEqual(execs, 1)
     })
   })
 

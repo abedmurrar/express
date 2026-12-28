@@ -7,7 +7,7 @@ import fc from 'fast-check'
 import qs from 'qs'
 import express from '../../'
 import baseline from 'express-baseline'
-import { check, timeout, listen, PROPERTY, QUERY_CHARS, URL_CHARS, queryString, qsSplitChanged } from './support'
+import { check, timeout, listen, PROPERTY, QUERY_CHARS, URL_CHARS, queryString, qsChanged } from './support'
 import { parserCalls, shape, QS_OPTIONS, QS_OPTIONS_5 } from '../support/query-fast-path'
 import { parseFlatQuery } from '../../lib/flat-query'
 
@@ -164,8 +164,8 @@ function assertLikeQs(str) {
   const expected = qsParse(str)
   assert.deepStrictEqual(actual, expected)
   assert.deepStrictEqual(shape(actual), shape(expected))
-  // the baseline pins qs 6.17.1 (see qsSplitChanged)
-  if (!qsSplitChanged(str)) {
+  // the baseline pins qs 6.17.1 (see qsChanged)
+  if (!qsChanged(str)) {
     if (util.isDeepStrictEqual(shape(expected), shape(qs.parse(str, QS_OPTIONS_5)))) {
       assert.deepStrictEqual(shape(actual), shape(extendedBaseline(str)))
     } else {

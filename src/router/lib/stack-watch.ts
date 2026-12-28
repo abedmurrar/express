@@ -14,8 +14,9 @@
  * `router.stack`, nothing can have changed it or a layer in it, and there is
  * nothing to look at.
  *
- * So `router.stack` is a Proxy of the array that the router uses itself. It reads,
- * changes and prints as that array does. Once something is read or changed through
+ * So `router.stack` is a Proxy of the array that the router uses itself. It reads
+ * and changes as that array does, and prints as it too, except on Node.js 26, which
+ * writes `Proxy([ ... ])`. Once something is read or changed through
  * it, the router looks at every layer it skips again, for good: a layer can be kept
  * and changed at any time.
  *

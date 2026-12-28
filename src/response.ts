@@ -23,7 +23,7 @@ import type { Application } from './application'
 import type { OnFinished } from './on-finished'
 import type { Request } from './request'
 import type { SendFunction, SendStream } from './send'
-import type { ETagFunction } from './utils'
+import type { ETagFunction, OwnETagFunction } from './utils'
 
 const contentDisposition = require('./content-disposition') as typeof import('./content-disposition')
 const createError = require('./http-errors') as CreateHttpErrorModule
@@ -602,7 +602,14 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
     // hashed as they are: no encoding, as before
     let etag: string
     if (generateETag && len !== undefined) {
-      if ((etag = etagFn(chunk as string | Buffer, undefined))) {
+      // latin1 is the ASCII string above: one of our own functions, which takes
+      // the length counted there. An app's own gets the two arguments it always got
+      if (
+        (etag =
+          encoding === 'latin1'
+            ? (etagFn as OwnETagFunction)(chunk as string, undefined, len)
+            : etagFn(chunk as string | Buffer, undefined))
+      ) {
         this.set('ETag', etag)
       }
     }

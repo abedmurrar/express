@@ -19,6 +19,7 @@ The tables below are copied from [`benchmarks/results`](https://github.com/abedm
 | `mw10` | `GET /` | 10 middleware, each updating per-request state, then text |
 | `routes100` | `GET /r99/abc` | 100 parameter routes, hitting the last one |
 | `api100` | `GET /repos/octo/hello/statuses/42` | 100 routes that all start with `/repos/:owner/:repo/`; added on 2026-12-28, after the tables below |
+| `mounted` | `GET /users/7/friends/42` | 16 routes in a router mounted at `/users`; added on 2026-12-28, after the tables below |
 | `post-json` | `POST /echo` | Parse a JSON body and send it back |
 | `not-found` | `GET /nope` | No matching route: 404 |
 | `query` | `GET /search?q=express+router&page=2&…` | Parse a query string with a repeated key and send it back as JSON |
@@ -65,14 +66,15 @@ Over the four machines, `6.x` serves 34% to 96% more requests per second than Ex
 
 ## Apps with many routes
 
-The router tries routes in order, as Express always has, where Fastify looks a route up in a tree. Since the version after 5.5.11 the fork looks in a tree too, only to skip the routes that can't match, so the order stays. Measured on 2026-12-28 on six of GitHub's runners with three kinds of CPU (four times an EPYC 9V74, an EPYC 7763 and a Xeon 6975P-C), 9 rounds each, one server after the other; the middle result, and the range:
+The router tries routes in order, as Express always has, where Fastify looks a route up in a tree. Since the version after 5.5.11 the fork looks in a tree too, only to skip the routes that can't match, so the order stays. Measured on 2026-12-28, each app on six of GitHub's runners with three or four kinds of CPU (EPYC 9V74 and 7763, Xeon 6975P-C and 6973P-C), 9 rounds each, one server after the other; the middle result, and the range:
 
 | App | Request | Change from 5.5.11 | Fastify was | Fastify is |
 |---|---|---|---|---|
 | 100 routes, `/r0/:id` to `/r99/:id` | `GET /r99/abc` | +3.0% (1.8% to 4.7%) | 1.26× | 1.22× |
 | 500 routes, `/r0/:id` to `/r499/:id` | `GET /r499/abc` | +16.6% (13.6% to 23.4%) | 1.44× | 1.23× |
+| 100 routes that start with `/repos/:owner/:repo/` | `GET /repos/octo/hello/statuses/42` | +47.4% (37.9% to 58.5%) | 2.08× | 1.38× |
 
-With 500 routes the fork now serves as many requests per second as with 100. This holds until something outside the router reads `router.stack`, as Datadog, New Relic and Elastic do: from then on the router checks that each route it skips is still the same, as 5.5.11 always does.
+With 500 routes the fork now serves as many requests per second as with 100, and the last app twice as many as on Express 5.3.0 (1.9 to 2.5 times). The numbers for 100 and 500 routes hold until something outside the router reads `router.stack`, as Datadog, New Relic and Elastic do: from then on the router checks that each route it skips is still the same, as 5.5.11 always does.
 
 ## Other frameworks
 

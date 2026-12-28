@@ -26,7 +26,18 @@ declare module 'fastify' {
 }
 
 const ROUTES = Number(process.env.ROUTES ?? 100)
-export type Scenario = 'hello' | 'json' | 'params' | 'mw10' | 'routes100' | 'post-json' | 'not-found' | 'query' | 'wait'
+export type Scenario =
+  | 'hello'
+  | 'json'
+  | 'params'
+  | 'mw10'
+  | 'routes100'
+  | 'post-json'
+  | 'not-found'
+  | 'query'
+  | 'wait'
+  | 'api'
+  | 'api-mounted'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -37,7 +48,9 @@ export const SCENARIOS: readonly Scenario[] = [
   'post-json',
   'not-found',
   'query',
-  'wait'
+  'wait',
+  'api',
+  'api-mounted'
 ]
 
 export interface Check {
@@ -66,8 +79,42 @@ export const CHECKS: Record<Scenario, Check> = {
   'post-json': { path: '/echo', method: 'POST', body: POST_BODY, status: 200, json: JSON.parse(POST_BODY) },
   'not-found': { path: '/nope', method: 'GET', status: 404 },
   query: { path: `/search?${QUERY}`, method: 'GET', status: 200, json: QUERY_RESULT },
-  wait: { path: '/', method: 'GET', status: 200, text: 'Hello World!' }
+  wait: { path: '/', method: 'GET', status: 200, text: 'Hello World!' },
+  api: { path: '/repos/octo/hello/statuses/42', method: 'GET', status: 200, text: '42' },
+  'api-mounted': { path: '/users/7/friends/42', method: 'GET', status: 200, text: '42' }
 }
+
+// an API with its owner in the path: 100 routes that start the same
+const THINGS =
+  'branches commits issues pulls labels milestones releases tags deployments environments hooks keys pages actions checks statuses forks stargazers subscribers contributors'.split(
+    ' '
+  )
+const API: Array<['get' | 'post' | 'patch' | 'delete', string]> = THINGS.flatMap((t) => [
+  ['get', `/repos/:owner/:repo/${t}`],
+  ['post', `/repos/:owner/:repo/${t}`],
+  ['get', `/repos/:owner/:repo/${t}/:id`],
+  ['patch', `/repos/:owner/:repo/${t}/:id`],
+  ['delete', `/repos/:owner/:repo/${t}/:id`]
+])
+// a router for one resource, mounted at its path
+const USERS: Array<['get' | 'post' | 'patch' | 'delete', string]> = [
+  ['get', '/'],
+  ['post', '/'],
+  ['get', '/:user'],
+  ['patch', '/:user'],
+  ['delete', '/:user'],
+  ['get', '/:user/posts'],
+  ['post', '/:user/posts'],
+  ['get', '/:user/posts/:id'],
+  ['patch', '/:user/posts/:id'],
+  ['delete', '/:user/posts/:id'],
+  ['get', '/:user/friends'],
+  ['post', '/:user/friends'],
+  ['get', '/:user/friends/:id'],
+  ['delete', '/:user/friends/:id'],
+  ['get', '/:user/settings'],
+  ['patch', '/:user/settings']
+]
 
 type ExpressModule = typeof expressOriginal
 type Start = (scenario: Scenario, port: number, dir?: string) => Promise<void>
@@ -117,6 +164,13 @@ const express: Start = async (scenario, port, dir) => {
       app.get(`/r${i}/:id`, (req: Request<{ id: string }>, res: Response) => {
         res.send(req.params.id)
       })
+  }
+  if (scenario === 'api')
+    for (const [method, path] of API) app[method](path, (req, res) => void res.send(req.params.id))
+  if (scenario === 'api-mounted') {
+    const users = createApp.Router()
+    for (const [method, path] of USERS) users[method](path, (req, res) => void res.send(req.params.id))
+    app.use('/users', users)
   }
   if (scenario === 'params') {
     app.get('/user/:id', (req: Request<{ id: string }>, res: Response) => {
@@ -168,6 +222,16 @@ const fastify: Start = async (scenario, port) => {
   if (scenario === 'routes100') {
     for (let i = 0; i < ROUTES; i++) app.get<{ Params: { id: string } }>(`/r${i}/:id`, async (req) => req.params.id)
   }
+  if (scenario === 'api')
+    for (const [method, path] of API) app[method]<{ Params: { id: string } }>(path, async (req) => req.params.id)
+  if (scenario === 'api-mounted')
+    app.register(
+      async (users) => {
+        for (const [method, path] of USERS)
+          users[method]<{ Params: { id: string } }>(path, async (req) => req.params.id)
+      },
+      { prefix: '/users' }
+    )
   if (scenario === 'params') app.get<{ Params: { id: string } }>('/user/:id', async (req) => req.params.id)
   if (scenario === 'json') app.get('/', async () => PAYLOAD)
   if (scenario === 'post-json') app.post('/echo', async (req) => req.body)

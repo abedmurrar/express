@@ -105,6 +105,9 @@ jobs:
             bash benchmarks/compare/hang.sh "${builds[0]#*=}" "$RUNS"
           elif [ "$SCENARIOS" = flags ]; then
             FLAGSETS=';--max-semi-space-size=1;--max-semi-space-size=4;--max-semi-space-size=64;--single-threaded-gc' ONLY=hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          elif [ "$SCENARIOS" = api ]; then
+            builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
+            ONLY=api@50,api-mounted@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = routes ]; then
             ROUTES=100 ONLY=routes100@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
             ROUTES=500 ONLY=routes100@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"

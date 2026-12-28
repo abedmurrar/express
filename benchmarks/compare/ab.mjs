@@ -21,7 +21,7 @@ const ALL = FLAGS
       ...FLAGS.map((f) => [`fastify ${f.join(' ')}`, F, f])
     ]
   : [...builds.map(([n, d]) => [n, B(d), []]), ['fastify', F, []]]
-const SETS = { 'post-json': ALL, hello: ALL, routes100: ALL }
+const SETS = { 'post-json': ALL, hello: ALL, routes100: ALL, api: ALL, 'api-mounted': ALL }
 let targets = SETS.hello
 const BROWSER = {
   'sec-ch-ua': '"Chromium";v="142", "Google Chrome";v="142", "Not_A Brand";v="99"',

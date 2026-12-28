@@ -1,6 +1,14 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* Monitoring and security tools find Express when pnpm installed it, with nothing to configure. pnpm keeps the package in `node_modules/@abedmurrar/express/`, and the tools look for a folder named `express`. From 5.4.0 to 5.5.10, unless `nodeLinker: hoisted` is set, Aikido's firewall doesn't block an attack in a body or a route parameter there, Datadog's Code Security finds no weakness, Datadog and OpenTelemetry record no routes, Elastic leaves out the path a router is mounted at, and New Relic doesn't time `res.render()`. The package has Express's own files in `lib/node_modules/express/` too now, for such a folder.
+
+## 🧪 Tests
+
+* `npm run test:monitoring` and `npm run test:package` also run in the layout that pnpm makes.
+
 5.5.10 / 2026-12-28
 ===================
 

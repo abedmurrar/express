@@ -133,19 +133,28 @@ function copyPackages() {
     if (updated !== code) fs.writeFileSync(file, updated)
   }
 
-  // Each path is written out, so that bundlers find the files.
-  const load = (folder) =>
-    Array.from(modules, (id) => "  exports['" + id + "'] = require('" + folder + id + "')\n").join('')
+  // Each path is written out, so that bundlers find the files. A getter, so a
+  // package loads when a file asks for it, as with a plain require(): one of
+  // them may load a file of Express that needs another.
+  const getters = Array.from(
+    modules,
+    (id) =>
+      `  get '${id}'() {\n` +
+      '    try {\n' +
+      `      return require('./node_modules/${id}')\n` +
+      '    } catch (err) {\n' +
+      "      if (err.code !== 'MODULE_NOT_FOUND') throw err\n" +
+      `      return require('./${id}')\n` +
+      '    }\n' +
+      '  }'
+  )
   fs.writeFileSync(
     path.join(lib, 'find-packages.js'),
     "'use strict'\n\n" +
       '// The packages where monitoring tools look for them, or the same code in this\n' +
       '// folder when a packager left out node_modules (made by scripts/build.js).\n' +
-      'try {\n' +
-      load('./node_modules/') +
-      '} catch (err) {\n' +
-      "  if (err.code !== 'MODULE_NOT_FOUND') throw err\n" +
-      load('./') +
-      '}\n'
+      'module.exports = {\n' +
+      getters.join(',\n') +
+      '\n}\n'
   )
 }

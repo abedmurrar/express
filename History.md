@@ -4,6 +4,10 @@ Unreleased (fork)
 ## ⚡ Performance
 
 * `res.send()` and `res.json()` give Node an ASCII body as a string, so the headers and the body leave in one write instead of two, with the same bytes. A body outside ASCII, a replaced `res.end` and an app's own `etag` function get a Buffer, as before.
+* `res.json()` sets its `Content-Type` once: `res.send()` no longer reads it back and sets the same value again. When something has replaced `res.send`, `res.set`, `res.get`, `res.setHeader` or `res.getHeader`, every call is made as before.
+* The router lists the names of a route's parameters on its first match only, and goes straight on for a route whose parameters have no `router.param()` callback.
+* The default 404 and error pages wait for the end of the request with less work: 7% more requests per second for a 404, measured over HTTP. They are written at the same moment, in the same async context.
+* `express.json()`, `express.urlencoded()`, `express.text()` and `express.raw()` read the number in `Content-Length` once per request instead of four times.
 
 ## 🧪 Tests
 
@@ -13,6 +17,10 @@ Unreleased (fork)
 ## 📝 Docs
 
 * The compatibility page says what to do when a package loads something only Express 5.3.0 installs: Parse Server 9 needs `npm install router` next to the fork.
+
+## 📝 Docs
+
+* The performance guide says when to turn off the `ETag` and `X-Powered-By` headers, and what it gains: 8% to 17% more requests per second in our benchmark. The benchmark has a row with both off, the same work as Fastify does by default.
 
 5.5.7 / 2026-12-27
 ==================

@@ -9,6 +9,7 @@ It compares, under the same load and on the same machine:
 | express 5.3.0 (npm) | The original Express, installed as `express-original` |
 | base | This repository at `--against` (default `master`), checked out into a temporary worktree |
 | head | This repository as it is now, including uncommitted changes |
+| same headers as fastify | The head with `etag` and `x-powered-by` off. Fastify sends neither by default, and the ETag is a SHA-1 of every body, so this is the row to hold against Fastify for the same work |
 | fastify, koa, hono, polka | Other frameworks, with their usual defaults |
 | node:http | Plain Node doing the same work by hand, as a reference point |
 
@@ -32,12 +33,12 @@ Before measuring each target and scenario, the harness checks the response (stat
 ```sh
 cd ~/Dev/express
 npm --prefix benchmarks/compare install
-node benchmarks/compare/run.ts                 # full run, about 25 minutes
+node benchmarks/compare/run.ts                 # full run, about 30 minutes
 node benchmarks/compare/run.ts --quick         # 1 round of 3 s, 4 targets: only while iterating
 node benchmarks/compare/run.ts --against v5.3.0 --scenarios hello,json
 ```
 
-Options: `--against <ref>`, `--rounds` (3), `--duration` seconds (5), `--warmup` seconds (2), `--connections` (50), `--targets original,base,head,fastify,koa,hono,polka,node-http`, `--scenarios`, `--name` (the results file name; defaults to the branch), `--keep-base`.
+Options: `--against <ref>`, `--rounds` (3), `--duration` seconds (5), `--warmup` seconds (2), `--connections` (50), `--targets original,base,head,head-same-headers,fastify,koa,hono,polka,node-http`, `--scenarios`, `--name` (the results file name; defaults to the branch), `--keep-base`.
 
 Results go to `benchmarks/results/<branch>.md` and `.json`. Commit both with the PR.
 

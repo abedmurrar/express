@@ -117,13 +117,14 @@ const ALL: Target[] = [
   { name: 'express 5.3.0 (npm)', framework: 'express' },
   { name: `base ${args.against} (${baseSha})`, framework: 'express', dir: baseDir },
   { name: `head ${branch} (${headSha}${dirty ? ', uncommitted changes' : ''})`, framework: 'express', dir: repo },
+  { name: 'same headers as fastify (head, etag and x-powered-by off)', framework: 'express-same-headers', dir: repo },
   { name: 'fastify', framework: 'fastify' },
   { name: 'koa', framework: 'koa' },
   { name: 'hono', framework: 'hono' },
   { name: 'polka', framework: 'polka' },
   { name: 'node:http', framework: 'node-http' }
 ]
-const KEYS = ['original', 'base', 'head', 'fastify', 'koa', 'hono', 'polka', 'node-http'] as const
+const KEYS = ['original', 'base', 'head', 'head-same-headers', 'fastify', 'koa', 'hono', 'polka', 'node-http'] as const
 const pick = args.targets?.split(',') ?? (quick ? ['original', 'base', 'head', 'fastify'] : [...KEYS])
 const targets = ALL.filter((t, i) => pick.includes(KEYS[i] ?? ''))
 const scenarios = SCENARIOS.filter((s) => args.scenarios === undefined || args.scenarios.split(',').includes(s))

@@ -25,7 +25,16 @@ declare module 'fastify' {
   }
 }
 
-export type Scenario = 'hello' | 'json' | 'params' | 'mw10' | 'routes100' | 'post-json' | 'not-found' | 'query'
+export type Scenario =
+  | 'hello'
+  | 'json'
+  | 'params'
+  | 'mw10'
+  | 'routes100'
+  | 'api100'
+  | 'post-json'
+  | 'not-found'
+  | 'query'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -33,6 +42,7 @@ export const SCENARIOS: readonly Scenario[] = [
   'params',
   'mw10',
   'routes100',
+  'api100',
   'post-json',
   'not-found',
   'query'
@@ -61,6 +71,7 @@ export const CHECKS: Record<Scenario, Check> = {
   params: { path: '/user/abc', method: 'GET', status: 200, text: 'abc' },
   mw10: { path: '/', method: 'GET', status: 200, text: 'Hello World!' },
   routes100: { path: '/r99/abc', method: 'GET', status: 200, text: 'abc' },
+  api100: { path: '/repos/octo/hello/statuses/42', method: 'GET', status: 200, text: '42' },
   'post-json': { path: '/echo', method: 'POST', body: POST_BODY, status: 200, json: JSON.parse(POST_BODY) },
   'not-found': { path: '/nope', method: 'GET', status: 404 },
   query: { path: `/search?${QUERY}`, method: 'GET', status: 200, json: QUERY_RESULT }
@@ -71,6 +82,30 @@ type Start = (scenario: Scenario, port: number, dir?: string) => Promise<void>
 
 const MIDDLEWARE = 10
 const ROUTES = 100
+// An API like GitHub's, which starts with whose repository it is about: 100
+// routes with the same first three parts
+const API = [
+  'branches',
+  'commits',
+  'issues',
+  'pulls',
+  'labels',
+  'milestones',
+  'releases',
+  'tags',
+  'deployments',
+  'environments',
+  'hooks',
+  'keys',
+  'pages',
+  'actions',
+  'checks',
+  'statuses',
+  'forks',
+  'stargazers',
+  'subscribers',
+  'contributors'
+].map((name) => `/repos/:owner/:repo/${name}`)
 const require = createRequire(import.meta.url)
 
 function listen(server: http.Server, port: number): Promise<void> {
@@ -106,6 +141,15 @@ async function startExpress(scenario: Scenario, port: number, dir: string | unde
       app.get(`/r${i}/:id`, (req: Request<{ id: string }>, res: Response) => {
         res.send(req.params.id)
       })
+  }
+  if (scenario === 'api100') {
+    const send = (req: Request<{ id: string }>, res: Response) => {
+      res.send(req.params.id)
+    }
+    for (const path of API) {
+      app.get(path, send).post(path, send)
+      app.get(`${path}/:id`, send).patch(`${path}/:id`, send).delete(`${path}/:id`, send)
+    }
   }
   if (scenario === 'params')
     app.get('/user/:id', (req: Request<{ id: string }>, res: Response) => {
@@ -148,6 +192,13 @@ const fastify: Start = async (scenario, port) => {
   if (scenario === 'routes100') {
     for (let i = 0; i < ROUTES; i++) app.get<{ Params: { id: string } }>(`/r${i}/:id`, async (req) => req.params.id)
   }
+  if (scenario === 'api100') {
+    const send = async (req: { params: unknown }) => (req.params as { id: string }).id
+    for (const path of API) {
+      app.get(path, send).post(path, send)
+      app.get(`${path}/:id`, send).patch(`${path}/:id`, send).delete(`${path}/:id`, send)
+    }
+  }
   if (scenario === 'params') app.get<{ Params: { id: string } }>('/user/:id', async (req) => req.params.id)
   if (scenario === 'json') app.get('/', async () => PAYLOAD)
   if (scenario === 'post-json') app.post('/echo', async (req) => req.body)
@@ -172,6 +223,20 @@ const koa: Start = async (scenario, port) => {
       router.get(`/r${i}/:id`, (ctx) => {
         ctx.body = ctx.params.id
       })
+  }
+  if (scenario === 'api100') {
+    for (const path of API) {
+      for (const [method, url] of [
+        ['get', path],
+        ['post', path],
+        ['get', `${path}/:id`],
+        ['patch', `${path}/:id`],
+        ['delete', `${path}/:id`]
+      ] as const)
+        router[method](url, (ctx) => {
+          ctx.body = ctx.params.id
+        })
+    }
   }
   if (scenario === 'params')
     router.get('/user/:id', (ctx) => {
@@ -209,6 +274,12 @@ const hono: Start = async (scenario, port) => {
   }
   if (scenario === 'routes100') {
     for (let i = 0; i < ROUTES; i++) app.get(`/r${i}/:id`, (c) => c.text(c.req.param('id')))
+  }
+  if (scenario === 'api100') {
+    for (const path of API) {
+      app.on(['GET', 'POST'], path, (c) => c.text(''))
+      app.on(['GET', 'PATCH', 'DELETE'], `${path}/:id`, (c) => c.text(c.req.param('id') as string))
+    }
   }
   if (scenario === 'params') app.get('/user/:id', (c) => c.text(c.req.param('id')))
   if (scenario === 'json') app.get('/', (c) => c.json(PAYLOAD))
@@ -253,6 +324,13 @@ const polka: Start = async (scenario, port) => {
   if (scenario === 'routes100') {
     for (let i = 0; i < ROUTES; i++) app.get(`/r${i}/:id`, (req, res) => send(res, String(req.params.id)))
   }
+  if (scenario === 'api100') {
+    const id: polkaFactory.Middleware = (req, res) => send(res, String(req.params.id))
+    for (const path of API) {
+      app.get(path, id).post(path, id)
+      app.get(`${path}/:id`, id).patch(`${path}/:id`, id).delete(`${path}/:id`, id)
+    }
+  }
   if (scenario === 'params') app.get('/user/:id', (req, res) => send(res, String(req.params.id)))
   if (scenario === 'json') app.get('/', (req, res) => send(res, JSON.stringify(PAYLOAD), 'application/json'))
   if (scenario === 'post-json') {
@@ -270,8 +348,10 @@ const polka: Start = async (scenario, port) => {
 
 // A reference point: plain node:http doing the same work by hand.
 const nodeHttp: Start = async (scenario, port) => {
-  const routes =
-    scenario === 'routes100' ? Array.from({ length: ROUTES }, (_, i) => new RegExp(`^/r${i}/([^/]+)$`)) : []
+  const routes: RegExp[] = []
+  if (scenario === 'routes100') for (let i = 0; i < ROUTES; i++) routes.push(new RegExp(`^/r${i}/([^/]+)$`))
+  if (scenario === 'api100')
+    for (const path of API) routes.push(new RegExp(`^${path.replace(/:\w+/g, '[^/]+')}/([^/]+)$`))
   const middleware = scenario === 'mw10' ? MIDDLEWARE : 0
   const text = (res: http.ServerResponse, body: string, type = 'text/plain'): void => {
     res.writeHead(200, { 'Content-Type': type, 'Content-Length': Buffer.byteLength(body) })

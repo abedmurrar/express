@@ -70,6 +70,16 @@ In our benchmark on four machines, the smallest `GET` got 3% to 5% more requests
 
 The catch: such a request never emits `data` or `end`. Code that waits for `end` on every request then waits forever, in your app or in middleware. Check `req.readableEnded` first, and test your middleware with the option before you use it. Express's body parsers and its default 404 and error pages work with it since 5.5.9; in Express 5.3.0, a `GET` that ends in one of these pages gets no answer.
 
+### Write paths as strings
+
+The router tries your routes in the order you added them, and skips the ones whose path can't match without running their regular expressions, however many there are: in our [benchmark](/fork/benchmarks#apps-with-many-routes), an app with 500 routes serves as many requests per second as one with 100. It can only do that for a path that is a string. These are tried for every request that gets to them:
+
+- a RegExp, such as `app.get(/^\/users\/(\d+)$/, handler)`
+- a path that starts with a wildcard or an optional part, such as `/*path` or `{/:lang}/about`
+- middleware without a path, such as `app.use(handler)`, which has to run
+
+Any other string can be skipped, with parameters too: `/repos/:owner/:repo/issues/:id` is only tried for a path with that `repos` and that `issues` in it.
+
 ### Don't use synchronous functions
 
 Synchronous functions and methods tie up the executing process until they return. A single call to a synchronous function might return in a few microseconds or milliseconds, however in high-traffic websites, these calls add up and reduce the performance of the app. Avoid their use in production.

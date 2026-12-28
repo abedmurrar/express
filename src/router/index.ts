@@ -28,6 +28,8 @@ const { matchedPattern } = require('./lib/original-route') as typeof import('./l
 const routeList = require('./lib/list-routes') as typeof import('./lib/list-routes')
 const { withCode } = require('../error-code') as typeof import('../error-code')
 const pathIndex = require('./lib/path-index') as typeof import('./lib/path-index')
+const { layersOf, methodReplaced, watchOf, watchStack } =
+  require('./lib/stack-watch') as typeof import('./lib/stack-watch')
 const mountMatch: typeof symbols.mountMatch = symbols.mountMatch
 const routeMatch: typeof symbols.routeMatch = symbols.routeMatch
 const matchedRoute: typeof symbols.matchedRoute = symbols.matchedRoute
@@ -178,7 +180,8 @@ function Router(this: Router, options?: RouterOptions): Router {
   router.mergeParams = opts.mergeParams
   router.params = {}
   router.strict = opts.strict
-  router.stack = [] as LayerInstance[]
+  // router.stack = [], as a Proxy (not in router 2.2.0, see lib/stack-watch.ts)
+  watchStack(router)
 
   // Not in upstream (router 2.2.0, 2.3.0): opt-in, so a router that doesn't
   // ask for it keeps upstream's own properties (see addedSlashUrl)
@@ -309,12 +312,13 @@ proto.handle = function handleRequest(req, res, callback) {
   let paramcalled: Record<string, ParamCalled> | undefined
 
   // middleware and routes
-  const stack = this.stack
+  const watch = watchOf(this)
+  const stack = watch === undefined ? this.stack : watch.layers
 
-  // Not in router 2.2.0: the index of the stack's literal paths, to skip the
-  // layers a path can't match (lib/path-index.ts)
+  // Not in router 2.2.0: the index of the stack's paths, to skip the layers a
+  // path can't match (lib/path-index.ts)
   const cursor: Cursor | undefined =
-    stack.length < pathIndex.MIN_GROUP ? undefined : pathIndex.cursorFor(this, stack, layerMatch)
+    stack.length < pathIndex.MIN_INDEXED ? undefined : pathIndex.cursorFor(stack, layerMatch, watch)
 
   // manage inter-router variables
   const parentParams = req.params
@@ -329,6 +333,9 @@ proto.handle = function handleRequest(req, res, callback) {
   const traced = requestChannel.hasSubscribers
   const keepPattern = traced || layerWrapped
   if (keepPattern) done = restore(done, req as RouterRequest & MatchedRequest, matchedRoute)
+
+  // Not in router 2.2.0: see lib/stack-watch.ts. A subscriber is given layers, and so is a tool's method, as its `this`
+  if (watch !== undefined && (traced || methodReplaced(Layer.prototype))) watch.touched = true
 
   // setup next layer
   req.next = next
@@ -692,7 +699,7 @@ proto.use = function use(handler, ...rest) {
 
     layer.route = undefined
 
-    this.stack.push(layer)
+    layersOf(this).push(layer)
   }
 
   // Not in upstream (router 2.2.0, 2.3.0): warn about a path no request can
@@ -714,15 +721,16 @@ proto.use = function use(handler, ...rest) {
  */
 
 proto.error = function error(handler, ...rest) {
-  const start = this.stack.length
+  const stack = layersOf(this)
+  const start = stack.length
 
   this.use(handler, ...rest)
 
-  for (let i = start; i < this.stack.length; i++) {
-    const layer = this.stack[i] as LayerInstance
+  for (let i = start; i < stack.length; i++) {
+    const layer = stack[i] as LayerInstance
 
     if (typeof (layer.handle as { handle?: unknown }).handle === 'function') {
-      this.stack.length = start
+      stack.length = start
       throw withCode(
         new TypeError('argument handler must be an error handler, not a router or an app'),
         'EXPRESS_ERR_ERROR_HANDLER_IS_ROUTER'
@@ -767,12 +775,13 @@ proto.route = function route(path) {
 
   layer.route = route
 
-  this.stack.push(layer)
+  const stack = layersOf(this)
+  stack.push(layer)
 
   // Not in upstream (router 2.2.0, 2.3.0): the express:router warnings
   // (lib/warnings) about a path no request can match and duplicate routes
   checkPath(path, 'route')
-  trackRoute(this, route, this.stack.length - 1)
+  trackRoute(this, route, stack.length - 1)
 
   return route
 }
@@ -960,8 +969,7 @@ function mountsAtRoot(router: Router, target: Router, seen: Set<Router>): boolea
 
   seen.add(router)
 
-  for (let i = 0; i < router.stack.length; i++) {
-    const layer = router.stack[i] as LayerInstance
+  for (const layer of layersOf(router)) {
     if (layer.slash && layer.handle instanceof Router && mountsAtRoot(layer.handle as Router, target, seen)) {
       return true
     }

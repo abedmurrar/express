@@ -10,6 +10,7 @@
   "dependencies": {
     "@fastify/cors": "11.4.3",
     "@fastify/helmet": "13.2.1",
+    "@fastify/static": "11.0.0",
     "@hono/node-server": "2.1.11",
     "@koa/bodyparser": "6.1.0",
     "@koa/router": "15.7.1",

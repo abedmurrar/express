@@ -22,6 +22,10 @@ import helmet from 'helmet'
 import cors from 'cors'
 import fastifyHelmet from '@fastify/helmet'
 import fastifyCors from '@fastify/cors'
+import fastifyStatic from '@fastify/static'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -44,6 +48,9 @@ export type Scenario =
   | 'api-mounted'
   | 'app'
   | 'app-post'
+  | 'static'
+  | 'static-100k'
+  | 'static-304'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -58,13 +65,17 @@ export const SCENARIOS: readonly Scenario[] = [
   'api',
   'api-mounted',
   'app',
-  'app-post'
+  'app-post',
+  'static',
+  'static-100k',
+  'static-304'
 ]
 
 export interface Check {
   path: string
   method: 'GET' | 'POST'
   body?: string
+  headers?: Record<string, string>
   status: number
   // exact text, or a JSON value compared after parsing
   text?: string
@@ -102,6 +113,9 @@ export const CHECKS: Record<Scenario, Check> = {
   wait: { path: '/', method: 'GET', status: 200, text: 'Hello World!' },
   api: { path: '/repos/octo/hello/statuses/42', method: 'GET', status: 200, text: '42' },
   'api-mounted': { path: '/users/7/friends/42', method: 'GET', status: 200, text: '42' },
+  static: { path: '/small.txt', method: 'GET', status: 200, text: 'Hello World!' },
+  'static-100k': { path: '/large.js', method: 'GET', status: 200 },
+  'static-304': { path: '/large.js', method: 'GET', headers: { 'if-none-match': '*' }, status: 304 },
   app: { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },
   'app-post': { path: '/api/users', method: 'POST', body: POST_BODY, status: 200, json: JSON.parse(POST_BODY) }
 }
@@ -137,6 +151,13 @@ const USERS: Array<['get' | 'post' | 'patch' | 'delete', string]> = [
   ['get', '/:user/settings'],
   ['patch', '/:user/settings']
 ]
+
+const PUBLIC = path.join(os.tmpdir(), 'bench-public')
+mkdirSync(PUBLIC, { recursive: true })
+function files() {
+  writeFileSync(path.join(PUBLIC, 'small.txt'), 'Hello World!')
+  writeFileSync(path.join(PUBLIC, 'large.js'), 'const answer = 42 // the answer\n'.repeat(3200))
+}
 
 type ExpressModule = typeof expressOriginal
 type Start = (scenario: Scenario, port: number, dir?: string) => Promise<void>
@@ -193,6 +214,10 @@ const express: Start = async (scenario, port, dir) => {
     const users = createApp.Router()
     for (const [method, path] of USERS) users[method](path, (req, res) => void res.send(req.params.id))
     app.use('/users', users)
+  }
+  if (scenario.startsWith('static')) {
+    files()
+    app.use(createApp.static(PUBLIC))
   }
   // what a real app looks like: helmet, cors, a JSON parser and a router
   if (scenario === 'app' || scenario === 'app-post') {
@@ -266,6 +291,10 @@ const fastify: Start = async (scenario, port) => {
       },
       { prefix: '/users' }
     )
+  if (scenario.startsWith('static')) {
+    files()
+    app.register(fastifyStatic, { root: PUBLIC })
+  }
   if (scenario === 'app' || scenario === 'app-post') {
     if (process.env.APP !== 'cors') await app.register(fastifyHelmet)
     await app.register(fastifyCors)

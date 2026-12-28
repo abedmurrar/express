@@ -380,8 +380,25 @@ function send(
   // unpipe everything from the request
   req.unpipe()
 
+  // Not in finalhandler 2.1.1, which waits with on-finished here too: the whole
+  // request has arrived and nothing has started to read it, so resume() below
+  // leads to its 'end' (or 'close', if it's destroyed first) in this same
+  // async context. on-finished also listens on the socket and keeps the
+  // context, which took 9% of a 404's time (2026-12-28)
+  if (req.complete && req.readableFlowing === null) {
+    let written = false
+    const writeOnce = (): void => {
+      if (written) return
+      written = true
+      write()
+    }
+    req.on('end', writeOnce)
+    req.on('close', writeOnce)
+  } else {
+    onFinished(req, write)
+  }
+
   // flush the request
-  onFinished(req, write)
   req.resume()
 }
 

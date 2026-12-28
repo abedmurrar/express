@@ -1,0 +1,896 @@
+{
+  "meta": {
+    "date": "2026-12-28T14:26:39.843Z",
+    "node": "v24.24.0",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "cpus": 4,
+    "loadAverageAtStart": 1.27,
+    "pinned": {
+      "server": "0,1",
+      "load": "2,3"
+    },
+    "base": "v6.0.0-rc.5 f7e80c35",
+    "head": "etag-get-head c872aa56",
+    "rounds": 3,
+    "durationSeconds": 5,
+    "warmupSeconds": 2,
+    "connections": 50,
+    "frameworkVersions": {
+      "express-original": "5.3.0",
+      "fastify": "5.12.8",
+      "koa": "3.3.0",
+      "@koa/router": "15.7.1",
+      "@koa/bodyparser": "6.1.0",
+      "hono": "4.13.19",
+      "@hono/node-server": "2.1.11",
+      "polka": "0.5.2",
+      "autocannon": "9.0.0"
+    }
+  },
+  "rows": [
+    {
+      "scenario": "hello",
+      "target": "express 5.3.0 (npm)",
+      "rps": 57603,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        59728,
+        57603,
+        56298
+      ]
+    },
+    {
+      "scenario": "hello",
+      "target": "base v6.0.0-rc.5 (f7e80c35)",
+      "rps": 79392,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        83450,
+        79392,
+        73002
+      ]
+    },
+    {
+      "scenario": "hello",
+      "target": "head etag-get-head (c872aa56)",
+      "rps": 80134,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        83437,
+        78918,
+        80134
+      ]
+    },
+    {
+      "scenario": "hello",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 83514,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        86880,
+        83514,
+        81222
+      ]
+    },
+    {
+      "scenario": "hello",
+      "target": "fastify",
+      "rps": 89222,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        90490,
+        89222,
+        85139
+      ]
+    },
+    {
+      "scenario": "hello",
+      "target": "koa",
+      "rps": 68131,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        69872,
+        68035,
+        68131
+      ]
+    },
+    {
+      "scenario": "hello",
+      "target": "hono",
+      "rps": 84205,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        88006,
+        84205,
+        82848
+      ]
+    },
+    {
+      "scenario": "hello",
+      "target": "polka",
+      "rps": 90106,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        92230,
+        90106,
+        88493
+      ]
+    },
+    {
+      "scenario": "hello",
+      "target": "node:http",
+      "rps": 92333,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        92333,
+        92499,
+        90208
+      ]
+    },
+    {
+      "scenario": "json",
+      "target": "express 5.3.0 (npm)",
+      "rps": 55331,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        55427,
+        55331,
+        53738
+      ]
+    },
+    {
+      "scenario": "json",
+      "target": "base v6.0.0-rc.5 (f7e80c35)",
+      "rps": 77293,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        76205,
+        79776,
+        77293
+      ]
+    },
+    {
+      "scenario": "json",
+      "target": "head etag-get-head (c872aa56)",
+      "rps": 77267,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        76691,
+        79789,
+        77267
+      ]
+    },
+    {
+      "scenario": "json",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 81376,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        81376,
+        79904,
+        81683
+      ]
+    },
+    {
+      "scenario": "json",
+      "target": "fastify",
+      "rps": 83846,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        83846,
+        83987,
+        82182
+      ]
+    },
+    {
+      "scenario": "json",
+      "target": "koa",
+      "rps": 65645,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        65645,
+        65898,
+        64550
+      ]
+    },
+    {
+      "scenario": "json",
+      "target": "hono",
+      "rps": 84192,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        84090,
+        85562,
+        84192
+      ]
+    },
+    {
+      "scenario": "json",
+      "target": "polka",
+      "rps": 87072,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        86330,
+        91437,
+        87072
+      ]
+    },
+    {
+      "scenario": "json",
+      "target": "node:http",
+      "rps": 90374,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        88352,
+        91859,
+        90374
+      ]
+    },
+    {
+      "scenario": "params",
+      "target": "express 5.3.0 (npm)",
+      "rps": 57590,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        55613,
+        57680,
+        57590
+      ]
+    },
+    {
+      "scenario": "params",
+      "target": "base v6.0.0-rc.5 (f7e80c35)",
+      "rps": 79200,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        78189,
+        79251,
+        79200
+      ]
+    },
+    {
+      "scenario": "params",
+      "target": "head etag-get-head (c872aa56)",
+      "rps": 79853,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        79853,
+        80416,
+        77434
+      ]
+    },
+    {
+      "scenario": "params",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 85254,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        85830,
+        84858,
+        85254
+      ]
+    },
+    {
+      "scenario": "params",
+      "target": "fastify",
+      "rps": 88710,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        86406,
+        88710,
+        89005
+      ]
+    },
+    {
+      "scenario": "params",
+      "target": "koa",
+      "rps": 68765,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        68765,
+        70790,
+        67990
+      ]
+    },
+    {
+      "scenario": "params",
+      "target": "hono",
+      "rps": 87136,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        83693,
+        87136,
+        87430
+      ]
+    },
+    {
+      "scenario": "params",
+      "target": "polka",
+      "rps": 90605,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        92678,
+        90605,
+        90259
+      ]
+    },
+    {
+      "scenario": "params",
+      "target": "node:http",
+      "rps": 93882,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        93984,
+        93882,
+        93011
+      ]
+    },
+    {
+      "scenario": "mw10",
+      "target": "express 5.3.0 (npm)",
+      "rps": 53040,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        54006,
+        53040,
+        53008
+      ]
+    },
+    {
+      "scenario": "mw10",
+      "target": "base v6.0.0-rc.5 (f7e80c35)",
+      "rps": 72963,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        72330,
+        72963,
+        77459
+      ]
+    },
+    {
+      "scenario": "mw10",
+      "target": "head etag-get-head (c872aa56)",
+      "rps": 76307,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        74755,
+        76307,
+        78714
+      ]
+    },
+    {
+      "scenario": "mw10",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 81427,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        82016,
+        81427,
+        81030
+      ]
+    },
+    {
+      "scenario": "mw10",
+      "target": "fastify",
+      "rps": 88787,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        87507,
+        88787,
+        92666
+      ]
+    },
+    {
+      "scenario": "mw10",
+      "target": "koa",
+      "rps": 64643,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        63779,
+        64643,
+        66262
+      ]
+    },
+    {
+      "scenario": "mw10",
+      "target": "hono",
+      "rps": 71789,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        71789,
+        70461,
+        72838
+      ]
+    },
+    {
+      "scenario": "mw10",
+      "target": "polka",
+      "rps": 83398,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        83398,
+        83334,
+        86368
+      ]
+    },
+    {
+      "scenario": "mw10",
+      "target": "node:http",
+      "rps": 92294,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        89914,
+        94701,
+        92294
+      ]
+    },
+    {
+      "scenario": "routes100",
+      "target": "express 5.3.0 (npm)",
+      "rps": 44074,
+      "p50": 1,
+      "p99": 2,
+      "runs": [
+        43523,
+        44074,
+        45872
+      ]
+    },
+    {
+      "scenario": "routes100",
+      "target": "base v6.0.0-rc.5 (f7e80c35)",
+      "rps": 76371,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        75795,
+        76371,
+        78918
+      ]
+    },
+    {
+      "scenario": "routes100",
+      "target": "head etag-get-head (c872aa56)",
+      "rps": 78854,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        79482,
+        78854,
+        78355
+      ]
+    },
+    {
+      "scenario": "routes100",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 83155,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        83155,
+        79686,
+        84947
+      ]
+    },
+    {
+      "scenario": "routes100",
+      "target": "fastify",
+      "rps": 90106,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        90106,
+        88122,
+        91078
+      ]
+    },
+    {
+      "scenario": "routes100",
+      "target": "koa",
+      "rps": 49270,
+      "p50": 0,
+      "p99": 2,
+      "runs": [
+        49270,
+        48701,
+        50006
+      ]
+    },
+    {
+      "scenario": "routes100",
+      "target": "hono",
+      "rps": 81030,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        81030,
+        78214,
+        81747
+      ]
+    },
+    {
+      "scenario": "routes100",
+      "target": "polka",
+      "rps": 83066,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        83066,
+        82707,
+        83168
+      ]
+    },
+    {
+      "scenario": "routes100",
+      "target": "node:http",
+      "rps": 71686,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        74925,
+        71558,
+        71686
+      ]
+    },
+    {
+      "scenario": "post-json",
+      "target": "express 5.3.0 (npm)",
+      "rps": 42614,
+      "p50": 1,
+      "p99": 2,
+      "runs": [
+        41558,
+        42858,
+        42614
+      ]
+    },
+    {
+      "scenario": "post-json",
+      "target": "base v6.0.0-rc.5 (f7e80c35)",
+      "rps": 62947,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        62947,
+        61590,
+        63226
+      ]
+    },
+    {
+      "scenario": "post-json",
+      "target": "head etag-get-head (c872aa56)",
+      "rps": 68688,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        68688,
+        66806,
+        68723
+      ]
+    },
+    {
+      "scenario": "post-json",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 68656,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        68656,
+        67722,
+        70038
+      ]
+    },
+    {
+      "scenario": "post-json",
+      "target": "fastify",
+      "rps": 71917,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        72070,
+        69034,
+        71917
+      ]
+    },
+    {
+      "scenario": "post-json",
+      "target": "koa",
+      "rps": 49040,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        49040,
+        46218,
+        49872
+      ]
+    },
+    {
+      "scenario": "post-json",
+      "target": "hono",
+      "rps": 65824,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        67786,
+        65824,
+        64682
+      ]
+    },
+    {
+      "scenario": "post-json",
+      "target": "polka",
+      "rps": 65046,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        67216,
+        64368,
+        65046
+      ]
+    },
+    {
+      "scenario": "post-json",
+      "target": "node:http",
+      "rps": 79136,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        79610,
+        79136,
+        76922
+      ]
+    },
+    {
+      "scenario": "not-found",
+      "target": "express 5.3.0 (npm)",
+      "rps": 63494,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        65504,
+        63434,
+        63494
+      ]
+    },
+    {
+      "scenario": "not-found",
+      "target": "base v6.0.0-rc.5 (f7e80c35)",
+      "rps": 85626,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        85626,
+        85062,
+        86534
+      ]
+    },
+    {
+      "scenario": "not-found",
+      "target": "head etag-get-head (c872aa56)",
+      "rps": 87226,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        87226,
+        87341,
+        83974
+      ]
+    },
+    {
+      "scenario": "not-found",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 85805,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        90464,
+        85805,
+        85242
+      ]
+    },
+    {
+      "scenario": "not-found",
+      "target": "fastify",
+      "rps": 84358,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        89402,
+        84358,
+        82938
+      ]
+    },
+    {
+      "scenario": "not-found",
+      "target": "koa",
+      "rps": 73120,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        73939,
+        72966,
+        73120
+      ]
+    },
+    {
+      "scenario": "not-found",
+      "target": "hono",
+      "rps": 80966,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        85395,
+        79379,
+        80966
+      ]
+    },
+    {
+      "scenario": "not-found",
+      "target": "polka",
+      "rps": 91526,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        87046,
+        91526,
+        95750
+      ]
+    },
+    {
+      "scenario": "not-found",
+      "target": "node:http",
+      "rps": 85062,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        81120,
+        85062,
+        85293
+      ]
+    },
+    {
+      "scenario": "query",
+      "target": "express 5.3.0 (npm)",
+      "rps": 39875,
+      "p50": 1,
+      "p99": 3,
+      "runs": [
+        39875,
+        39517,
+        42928
+      ]
+    },
+    {
+      "scenario": "query",
+      "target": "base v6.0.0-rc.5 (f7e80c35)",
+      "rps": 71866,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        71866,
+        71242,
+        74682
+      ]
+    },
+    {
+      "scenario": "query",
+      "target": "head etag-get-head (c872aa56)",
+      "rps": 71725,
+      "p50": 0,
+      "p99": 2,
+      "runs": [
+        68752,
+        71725,
+        71904
+      ]
+    },
+    {
+      "scenario": "query",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 76781,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        75373,
+        76781,
+        77638
+      ]
+    },
+    {
+      "scenario": "query",
+      "target": "fastify",
+      "rps": 79405,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        79405,
+        78714,
+        84115
+      ]
+    },
+    {
+      "scenario": "query",
+      "target": "koa",
+      "rps": 51888,
+      "p50": 0,
+      "p99": 2,
+      "runs": [
+        51888,
+        50064,
+        52976
+      ]
+    },
+    {
+      "scenario": "query",
+      "target": "hono",
+      "rps": 70218,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        70218,
+        69315,
+        75091
+      ]
+    },
+    {
+      "scenario": "query",
+      "target": "polka",
+      "rps": 79456,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        79456,
+        78253,
+        83488
+      ]
+    },
+    {
+      "scenario": "query",
+      "target": "node:http",
+      "rps": 80800,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        80800,
+        77882,
+        84998
+      ]
+    }
+  ]
+}

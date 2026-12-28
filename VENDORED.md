@@ -679,11 +679,12 @@ Where Express uses it: only through `proxy-addr` (above).
 
 ### mime-types
 
-The source is our fork's `3.x` at `1465dbbc` (see above), copied unchanged: `src/index.ts` to `src/mime-types/index.ts` and `src/mimeScore.ts` to `src/mime-types/mimeScore.ts`. It needs the npm `mime-db`. `src/mime-types/LICENSE` is upstream's `LICENSE` (MIT), copied into `lib/mime-types/` by `scripts/build.js`. Compared with npm's 3.0.2 `index.js` and `mimeScore.js`, the fork:
+The source is our fork's `3.x` at `1465dbbc` (see above), copied with one change (below): `src/index.ts` to `src/mime-types/index.ts` and `src/mimeScore.ts` to `src/mime-types/mimeScore.ts`. It needs the npm `mime-db`. `src/mime-types/LICENSE` is upstream's `LICENSE` (MIT), copied into `lib/mime-types/` by `scripts/build.js`. Compared with npm's 3.0.2 `index.js` and `mimeScore.js`, the fork:
 
 - builds `module.exports` as the same plain object, with 3.0.2's keys in its order (`charset`, `charsets`, `contentType`, `extension`, `extensions`, `lookup`, `types`, `_extensionConflicts`) and no `__esModule` marker (`export =`, with `module.exports.x =` lines so `import` lists the same names; see `etag` above), with types in the shape of `@types/mime-types` 3.0.
 - keeps what a plain port would change: `contentType()` calls `lookup` and `charset` from the module when it runs, so replacing either on the module changes it; `extname` is taken when the module loads; the score tables are plain objects; `types` and `extensions` have no prototype, and `extensions` holds mime-db's own arrays.
 - leaves out tests 3.0.2 makes that can't be false: `match &&` on `EXTRACT_TYPE_REGEXP`, which matches every string, and the test in `_preferredTypeLegacy` that reads `types[extension]` with the module's `extension()` function as the key (always undefined), which reduces to the comparison after it. The results and `_extensionConflicts` are 3.0.2's.
+- scores a type only when its extension already has another one (48 of 1,239 extensions). 3.0.2 scores every type, the first of an extension against 0, which no score is below. The three maps are 3.0.2's. This is the one difference from our fork's `1465dbbc`.
 - compiles `mimeScore.js` in strict mode, where 3.0.2's is sloppy, so `mimeScore` has no own `arguments` and `caller` on Node.js 22 and 24.
 - uses `const` and `let` for `var`.
 

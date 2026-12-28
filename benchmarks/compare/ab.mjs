@@ -8,13 +8,13 @@ import autocannon from 'autocannon'
 import { CHECKS } from './servers.ts'
 const here = path.dirname(fileURLToPath(import.meta.url)); const PORT = 39181; const rounds = Number(process.argv[2]); const D = Number(process.env.SECONDS ?? 4)
 const builds = process.argv.slice(3).map((a) => a.split('=')); const SETS = { 'early collection (default)': [], 'no early collection': ['--initial-old-space-size=512'] }
-const targets = Object.entries(SETS).flatMap(([set, flags]) => builds.map(([n, d]) => [`${n}, ${set}`, (s) => ['express', 'params', String(PORT), d], flags]))
+const targets = Object.entries(SETS).flatMap(([set, flags]) => builds.map(([n, d]) => [`${n}, ${set}`, (s) => ['express', s, String(PORT), d], flags]))
 execFileSync('taskset', ['-cp', '2,3', String(process.pid)], { stdio: 'ignore' })
 const cpu = (p) => { const f = readFileSync(`/proc/${p.pid}/stat`, 'utf8').split(') ')[1].split(' '); return (Number(f[11]) + Number(f[12])) * 10000 }
-const load = (s, d) => { const c = CHECKS.params; return autocannon({ url: `http://127.0.0.1:${PORT}${c.path}`, method: c.method, ...(c.body ? { body: c.body, headers: { 'content-type': 'application/json' } } : {}), connections: 50, duration: d, workers: 2 }) }
+const load = (s, d) => { const c = CHECKS[s]; return autocannon({ url: `http://127.0.0.1:${PORT}${c.path}`, method: c.method, ...(c.body ? { body: c.body, headers: { 'content-type': 'application/json' } } : {}), connections: 50, duration: d, workers: 2 }) }
 const med = (x) => [...x].sort((a, b) => a - b)[Math.floor(x.length / 2)]
 const lines = [`${os.cpus()[0].model}, Node ${process.version}, median of ${rounds}: CPU µs per request (requests per second)`, '', `| scenario | ${targets.map(([n]) => n).join(' | ')} |`, `|---|${targets.map(() => '---').join('|')}|`]
-for (const s of (process.env.ONLY ?? 'one name,two names').split(',')) {
+for (const s of (process.env.ONLY ?? 'routes100,mw10,query').split(',')) {
   const got = targets.map(() => [])
   for (let r = 0; r < rounds; r++) for (let i = 0; i < targets.length; i++) {
     const t = (i + r) % targets.length

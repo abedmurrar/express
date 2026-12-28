@@ -101,6 +101,8 @@ jobs:
                 kill $(jobs -p) 2>/dev/null; wait 2>/dev/null || true
               done
             done
+          elif [ "$SCENARIOS" = flags ]; then
+            FLAGSETS=';--max-semi-space-size=1;--max-semi-space-size=4;--max-semi-space-size=64;--single-threaded-gc' ONLY=hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = routes ]; then
             ROUTES=100 ONLY=routes100@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
             ROUTES=500 ONLY=routes100@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"

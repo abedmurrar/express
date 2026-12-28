@@ -337,8 +337,8 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
   }
 
   // alter the prototypes, unless app.listen() already made req and res with them
-  if (reqProto !== this.request) Object.setPrototypeOf(req, this.request)
-  if (resProto !== this.response) Object.setPrototypeOf(res, this.response)
+  if (reqProto !== this.request) swapPrototype(req, this.request)
+  if (resProto !== this.response) swapPrototype(res, this.response)
 
   // setup locals
   if (!res.locals) {
@@ -353,6 +353,21 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
   if (!req.next) req.next = done
 
   this.router.handle(req, res, done)
+}
+
+const oldV8 = Number.parseInt(process.versions.v8 ?? '99', 10) < 13
+const mark: unique symbol = Symbol('mark')
+
+/**
+ * `Object.setPrototypeOf()`, for an object that gets more properties after it.
+ *
+ * @private
+ */
+
+function swapPrototype(obj: object & { [mark]?: undefined }, proto: object): void {
+  if (oldV8) obj[mark] = undefined
+  Object.setPrototypeOf(obj, proto)
+  if (oldV8) delete obj[mark]
 }
 
 /**

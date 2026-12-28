@@ -63,6 +63,20 @@ describe("fork: a handler's length is read once", function () {
     assert.deepStrictEqual(ran, ['first', 'next', 'second'])
   })
 
+  it('for a frozen layer too, and every time for an object that only looks like a layer', function () {
+    let runs = 0
+    const { proxy, reads } = counted(function (req, res, next) {
+      runs++
+    })
+    const next = () => assert.fail('the handler takes at most three arguments')
+    const frozen = Object.freeze(new Layer('/', { end: false }, proxy))
+    for (let i = 0; i < 3; i++) frozen.handleRequest({}, {}, next)
+    assert.deepStrictEqual([runs, reads.length], [3, 1], 'a frozen layer still remembers')
+
+    for (let i = 0; i < 3; i++) Layer.prototype.handleRequest.call({ handle: proxy }, {}, {}, next)
+    assert.deepStrictEqual([runs, reads.length], [6, 4])
+  })
+
   it('for a length set after the handler was registered, before the first request', function () {
     let runs = 0
     const handler = function (...args) {

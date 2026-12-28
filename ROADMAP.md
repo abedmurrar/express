@@ -439,6 +439,21 @@ The instruction counter drives Express over an in-memory socket, so it never saw
 
 About 8 µs of each is the kernel's write to the socket, which nobody can avoid. An Express handler that calls `res.end()` itself costs within 0.6 µs of plain `node:http`, so on `hello` the gap is `res.send`: the ETag's SHA-1 (about 1 µs), then the headers, one `setHeader` each.
 
+How much of the gap is Express's own work, and how much is the bytes it sends? A server of plain `node:http` that sends exactly Express's bytes, headers and ETag included, shows it (CPU time per request, 7 rounds, on an AMD EPYC 7763, the slowest CPU we get on GitHub's runners, with the first six rows below done):
+
+| Scenario | Express | Plain `node:http`, the same bytes | Fastify |
+|---|---|---|---|
+| hello | 35.3 µs | 28.5 µs | 24.2 µs |
+| json | 40.7 µs | 32.2 µs | 28.4 µs |
+| params | 36.9 µs | 29.8 µs | 25.8 µs |
+| mw10 | 38.3 µs | 29.1 µs | 25.0 µs |
+| routes100 | 39.6 µs | 29.4 µs | 26.7 µs |
+| post-json | 65.0 µs | 48.9 µs | 50.3 µs |
+| not-found | 21.1 µs | 24.0 µs | 28.5 µs |
+| query | 45.4 µs | 43.2 µs | 33.8 µs |
+
+So on this CPU, 7 to 16 µs of most requests is Express's own work, the most we could cut without changing a response, and `post-json`, `routes100` and `mw10` have the most. The other part, 3 to 5 µs of most, is what Express sends and Fastify doesn't: `ETag` and `X-Powered-By`, which an app can turn off. A 404 is faster than the plain server because the router answers it one step later, after Node has read the other waiting requests; doing that for every request was tried (see "Won't do").
+
 | Status | Item | Upstream | Line | Size | Proof | PR |
 |---|---|---|---|---|---|---|
 | [x] | `res.send` and `res.json`: an ASCII body leaves in one write with its headers. Express makes a Buffer of the body to hash it, and Node then writes the headers and the body as two pieces | | master | Small | test/fork-res-send-one-write.ts compares the bytes with those of a Buffer body for 14 kinds of response, HEAD and a 304, with latin1 header values; a replaced `res.end` and an app's own ETag function still get the Buffer. On one CI runner `hello` went from 54,912 to 60,872 requests per second (18.4 to 16.8 µs of CPU per request) | #295 |
@@ -507,6 +522,8 @@ Checked on 2026-12-25: every package in VENDORED.md against its upstream reposit
 | A shorter check of the layers the path index skips | | Measured on 2026-12-28: comparing the layer only, not its `matchers` and `match` too, saves about 1% with 100 routes. Without them a layer changed after the index was built could be skipped, and a layer can be an auth check |
 | `req.params` made with `Object.setPrototypeOf({}, null)`, or filled with `Reflect.set()` | | Both built and measured on 2026-12-28: they cure the cache misses of a parameter's name, but every parameter then takes about 1,000 more instructions (`params` +1.41% and +1.49%, over the limit of 1%), in apps that never had the misses too. The shared copy of the name costs nothing per request |
 | A cheaper check of the layers the path index skips | | Counted and timed on CI on 2026-12-26 with only the layer's identity checked, which is unsafe (a rebuilt matcher or a replaced `match` could be skipped): `routes100` takes 2.6% fewer instructions and 1.7% less time, and nothing else changes. A safe version would have to make `matchers` and `match` accessors on every layer, for less than that |
+| Starting each request of `app.listen()` from its own `setImmediate()`, so that Node reads all the waiting requests first and then answers them back to back | | Measured on 2026-12-28 over HTTP on six CI runners with four kinds of CPU, 3 rounds, the client on the same machine. `hello`, which answers at once, gets 1% to 50% more requests per second with 50 connections (the most on an EPYC 7763), and Fastify gains from the same change. A route that waits 1 ms, as for a database, gets 2% to 13% fewer, and one connection alone 3% to 6% fewer. When more than about 1,000 requests arrive together, a client that has closed its sending side gets no answer (0 of 1,100, all 1,100 today), with the socket paused too |
+| A CRC-32 instead of SHA-1 in the ETags of 6.x | | Measured on 2026-12-28 over HTTP, 11 rounds (GitHub runner, EPYC 9V45): `hello` 13.14 to 12.74 µs of CPU per request, `json` 13.81 to 13.52, `post-json` 17.58 to 17.39. For 1% to 3%, every ETag would change, and two bodies of the same length would share one far more easily |
 
 ## Releases
 

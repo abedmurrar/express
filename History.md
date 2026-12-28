@@ -14,6 +14,7 @@ Unreleased (fork)
 
 * `npm run test:frameworks` also runs an app with Socket.IO on its server: long-polling, WebSocket and the change from one to the other, a session both share, a route that sends to a room, and Express middleware on Socket.IO's own requests. All 24 results are the same as on Express 5.3.0.
 * `npm run test:app-suites` runs the own test suites of apps built on Express, on Express 5.3.0 and on the fork: Google's functions-framework, firebase-functions and Parse Server. All 6,844 tests pass on both. It runs once a week.
+* The HTTP benchmark runs each server with Node's own memory settings. It limited each to 256 MB, which could make V8 slow for a whole round and cost the fork about 40% of its requests per second on 404s.
 
 ## 📝 Docs
 

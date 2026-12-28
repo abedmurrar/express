@@ -96,4 +96,78 @@ describe('requests that never reach the app (fork)', function () {
     assert.deepStrictEqual(got.seen, { found: [], set: NAMES, node: 'IncomingMessage' })
     assert.strictEqual(got.after, 'hello /')
   })
+
+  // Node 22.21 and 24.9 added the option, and @types/node doesn't have it yet
+  const asks = 'shouldUpgradeCallback' in http.createServer()
+
+  it("leave the server's other requests the app's from the start, where Node asks before an upgrade", async function () {
+    for (const make of Object.values(SERVERS)) {
+      const app = helloApp(express)
+      const server = make(app).on('upgrade', (_req, socket) => socket.destroy())
+      await new Promise((resolve) => server.once('listening', resolve))
+      try {
+        await hello(server)
+        const protos: unknown[] = []
+        server.prependListener('request', (req) => protos.push(Object.getPrototypeOf(req)))
+        assert.strictEqual(await hello(server), 'hello /')
+        assert.deepStrictEqual(protos, [asks ? app.request : http.IncomingMessage.prototype])
+      } finally {
+        server.close()
+      }
+    }
+  })
+
+  it('go to the app when shouldUpgradeCallback says no, as in Express 5.3.0', async function () {
+    if (!asks) return
+    for (const create of [express, baseline]) {
+      const app = create()
+      app.get('/chat', (req, res) => void res.json([req.query, req.app === app]))
+      const calls: unknown[] = []
+      const server = http.createServer(
+        {
+          shouldUpgradeCallback(this: http.Server, req: http.IncomingMessage) {
+            calls.push([this === server, req.url, Object.getPrototypeOf(req) === http.IncomingMessage.prototype])
+            return req.url === '/yes'
+          }
+        } as http.ServerOptions,
+        app
+      )
+      server.on('upgrade', (req: any, socket) => {
+        req.query = 'mine'
+        calls.push([req.url, req.query])
+        socket.end('done')
+      })
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+      const ask = (path: string) =>
+        new Promise<string>((resolve, reject) => {
+          const { port } = server.address() as AddressInfo
+          let text = ''
+          const socket = net.connect(port, '127.0.0.1', () =>
+            socket.write(HEADS.upgrade.replace('/chat?room=1', path).replace('Upgrade: websocket', 'Upgrade: x'))
+          )
+          socket.setEncoding('utf8')
+          socket.on('data', (chunk: string) => {
+            text += chunk
+            if (/done$|\]$/.test(text)) socket.destroy()
+          })
+          socket.on('error', reject)
+          socket.on('close', () => resolve(text))
+        })
+      try {
+        await hello(server)
+        assert.match(await ask('/chat?room=1'), /^HTTP\/1\.1 200 OK[^]*\[\{"room":"1"\},true\]$/)
+        assert.strictEqual(await ask('/yes'), 'done')
+        assert.deepStrictEqual(
+          calls.map((call) => (call as unknown[]).slice(0, 2)),
+          [
+            [true, '/chat?room=1'],
+            [true, '/yes'],
+            ['/yes', 'mine']
+          ]
+        )
+      } finally {
+        server.close()
+      }
+    }
+  })
 })

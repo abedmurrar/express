@@ -300,6 +300,20 @@ app.defaultConfiguration = function defaultConfiguration(this: Application) {
  * @private
  */
 
+function addsOnlyApp(proto: object, caller: object | null): boolean {
+  let at: object | null = proto
+  while (at !== null && at !== caller) {
+    if (Reflect.ownKeys(at).length !== 1) return false
+    at = Object.getPrototypeOf(at)
+  }
+  return at !== null
+}
+
+function setApp(req: object, res: object, app: unknown): void {
+  ;(req as { app?: unknown }).app = app
+  ;(res as { app?: unknown }).app = app
+}
+
 app.handle = function handle(this: Application, req: Request, res: ExpressResponse, callback?: NextFunction) {
   // final handler
   let done =
@@ -322,6 +336,17 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
   // read the caller's settings again (#7427). 5.3.0 did this only in
   // app.use()'s mounted_app wrapper. A caller that is not an Express app (no
   // req.app) keeps this app's prototypes, as in 5.3.0.
+  if (callback && 'app' in req && addsOnlyApp(this.request, reqProto) && addsOnlyApp(this.response, resProto)) {
+    const caller = req.app
+    setApp(req, res, this)
+    if (!res.locals) res.locals = Object.create(null)
+    if (!req.next) req.next = done
+    this.router.handle(req, res, function restoreApp(err?: unknown) {
+      setApp(req, res, caller)
+      callback(err)
+    })
+    return
+  }
   if (callback && 'app' in req) {
     done = function restoreCaller(err?: unknown) {
       Object.setPrototypeOf(req, reqProto)

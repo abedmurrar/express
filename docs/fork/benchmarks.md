@@ -47,18 +47,20 @@ Part of that is what each sends: Express answers with an `ETag` and an `X-Powere
 
 ### The `6.x` line
 
-`6.x`, the breaking line (on npm's `next` tag as release candidates for 6.0.0), from the run on the master merge into it of 2026-12-25, before the speed changes above. It ran on another CPU (Intel Xeon 6975P-C), so its numbers don't compare with the table above.
+`6.x` is the breaking line, on npm's `next` tag as release candidates for 6.0.0. These numbers are from 2026-12-28, after 6.0.0-rc.5, on four of GitHub's runners: three with an EPYC 9V45, of which the table has the middle result, and one with an Intel Xeon 6975P-C. The last column is from another machine with that Xeon, three days earlier.
 
-| Scenario | Express 5.3.0 | `6.x` | Change | Fastify | Fastify is |
+| Scenario | EPYC 9V45: change | Fastify is | Xeon 6975P-C: change | Fastify is | Fastify was, on 2026-12-25 |
 |---|---|---|---|---|---|
-| hello | 61,264 | 84,294 | +38% | 115,386 | 1.37× faster |
-| json | 56,682 | 79,264 | +40% | 108,499 | 1.37× faster |
-| params | 60,989 | 85,421 | +40% | 111,904 | 1.31× faster |
-| mw10 | 56,330 | 76,179 | +35% | 112,237 | 1.47× faster |
-| routes100 | 49,565 | 69,830 | +41% | 111,827 | 1.60× faster |
-| post-json | 41,258 | 57,078 | +38% | 74,310 | 1.30× faster |
-| not-found | 70,198 | 98,669 | +41% | 107,782 | 1.09× faster |
-| query | 41,162 | 72,288 | +76% | 93,485 | 1.29× faster |
+| hello | +39% | 1.10× | +59% | 1.15× | 1.37× |
+| json | +42% | 1.10× | +62% | 1.17× | 1.37× |
+| params | +39% | 1.10× | +61% | 1.14× | 1.31× |
+| mw10 | +44% | 1.16× | +61% | 1.24× | 1.47× |
+| routes100 | +80% | 1.14× | +89% | 1.19× | 1.60× |
+| post-json | +61% | 1.04× | +76% | 1.05× | 1.30× |
+| not-found | +36% | 1.01× | +51% | 0.99× (slower) | 1.09× |
+| query | +73% | 1.11× | +96% | 1.16× | 1.29× |
+
+Over the four machines, `6.x` serves 34% to 96% more requests per second than Express 5.3.0, and 34% to 51% more 404s. Fastify is 1.00 to 1.24 times faster, and as fast on 404s (0.97 to 1.01). With `ETag` turned off, which leaves both with the same headers, Fastify is 1.00 to 1.11 times faster. [The files](https://github.com/abedmurrar/express/tree/master/benchmarks/results) of all four runs start with `6x-2026-12-28`.
 
 ## Other frameworks
 

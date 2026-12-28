@@ -29,6 +29,7 @@ Unreleased (fork)
 * The performance page explains Node's compile cache, which takes about 6 ms of 50 off the start of a small app, and the benchmarks page compares how long the frameworks take to start.
 * The compatibility page says which versions of Node.js the New Relic agent stops (24.15 to 24.19, 25.8 and later, and 26.0 to 26.6, with any Express), and what it records differently with pnpm and on 6.x. It covers Elastic, Datadog's App and API Protection and Code Security, and Aikido's firewall too, which doesn't protect an app on 6.x.
 * The compatibility page has a section on Bun, Deno and bundlers.
+* The benchmarks page has new numbers for `6.x`, from four machines: 34% to 96% more requests per second than Express 5.3.0. On the kind of CPU the old table came from, Fastify's lead on "Hello World" went from 1.37 to 1.15 times.
 * The benchmarks page has the numbers of 5.5.9, from four machines with three kinds of CPU instead of one: 34% to 152% more requests per second than Express 5.3.0, and Fastify 1.11 to 1.50 times faster, depending on the scenario and the CPU (404s aside).
 * The security page says that `npm audit` can't report advisories for the packages this fork has copies of, and what we do about it.
 

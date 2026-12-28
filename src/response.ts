@@ -427,7 +427,7 @@ function sentWhole(res: ExpressResponse, type: string, body: string): boolean {
   }
   const tag = app.get('etag fn') as ETagFunction | undefined
   if (tag !== undefined && tag !== weakETag && tag !== strongETag) return false
-  return sendWhole(res, type, body, tag as ((body: string | Buffer) => string) | undefined)
+  return sendWhole(res, type, body, tag)
 }
 
 /**

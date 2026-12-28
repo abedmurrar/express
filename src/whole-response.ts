@@ -17,6 +17,7 @@
 import { Buffer } from 'node:buffer'
 import type { ServerResponse } from 'node:http'
 import type { ExpressResponse } from './response'
+import type { ETagFunction } from './utils'
 
 const http = require('node:http') as typeof import('node:http')
 
@@ -83,19 +84,10 @@ export function canSendWhole(res: ExpressResponse): boolean {
  * it. Returns false, with nothing sent, if the app's own `req.fresh` says that the
  * client has this response already.
  */
-export function sendWhole(
-  res: ExpressResponse,
-  type: string,
-  body: string,
-  tag: ((body: string | Buffer) => string) | undefined
-): boolean {
+export function sendWhole(res: ExpressResponse, type: string, body: string, tag: ETagFunction | undefined): boolean {
   const length = Buffer.byteLength(body)
-  // As many bytes as characters means ASCII, which Node writes together with the
-  // headers. Other text is hashed as the bytes it's sent as.
-  const ascii = length === body.length
-  const chunk = ascii || tag === undefined ? body : Buffer.from(body)
   const headers = ['Content-Type', type, 'Content-Length', String(length)]
-  if (tag !== undefined) headers.push('ETag', tag(chunk))
+  if (tag !== undefined) headers.push('ETag', tag(body))
 
   // Node has no record of these headers, and req.fresh and loggers ask for them
   const sent = res as unknown as SentResponse
@@ -114,8 +106,8 @@ export function sendWhole(
   }
 
   res.writeHead(res.statusCode, headers)
-  if (typeof chunk === 'string') res.end(chunk, ascii ? 'latin1' : 'utf8')
-  else res.end(chunk)
+  // as many bytes as characters means ASCII, which is the same in latin1
+  res.end(body, length === body.length ? 'latin1' : 'utf8')
   return true
 }
 

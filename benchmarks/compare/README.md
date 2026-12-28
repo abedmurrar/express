@@ -42,6 +42,16 @@ Options: `--against <ref>`, `--rounds` (3), `--duration` seconds (5), `--warmup`
 
 Results go to `benchmarks/results/<branch>.md` and `.json`. Commit both with the PR.
 
+### On GitHub, by hand
+
+A change of 1% to 5% needs more rounds than the full run's three, and more than one kind of CPU: GitHub's runners differ by more than two times in speed, and a change can help on one and not on another. The Benchmark workflow takes the targets, the scenarios, the rounds and the number of runners:
+
+```sh
+gh workflow run benchmark.yml --ref my-branch -f targets=base,head,fastify -f scenarios=hello,routes100 -f rounds=9 -f 'machines=[1,2,3,4,5,6]'
+```
+
+Every runner writes its own table to the run's summary, and its results files are an artifact (`benchmark-manual-<number>`). Compare the targets within one table only, never across runners. The workflow must be on the branch it runs on (merge `master` into an older branch first).
+
 ## Keeping the numbers honest
 
 - Run it on an idle machine: no builds, test runs or other benchmarks at the same time. The load average at the start is written into the results.

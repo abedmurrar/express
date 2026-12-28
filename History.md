@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🧪 Tests
+
+* The Benchmark workflow, run by hand, takes the targets, the scenarios, the rounds and the number of runners, so that a small change can be compared with its base and Fastify on several kinds of CPU at once.
+
 5.5.8 / 2026-12-28
 ==================
 

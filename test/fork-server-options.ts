@@ -50,6 +50,92 @@ describe('app.serverOptions() (fork)', function () {
     assert.ok(res instanceof http.ServerResponse)
   })
 
+  it("leaves an app's prototypes as Object.create() makes them", function () {
+    const app = express()
+    for (const [proto, parent, Base] of [
+      [app.request, express.request, http.IncomingMessage],
+      [app.response, express.response, http.ServerResponse]
+    ] as const) {
+      assert.deepStrictEqual(Object.getOwnPropertyDescriptors(proto), {
+        app: { configurable: true, enumerable: true, writable: true, value: app }
+      })
+      assert.strictEqual(Object.getPrototypeOf(proto), parent)
+      assert.strictEqual(proto.constructor, Base)
+      assert.ok(Object.isExtensible(proto))
+    }
+  })
+
+  it("makes Node's own objects once an app's prototype no longer inherits from Node's", async function () {
+    const app = helloApp()
+    const { IncomingMessage, ServerResponse } = app.serverOptions()
+    const { request: req, response: res } = app
+    Object.setPrototypeOf(req, {})
+    Object.setPrototypeOf(res, {})
+    const plain = new IncomingMessage(new net.Socket())
+    assert.strictEqual(Object.getPrototypeOf(plain), http.IncomingMessage.prototype)
+    assert.strictEqual(Object.getPrototypeOf(new ServerResponse(plain)), http.ServerResponse.prototype)
+
+    // and the app's again once it does
+    Object.setPrototypeOf(req, express.request)
+    Object.setPrototypeOf(res, express.response)
+    const server = http.createServer({ IncomingMessage, ServerResponse }, app)
+    assert.strictEqual(await countSwaps(server, () => request(server).get('/').expect(200, 'hello')), 0)
+  })
+
+  it('follows an app.request and app.response that the app replaced', async function () {
+    const app = helloApp()
+    app.request = Object.create(app.request, { extra: { value: 'yes' } })
+    app.response = Object.create(app.response)
+    app.get('/extra', function (req, res) {
+      res.send((req as unknown as { extra: string }).extra)
+    })
+    const server = http.createServer(app.serverOptions(), app)
+    assert.strictEqual(await countSwaps(server, () => request(server).get('/extra').expect(200, 'yes')), 0)
+
+    app.request = {} as typeof app.request
+    const plain = new (app.serverOptions().IncomingMessage)(new net.Socket())
+    assert.strictEqual(Object.getPrototypeOf(plain), http.IncomingMessage.prototype)
+  })
+
+  it("inherits from a class put in the place of Node's after the app was made", function () {
+    const app = express()
+    const { IncomingMessage } = http
+    class Patched extends IncomingMessage {
+      patched = true
+    }
+    Object.setPrototypeOf(express.request, Patched.prototype)
+    http.IncomingMessage = Patched as typeof http.IncomingMessage
+    try {
+      const req = new (app.serverOptions().IncomingMessage)(new net.Socket())
+      assert.strictEqual((req as Patched).patched, true)
+      assert.strictEqual(Object.getPrototypeOf(req), app.request)
+    } finally {
+      http.IncomingMessage = IncomingMessage
+      Object.setPrototypeOf(express.request, IncomingMessage.prototype)
+    }
+  })
+
+  it('takes every argument Node gives the two classes', async function () {
+    const app = helloApp()
+    const options = app.serverOptions()
+    const extra: number[] = []
+    const counted = <T extends Function>(Class: T): T =>
+      new Proxy(Class, {
+        construct(target, args, newTarget) {
+          extra.push(args.length - target.length)
+          return Reflect.construct(target, args, newTarget)
+        }
+      })
+    const server = http.createServer(
+      { IncomingMessage: counted(options.IncomingMessage), ServerResponse: counted(options.ServerResponse) },
+      app
+    )
+    await request(server).get('/').expect(200, 'hello')
+    assert.deepStrictEqual(extra, [0, 0])
+    assert.strictEqual(options.IncomingMessage.length, http.IncomingMessage.length)
+    assert.strictEqual(options.ServerResponse.length, http.ServerResponse.length)
+  })
+
   it('makes req and res that app.handle() needn\u2019t swap', async function () {
     const app = helloApp()
     const server = http.createServer(app.serverOptions(), app)

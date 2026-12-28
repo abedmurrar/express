@@ -164,12 +164,13 @@ function Layer(this: Layer, path: PathParams, options: LayerOptions | undefined,
     }
 
     const text = opts.strict ? _path : loosen(_path)
-    const fn = pathRegexp.match(text, {
+    const match = pathRegexp.match(text, {
       sensitive: opts.sensitive,
       end: opts.end,
       trailing: !opts.strict,
       decode: decodeParam
     } as MatchOptions)
+    const fn = typeof text === 'string' ? textMatcher(text, match) : match
 
     // Not in router 2.2.0: what the path requires, for the router's index
     // (path-index.ts). path-to-regexp's defaults: end true, sensitive false.
@@ -516,7 +517,9 @@ proto.match = function match(path) {
   this.params = match.params
   this.path = match.path
   const names = this.paramNames[i - 1]
-  this.keys = names ? names.slice() : Object.keys(match.params)
+  // most paths with params have one: writing the copy out runs less code than
+  // slice()
+  this.keys = names ? (names.length === 1 ? [names[0] as string] : names.slice()) : Object.keys(match.params)
   if (names === null) this.paramNames[i - 1] = this.keys.slice()
 
   return true
@@ -548,6 +551,51 @@ function decodeParam(val: string | undefined): string | undefined {
     }
 
     throw err
+  }
+}
+
+/** A path that is plain up to a parameter at its end, such as "/users/:id". */
+const ONE_PARAM = /^([^\\:*{}()[\]+?!]*\/):([A-Za-z_$][\w$]*)$/
+
+/**
+ * `match` for a path that comparing text can answer, without a regular
+ * expression: one without path-to-regexp's syntax, such as "/health", for a
+ * request for exactly that path, and one with a single parameter at its end,
+ * such as "/users/:id", for a request that starts with the same text and has
+ * no slash after it. Any other request goes to `match`: with a slash at the
+ * end, in upper case, or below a mount path. Not in router 2.2.0: running a
+ * regular expression takes more code than the rest of the match, which a
+ * processor's instruction cache doesn't hold from one request to the next.
+ *
+ * @private
+ */
+function textMatcher(text: string, match: MatchFunction<Params>): MatchFunction<Params> {
+  if (pathIndex.isPlain(text)) {
+    return function plainPathMatcher(path) {
+      return path === text ? { path, params: Object.create(null) as Params } : match(path)
+    }
+  }
+
+  const parts = ONE_PARAM.exec(text)
+  if (parts === null) return match
+
+  const start = parts[1] as string
+  // V8's shared copy of the name: see match() in path-to-regexp
+  const name = Object.keys({ [parts[2] as string]: true })[0] as string
+
+  return function oneParamMatcher(path) {
+    if (
+      typeof path !== 'string' ||
+      path.length === start.length ||
+      !path.startsWith(start) ||
+      path.indexOf('/', start.length) !== -1
+    ) {
+      return match(path)
+    }
+
+    const params = Object.create(null) as Params
+    params[name] = decodeParam(path.slice(start.length))
+    return { path, params }
   }
 }
 

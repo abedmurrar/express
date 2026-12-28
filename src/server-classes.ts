@@ -1,0 +1,97 @@
+/*!
+ * express
+ * MIT Licensed
+ */
+
+'use strict'
+
+/**
+ * The `IncomingMessage` and `ServerResponse` classes that make an app's `req`
+ * and `res` with its prototypes, so app.handle() has none to swap for requests
+ * on servers made by app.listen() or with app.serverOptions(). Not in Express
+ * 5.3.0. Idea from upstream PR #7555 by Nigro Simone.
+ *
+ * An app's own `request` and `response` are the prototypes of two real
+ * subclasses of Node's: V8 makes the objects of a subclass straight from a
+ * layout it keeps, where giving `Reflect.construct` another prototype goes
+ * through its runtime for each object (2026-12-28: 1,700 instructions of the
+ * 48,000 of a small request).
+ */
+
+const http = require('node:http') as typeof import('node:http')
+
+type AnyConstructor = new (...args: any[]) => object
+
+const isPrototypeOf = Object.prototype.isPrototypeOf
+
+/** The class whose objects have each of the prototypes made here. */
+const classes = new WeakMap<object, { Base: AnyConstructor; make: AnyConstructor }>()
+
+/**
+ * Make `Class`'s prototype what `Object.create(parent)` gives.
+ *
+ * @private
+ */
+
+function adopt<T extends object>(Base: AnyConstructor, Class: AnyConstructor, parent: T, make: Function): T {
+  const proto = Class.prototype as { constructor?: unknown }
+  delete proto.constructor
+  Object.setPrototypeOf(proto, parent)
+  make.prototype = proto
+  classes.set(proto, { Base, make: make as unknown as AnyConstructor })
+  return proto as T
+}
+
+// Each object is checked as it's made: if the app's prototype no longer
+// inherits from Node's (its chain was pointed somewhere else, as in the
+// "Prototype" section of the overriding guide), a plain Node object is made and
+// app.handle() swaps its prototype. The two functions below are alike, and
+// apart so that V8 sees one class in each and can compile Node's constructor
+// into it.
+
+/** `Object.create(parent)`, for an app's `request`. */
+export function requestPrototype<T extends object>(parent: T): T {
+  const Base = http.IncomingMessage
+  const Class = class IncomingMessage extends Base {}
+  const proto = adopt(Base, Class, parent, function IncomingMessage(socket: import('node:net').Socket) {
+    return isPrototypeOf.call(Base.prototype, proto) ? new Class(socket) : new Base(socket)
+  })
+  return proto
+}
+
+/** `Object.create(parent)`, for an app's `response`. */
+export function responsePrototype<T extends object>(parent: T): T {
+  const Base = http.ServerResponse as new (req: unknown, options?: unknown) => object
+  const Class = class ServerResponse extends Base {}
+  const proto = adopt(Base, Class, parent, function ServerResponse(req: unknown, options?: unknown) {
+    return isPrototypeOf.call(Base.prototype, proto) ? new Class(req, options) : new Base(req, options)
+  })
+  return proto
+}
+
+/**
+ * Return a constructor that makes `Base` objects whose prototype is `proto`.
+ *
+ * @private
+ */
+
+function classFor<T extends Function>(Base: T, proto: object): T
+function classFor(Base: Function, proto: object): Function {
+  const own = classes.get(proto)
+  if (own !== undefined && own.Base === Base) return own.make
+
+  // an app.request or app.response that the app put in the place of its own
+  function WithPrototype() {
+    return Reflect.construct(Base, arguments, isPrototypeOf.call(Base.prototype, proto) ? WithPrototype : Base)
+  }
+  WithPrototype.prototype = proto
+  return WithPrototype
+}
+
+/** The classes for a server of `app`: see `app.serverOptions()`. */
+export function serverClasses(app: { request: object; response: object }) {
+  return {
+    IncomingMessage: classFor(http.IncomingMessage, app.request),
+    ServerResponse: classFor(http.ServerResponse, app.response)
+  }
+}

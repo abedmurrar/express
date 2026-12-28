@@ -15,6 +15,7 @@ Unreleased (fork)
 ## 🐞 Bug fixes
 
 * A WebSocket server next to the app can set properties such as `req.query`, `req.path` and `req.ip` on its requests again. On a server made with `app.listen()`, an `upgrade` listener got a `req` that was already the app's, and since those are getters there, `req.query = …` threw a `TypeError` in strict mode, or was ignored otherwise, from 5.4.0 to 5.5.11. A server with an `upgrade`, `connect`, `checkContinue` or `checkExpectation` listener now makes `req` as Node does, as in Express 5.3.0. `http.createServer(app)` had no such problem.
+* An app can set a `req.originalRoute` of its own again. The fork's getter of that name, from 5.4.0 on, made the assignment throw in strict mode, where Express 5.3.0 has no such name and stores the value.
 * A layer removed with `delete router.stack[i]` leaves a hole in the array, and a request that gets as far as the hole throws where nothing catches it. In Express 5.3.0 the requests answered by a route before the hole still work, and they do again: from 5.5.1 to 5.5.11 every request to a router with 8 or more layers threw. To remove a layer, use `splice()`.
 
 ## 🧪 Tests

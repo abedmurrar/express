@@ -449,19 +449,17 @@ describe('req.signal', function () {
     const app = express()
     const seen = deferred()
     app.get('/', function (req, res) {
-      res.send('not upgraded')
+      res.send('ok')
     })
     server = await listen(app)
-    server.on('upgrade', function (req, socket) {
+    server.prependListener('request', function (req) {
       seen.resolve({
         proto: Object.getPrototypeOf(req) === app.request,
         signal: nodeSignal ? req.signal instanceof AbortSignal : req.signal
       })
-      socket.on('error', function () {})
-      socket.destroy()
     })
 
-    connect(server, 'GET / HTTP/1.1\r\nHost: localhost\r\nConnection: Upgrade\r\nUpgrade: test\r\n\r\n')
+    await get(server, '/')
     const result = await seen.promise
     // app.listen() made req with the app's prototype, so the getter runs
     assert.strictEqual(result.proto, true)

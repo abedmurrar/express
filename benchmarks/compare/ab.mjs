@@ -106,7 +106,7 @@ const lines = [
 for (const name of (process.env.ONLY ?? 'post-json@50,post-json@50@browser').split(',')) {
   const [s, cs, b] = name.split('@')
   extra = b ? BROWSER : {}
-  targets = SETS[s]
+  targets = SETS[s] ?? ALL
   lines.push(
     '',
     `| ${name}, ${process.env.LABEL ?? `${process.env.ROUTES ?? 100} routes`} | ${targets.map(([n]) => n).join(' | ')} |`,

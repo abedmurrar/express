@@ -75,7 +75,7 @@ const methods = (require('./utils') as typeof import('./utils')).methods as Http
 const compileETag = (require('./utils') as typeof import('./utils')).compileETag
 const compileQueryParser = (require('./utils') as typeof import('./utils')).compileQueryParser
 const compileTrust = (require('./utils') as typeof import('./utils')).compileTrust
-const { serverClasses } = require('./server-classes') as typeof import('./server-classes')
+const { giveClasses, serverClasses } = require('./server-classes') as typeof import('./server-classes')
 const resolve = (require('node:path') as typeof import('node:path')).resolve
 const Router = require('./router') as RouterConstructor
 const { withCode } = require('./error-code') as typeof import('./error-code')
@@ -335,6 +335,8 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
       callback(err)
     }
   }
+
+  if (!callback && resProto !== this.response) giveClasses(req, this)
 
   // alter the prototypes, unless app.listen() already made req and res with them
   if (reqProto !== this.request) Object.setPrototypeOf(req, this.request)

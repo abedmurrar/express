@@ -98,3 +98,20 @@ export function serverClasses(app: { request: object; response: object }) {
     ServerResponse: classFor(http.ServerResponse, app.response)
   }
 }
+
+const known = new WeakSet<object>()
+
+/** Let the server of `req` make its next requests with the app's classes. */
+export function giveClasses(req: object, app: { request: object; response: object }): void {
+  const server = (req as { socket?: { server?: import('node:http').Server } }).socket?.server
+  if (server === undefined || known.has(server)) return
+  known.add(server)
+  const listeners = server.listeners('request')
+  if (listeners.length !== 1 || listeners[0] !== (app as unknown)) return
+  const own = serverClasses(app)
+  const store = server as unknown as Record<symbol, unknown>
+  for (const key of Object.getOwnPropertySymbols(server)) {
+    if (store[key] === http.IncomingMessage) store[key] = own.IncomingMessage
+    if (store[key] === http.ServerResponse) store[key] = own.ServerResponse
+  }
+}

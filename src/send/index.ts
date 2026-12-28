@@ -690,12 +690,11 @@ proto.send = function sendPath(path, stat, sizeUnknown) {
     return
   }
 
-  // set content-type
-  this.type(path)
-
   // conditional GET support
   if (this.isConditionalGET()) {
     if (this.isPreconditionFailure()) {
+      // an error handler of the app can find it on the response
+      this.type(path)
       this.error(412, undefined, 'EXPRESS_ERR_SEND_PRECONDITION_FAILED')
       return
     }
@@ -705,6 +704,10 @@ proto.send = function sendPath(path, stat, sizeUnknown) {
       return
     }
   }
+
+  // set content-type. Not in send 1.2.1, which sets it above: a 304 has none, and
+  // taking a header away again makes Node's object of headers a slow one
+  this.type(path)
 
   // adjust len to start/end options
   len = Math.max(0, len - offset)
@@ -948,7 +951,7 @@ proto.setHeader = function setHeader(path, stat) {
   }
 
   if (this._lastModified && !res.getHeader('Last-Modified')) {
-    const modified = stat.mtime.toUTCString()
+    const modified = httpDate(stat.mtime)
     debug('modified %s', modified)
     res.setHeader('Last-Modified', modified)
   }
@@ -958,6 +961,28 @@ proto.setHeader = function setHeader(path, stat) {
     debug('etag %s', val)
     res.setHeader('ETag', val)
   }
+}
+
+/** The dates written last, by their time. */
+const httpDates = new Map<number, string>()
+
+/**
+ * `date.toUTCString()`, remembered: most requests are for the same few files. V8
+ * works out the local time zone too, for a text that has GMT.
+ *
+ * @param {Date} date
+ * @private
+ */
+
+function httpDate(date: Date): string {
+  const time = date.getTime()
+  let text = httpDates.get(time)
+  if (text === undefined) {
+    text = date.toUTCString()
+    if (httpDates.size >= 1000) httpDates.clear()
+    httpDates.set(time, text)
+  }
+  return text
 }
 
 /**

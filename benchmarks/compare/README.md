@@ -50,7 +50,7 @@ A change of 1% to 5% needs more rounds than the full run's three, and more than 
 gh workflow run benchmark.yml --ref my-branch -f targets=base,head,fastify -f scenarios=hello,routes100 -f rounds=9 -f 'machines=[1,2,3,4,5,6]'
 ```
 
-Every runner writes its own table to the run's summary, and its results files are an artifact (`benchmark-manual-<number>`). Compare the targets within one table only, never across runners. The workflow must be on the branch it runs on (merge `master` into an older branch first).
+Every runner writes its own table to the run's summary, and its results files are an artifact (`benchmark-results-<number>`). Compare the targets within one table only, never across runners. The workflow must be on the branch it runs on (merge `master` into an older branch first).
 
 ## Keeping the numbers honest
 

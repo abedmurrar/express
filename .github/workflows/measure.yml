@@ -71,7 +71,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version: ${{ contains(inputs.scenarios, 'node22') && 22 || 24 }}
 
       - name: Install dependencies and build
         run: |
@@ -144,6 +144,18 @@ jobs:
             export MW_FROM="${builds[0]#*=}/package.json"
             for p in none helmet cors morgan compression cookie-parser express-session express-rate-limit; do
               LABEL="$p" APP="only-$p" ONLY=app@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+            done
+          elif [ "$SCENARIOS" = node22 ]; then
+            node -v
+            export CREATE=1
+            builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
+            ONLY=hello@50,json@50,post-json@50,shop@50,app@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          elif [ "$SCENARIOS" = ends ]; then
+            export MW_FROM="${builds[0]#*=}/package.json"
+            ENDS=1 LABEL="res.end replaced" ONLY=json@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+            node benchmarks/compare/patch-ends.cjs "${builds[0]#*=}/node_modules"
+            for p in compression express-session; do
+              PATCHED=1 LABEL="$p" APP="only-$p" ONLY=app@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
             done
           elif [ "$SCENARIOS" = usual ]; then
             export MW_FROM="${builds[0]#*=}/package.json"

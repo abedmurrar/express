@@ -223,6 +223,25 @@ const express: Start = async (scenario, port, dir) => {
   const app: Express = createApp()
   if (process.env.LEAN_HEADERS) app.disable('etag').disable('x-powered-by')
   if (process.env.QUIET_HEADERS) app.disable('x-powered-by')
+  if (process.env.END === 'direct')
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      const old = res.end
+      res.end = function (this: Response, ...args: unknown[]) {
+        res.locals.path = req.url
+        return Reflect.apply(old, this, args)
+      } as typeof res.end
+      next()
+    })
+  if (process.env.END === 'named')
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      const old = res.end
+      const end = function (this: Response, ...args: unknown[]) {
+        res.locals.path = req.url
+        return Reflect.apply(old, this, args)
+      }
+      res.end = end as typeof res.end
+      next()
+    })
   if (scenario === 'mw10' && KIND === 'empty') {
     for (let i = 0; i < MIDDLEWARE; i++) {
       app.use((req: Request, res: Response, next: NextFunction) => {
@@ -294,10 +313,12 @@ const express: Start = async (scenario, port, dir) => {
       // the packages most apps add, from the checkout that MW_FROM names
       const from = createRequire(process.env.MW_FROM as string)
       if (!only || only === 'morgan') app.use(from('morgan')('combined', { stream: { write() {} } }))
-      if (!only || only === 'compression') app.use(from('compression')())
+      if (!only || only === 'compression') app.use(from(`compression${process.env.SUFFIX ?? ''}`)())
       if (!only || only === 'cookie-parser') app.use(from('cookie-parser')())
       if (!only || only === 'express-session')
-        app.use(from('express-session')({ secret: 'x', resave: false, saveUninitialized: false }))
+        app.use(
+          from(`express-session${process.env.SUFFIX ?? ''}`)({ secret: 'x', resave: false, saveUninitialized: false })
+        )
       if (!only || only === 'express-rate-limit')
         app.use(from('express-rate-limit').rateLimit({ limit: 1e9, standardHeaders: 'draft-8', legacyHeaders: false }))
     }
@@ -350,7 +371,8 @@ const express: Start = async (scenario, port, dir) => {
     })
   // app.listen() is what most apps call, and what upstream PR #7555 optimises
   await new Promise<void>((resolve) => {
-    app.listen(port, '127.0.0.1', () => resolve())
+    if (process.env.HOW === 'create') http.createServer(app).listen(port, '127.0.0.1', () => resolve())
+    else app.listen(port, '127.0.0.1', () => resolve())
   })
 }
 

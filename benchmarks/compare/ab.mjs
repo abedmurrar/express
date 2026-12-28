@@ -31,6 +31,16 @@ const ALL = FLAGS
       // LEAN=1: the last build again, without ETag and X-Powered-By
       ...(process.env.LEAN ? [[`${builds.at(-1)[0]}-lean`, B(builds.at(-1)[1]), [], { LEAN_HEADERS: '1' }]] : []),
       // QUIET=1: every build again, without X-Powered-By only
+      // the same build started with http.createServer(app)
+      ...(process.env.CREATE
+        ? builds.filter(([n]) => n !== '5.3.0').map(([n, d]) => [`${n}-create`, B(d), [], { HOW: 'create' }])
+        : []),
+      // with a middleware that replaces res.end, written in two ways
+      ...(process.env.ENDS
+        ? ['direct', 'named'].map((e) => [`${builds[0][0]}-${e}`, B(builds[0][1]), [], { END: e }])
+        : []),
+      // with the packages changed by scripts in the workflow
+      ...(process.env.PATCHED ? [[`${builds[0][0]}-patched`, B(builds[0][1]), [], { SUFFIX: '-patched' }]] : []),
       ...(process.env.QUIET ? builds.map(([n, d]) => [`${n}-quiet`, B(d), [], { QUIET_HEADERS: '1' }]) : []),
       ['fastify', F, []]
     ]

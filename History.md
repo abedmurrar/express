@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.8 / 2026-12-28
+==================
+
 ## ⚡ Performance
 
 * `res.send()` and `res.json()` give Node an ASCII body as a string, so the headers and the body leave in one write instead of two, with the same bytes. A body outside ASCII, a replaced `res.end` and an app's own `etag` function get a Buffer, as before.

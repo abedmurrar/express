@@ -281,6 +281,33 @@ describe('a path matched by its text (fork)', function () {
     }
   })
 
+  it('runs no regular expression for a request with another text, or with more or fewer parts', function () {
+    const { exec } = RegExp.prototype
+    for (const [path, register, requests] of [
+      ['/', 'get', ['/a', '/7/b', '']],
+      ['/users', 'get', ['/', '/user', '/posts', '/usersx', '/users/7', '/users//', '/posts/']],
+      ['/users', 'use', ['/', '/user', '/posts', '/posts/7', '/USERZ/7']],
+      ['/users/:id', 'get', ['/', '/users', '/users/', '/posts/7', '/users//', '/users/7/posts', '/users/%/posts']],
+      ['/:id', 'get', ['/', '/users/7', '/%/7']],
+      ['/users/:id/posts', 'get', ['/users/7', '/users/7/', '/users/7/likes', '/users/%/likes', '/users/7/posts/8']],
+      ['/users/:id/posts', 'use', ['/users/7', '/users/7/likes', '/users/7/likes/8', '/posts/7/posts']]
+    ] as const) {
+      const layer = layerOf(path, register)
+      const run: string[] = []
+      // eslint-disable-next-line no-extend-native
+      RegExp.prototype.exec = function (text) {
+        run.push(text)
+        return exec.call(this, text)
+      }
+      try {
+        for (const request of requests) assert.strictEqual(layer.match(request), false, path + ' ' + request)
+      } finally {
+        RegExp.prototype.exec = exec
+      }
+      assert.deepStrictEqual(run, [], path)
+    }
+  })
+
   it('runs no regular expression for exactly its path, or for one parameter', function () {
     const layers = [layerOf('/a'), layerOf('/a', 'get'), layerOf('/:id'), layerOf('/:id', 'use')]
     const { exec } = RegExp.prototype

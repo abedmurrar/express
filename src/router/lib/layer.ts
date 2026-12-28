@@ -558,18 +558,29 @@ function decodeParam(val: string | undefined): string | undefined {
   }
 }
 
-/** A path of plain text and parameters that are whole parts, such as "/users/:id/posts". */
-const WHOLE_PARTS = /^(?:\/(?:[^\\/:*{}()[\]+?!]*|:[A-Za-z_$][\w$]*))+$/
+/** A path of plain ASCII text and parameters that are whole parts, such as "/users/:id/posts". */
+const WHOLE_PARTS = /^(?:\/(?:[^\\/:*{}()[\]+?!\x80-\uffff]*|:[A-Za-z_$][\w$]*))+$/
 
 /** The parameters in such a path. */
 const PARAM = /:([A-Za-z_$][\w$]*)/
 
 /**
+ * Whether `path` has another text than `lower`, in lower case, at `at`. A letter
+ * outside ASCII is never the same as one of `lower`, which is ASCII.
+ *
+ * @private
+ */
+function differs(path: string, lower: string, at: number): boolean {
+  return path.slice(at, at + lower.length).toLowerCase() !== lower
+}
+
+/**
  * `match` for a path that comparing text can answer, without a regular
- * expression: one of plain text and parameters that are whole parts, for a
- * request with the same text, in the same case. On a mount path (`end` false),
- * another part has to follow. Any other request goes to `match`: with a slash at
- * the end, in upper case, with an encoded character, or one that doesn't match.
+ * expression: one of plain text and parameters that are whole parts. A request
+ * with the same text matches; on a mount path (`end` false), another part has to
+ * follow. One with another text, or with more or fewer parts, doesn't. `match`
+ * decides about the others: with the text in another case, a slash at the end, or
+ * an encoded character in a parameter.
  * Not in router 2.2.0: running a regular expression takes more code than the
  * rest of the match, and each has code of its own, which a processor's
  * instruction cache doesn't hold from one request to the next.
@@ -582,20 +593,27 @@ function textMatcher(text: string, end: boolean, match: MatchFunction<Params>): 
   // [text, name, text, name, ... text]: split() keeps what a group matched
   const parts = text.split(PARAM)
   const start = parts[0] as string
+  const lowerStart = start.toLowerCase()
 
   if (parts.length === 1) {
     if (end) {
       return function plainPathMatcher(path) {
-        return path === start ? { path, params: Object.create(null) as Params } : match(path)
+        if (path === start) return { path, params: Object.create(null) as Params }
+        if (typeof path !== 'string') return match(path)
+        const more = path.length - start.length
+        const near = more === 0 || (more === 1 && path.endsWith('/'))
+        return near && !differs(path, lowerStart, 0) ? match(path) : false
       }
     }
 
-    const below = start + '/'
-
     return function mountPathMatcher(path) {
-      return typeof path === 'string' && path.length > below.length && path.startsWith(below)
-        ? { path: start, params: Object.create(null) as Params }
-        : match(path)
+      if (typeof path !== 'string') return match(path)
+      // the text ends where a part does, which one character shows for most others
+      if (path.length > start.length && path.charCodeAt(start.length) !== 47 /* / */) return false
+      if (path.length > start.length + 1 && path.startsWith(start)) {
+        return { path: start, params: Object.create(null) as Params }
+      }
+      return differs(path, lowerStart, 0) ? false : match(path)
     }
   }
 
@@ -603,9 +621,13 @@ function textMatcher(text: string, end: boolean, match: MatchFunction<Params>): 
   const names = parts.filter((_, i) => i % 2 === 1).map((name) => Object.keys({ [name]: true })[0] as string)
   /** What follows each parameter. */
   const texts = parts.filter((_, i) => i % 2 === 0).slice(1)
+  const lowerTexts = texts.map((text) => text.toLowerCase())
 
   return function partsMatcher(path) {
-    if (typeof path !== 'string' || !path.startsWith(start) || path.indexOf('%') !== -1) return match(path)
+    if (typeof path !== 'string') return match(path)
+    // the text before the first parameter ends with a slash
+    if (path.charCodeAt(start.length - 1) !== 47 /* / */) return false
+    if (!path.startsWith(start)) return differs(path, lowerStart, 0) ? false : match(path)
 
     const params = Object.create(null) as Params
     let at = start.length
@@ -613,15 +635,25 @@ function textMatcher(text: string, end: boolean, match: MatchFunction<Params>): 
     for (let i = 0; i < names.length; i++) {
       const slash = path.indexOf('/', at)
       const to = slash === -1 ? path.length : slash
+      if (to === at) return false
+
       const text = texts[i] as string
-      if (to === at || (text !== '' && !path.startsWith(text, to))) return match(path)
+      if (text !== '' && !path.startsWith(text, to)) {
+        return differs(path, lowerTexts[i] as string, to) ? false : match(path)
+      }
 
       params[names[i] as string] = path.slice(at, to)
       at = to + text.length
     }
 
-    if (at === path.length) return { path, params }
-    return !end && path.length > at + 1 && path.startsWith('/', at) ? { path: path.slice(0, at), params } : match(path)
+    if (path.length > at) {
+      // one slash more, which `match` decides about, or another part
+      if (path.length === at + 1 || (!end && !path.startsWith('/', at))) return match(path)
+      if (end) return false
+    }
+
+    if (path.indexOf('%') !== -1) return match(path)
+    return { path: end ? path : path.slice(0, at), params }
   }
 }
 

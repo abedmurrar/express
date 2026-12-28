@@ -609,9 +609,7 @@ function textMatcher(text: string, end: boolean, match: MatchFunction<Params>): 
     return function mountPathMatcher(path) {
       if (typeof path !== 'string') return match(path)
       // the text ends where a part does, which one character shows for most others
-      if (path.length < start.length || (path.length > start.length && path.charCodeAt(start.length) !== 47) /* / */) {
-        return false
-      }
+      if (path.length > start.length && path.charCodeAt(start.length) !== 47 /* / */) return false
       if (path.length > start.length + 1 && path.startsWith(start)) {
         return { path: start, params: Object.create(null) as Params }
       }

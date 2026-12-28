@@ -465,6 +465,19 @@ Where Express's own part goes, on other CPUs: the plain server with one part of 
 
 On that CPU, Express's own work is 1.4 to 3.2 µs of a request. The JSON body parser is the largest single part of a JSON POST on the five Intel runners (1.6 to 3.9 µs), and 0.6 µs on the one AMD runner.
 
+What it costs depends more on how much different code a request runs than on how many instructions. A small request runs about 135 KB of machine code once, Fastify's 92 KB, and the first-level instruction cache of these CPUs holds 32 to 64 KB, so most of it is fetched again for every request. An EPYC 7763 pays the most for that. CPU time of `hello` on 2026-12-28, one run on each of six GitHub runners (the fork with the three changes measured that day, two of which were dropped):
+
+| CPU | Express | Express without `ETag` and `X-Powered-By` | Plain `node:http`, Express's headers | Fastify |
+|---|---|---|---|---|
+| AMD EPYC 7763 | 33.6 µs | 26.8 µs | 30.8 µs | 24.2 µs |
+| AMD EPYC 9V74 | 18.9 µs | 15.8 µs | 17.8 µs | 15.9 µs |
+| AMD EPYC 9V74 | 16.4 µs | 14.4 µs | 15.0 µs | 13.2 µs |
+| Intel Xeon 6975P-C | 13.3 µs | 11.2 µs | 11.8 µs | 10.7 µs |
+| AMD EPYC 9V45 | 12.7 µs | 11.6 µs | 12.1 µs | 11.0 µs |
+| AMD EPYC 9V45 | 12.1 µs | 11.5 µs | 11.4 µs | 10.7 µs |
+
+So the two headers are 41% to 101% of the gap on `hello`, 72% on the EPYC 7763, and a change is worth trying when it removes code that a request runs once, such as a regular expression, rather than when it shortens a loop. To see it without timing anything: the addresses of one request's instructions, single-stepped, counted in 64-byte lines.
+
 | Status | Item | Upstream | Line | Size | Proof | PR |
 |---|---|---|---|---|---|---|
 | [x] | `res.send` and `res.json`: an ASCII body leaves in one write with its headers. Express makes a Buffer of the body to hash it, and Node then writes the headers and the body as two pieces | | master | Small | test/fork-res-send-one-write.ts compares the bytes with those of a Buffer body for 14 kinds of response, HEAD and a 304, with latin1 header values; a replaced `res.end` and an app's own ETag function still get the Buffer. On one CI runner `hello` went from 54,912 to 60,872 requests per second (18.4 to 16.8 µs of CPU per request) | #295 |
@@ -532,6 +545,7 @@ Checked on 2026-12-25: every package in VENDORED.md against its upstream reposit
 | Fewer `setHeader` and `getHeader` calls in `res.send` | | Profiled on a CI runner on 2026-12-26: Node's header code is 9.8% of `hello`. Most of it writes headers the response needs, and middleware that hooks `setHeader` or `writeHead` must see them. Only the reads could go, 2.2%, and they are how `res.send` keeps a Content-Type, ETag or Transfer-Encoding that middleware set |
 | Reading the response's headers by lower-case names in `res.send`, so that Node has nothing to lower-case | | Built and measured on 2026-12-28 over HTTP, 15 rounds, alternating (GitHub runner, EPYC 9V74): `hello` 16.06 to 15.91 µs and `json` 17.23 to 17.30, both within the noise |
 | A fix for 404s that are slow from the start under a small memory limit | | Measured on 2026-12-28 with `--max-old-space-size=256`: in 8 of 10 starts of the bare benchmark app, V8's early full collection falls on the first requests, takes their objects for long-lived ones and allocates them in old space from then on (about 24 µs per request, not 14). Not caused by our code: answering at once, and waiting without listeners on the socket, had it as often. With 1 to 8 MB more in use it was 1 of 60 starts, without the limit 0 of 24, and `--no-allocation-site-pretenuring` stops it (0 of 32) |
+| A direct step in the router's `next()` from one middleware without a mount path to the next, past every check that can't apply | | Built and measured on 2026-12-28 over HTTP, 9 rounds on six GitHub runners: CI's instruction count of `mw10` fell by another 2.7%, and requests per second stayed the same (medians of -0.2% on `hello`, +0.1% on `mw10` and +0.5% on `routes100`). A loop over middleware runs the same code each time, which the processor has at hand |
 | `res.locals` made with `Object.setPrototypeOf({}, null)`, which V8 reads and writes faster than `Object.create(null)` | | Measured on 2026-12-28 over HTTP, 9 rounds: no difference on `hello`, `params`, `mw10` or `routes100`. Most requests never write to it |
 | A shorter check of the layers the path index skips | | Measured on 2026-12-28: comparing the layer only, not its `matchers` and `match` too, saves about 1% with 100 routes. Without them a layer changed after the index was built could be skipped, and a layer can be an auth check |
 | `req.params` made with `Object.setPrototypeOf({}, null)`, or filled with `Reflect.set()` | | Both built and measured on 2026-12-28: they cure the cache misses of a parameter's name, but every parameter then takes about 1,000 more instructions (`params` +1.41% and +1.49%, over the limit of 1%), in apps that never had the misses too. The shared copy of the name costs nothing per request |

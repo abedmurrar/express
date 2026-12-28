@@ -25,6 +25,8 @@ const ALL = FLAGS
       ...builds.map(([n, d]) => [n, B(d), []]),
       // LEAN=1: the last build again, without ETag and X-Powered-By
       ...(process.env.LEAN ? [[`${builds.at(-1)[0]}-lean`, B(builds.at(-1)[1]), [], { LEAN_HEADERS: '1' }]] : []),
+      // QUIET=1: every build again, without X-Powered-By only
+      ...(process.env.QUIET ? builds.map(([n, d]) => [`${n}-quiet`, B(d), [], { QUIET_HEADERS: '1' }]) : []),
       ['fastify', F, []]
     ]
 const SETS = {

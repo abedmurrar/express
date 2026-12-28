@@ -181,6 +181,7 @@ const express: Start = async (scenario, port, dir) => {
   const createApp: ExpressModule = dir === undefined ? expressOriginal : (require(dir) as ExpressModule)
   const app: Express = createApp()
   if (process.env.LEAN_HEADERS) app.disable('etag').disable('x-powered-by')
+  if (process.env.QUIET_HEADERS) app.disable('x-powered-by')
   if (scenario === 'mw10' && KIND === 'empty') {
     for (let i = 0; i < MIDDLEWARE; i++) {
       app.use((req: Request, res: Response, next: NextFunction) => {

@@ -811,20 +811,21 @@ proto.sendFile = function sendFile(path) {
   const self = this
 
   debug('stat "%s"', path)
-  fs.stat(path, function onstat(err, stat) {
+  statFile(this, path, function onstat(err, stat) {
     const pathEndsWithSep = path[path.length - 1] === sep
-    if (err && err.code === 'ENOENT' && !extname(path) && !pathEndsWithSep) {
+    if ((err ? err.code === 'ENOENT' : stat === undefined) && !extname(path) && !pathEndsWithSep) {
       // not found, check extensions
       return nextExtension(err)
     }
     if (err) return self.onStatError(err)
+    if (stat === undefined) return self.error(404)
     if (stat.isDirectory()) return self.redirect(path)
     if (pathEndsWithSep) return self.error(404, undefined, 'EXPRESS_ERR_SEND_NOT_FOUND')
     self.emit('file', path, stat)
     self.send(path, stat)
   })
 
-  function nextExtension(err?: NodeJS.ErrnoException) {
+  function nextExtension(err?: NodeJS.ErrnoException | null) {
     if (self._extensions.length <= i) {
       return err ? self.onStatError(err) : self.error(404, undefined, 'EXPRESS_ERR_SEND_NOT_FOUND')
     }
@@ -832,9 +833,9 @@ proto.sendFile = function sendFile(path) {
     const p = path + '.' + self._extensions[i++]
 
     debug('stat "%s"', p)
-    fs.stat(p, function (err, stat) {
+    statFile(self, p, function (err, stat) {
       if (err) return nextExtension(err)
-      if (stat.isDirectory()) return nextExtension()
+      if (stat === undefined || stat.isDirectory()) return nextExtension()
       self.emit('file', p, stat)
       self.send(p, stat)
     })
@@ -860,9 +861,9 @@ proto.sendIndex = function sendIndex(path) {
     const p = join(path, self._index[i] as string)
 
     debug('stat "%s"', p)
-    fs.stat(p, function (err, stat) {
+    statFile(self, p, function (err, stat) {
       if (err) return nextIndex(err)
-      if (stat.isDirectory()) return nextIndex()
+      if (stat === undefined || stat.isDirectory()) return nextIndex()
       self.emit('file', p, stat)
       self.send(p, stat)
     })
@@ -1078,6 +1079,28 @@ function createHtmlDocument(title: string, body: string): string {
     '</body>\n' +
     '</html>\n'
   )
+}
+
+// Node.js 22 doesn't know the option and gives an error
+const NO_ERROR = { bigint: false, throwIfNoEntry: false } as const
+
+/**
+ * `fs.stat()`, without an error for a missing file when nothing would see it:
+ * making one takes Node longer than looking for the file.
+ *
+ * @param {SendStream} stream
+ * @param {string} path
+ * @param {function} callback
+ * @private
+ */
+
+function statFile(
+  stream: SendStream,
+  path: string,
+  callback: (err: NodeJS.ErrnoException | null, stat: Stats | undefined) => void
+): void {
+  if (stream._miss === undefined) fs.stat(path, callback)
+  else fs.stat(path, NO_ERROR, callback)
 }
 
 /**

@@ -6,6 +6,7 @@ Unreleased (fork)
 * `res.send()` and `res.json()` give Node an ASCII body as a string, so the headers and the body leave in one write instead of two, with the same bytes. A body outside ASCII, a replaced `res.end` and an app's own `etag` function get a Buffer, as before.
 * `res.json()` sets its `Content-Type` once: `res.send()` no longer reads it back and sets the same value again. When something has replaced `res.send`, `res.set`, `res.get`, `res.setHeader` or `res.getHeader`, every call is made as before.
 * The router lists the names of a route's parameters on its first match only, and goes straight on for a route whose parameters have no `router.param()` callback.
+* `express.json()`, `express.urlencoded()`, `express.text()` and `express.raw()` read the number in `Content-Length` once per request instead of four times.
 
 ## 🧪 Tests
 

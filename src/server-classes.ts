@@ -42,6 +42,30 @@ function adopt<T extends object>(Base: AnyConstructor, Class: AnyConstructor, pa
   return proto as T
 }
 
+type UpgradeCheck = (this: object, req: object) => boolean
+type UpgradingServer = import('node:http').Server & { shouldUpgradeCallback?: UpgradeCheck }
+
+/** The upgrade checks made by returnUpgrades(). */
+const upgradeChecks = new WeakSet<object>()
+
+/**
+ * Give a request that `server` hands to an 'upgrade' listener Node's own prototype
+ * back. Node asks `server.shouldUpgradeCallback` first, since 22.21 and 24.9; on
+ * older ones hasOtherListeners() finds the listener.
+ */
+export function returnUpgrades(made: import('node:http').Server): void {
+  const server = made as UpgradingServer
+  const check = server.shouldUpgradeCallback
+  if (typeof check !== 'function') return
+  const own: UpgradeCheck = function shouldUpgradeCallback(req) {
+    const upgrades = Reflect.apply(check, this, [req])
+    if (upgrades) Object.setPrototypeOf(req, http.IncomingMessage.prototype)
+    return upgrades
+  }
+  upgradeChecks.add(own)
+  server.shouldUpgradeCallback = own
+}
+
 /**
  * Whether the server of a new request's socket has a listener for requests that
  * don't go to the app. Node makes `req` before it knows where it goes, and the app's
@@ -52,10 +76,10 @@ function adopt<T extends object>(Base: AnyConstructor, Class: AnyConstructor, pa
  */
 
 function hasOtherListeners(socket?: object): boolean {
-  const server = (socket as { server?: import('node:http').Server | null } | undefined)?.server
+  const server = (socket as { server?: UpgradingServer | null } | undefined)?.server
   return (
     typeof server?.listenerCount === 'function' &&
-    (server.listenerCount('upgrade') > 0 ||
+    ((server.listenerCount('upgrade') > 0 && !upgradeChecks.has(server.shouldUpgradeCallback as object)) ||
       server.listenerCount('connect') > 0 ||
       server.listenerCount('checkContinue') > 0 ||
       server.listenerCount('checkExpectation') > 0)
@@ -169,7 +193,9 @@ export function adoptServer(req: { socket?: object }, app: { request: object; re
   const { IncomingMessage, ServerResponse } = serverClasses(app)
   const store = server as unknown as Record<symbol, unknown>
   for (const key of Object.getOwnPropertySymbols(server)) {
-    if (store[key] === http.IncomingMessage) store[key] = IncomingMessage
-    else if (store[key] === http.ServerResponse) store[key] = ServerResponse
+    if (store[key] === http.IncomingMessage) {
+      store[key] = IncomingMessage
+      returnUpgrades(server)
+    } else if (store[key] === http.ServerResponse) store[key] = ServerResponse
   }
 }

@@ -13,7 +13,8 @@ name: ecosystem
 #
 # Then runs an app of each framework built on Express (NestJS, the MCP SDK,
 # Apollo Server, tRPC, express-ws), one with Socket.IO, one behind the AWS
-# Lambda adapters and one under Jest, on both, and fails if an answer differs
+# Lambda adapters and one under Jest, on both, and an app of Express alone under
+# Bun, under Deno and bundled by esbuild, and fails if an answer differs
 # (scripts/framework-apps.js).
 #
 # All use lib/ as it is published (`npm run build:package`).

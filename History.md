@@ -125,7 +125,10 @@ See MIGRATING-6.md for what to change in an app.
 ## ⚡ Performance
 
 * An app with many routes no longer pays for each of them on every request. The router skips the routes a path can't match, and still looked at every one it skipped, to see that nothing had changed it since. Now it looks only once something outside the router has read `router.stack`, which is a `Proxy` of the router's array: before that, nothing can have changed. An app with 500 routes gets 13.6% to 23.4% more requests per second, as many as with 100 (`GET /r99/abc`, six GitHub runners with three kinds of CPU, against 5.5.11), and one with 100 routes 1.8% to 4.7% more. With a tool that reads `router.stack`, such as Datadog, New Relic or Elastic, the router looks at each one as before.
-* The router also skips routes that start the same. It used to tell routes apart only by the text before their first parameter, so an API whose paths all start with `/repos/:owner/:repo/` ran the regular expression of every route above the right one, and so did a router whose paths start with a parameter, such as `/:id/posts`. It now compares every part of the path. With 100 routes under `/repos/:owner/:repo/`, a request for the 78th runs one regular expression, where 5.5.11 and Express 5.3.0 run 78. It gets 37.9% to 58.5% more requests per second than on 5.5.11, twice as many as on Express 5.3.0 (1.9 to 2.5 times, six GitHub runners with four kinds of CPU). Fastify was 2.08 times faster there, and is 1.38 times.
+* The router also skips routes that start the same. It used to tell routes apart only by the text before their first parameter, so an API whose paths all start with `/repos/:owner/:repo/` ran the regular expression of every route above the right one, and so did a router whose paths start with a parameter, such as `/:id/posts`. It now compares every part of the path. With 100 routes under `/repos/:owner/:repo/`, a request for the 78th runs no regular expression, where 5.5.11 and Express 5.3.0 run 78. It gets 30% to 58% more requests per second than on 5.5.11, about twice as many as on Express 5.3.0 (1.7 to 2.5 times; twelve GitHub runners with five kinds of CPU, of which the older ones gain the most). Fastify was 1.5 to 2.2 times faster there, and is 1.1 to 1.5 times.
+* A path with several parameters, such as `/users/:id/posts/:post`, and the path of a mounted router, such as `app.use('/users', router)`, are matched by comparing text, as `/users/:id` already was. The regular expression still decides when the request has upper case letters, encoded characters or a slash at the end. A router of 16 routes mounted at `/users` gets 0.7% to 6.2% more requests per second than on 5.5.11, the middle of six GitHub runners 3.3%, and Fastify is 1.20 times faster there, from 1.22 (the middle of six more runners, with older CPUs, is 1.40).
+* `res.send()` counts the bytes of a body once. It counted them for `Content-Length`, and `etag` counted them again: 14 to 23 µs more for an answer of 100 KB, which takes 420 to 580 in all (GitHub runners).
+* `express.static()` and `res.sendFile()` do less for each file. A `304 Not Modified`, which a browser gets for a file it already has, is answered 10% to 20% more often per second than on 5.5.11: its `Content-Type` was worked out and set, only to be taken away again, which also makes Node keep the other headers in a slower kind of object. The text of the `Last-Modified` date and the type of a file extension are remembered, for 3% to 5% more requests for a small file (`GET /small.txt`, six GitHub runners with three kinds of CPU). Against Express 5.3.0, a `304` is 24% to 36% faster now, and Fastify serves about half as many.
 
 ## 🐞 Bug fixes
 
@@ -133,7 +136,13 @@ See MIGRATING-6.md for what to change in an app.
 
 ## 🧪 Tests
 
-* The benchmarks have a new scenario, `api100`: 100 routes that all start with `/repos/:owner/:repo/`. The instruction count on pull requests runs it too.
+* The benchmarks have two new scenarios: `api100`, 100 routes that all start with `/repos/:owner/:repo/`, and `mounted`, 16 routes in a router mounted at `/users`. The instruction count on pull requests runs them too.
+* The random apps that are compared with Express 5.3.0 now also have long route tables, long enough for the router to skip routes, and routers inside routers. 20,000 of them gave the same answers.
+
+## 📝 Docs
+
+* The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks#an-app-with-the-usual-middleware) measures an app with helmet, cors, a JSON body parser and a mounted router, where Fastify is 1.04 times faster than 5.x, and slower than 6.x; and JSON answers of 1 to 100 KB, where the `ETag` is most of the difference.
+* The [performance page](https://abedmurrar.github.io/express/advanced/best-practice-performance#turn-off-the-headers-you-dont-use) says to turn `x-powered-by` off with helmet, which takes the header away anyway: 7% to 14% more requests per second on Node.js 24.24.0.
 
 5.5.11 / 2026-12-28
 ===================

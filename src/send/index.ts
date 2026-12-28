@@ -691,12 +691,11 @@ proto.send = function sendPath(path, stat, sizeUnknown) {
     return
   }
 
-  // set content-type
-  this.type(path)
-
   // conditional GET support
   if (this.isConditionalGET()) {
     if (this.isPreconditionFailure()) {
+      // an error handler of the app can find it on the response
+      this.type(path)
       this.error(412, undefined, 'EXPRESS_ERR_SEND_PRECONDITION_FAILED')
       return
     }
@@ -706,6 +705,10 @@ proto.send = function sendPath(path, stat, sizeUnknown) {
       return
     }
   }
+
+  // set content-type. Not in send 1.2.1, which sets it above: a 304 has none, and
+  // taking a header away again makes Node's object of headers a slow one
+  this.type(path)
 
   // adjust len to start/end options
   len = Math.max(0, len - offset)
@@ -912,7 +915,7 @@ proto.type = function type(path) {
   if (res.getHeader('Content-Type')) return
 
   const ext = extname(path)
-  const type = mime.contentType(ext) || 'application/octet-stream'
+  const type = types.get(ext) ?? remember(types, ext, mime.contentType(ext) || 'application/octet-stream')
 
   debug('content-type %s', type)
   res.setHeader('Content-Type', type)
@@ -949,7 +952,10 @@ proto.setHeader = function setHeader(path, stat) {
   }
 
   if (this._lastModified && !res.getHeader('Last-Modified')) {
-    const modified = stat.mtime.toUTCString()
+    // remembered, as most requests are for the same few files, and V8 works out the
+    // local time zone too, for a text that has GMT
+    const time = stat.mtime.getTime()
+    const modified = httpDates.get(time) ?? remember(httpDates, time, stat.mtime.toUTCString())
     debug('modified %s', modified)
     res.setHeader('Last-Modified', modified)
   }
@@ -959,6 +965,23 @@ proto.setHeader = function setHeader(path, stat) {
     debug('etag %s', val)
     res.setHeader('ETag', val)
   }
+}
+
+/** The text of the last dates, by their time, and the last types, by file extension. */
+const httpDates = new Map<number, string>()
+const types = new Map<string, string>()
+
+/**
+ * Keep `value` for `key`. A full cache is emptied, so files can't grow it without
+ * bound.
+ *
+ * @private
+ */
+
+function remember<K>(cache: Map<K, string>, key: K, value: string): string {
+  if (cache.size >= 1000) cache.clear()
+  cache.set(key, value)
+  return value
 }
 
 /**

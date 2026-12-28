@@ -57,6 +57,7 @@ const SCENARIOS = [
   'static',
   'listen',
   'static-304',
+  'sendfile',
   'signal'
 ]
 

@@ -25,7 +25,7 @@ declare module 'fastify' {
   }
 }
 
-export type Scenario = 'hello' | 'json' | 'params' | 'mw10' | 'routes100' | 'post-json' | 'not-found' | 'query'
+export type Scenario = 'hello' | 'json' | 'params' | 'mw10' | 'routes100' | 'post-json' | 'not-found' | 'query' | 'wait'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -35,7 +35,8 @@ export const SCENARIOS: readonly Scenario[] = [
   'routes100',
   'post-json',
   'not-found',
-  'query'
+  'query',
+  'wait'
 ]
 
 export interface Check {
@@ -63,7 +64,8 @@ export const CHECKS: Record<Scenario, Check> = {
   routes100: { path: '/r99/abc', method: 'GET', status: 200, text: 'abc' },
   'post-json': { path: '/echo', method: 'POST', body: POST_BODY, status: 200, json: JSON.parse(POST_BODY) },
   'not-found': { path: '/nope', method: 'GET', status: 404 },
-  query: { path: `/search?${QUERY}`, method: 'GET', status: 200, json: QUERY_RESULT }
+  query: { path: `/search?${QUERY}`, method: 'GET', status: 200, json: QUERY_RESULT },
+  wait: { path: '/', method: 'GET', status: 200, text: 'Hello World!' }
 }
 
 type ExpressModule = typeof expressOriginal
@@ -83,6 +85,7 @@ function wantsHello(scenario: Scenario): boolean {
 
 // Express and Express-compatible trees: the original from npm, or this
 // repository (at the base ref or the branch head) loaded from `dir`.
+const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 1))
 const express: Start = async (scenario, port, dir) => {
   const createApp: ExpressModule = dir === undefined ? expressOriginal : (require(dir) as ExpressModule)
   const app: Express = createApp()
@@ -117,6 +120,11 @@ const express: Start = async (scenario, port, dir) => {
     app.post('/echo', createApp.json(), (req: Request, res: Response) => {
       res.json(req.body)
     })
+  if (scenario === 'wait')
+    app.get('/', async (req: Request, res: Response) => {
+      await pause()
+      res.send('Hello World!')
+    })
   if (scenario === 'query') {
     app.set('query parser', 'extended')
     app.get('/search', (req: Request, res: Response) => {
@@ -150,6 +158,11 @@ const fastify: Start = async (scenario, port) => {
   if (scenario === 'json') app.get('/', async () => PAYLOAD)
   if (scenario === 'post-json') app.post('/echo', async (req) => req.body)
   if (scenario === 'query') app.get('/search', async (req) => req.query)
+  if (scenario === 'wait')
+    app.get('/', async () => {
+      await pause()
+      return 'Hello World!'
+    })
   if (wantsHello(scenario)) app.get('/', async () => 'Hello World!')
   await app.listen({ port, host: '127.0.0.1' })
 }

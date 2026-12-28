@@ -9,14 +9,14 @@ import autocannon from 'autocannon'
 import { CHECKS } from './servers.ts'
 const here = path.dirname(fileURLToPath(import.meta.url)); const PORT = 39181; const rounds = Number(process.argv[2]); const D = Number(process.env.SECONDS ?? 4)
 const builds = process.argv.slice(3).map((a) => a.split('=')); const DEFER = ['--require', path.join(here, 'defer.cjs')]; const E = (s) => ['child.ts', 'express', s, String(PORT), builds[0][1]]; const F = (s) => ['child.ts', 'fastify', s, String(PORT)]; const L = (s) => ['floor.ts', s, String(PORT)]
-const targets = [['express', E, []], ['express, deferred', E, DEFER], ['fastify', F, []], ['fastify, deferred', F, DEFER], ['leanest', L, []], ['leanest, deferred', L, DEFER]]
+const targets = [['express', E, []], ['express, deferred', E, DEFER], ['express, deferred unless alone', E, ['--require', path.join(here, 'defer-one.cjs')]], ['fastify', F, []]]
 execFileSync('taskset', ['-cp', '2,3', String(process.pid)], { stdio: 'ignore' })
 const cpu = (p) => { const f = readFileSync(`/proc/${p.pid}/stat`, 'utf8').split(') ')[1].split(' '); return (Number(f[11]) + Number(f[12])) * 10000 }
 const load = (s, d, conns = 50) => { const c = CHECKS[s]; return autocannon({ url: `http://127.0.0.1:${PORT}${c.path}`, method: c.method, ...(c.body ? { body: c.body, headers: { 'content-type': 'application/json' } } : {}), connections: conns, duration: d, workers: conns > 1 ? 2 : 1 }) }
 const bytes = (s) => new Promise((ok) => { const c = CHECKS[s]; let t = ''; const k = net.connect(PORT, '127.0.0.1', () => k.write(`${c.method} ${c.path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n${c.body ? `Content-Type: application/json\r\nContent-Length: ${c.body.length}\r\n` : ''}\r\n${c.body ?? ''}`)); k.on('data', (d) => (t += d)); k.on('close', () => ok(t.replace(/Date: .*\r\n/, ''))) })
 const med = (x) => [...x].sort((a, b) => a - b)[Math.floor(x.length / 2)]
 const lines = [`${os.cpus()[0].model}, Node ${process.version}, median of ${rounds}: CPU µs per request (requests per second; mean / p99 latency)`, '', `| scenario | ${targets.map(([n]) => n).join(' | ')} |`, `|---|${targets.map(() => '---').join('|')}|`]
-for (const name of (process.env.ONLY ?? 'hello@1,hello@10,hello@50,hello@200,post-json@50,query@50').split(',')) {
+for (const name of (process.env.ONLY ?? 'hello@1,hello@2,hello@10,hello@50,json@50,params@50,mw10@50,routes100@50,post-json@50,not-found@50,query@50,wait@50').split(',')) {
   const [s, cs] = name.split('@'); const conns = Number(cs); const got = targets.map(() => []); const raw = {}
   for (let r = 0; r < rounds; r++) for (let i = 0; i < targets.length; i++) {
     const t = (i + r) % targets.length

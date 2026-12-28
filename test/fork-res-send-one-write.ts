@@ -136,9 +136,16 @@ describe('res.send in one write (fork)', () => {
     assert.match(chunks[0] as string, /^HTTP\/1\.1 200 OK\r\n[^]*\r\n\r\nHello World!$/)
   })
 
-  it('writes a body outside ASCII as a Buffer', async () => {
-    const chunks = await written((_req, res) => void res.send('caf\u00e9'))
+  it('writes a body outside ASCII as a Buffer next to a header of the app, which is latin1', async () => {
+    const chunks = await written((_req, res) => void res.set('X-Name', '\u00ff').send('caf\u00e9'))
     assert.deepStrictEqual(chunks.at(-1), Buffer.from('caf\u00e9'))
+  })
+
+  // src/whole-response.ts: every header is Express's own, and ASCII
+  it('writes a body outside ASCII with the headers when the app set none', async () => {
+    const chunks = await written((_req, res) => void res.send('caf\u00e9'))
+    assert.strictEqual(chunks.length, 1)
+    assert.match(chunks[0] as string, /^HTTP\/1\.1 200 OK\r\n[\x00-\x7f]*\r\n\r\ncaf\u00e9$/)
   })
 
   it('gives a replaced res.end the Buffer', async () => {

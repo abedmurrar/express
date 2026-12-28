@@ -76,17 +76,21 @@ function methodReplaced(proto: Layer): boolean {
   )
 }
 
+/** Each watch by what `router.stack` is, for a router that was given another router's stack. */
+const watches = new WeakMap<Layer[], StackWatch>()
+
 /** Give `router` its empty stack. */
 function watchStack(router: object): void {
   const watch = new StackWatch()
+  watches.set(watch.shown, watch)
   Object.defineProperty(router, stackWatch, { value: watch })
   ;(router as Watched).stack = watch.shown
 }
 
-/** The watch over `router.stack`, or undefined when the app has put another array there. */
-function watchOf(router: object): StackWatch | undefined {
-  const watch = (router as Watched)[stackWatch]
-  return watch !== undefined && watch.shown === (router as Watched).stack ? watch : undefined
+/** The watch over `router.stack`, or undefined when the app has put an array of its own there. */
+function watchOf(router: { stack: Layer[] }): StackWatch | undefined {
+  const { stack, [stackWatch]: watch } = router as Watched
+  return watch !== undefined && watch.shown === stack ? watch : watches.get(stack)
 }
 
 /** The layers of `router`, for the router's own code: reading them here doesn't count. */

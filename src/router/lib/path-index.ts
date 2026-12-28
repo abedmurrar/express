@@ -140,8 +140,9 @@ function isPlain(text: string): boolean {
   return !SYNTAX.test(text)
 }
 
-function literalOf(layer: IndexedLayer, match: IndexedLayer['match']): Literal | undefined {
-  if (layer.slash || layer.match !== match || layer.matchers.length !== 1) return undefined
+function literalOf(layer: IndexedLayer | undefined, match: IndexedLayer['match']): Literal | undefined {
+  // a hole, after `delete router.stack[i]`: only a request that gets there fails, as in Express 5.3.0
+  if (layer === undefined || layer.slash || layer.match !== match || layer.matchers.length !== 1) return undefined
   return literals.get(layer.matchers[0] as MatchFunction<ParamData>)
 }
 

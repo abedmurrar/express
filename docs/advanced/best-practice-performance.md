@@ -236,6 +236,36 @@ For more information, see [Using Environment Variables In systemd Units](https:/
 
 Running your app on a recent Node.js release is one of the easiest ways to improve performance. Each new version of Node.js ships with cumulative improvements to the V8 JavaScript engine and the runtime itself, so the same Express app can handle significantly more requests simply by upgrading. Benchmarks such as NodeSource's [Node.js Performance Report](https://nodesource.com/pages/content-node-performance-report-wb.html) show how much throughput can improve from one Node.js version to the next. For production, use the latest [LTS release](https://nodejs.org/en/about/previous-releases) of Node.js, and keep it up to date as new versions come out.
 
+### Keep the compiled code between starts
+
+Node.js compiles every JavaScript file an app loads, each time it starts. It can keep the result on disk and use it the next time. That helps where processes start often: serverless functions, command-line tools, tests, or a cluster that restarts its workers. Set a folder for it in the environment:
+
+```sh
+NODE_COMPILE_CACHE=/var/cache/my-app node app.js
+```
+
+Or turn it on in code, before the first `require()` of anything else:
+
+```js
+require('node:module').enableCompileCache()
+
+const express = require('express')
+```
+
+Without a folder, that call uses `NODE_COMPILE_CACHE`, or a folder in the system's temporary directory.
+
+Node.js writes the files when the process ends by itself. A server that `SIGTERM` or `SIGKILL` stops writes none, unless it [shuts down gracefully](./healthcheck-graceful-shutdown.md). To write them earlier, call `flushCompileCache()` once everything is loaded:
+
+```js
+const { flushCompileCache } = require('node:module')
+
+app.listen(3000, () => flushCompileCache())
+```
+
+In a container, the folder has to be part of the image or on a volume, or it is empty at every start: start the app once while building the image. The cache only works for the version of Node.js that wrote it, with the app at the same path. On Node.js 24, `NODE_COMPILE_CACHE_PORTABLE=1` lets the app and the folder move together.
+
+Express itself is a small part of what most apps load, and the more code an app loads, the more this saves. For a "Hello World" app on this fork it takes about 6 ms of 50 off: see [Starting](../fork/benchmarks.md#starting).
+
 ### Ensure your app automatically restarts
 
 In production, you don't want your application to be offline, ever. This means you need to make sure it restarts both if the app crashes and if the server itself crashes. Although you hope that neither of those events occurs, realistically you must account for both eventualities by:

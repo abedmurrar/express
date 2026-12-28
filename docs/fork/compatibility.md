@@ -26,6 +26,9 @@ Every pull request has to pass all of these before it merges:
 | Middleware test suites | Runs the own test suites of cors, express-session, multer, express-rate-limit, http-proxy-middleware, express-openapi-validator, express-fileupload, express-basic-auth, hpp, express-mongo-sanitize, express-http-proxy, express-slow-down, express-list-endpoints, express-static-gzip, express-xss-sanitizer, express-mung and swagger-ui-express (2,080 tests that pass on 5.3.0) against both. Every test that passes on 5.3.0 must pass on the fork. |
 | App test suites | Runs the own test suites of Google's functions-framework (120 tests), firebase-functions (1,000) and Parse Server (5,724) on both, once a week. Every test that passes on 5.3.0 must pass on the fork, and on 5.x all of them do. On 6.x, 5 of Parse Server's fail by two [breaking changes](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md): a hop count in `trustProxy` throws, and a JSON body with a `__proto__` key gets Express's 400 instead of Parse Server's. |
 | Frameworks | Runs an app of each of NestJS, the MCP SDK, Apollo Server, tRPC and express-ws, one with Socket.IO on its server, and one behind the AWS Lambda adapters `serverless-http` and `@codegenie/serverless-express`, on Express 5.3.0 and on the fork's package, and requires the same status, headers and body for every request. |
+| View engines | Renders a page with each of pug, ejs, hbs, express-handlebars, nunjucks, mustache-express, twig and liquidjs on both, by name, with its extension, from a callback, with `app.render()` and with an error in it, and requires the same answers. |
+| More middleware | Runs 28 more packages, each in an app of its own, on both, and requires the same status, headers, body and log lines: apicache, better-sse, celebrate, cls-rtracer, connect-flash, connect-history-api-fallback, connect-timeout, cookie-session, express-http-context, express-interceptor, express-jwt, express-minify, express-prom-bundle, express-promise-router, express-urlrewrite, express-validator, express-winston, Feathers, graphql-http, i18next-http-middleware, method-override, pino-http, React Router's server, response-time, routing-controllers, serve-index, sirv and vhost. |
+| Express next to other frameworks | Runs Express's router, body parsers and static files on connect's and polka's servers and in Fastify (`@fastify/express`), Koa, Hono, h3 and connect inside an Express app, and an app given requests that no server made (node-mocks-http, light-my-request), on both, and requires the same answers. Next.js 16, Astro 7 and SvelteKit 3 behind an Express server were compared by hand on 2026-12-28, with the same result. |
 | Jest | Tests an app with Jest on both, with faked timers, spies on Express and on Node's modules, and `express`, `fs` or `http` mocked, and requires the same answers and the same number of calls. |
 | Bun, Deno and bundling | Runs an app under Bun, under Deno, and on Node.js as one file made by esbuild, on Express 5.3.0 and on the fork's package, and requires the same status, headers and body for every request. See [Bun, Deno and bundlers](#bun-deno-and-bundlers). |
 | Monitoring tools | Runs an app under Sentry, Datadog, New Relic, Elastic and OpenTelemetry on Express 5.3.0 and on the fork's package, and requires them to record the same route names, middleware and errors, Datadog's Code Security to report the same weaknesses, and its App and API Protection and Aikido's firewall to block the same attacks. See [Monitoring tools](#monitoring-tools). |
@@ -70,7 +73,15 @@ Tools such as Sentry, Datadog, New Relic, Elastic, OpenTelemetry and Aikido patc
 
 ## Bun, Deno and bundlers
 
-The fork is made for Node.js, and its speed is measured there. It also answers as Express 5.3.0 does on Bun 1.5 and Deno 2.9, and in an app that a bundler turned into one file. An automatic check compares the two on Bun, on Deno and bundled with esbuild. These were compared by hand on 2026-12-28, with the same result: webpack, Rollup, Rolldown, Bun's bundler, ncc, Vercel's file tracer (`@vercel/nft`) and Yarn's Plug'n'Play.
+The fork is made for Node.js, and its speed is measured there. It also answers as Express 5.3.0 does on Bun 1.5 and Deno 2.9, and in an app that a bundler turned into one file. An automatic check compares the two on Bun, on Deno and bundled with esbuild. These were compared by hand on 2026-12-28, with the same result: webpack, Rollup, Rolldown, Bun's bundler, ncc, Vercel's file tracer (`@vercel/nft`), Node.js single executable applications and Yarn's Plug'n'Play.
+
+The fork also makes a bundle smaller. The app of that check, minified by esbuild:
+
+| | Size | Compressed with gzip |
+|---|---|---|
+| Express 5.3.0 | 833 kB | 279 kB |
+| The fork, 5.x | 359 kB | 85 kB |
+| The fork, 6.x | 348 kB | 80 kB |
 
 - **On Bun, update from 5.5.9.** In that version `req` had no URL and no method on Bun, so every request got a 404. Node.js and Deno weren't affected.
 

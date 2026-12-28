@@ -51,11 +51,13 @@ A developer's machine running other work makes timings and profiles noisy, so `.
 gh workflow run measure.yml --ref my-branch -f task=time                          # ns per request, every scenario, against master's merge-base
 gh workflow run measure.yml --ref my-branch -f task=time -f scenarios=format -f runs=9
 gh workflow run measure.yml --ref my-branch -f task=profile -f scenarios=hello,mw10
+gh workflow run measure.yml --ref my-branch -f task=start
 gh workflow run measure.yml --ref my-branch -f task=test -f tests="test/req.accepts.ts test/res.format.ts"
 ```
 
 - `time` runs `run.ts --counter time --jobs 1`: the same warm-up, request counts and medians as the instruction count, in wall time.
 - `profile` runs `profile.ts` against the merge-base: for each scenario, the shares of Express's code, Node.js, dependencies and V8, and the functions with the most self time, the baseline next to the head. The `.cpuprofile` files are an artifact (`cpu-profiles`), for Chrome DevTools.
+- `start` runs `benchmarks/compare/start.ts`: the time from loading the framework to its first answer, next to the merge-base and other frameworks.
 - `test` runs the given test files on the branch as it is. A planted bug, to show that a test catches it, is a throwaway branch with the bug committed, run the same way.
 
 ## Noise and proof

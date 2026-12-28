@@ -1,6 +1,21 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* Express loads a little faster: it scores a MIME type only when its file extension has more than one, which 48 of 1,239 have. From loading Express to the first answer takes 50.0 ms, against 51.2 before, 60.0 on Express 5.3.0 and 82.8 on Fastify (GitHub's AMD EPYC 9V45, the middle of 41 new processes).
+
+## 🧪 Tests
+
+* The Measure workflow has a `start` task: the time from loading the framework to its first answer, next to the merge-base and other frameworks.
+* `npm run test:frameworks` also renders pages with eight view engines, runs 28 more middleware packages, such as express-validator, express-winston, pino-http and Feathers, and runs Express together with connect, polka, Fastify, Koa, Hono and h3. It requires the same answers as on Express 5.3.0, and all of them already gave them.
+
+## 📝 Docs
+
+* The performance page explains Node's compile cache, which takes about 6 ms of 50 off the start of a small app, and the benchmarks page compares how long the frameworks take to start.
+* The compatibility page has the size of an app bundled into one file: 85 kB compressed, instead of 279 kB with Express 5.3.0.
+* The benchmarks page has new numbers for `6.x`, from four machines: 34% to 96% more requests per second than Express 5.3.0. On the kind of CPU the old table came from, Fastify's lead on "Hello World" went from 1.37 to 1.15 times.
+
 5.5.10 / 2026-12-28
 ===================
 

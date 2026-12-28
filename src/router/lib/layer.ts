@@ -70,6 +70,7 @@ export interface Layer {
   paramNames: Array<string[] | null | undefined> // per matcher: see the constructor
   rawPath: string | RegExp | Array<string | RegExp> // the path it was registered with, arrays flattened
   rawMatchers: Array<MatchFunction<Params>> // one per rawPath entry
+  checked: { handle: LayerHandler | undefined } // the handler handleRequest found to take at most 3 arguments
   method?: string | undefined // set by the route
   route?: Route | undefined // set by the router
   errorOnly: boolean // registered with error(): an error handler whatever its length (false on the prototype)
@@ -114,6 +115,7 @@ function Layer(this: Layer, path: PathParams, options: LayerOptions | undefined,
   this.params = undefined
   this.path = undefined
   this.slash = path === '/' && opts.end === false
+  this.checked = { handle: undefined }
 
   function matcher(_path: string | RegExp): MatchFunction<Params> {
     if (_path instanceof RegExp) {
@@ -281,8 +283,21 @@ proto.handleRequest = function handleRequest(req, res, next) {
 
   const fn = this.handle as RequestHandler
 
-  if (fn.length > 3 || this.errorOnly) {
-    // not a standard request handler
+  // Not in router 2.2.0, which reads the handler's length every time: V8 keeps
+  // a function's length behind an accessor in C++, which optimized code calls
+  // for each read. So a handler is asked once, and again when a tool has put
+  // another one in its place. The answer is in an object of its own, as the
+  // layer may be frozen, or be an object that the constructor didn't make.
+  const checked = this.checked as Layer['checked'] | undefined
+  if (checked === undefined || checked.handle !== fn) {
+    if (fn.length > 3) {
+      // not a standard request handler
+      return next()
+    }
+    if (checked !== undefined) checked.handle = fn
+  }
+
+  if (this.errorOnly) {
     return next()
   }
 

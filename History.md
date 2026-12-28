@@ -8,7 +8,7 @@ Unreleased (fork)
 
 ## 🐞 Bug fixes
 
-* Everything in 5.5.10 (its section is further down): Datadog's protection, Datadog's Code Security and Elastic's agent see request bodies and unhandled errors again, `require('express/index.js')` works again, and so does Bun, where every request got a 404 in 6.0.0-rc.5.
+* Everything in 5.5.10 (its section is further down): Datadog's protection, Datadog's Code Security and Elastic's agent see request bodies and unhandled errors again, and `require('express/index.js')` works again. 5.5.9 answered every request with a 404 on Bun; 6.0.0-rc.5, which has 5.5.8, didn't.
 * `app.all()` adds its handlers with `route.get()`, `route.post()` and the other helpers again, as Express 5 does, and with `route.method()` only for a method without a helper (6.x). A tool that wraps the helpers, such as Instana's agent, didn't see those handlers in the release candidates.
 * A header value outside ASCII, such as `res.set('X-Name', 'café')`, is sent as latin1 with every body (6.x), as Node sends it. Express 5 sends it as UTF-8 when a response has no generated `ETag` and a body under 1,000 characters.
 

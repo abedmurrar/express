@@ -123,6 +123,25 @@ export function serverClasses(app: { request: object; response: object }) {
   }
 }
 
+// V8 12 (Node 22) keeps no record of a property added to an object whose prototype
+// was changed: each one makes a new hidden class, for every request, which none of
+// its caches know (`Map::IsDetached` in its map.cc). V8 13 (Node 24) does.
+const FORGETS_PROPERTIES = Number.parseInt(process.versions.v8, 10) < 13
+
+const mark: unique symbol = Symbol('express.changePrototype')
+
+/**
+ * `Object.setPrototypeOf(obj, proto)` for a `req` or `res`, which gets more
+ * properties afterwards. On V8 12, deleting a property that was there before the
+ * change makes V8 keep the object's properties in a dictionary, where one more
+ * needs no new hidden class.
+ */
+export function changePrototype(obj: { [mark]?: true }, proto: object, forgets = FORGETS_PROPERTIES): void {
+  if (forgets) obj[mark] = true
+  Object.setPrototypeOf(obj, proto)
+  if (forgets) delete obj[mark]
+}
+
 /** The servers that adoptServer() has looked at. */
 const servers = new WeakSet<object>()
 

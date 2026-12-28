@@ -75,7 +75,7 @@ const methods = (require('./utils') as typeof import('./utils')).methods as Http
 const compileETag = (require('./utils') as typeof import('./utils')).compileETag
 const compileQueryParser = (require('./utils') as typeof import('./utils')).compileQueryParser
 const compileTrust = (require('./utils') as typeof import('./utils')).compileTrust
-const { adoptServer, serverClasses } = require('./server-classes') as typeof import('./server-classes')
+const { adoptServer, changePrototype, serverClasses } = require('./server-classes') as typeof import('./server-classes')
 const resolve = (require('node:path') as typeof import('node:path')).resolve
 const Router = require('./router') as RouterConstructor
 const { withCode } = require('./error-code') as typeof import('./error-code')
@@ -337,9 +337,9 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
   }
 
   // alter the prototypes, unless the server already made req and res with them
-  if (reqProto !== this.request) Object.setPrototypeOf(req, this.request)
+  if (reqProto !== this.request) changePrototype(req, this.request)
   if (resProto !== this.response) {
-    Object.setPrototypeOf(res, this.response)
+    changePrototype(res, this.response)
     if (!callback) adoptServer(req, this)
   }
 

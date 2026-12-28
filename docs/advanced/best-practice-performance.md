@@ -42,7 +42,7 @@ For a high-traffic website in production, the best way to put compression in pla
 
 ### Turn off the headers you don't use
 
-By default, Express adds an `ETag` to every response made with `res.send()` and `res.json()`, and `X-Powered-By` to every response. The `ETag` is a SHA-1 hash of the whole body, made for each response. If no client uses them, turn both off:
+By default, Express adds an `ETag` to every response made with `res.send()` and `res.json()` (in 6.x, to the successful ones to `GET`, `HEAD` and `QUERY` requests), and `X-Powered-By` to every response. The `ETag` is a SHA-1 hash of the whole body, made for each response. If no client uses them, turn both off:
 
 ```js
 app.disable('etag');

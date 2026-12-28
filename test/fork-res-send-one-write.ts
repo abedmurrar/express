@@ -110,6 +110,25 @@ describe('res.send in one write (fork)', () => {
     })
   })
 
+  // 6.x: Express 5 sent these headers as utf8, with a short body
+  for (const [name, head, off] of [
+    ['a POST', 'POST / HTTP/1.1\r\nContent-Length: 0\r\n', false],
+    ['an app without ETags', 'GET / HTTP/1.1\r\n', true]
+  ] as const) {
+    it(`sends a latin1 header as latin1 for ${name}`, async () => {
+      for (const body of ['Hello World!', 'caf\u00e9', 'caf\u00e9'.repeat(300)]) {
+        for (const wrapEnd of [undefined, () => {}]) {
+          const app = appWith((_req, res) => void res.set('X-Name', 'caf\u00e9 \u00ff').send(body), wrapEnd)
+          if (off) app.disable('etag')
+          const bytes = await raw(app, head)
+          assert.ok(bytes.includes('X-Name: caf\u00e9 \u00ff\r\n'), JSON.stringify(bytes.slice(0, 200)))
+          assert.ok(bytes.endsWith('\r\n\r\n' + Buffer.from(body).toString('latin1')))
+          assert.ok(!bytes.includes('ETag'))
+        }
+      }
+    })
+  }
+
   it('writes the headers and an ASCII body as one string', async () => {
     const chunks = await written((_req, res) => void res.set('X-Name', 'caf\u00e9').send('Hello World!'))
     assert.strictEqual(chunks.length, 1)

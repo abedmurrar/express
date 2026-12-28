@@ -26,6 +26,9 @@ function asOnSixX(app) {
   // "Cookies are written as cookie 2.0.2 writes them"
   app.response.cookie = cookieOnSixX
 
+  // "ETags only where a 304 can follow"
+  app.response.send = sendOnSixX
+
   // "Repeated query keys stay arrays": the extended parser passes qs
   // arrayLimit 1000 where 5.3.0 passed nothing (qs's default is 20).
   // "trust proxy no longer takes a hop count": app.set stores the value,
@@ -86,6 +89,25 @@ function cookieOnSixX(name, value, options) {
   }
   this.append('Set-Cookie', stringifySetCookie({ ...opts, name: name, value: String(val) }, { encode: opts.encode }))
   return this
+}
+
+// 5.3.0's res.send, with the app's `etag` setting off for an answer that can't
+// become a 304 (test/fork-res-send-etag-304.ts takes from 5.3.0 which those are)
+function sendOnSixX() {
+  const settings = this.app.settings
+  const status = this.statusCode
+  if (['GET', 'HEAD', 'QUERY'].includes(this.req.method) && ((status >= 200 && status < 300) || status === 304)) {
+    return baseline.response.send.apply(this, arguments)
+  }
+  // a sub-app reads the setting from its parent's settings
+  const own = Object.getOwnPropertyDescriptor(settings, 'etag fn')
+  settings['etag fn'] = undefined
+  try {
+    return baseline.response.send.apply(this, arguments)
+  } finally {
+    if (own) Object.defineProperty(settings, 'etag fn', own)
+    else delete settings['etag fn']
+  }
 }
 
 function forwardedGettersOnSixX(request) {

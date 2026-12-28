@@ -957,6 +957,8 @@ dropped body, so a conditional GET with it turned a 204 or 205 into a 304.
 
 When the response has a `Cache-Control` header with the `no-store` directive, `res.send()` sends no `ETag`: caches don't keep the response, so there is nothing to revalidate. An `ETag` you set yourself is kept. Express 5 sent one anyway.
 
+It makes one only for a successful (2xx) response to a `GET`, `HEAD` or `QUERY` request (6.x), the only ones a `304` can follow. To send one with the answer to a `PUT` or a `POST`, set it yourself: there it stands for the resource's new state, which the body often isn't. Express 5 sent the body's for every method and status.
+
 When the parameter is a `Buffer` object, the method sets the `Content-Type`
 response header field to "application/octet-stream", unless previously defined as shown below:
 

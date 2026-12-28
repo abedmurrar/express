@@ -30,10 +30,14 @@ if (!npmCli) {
   process.exit(1)
 }
 
-// 6.x sends no ETag with `Cache-Control: no-store` (MIGRATING-6.md).
+// 6.x sends no ETag with `Cache-Control: no-store`, and none with an answer that
+// can't become a 304 (MIGRATING-6.md). A line has the method, then the status.
 function expectedHere(line) {
-  const noStore = line.includes('"cache-control":"no-store"')
-  return major > 5 && noStore ? line.replace(/,"etag":"(?:[^"\\]|\\.)*"/, '') : line
+  const method = /(?:^|\| )([A-Z]+) /.exec(line)?.[1]
+  const status = /(?:\| |"statusCode":)(\d{3})\b/.exec(line)?.[1]
+  const can304 = /^(?:GET|HEAD|QUERY)$/.test(method) && /^(?:2..|304)$/.test(status)
+  const none = line.includes('"cache-control":"no-store"') || !can304
+  return major > 5 && none ? line.replace(/,"etag":"(?:[^"\\]|\\.)*"/, '') : line
 }
 
 // Production, so an error page has no stack trace, which names files.

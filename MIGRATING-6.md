@@ -75,6 +75,23 @@ When a request has both a `Referer` and a `Referrer` header, `req.get('referer')
 
 `res.send()`, `res.json()`, `res.jsonp()` and `res.format()` don't make an `ETag` for a response whose `Cache-Control` header has `no-store` (in any case, among other directives). A cache doesn't keep such a response, so it has nothing to revalidate, and the server skips hashing the body. Such a response can't get a `304` from an `If-None-Match` either. An `ETag` the app sets itself is kept, and `res.sendFile()` and `express.static()` are unchanged. From upstream PR #6994 by Murat Kirazkaya.
 
+## ETags only where a 304 can follow
+
+`res.send()`, `res.json()`, `res.jsonp()`, `res.format()` and `res.render()` make an `ETag` only for a successful (2xx) response to a `GET`, `HEAD` or `QUERY` request. Express 5 hashed the body of every response, and sent the hash with the answer to a `POST`, `PUT`, `PATCH` or `DELETE`, and with errors, too.
+
+Nothing in Express could use it there: it answers `304 Not Modified` to those three methods only, and only in place of a 2xx. For the others it was also wrong. In the answer to a request that changes something, an `ETag` stands for the new state of the resource ([RFC 9110, section 8.8](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.8)), and Express's was the hash of a body such as `{"ok":true}`. For `PUT`, the RFC says a server must not send one unless it saved exactly what it was given.
+
+An app whose clients read the `ETag` of such a response, for instance to send it back in `If-Match`, sets it itself, and Express keeps it:
+
+```js
+app.put('/notes/:id', async (req, res) => {
+  const note = await save(req.params.id, req.body)
+  res.set('ETag', `"${note.version}"`).json(note)
+})
+```
+
+`res.sendFile()` and `express.static()` are unchanged: their `ETag` is the file's.
+
 ## The default error log skips 4xx errors
 
 Outside the `test` environment, the default error handler logs each error with `console.error`. In Express 6 it leaves out an error whose own status is 4xx: `err.status`, or `err.statusCode` when `status` isn't a number from 400 to 599 (the status the error page gets). That covers http-errors' client errors, the body parsers' `400`, `413` and `415`, `res.format()`'s `406`, and the router's `400` for a route parameter that doesn't decode. A plain `Error`, or one with a 5xx status, is still logged. The response is the same as before.

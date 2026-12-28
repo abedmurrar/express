@@ -318,7 +318,7 @@ proto.handle = function handleRequest(req, res, callback) {
   // Not in router 2.2.0: the index of the stack's literal paths, to skip the
   // layers a path can't match (lib/path-index.ts)
   const cursor: Cursor | undefined =
-    stack.length < pathIndex.MIN_GROUP ? undefined : pathIndex.cursorFor(this, stack, layerMatch, watch)
+    stack.length < pathIndex.MIN_INDEXED ? undefined : pathIndex.cursorFor(this, stack, layerMatch, watch)
 
   // manage inter-router variables
   const parentParams = req.params

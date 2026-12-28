@@ -23,12 +23,24 @@ const LEAN: Record<string, (req: Req, res: Res) => void> = {
   'post-json': read
 }
 const lean = LEAN[scenario]; const powered = (req: Req, res: Res) => { res.setHeader('X-Powered-By', 'Express'); lean(req, res) }
+// The body parser, one part at a time
+const load = createRequire(import.meta.url); const lib = (n: string) => load(`${dir}/lib/${n}`)
+const byHand = (req: any, next: any) => { let s = ''; req.setEncoding('utf8'); req.on('data', (c: string) => { s += c }); req.on('end', () => { req.body = JSON.parse(s); next() }) }
+const checks = () => { const typeis = lib('type-is'); const contentType = lib('content-type'); const finished = lib('on-finished'); return (req: any) => !finished.isFinished(req) && Number(req.headers['content-length']) > 0 && typeis(req, ['application/json']) && (contentType.parse(req.headers['content-type']).parameters.charset?.toLowerCase() ?? 'utf-8') === 'utf-8' }
+const raw = () => { const getBody = lib('raw-body'); const charset = lib('charset'); const ok = checks(); return (req: any, res: any, next: any) => { if (!ok(req)) return next(); getBody(req, { length: req.headers['content-length'], encoding: null, limit: 102400 }, (err: any, buf: any) => { if (err) return next(err); req.body = JSON.parse(charset.decode(buf, 'utf-8')); next() }) } }
+const PARSERS: Record<string, () => (req: any, res: any, next: any) => void> = {
+  hand: () => (req, res, next) => byHand(req, next),
+  checks: () => { const ok = checks(); return (req, res, next) => { if (ok(req)) byHand(req, next); else next() } },
+  rawplain: () => { load('node:async_hooks').AsyncResource = class { runInAsyncScope(fn: any, self: any, ...a: any[]) { return fn.apply(self, a) } }; return raw() },
+  raw
+}
 const ready = () => process.send?.('ready'); const app = express()
 if (step === 'plain') http.createServer(powered).listen(Number(port), '127.0.0.1', ready)
 else if (step === 'classes') http.createServer(app.serverOptions(), powered).listen(Number(port), '127.0.0.1', ready)
 else {
   if (scenario === 'mw10') for (let i = 0; i < 10; i++) app.use((req: any, res: any, next: any) => { res.locals.hits = (res.locals.hits ?? 0) + 1; next() })
   if (scenario === 'routes100') for (let i = 0; i < 100; i++) app.get(`/r${i}/:id`, (req: any, res: any) => text(res, req.params.id))
+  else if (scenario === 'post-json' && PARSERS[step]) app.post('/echo', PARSERS[step](), (req: any, res: any) => json(res, req.body))
   else if (scenario === 'post-json') { if (step === 'parser') app.post('/echo', express.json(), (req: any, res: any) => json(res, req.body)); else app.post('/echo', read) }
   else app.get('/', (req: any, res: any) => text(res, 'Hello World!'))
   app.listen(Number(port), '127.0.0.1', ready)

@@ -1092,7 +1092,7 @@ res.set = res.header = function header(this: ExpressResponse, field: string | Re
     // casts below say which form each branch handles. A field of the other kind
     // behaves exactly as in Express (toLowerCase throws, or for-in walks it).
     if (arguments.length === 2) {
-      let value: string | string[] = Array.isArray(val) ? val.map(String) : String(val)
+      let value: string | string[] = typeof val === 'string' ? val : Array.isArray(val) ? val.map(String) : String(val)
 
       // add charset to content-type
       if ((field as string).toLowerCase() === 'content-type') {

@@ -164,12 +164,13 @@ function Layer(this: Layer, path: PathParams, options: LayerOptions | undefined,
     }
 
     const text = opts.strict ? _path : loosen(_path)
-    const fn = pathRegexp.match(text, {
+    const match = pathRegexp.match(text, {
       sensitive: opts.sensitive,
       end: opts.end,
       trailing: !opts.strict,
       decode: decodeParam
     } as MatchOptions)
+    const fn = typeof text === 'string' && pathIndex.isPlain(text) ? plainMatcher(text, match) : match
 
     // Not in router 2.2.0: what the path requires, for the router's index
     // (path-index.ts). path-to-regexp's defaults: end true, sensitive false.
@@ -548,6 +549,22 @@ function decodeParam(val: string | undefined): string | undefined {
     }
 
     throw err
+  }
+}
+
+/**
+ * `match` for a path without path-to-regexp's syntax, such as "/health". A
+ * request for exactly that path needs no regular expression, which would match
+ * all of it. Any other goes to `match`: with a slash at the end, in upper case,
+ * or below a mount path. Not in router 2.2.0: running a regular expression
+ * takes more code than the rest of the match, which a processor's instruction
+ * cache doesn't hold from one request to the next.
+ *
+ * @private
+ */
+function plainMatcher(text: string, match: MatchFunction<Params>): MatchFunction<Params> {
+  return function plainPathMatcher(path) {
+    return path === text ? { path, params: Object.create(null) as Params } : match(path)
   }
 }
 

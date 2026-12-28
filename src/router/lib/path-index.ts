@@ -128,6 +128,14 @@ function describe(matcher: MatchFunction<ParamData>, text: string, end: boolean,
   literals.set(matcher, { key, exact, sensitive })
 }
 
+/**
+ * Whether path-to-regexp takes `text` as it is: a path without its syntax.
+ */
+
+function isPlain(text: string): boolean {
+  return !SYNTAX.test(text)
+}
+
 function literalOf(layer: IndexedLayer, match: IndexedLayer['match']): Literal | undefined {
   if (layer.slash || layer.match !== match || layer.matchers.length !== 1) return undefined
   return literals.get(layer.matchers[0] as MatchFunction<ParamData>)
@@ -309,4 +317,4 @@ class Cursor {
 }
 
 export type { Cursor }
-export { cursorFor, describe, MIN_GROUP }
+export { cursorFor, describe, isPlain, MIN_GROUP }

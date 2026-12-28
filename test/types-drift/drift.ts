@@ -140,6 +140,7 @@ export const route: Differences<core.IRoute, Route, typeof Surface.route> = {
 }
 
 export const layer: Differences<core.ILayer, Layer, typeof Surface.layer> = {
+  checkedHandle: privateMember,
   handle: "other parameters: an error handler's layer has one of four arguments; the typings have a request handler",
   handleError: privateMember,
   handleRequest: privateMember,

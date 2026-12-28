@@ -134,6 +134,23 @@ A `POST` that is read with `express.json()` or `express.urlencoded()` and answer
 
 The larger the JSON, the more of the time is `JSON.parse()`, which is the same for all three.
 
+## Other kinds of request
+
+What an app also answers, on 5.x, the version after 5.5.11. Each app gives the same answer in Express and in Fastify, apart from the headers that only Express sends, and the short text that Express puts in a redirect. Measured on 2026-12-29 on six of GitHub's runners with three kinds of CPU, 5 rounds each, one server after the other; the middle result, and the range:
+
+| Request | Change from Express 5.3.0 | Fastify is |
+|---|---|---|
+| A handler that throws, and an error handler that answers with JSON | +44% (39% to 64%) | 1.24× (1.16 to 1.27) |
+| The same, from an `async` handler | +42% (39% to 60%) | 1.21× (1.12 to 1.24) |
+| A 404 with JSON, in an app with five routes | +69% (52% to 75%) | 1.21× (1.14 to 1.31) |
+| `res.redirect()` | +32% (23% to 35%) | 1.30× (1.20 to 1.40) |
+| A query string with six values, sent back as JSON | +58% (47% to 75%) | 1.25× (1.23 to 1.32) |
+| A `Buffer` of 1 KB | +33% (29% to 34%) | 1.25× (1.20 to 1.35) |
+| A stream piped to the response | +20% (19% to 23%) | 0.72× (slower) |
+| `req.ip`, `req.protocol` and `req.hostname` behind a proxy, sent back as JSON | +82% (69% to 101%) | 0.95× (0.89 to 1.05) |
+| `DELETE`, answered with a 204 | +34% (27% to 38%) | 1.10× (1.04 to 1.13) |
+| A small JSON answer to a request with a browser's 13 headers | +61% (43% to 67%) | 1.20× (1.14 to 1.21) |
+
 ## Files
 
 `express.static()` and `res.sendFile()` next to Fastify's `@fastify/static`, on the version after 5.5.11. Express is ahead here, and most of all for a file the browser already has, which it asks for with the `ETag` and gets a `304 Not Modified` for. Measured on 2026-12-28 on six of GitHub's runners with three or four kinds of CPU, 9 rounds each, one server after the other; the middle result, and the range:

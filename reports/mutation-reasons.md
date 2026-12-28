@@ -190,3 +190,10 @@ By line of commit 784af313 (#322).
 ### `src/router/lib/stack-watch.ts`
 
 - 87 and 94: the shortcut from the router to its watch: without it, the WeakMap gives the same one.
+
+By line of commit dbb65519 (#323).
+
+### `src/utils.ts`
+
+- 66: `{ weak: false }` replaced with `{}`: `etag()` makes a strong tag of a string or a Buffer by default.
+- 438: a UTF-8 string not hashed as it is: it goes through a Buffer below, which has the same bytes and gives the same tag, slower.

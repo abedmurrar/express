@@ -35,6 +35,7 @@ const SETS = {
   routes100: ALL,
   api: ALL,
   'api-mounted': ALL,
+  shop: ALL,
   json: ALL,
   app: ALL,
   'app-post': ALL,

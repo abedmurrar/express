@@ -46,6 +46,7 @@ export type Scenario =
   | 'wait'
   | 'api'
   | 'api-mounted'
+  | 'shop'
   | 'app'
   | 'app-post'
   | 'static'
@@ -64,6 +65,7 @@ export const SCENARIOS: readonly Scenario[] = [
   'wait',
   'api',
   'api-mounted',
+  'shop',
   'app',
   'app-post',
   'static',
@@ -113,6 +115,7 @@ export const CHECKS: Record<Scenario, Check> = {
   wait: { path: '/', method: 'GET', status: 200, text: 'Hello World!' },
   api: { path: '/repos/octo/hello/statuses/42', method: 'GET', status: 200, text: '42' },
   'api-mounted': { path: '/users/7/friends/42', method: 'GET', status: 200, text: '42' },
+  shop: { path: '/api/reviews/7', method: 'GET', status: 200, text: '7' },
   static: { path: '/small.txt', method: 'GET', status: 200, text: 'Hello World!' },
   'static-100k': { path: '/large.js', method: 'GET', status: 200 },
   'static-304': { path: '/large.js', method: 'GET', headers: { 'if-none-match': '*' }, status: 304 },
@@ -170,6 +173,9 @@ function listen(server: http.Server, port: number): Promise<void> {
   return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve()))
 }
 
+/** Resources of a small shop: six routers with five routes each. */
+const SHOP = ['auth', 'users', 'products', 'orders', 'carts', 'reviews']
+
 function wantsHello(scenario: Scenario): boolean {
   return scenario === 'hello' || scenario === 'mw10'
 }
@@ -211,6 +217,14 @@ const express: Start = async (scenario, port, dir) => {
   }
   if (scenario === 'api')
     for (const [method, path] of API) app[method](path, (req, res) => void res.send(req.params.id))
+  if (scenario === 'shop') {
+    for (const name of SHOP) {
+      const router = createApp.Router()
+      const send = (req: Request, res: Response) => void res.send(req.params.id ?? 'all')
+      router.get('/', send).post('/', send).get('/:id', send).put('/:id', send).delete('/:id', send)
+      app.use(`/api/${name}`, router)
+    }
+  }
   if (scenario === 'api-mounted') {
     const users = createApp.Router()
     for (const [method, path] of USERS) users[method](path, (req, res) => void res.send(req.params.id))
@@ -284,6 +298,20 @@ const fastify: Start = async (scenario, port) => {
   }
   if (scenario === 'api')
     for (const [method, path] of API) app[method]<{ Params: { id: string } }>(path, async (req) => req.params.id)
+  if (scenario === 'shop')
+    for (const name of SHOP)
+      app.register(
+        async (r) => {
+          const send = async (req: any, reply: any) =>
+            reply.type('text/html; charset=utf-8').send(req.params.id ?? 'all')
+          r.get('/', send)
+          r.post('/', send)
+          r.get('/:id', send)
+          r.put('/:id', send)
+          r.delete('/:id', send)
+        },
+        { prefix: `/api/${name}` }
+      )
   if (scenario === 'api-mounted')
     app.register(
       async (users) => {

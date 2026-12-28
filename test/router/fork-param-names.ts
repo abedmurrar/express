@@ -36,6 +36,18 @@ describe('fork: the names of the params are listed once per path', () => {
     })
   }
 
+  it('lists them on the first match of a path without an optional part', () => {
+    const paths = ['/a/:x', '/b/:y', '/c/:z{/:optional}', '/{d}', /^\/e\/(\d+)$/]
+    const layer = new Layer(paths, { end: true }, handle)
+    assert.deepStrictEqual(layer.paramNames, [null, null, undefined, undefined, undefined])
+    layer.match('/b/1')
+    assert.deepStrictEqual(layer.paramNames, [null, ['y'], undefined, undefined, undefined])
+    for (const url of ['/a/1', '/c/1/2', '/d', '/e/1']) assert.strictEqual(layer.match(url), true, url)
+    assert.deepStrictEqual(layer.paramNames, [['x'], ['y'], undefined, undefined, undefined])
+    assert.deepStrictEqual(new Layer('/a/:x', { end: true }, handle).paramNames, [null])
+    assert.deepStrictEqual(new Layer('/a{/:x}', { end: true }, handle).paramNames, [undefined])
+  })
+
   it('gives each match an array of its own', () => {
     const layer = new Layer('/user/:id', { end: true }, handle)
     for (let i = 0; i < 3; i++) {
@@ -66,6 +78,14 @@ describe('fork: a layer whose params have no callback', () => {
     assert.deepStrictEqual((await request(app).get('/1/2/3')).body, { a: '1', b: '2', c: '3' })
     assert.deepStrictEqual((await request(app).get('/1/2')).body, { a: '1', b: '2' })
     assert.deepStrictEqual(calls, ['c=3'])
+  })
+
+  it('goes straight to the handler without one, and through the callbacks with one', async () => {
+    const app = express()
+    app.get('/:a/:b', (_req, res) => void res.json(String(new Error('stack').stack).includes('nextParam')))
+    assert.strictEqual((await request(app).get('/1/2')).body, false)
+    app.param('b', (_req, _res, next) => next())
+    assert.strictEqual((await request(app).get('/1/2')).body, true)
   })
 
   it('runs a callback added after the route has answered', async () => {

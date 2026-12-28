@@ -101,9 +101,14 @@ const express: Start = async (scenario, port, dir) => {
       })
   }
   if (scenario === 'params')
+{
     app.get('/user/:id', (req: Request<{ id: string }>, res: Response) => {
       res.send(req.params.id)
     })
+    app.get('/post/:slug', (req: Request<{ slug: string }>, res: Response) => {
+      res.send(req.params.slug)
+    })
+  }
   if (scenario === 'json')
     app.get('/', (req: Request, res: Response) => {
       res.json(PAYLOAD)

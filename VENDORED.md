@@ -527,6 +527,7 @@ The source is our fork's `2.x` at `df3ed461` (see above), without abedmurrar/fin
 Changes from the fork's `src/index.ts`:
 
 - `require('encodeurl')`, `require('escape-html')`, `require('on-finished')` and `require('parseurl')` are `require('../encodeurl')`, `require('../escape-html')`, `require('../on-finished')` and `require('../parseurl')`, our copies, which give the npm packages' results.
+- For a request that has arrived whole (`complete`) and that nothing has read (`readableFlowing` is null), `send()` waits for its `end`, or its `close`, with two listeners on the request. 2.1.1 and the fork use on-finished for every request, which also listens on the socket and keeps the async context: 7% of a 404's time. `test/fork-not-found-wait.ts` compares the two on Express 5.3.0.
 - Without the fork's HTTP/2 change (abedmurrar/finalhandler#2): `HTTP1_ONLY` and the loop that removes those headers from an HTTP/2 response. The 6.x line, which routes HTTP/2 requests, has them.
 
 Where Express uses it:

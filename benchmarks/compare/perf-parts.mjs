@@ -27,18 +27,18 @@ for (const [label, s, [file, args]] of ['post-json', 'routes100'].flatMap((s) =>
 
   const p = await start(file, args, ['--perf-basic-prof']); await load(s, 4); const out = `/tmp/perf-${label.replace(' ', '-')}.data`
   const rec = spawn('sudo', [perf, 'record', '-g', '-e', 'cpu-clock', '-F', '2999', '-p', String(p.pid), '-o', out, '--', 'sleep', '14'], { stdio: 'ignore' }); const l = await load(s, 16); await new Promise((r) => (rec.exitCode === null ? rec.once('exit', r) : r())); const us = 1e6 / l.requests.average
-  const js = new Map(); const leaf = new Map(); let n = 0; const add = (m, k) => m.set(k, (m.get(k) ?? 0) + 1)
+  const js = new Map(); const leaf = new Map(); const pair = new Map(); let n = 0; const add = (m, k) => m.set(k, (m.get(k) ?? 0) + 1)
   const sample = (b) => { const st = b.split('\n').map((x) => /^\s*[0-9a-f]+\s+(.*)$/.exec(x)?.[1]).filter(Boolean).map(clean); if (!st.length) return; n++
-    const kernel = st.some((x) => /^__x64_sys_|^do_syscall_64|^asm_/.test(x)); add(js, kernel ? `(kernel) ${st.find((x) => /^__x64_sys_|^asm_/.test(x)) ?? ''}` : st.find((x) => x.startsWith('JS:')) ?? '(no JS)'); add(leaf, kernel ? `(kernel) ${st[0]}` : st[0]) }
+    const kernel = st.some((x) => /^__x64_sys_|^do_syscall_64|^asm_/.test(x)); add(js, kernel ? `(kernel) ${st.find((x) => /^__x64_sys_|^asm_/.test(x)) ?? ''}` : st.find((x) => x.startsWith('JS:')) ?? '(no JS)'); if (!kernel) add(pair, `${st.find((x) => x.startsWith('JS:')) ?? '(no JS)'} <- ${st[0]}`); add(leaf, kernel ? `(kernel) ${st[0]}` : st[0]) }
   const txt = spawn('sudo', [perf, 'script', '--no-inline', '-i', out, '-F', 'ip,sym'], { stdio: ['ignore', 'pipe', 'ignore'] }); let buf = ''
   for await (const c of txt.stdout) { buf += c; let i; while ((i = buf.indexOf('\n\n')) !== -1) { sample(buf.slice(0, i)); buf = buf.slice(i + 2) } }
-  const us1 = (m) => new Map([...m].map(([k, c]) => [k, c / n * us])); all[label] = { js: us1(js), leaf: us1(leaf) }; say(`${label}: ${us.toFixed(2)} µs per request, ${n} samples`); await stop(p)
+  const us1 = (m) => new Map([...m].map(([k, c]) => [k, c / n * us])); all[label] = { js: us1(js), leaf: us1(leaf), pair: us1(pair) }; say(`${label}: ${us.toFixed(2)} µs per request, ${n} samples`); await stop(p)
 }
-for (const [a, b] of [['express post-json', 'leanest post-json'], ['express post-json', 'fastify post-json'], ['express routes100', 'leanest routes100'], ['express routes100', 'fastify routes100']]) for (const kind of ['js', 'leaf']) {
+for (const [a, b] of [['express post-json', 'leanest post-json'], ['express routes100', 'leanest routes100']]) for (const kind of ['pair']) {
   const A = all[a][kind]; const B = all[b][kind]
   const keys = [...new Set([...A.keys(), ...B.keys()])].map((k) => [k, A.get(k) ?? 0, B.get(k) ?? 0]).sort((x, y) => Math.abs(y[1] - y[2]) - Math.abs(x[1] - x[2]))
   say(`\n## ${a} against ${b}, ${kind === 'js' ? 'by JS function, helpers included' : 'by symbol'}\n`); say(`| difference | ${a} | ${b} | what |`); say('|---|---|---|---|')
-  for (const [k, x, y] of keys.slice(0, 60)) say(`| ${(x - y).toFixed(2)} | ${x.toFixed(2)} | ${y.toFixed(2)} | ${k.slice(0, 120)} |`)
+  for (const [k, x, y] of keys.slice(0, 110)) say(`| ${(x - y).toFixed(2)} | ${x.toFixed(2)} | ${y.toFixed(2)} | ${k.slice(0, 170)} |`)
 }
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n')
 process.exit(0)

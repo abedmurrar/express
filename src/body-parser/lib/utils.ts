@@ -46,6 +46,7 @@ export interface NormalizedOptions {
 export interface Utils {
   normalizeOptions: typeof normalizeOptions
   passthrough: typeof passthrough
+  readLength: typeof readLength
 }
 
 /**
@@ -53,7 +54,8 @@ export interface Utils {
  */
 module.exports = {
   normalizeOptions,
-  passthrough
+  passthrough,
+  readLength
 } satisfies Utils
 
 /**
@@ -65,8 +67,29 @@ module.exports = {
  */
 function typeChecker(type: string | string[]): ShouldParse {
   return function checkType(req) {
-    return Boolean(typeis(req, type as string[]))
+    // Not in body-parser 2.4.0, which passes `req`: type-is then looks for a
+    // body first, as read() just did
+    return Boolean(typeis.is(req.headers['content-type'] as string, type as string[]))
   }
+}
+
+/**
+ * A Content-Length header of digits as a number, and any other value as it is.
+ * Not in body-parser 2.4.0, where type-is and raw-body turn the text into a
+ * number four times: 0.8 µs of a small JSON POST's 31 µs (2026-12-28).
+ * @private
+ */
+function readLength(header: string | undefined): number | string | undefined {
+  // 15 digits always fit a number exactly
+  if (typeof header !== 'string' || header.length === 0 || header.length > 15) return header
+
+  let length = 0
+  for (let i = 0; i < header.length; i++) {
+    const digit = header.charCodeAt(i) - 48
+    if (digit < 0 || digit > 9) return header
+    length = length * 10 + digit
+  }
+  return length
 }
 
 /**

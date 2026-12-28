@@ -165,6 +165,7 @@
     "test:frameworks": "npm run build:package && node scripts/framework-apps.js",
     "test:monitoring": "npm run build:package && node scripts/monitoring-tools.js",
     "test:ecosystem-suites": "node scripts/ecosystem-suites.js",
+    "test:app-suites": "node scripts/ecosystem-suites.js --apps",
     "release": "node scripts/release.js",
     "build": "node scripts/build.js",
     "build:package": "node scripts/build.js --package",

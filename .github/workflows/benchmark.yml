@@ -20,7 +20,7 @@ on:
       against:
         description: 'Git ref to compare with'
         required: false
-        default: 'master'
+        default: 'origin/master'
 
 permissions:
   contents: read

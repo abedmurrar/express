@@ -399,6 +399,12 @@ export function match<P extends ParamData>(
     return (value: string) => value.split(delimiter).map(decode)
   })
 
+  // Not in path-to-regexp 9.0.1, which stores with key.name. The parser joins a
+  // name letter by letter, and V8 finds a cached property by the string itself,
+  // not its text: with such a name the store below could miss its cache on every
+  // request. A property's key is always V8's one shared copy of the text.
+  const names = keys.map((key) => Object.keys({ [key.name]: true })[0] as string)
+
   return function match(input: string) {
     const m = regexp.exec(input)
     if (!m) return false
@@ -409,9 +415,8 @@ export function match<P extends ParamData>(
     for (let i = 1; i < m.length; i++) {
       if (m[i] === undefined) continue
 
-      const key = keys[i - 1] as Key
       const decoder = decoders[i - 1] as (value: string) => unknown
-      params[key.name] = decoder(m[i] as string)
+      params[names[i - 1] as string] = decoder(m[i] as string)
     }
 
     return { path, params }

@@ -24,26 +24,30 @@ The tables below are copied from [`benchmarks/results`](https://github.com/abedm
 
 ## The fork compared with Express 5.3.0 and Fastify
 
-`master`, which is `@abedmurrar/express` 5.5.0 on npm (the run on #226, whose head is 5.5.0's code; the one PR after it changed only tests). Requests per second.
+`master` on 2026-12-28, which is `@abedmurrar/express` 5.5.7 and the speed changes since (see the [changelog](./changelog)). Requests per second.
 
-2026-12-25 · Node v24.24.0 · Intel Xeon Platinum 8573C, 4 CPUs on CI · median of 3 rounds of 5 s, 50 connections.
+2026-12-28 · Node v24.24.0 · AMD EPYC 9V45, 4 CPUs on CI · median of 3 rounds of 5 s, 50 connections.
 
 | Scenario | Express 5.3.0 | This fork | Change | Fastify | Fastify is |
 |---|---|---|---|---|---|
-| hello | 39,254 | 52,906 | +35% | 75,859 | 1.43× faster |
-| json | 35,534 | 47,798 | +35% | 67,360 | 1.41× faster |
-| params | 37,379 | 50,154 | +34% | 75,066 | 1.50× faster |
-| mw10 | 34,946 | 44,381 | +27% | 74,755 | 1.68× faster |
-| routes100 | 29,813 | 35,566 | +19% | 74,262 | 2.09× faster |
-| post-json | 24,594 | 32,786 | +33% | 44,918 | 1.37× faster |
-| not-found | 50,838 | 64,464 | +27% | 70,032 | 1.09× faster |
-| query | 24,472 | 41,392 | +69% | 55,638 | 1.34× faster |
+| hello | 59,779 | 80,339 | +34% | 91,885 | 1.14× faster |
+| json | 56,720 | 76,947 | +36% | 88,160 | 1.15× faster |
+| params | 58,070 | 78,739 | +36% | 91,936 | 1.17× faster |
+| mw10 | 54,166 | 74,490 | +38% | 91,642 | 1.23× faster |
+| routes100 | 44,093 | 75,949 | +72% | 91,360 | 1.20× faster |
+| post-json | 42,416 | 62,090 | +46% | 69,370 | 1.12× faster |
+| not-found | 65,142 | 82,042 | +26% | 86,432 | 1.05× faster |
+| query | 44,099 | 72,429 | +64% | 81,056 | 1.12× faster |
 
-The fork is a fifth to a third faster than Express 5.3.0, and two thirds faster on query strings, with every response unchanged. Fastify is still 1.3 to 1.7 times faster on most scenarios, and about twice as fast with 100 routes, where the router tries each route in turn and Fastify looks the path up in a tree. Closing that gap is on the [roadmap](./roadmap).
+The fork serves 26% to 46% more requests per second than Express 5.3.0 on most scenarios, 64% more on query strings and 72% more with 100 routes, with every response unchanged. Fastify is still 1.05 to 1.23 times faster.
+
+Part of that is what each sends: Express answers with an `ETag` and an `X-Powered-By` header, and Fastify with neither. With [both turned off](/advanced/best-practice-performance), Fastify is 1.01 to 1.11 times faster in this run. Closing the rest of the gap is on the [roadmap](./roadmap).
+
+The gap depends on the CPU. GitHub's runners have several kinds, and of those we measured on, the gap is smallest on this one. On the slowest, an AMD EPYC 7763, Fastify was 1.4 times faster on `hello` the same day.
 
 ### The `6.x` line
 
-`6.x`, the breaking line (on npm's `next` tag as release candidates for 6.0.0), from the run on the master merge into it of the same day. This run had a faster CI machine (Intel Xeon 6975P-C), so its requests per second are higher across the board: compare its "Change" column with the table above, not its numbers.
+`6.x`, the breaking line (on npm's `next` tag as release candidates for 6.0.0), from the run on the master merge into it of 2026-12-25, before the speed changes above. It ran on another CPU (Intel Xeon 6975P-C), so its numbers don't compare with the table above.
 
 | Scenario | Express 5.3.0 | `6.x` | Change | Fastify | Fastify is |
 |---|---|---|---|---|---|
@@ -62,14 +66,14 @@ From the `master` run above, requests per second:
 
 | Scenario | Express 5.3.0 | This fork | Koa | polka | Hono | Fastify | `node:http` |
 |---|---|---|---|---|---|---|---|
-| hello | 39,254 | 52,906 | 48,214 | 83,117 | 75,642 | 75,859 | 87,085 |
-| json | 35,534 | 47,798 | 44,208 | 77,933 | 71,165 | 67,360 | 80,557 |
-| params | 37,379 | 50,154 | 45,789 | 77,459 | 70,051 | 75,066 | 85,856 |
-| mw10 | 34,946 | 44,381 | 43,504 | 71,715 | 53,533 | 74,755 | 84,550 |
-| routes100 | 29,813 | 35,566 | 32,686 | 68,605 | 64,592 | 74,262 | 59,555 |
-| post-json | 24,594 | 32,786 | 28,392 | 39,722 | 40,976 | 44,918 | 56,707 |
-| not-found | 50,838 | 64,464 | 53,552 | 82,707 | 62,957 | 70,032 | 72,387 |
-| query | 24,472 | 41,392 | 32,770 | 60,202 | 51,043 | 55,638 | 63,658 |
+| hello | 59,779 | 80,339 | 71,034 | 94,522 | 89,235 | 91,885 | 96,800 |
+| json | 56,720 | 76,947 | 67,126 | 91,885 | 86,842 | 88,160 | 91,194 |
+| params | 58,070 | 78,739 | 70,384 | 90,989 | 86,650 | 91,936 | 94,496 |
+| mw10 | 54,166 | 74,490 | 67,421 | 86,982 | 72,250 | 91,642 | 97,286 |
+| routes100 | 44,093 | 75,949 | 48,675 | 84,589 | 81,120 | 91,360 | 75,706 |
+| post-json | 42,416 | 62,090 | 49,430 | 66,467 | 67,798 | 69,370 | 79,098 |
+| not-found | 65,142 | 82,042 | 75,565 | 94,138 | 84,051 | 86,432 | 87,699 |
+| query | 44,099 | 72,429 | 55,158 | 81,632 | 73,133 | 81,056 | 83,386 |
 
 Framework versions: Express 5.3.0, Fastify 5.12.8, Koa 3.3.0, Hono 4.13.19, polka 0.5.2. Load generator: autocannon 9.0.0.
 

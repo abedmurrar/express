@@ -66,6 +66,7 @@ export interface Layer {
   slash: boolean
   matchers: Array<MatchFunction<Params>>
   paramless: boolean[] // per matcher: it can match with no params only
+  paramNames: Array<string[] | null | undefined> // per matcher: see the constructor
   rawPath: string | RegExp | Array<string | RegExp> // the path it was registered with, arrays flattened
   rawMatchers: Array<MatchFunction<Params>> // one per rawPath entry
   method?: string | undefined // set by the route
@@ -183,6 +184,16 @@ function Layer(this: Layer, path: PathParams, options: LayerOptions | undefined,
   // (a RegExp, a nested array) may have them.
   this.paramless = (Array.isArray(path) ? path : [path]).map(function (p) {
     return typeof p === 'string' && !/[:*]/.test(p)
+  })
+
+  // Not in router 2.2.0: the names of each matcher's params, for match() to
+  // set as `keys`. Without an optional part, which path-to-regexp writes in
+  // braces, a path has the same params every time it matches: null until its
+  // first match lists them. A path that may have one, and one that isn't a
+  // string, is undefined: match() lists its params every time. Each match gets
+  // its own copy, as Object.keys() gave it.
+  this.paramNames = (Array.isArray(path) ? path : [path]).map(function (p) {
+    return typeof p === 'string' && !p.includes('{') ? null : undefined
   })
 
   // Not in router 2.2.0: the path as registered, which req.originalRoute
@@ -442,6 +453,7 @@ function invokeWithTrace(exec: (next: NextFunction) => unknown, ctx: TraceContex
 
 proto.match = function match(path) {
   let match: ReturnType<MatchFunction<Params>> | undefined
+  let i = 0
 
   if (path != null) {
     // fast path non-ending match for / (any path matches)
@@ -451,7 +463,6 @@ proto.match = function match(path) {
       return true
     }
 
-    let i = 0
     while (!match && i < this.matchers.length) {
       // match the path
       match = (this.matchers[i] as MatchFunction<Params>)(path)
@@ -477,7 +488,9 @@ proto.match = function match(path) {
   // store values
   this.params = match.params
   this.path = match.path
-  this.keys = Object.keys(match.params)
+  const names = this.paramNames[i - 1]
+  this.keys = names ? names.slice() : Object.keys(match.params)
+  if (names === null) this.paramNames[i - 1] = this.keys.slice()
 
   return true
 }

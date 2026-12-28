@@ -53,7 +53,7 @@ Snapshot: upstream `master` at `43fca52d` (Express 5.3.0), 2026-11-21.
 ## Order of work (from 2026-12-26)
 
 1. **6.0.0-rc.0** (done on 2026-12-26: on npm's `next` tag, with its install docs, and the generator's `--express 5|6`, released in `@abedmurrar/express-generator` 5.1.0, with its docs), then **6.0.0-rc.1** (2026-12-27: 5.5.2's changes, and `res.type()` with a String object). A new release candidate follows each 5.x release.
-2. **5.x speed:** the rows of "Next: 5.x speed, from the profile of 2026-12-26", one PR each, then merged into 6.x.
+2. **Speed, first since 2026-12-28:** close the gap to Fastify, by the rows of "Next: the gap to Fastify, measured over HTTP on 2026-12-28", one PR each, then merged into 6.x.
 3. **Mutation testing** (done on 2026-12-26, minimum 94; the full run of 2026-12-27, with the code of 5.5.2, scored 94.27): a survivor of a later run that isn't in `reports/mutation-reasons.md` gets a test or a reason.
 4. **Upstream:** Express's new issues and pull requests, and fixes in the packages we vendor, as they come; a patch release when lib changes.
 5. **6.0.0:** what the release candidates turn up, worked alongside 5.x, and 6.0.0 when nothing is left; no fixed date.
@@ -415,11 +415,32 @@ Built on 2026-12-25, when every earlier row was done or ongoing. The first rows 
 |---|---|---|---|---|---|---|
 | [x] | `res.format` passes a callback's rejected promise to `next(err)` | #7662, PR #7663 | master | Small | test/res.format.js: a matched callback's and `default`'s rejection reach the error handler, a rejection with no reason gets `EXPRESS_ERR_REJECTED_PROMISE`, a resolved promise changes nothing; three fail before (the request hung). No differential scenario: 5.3.0 never answers | [#240](https://github.com/abedmurrar/express/pull/240) |
 | [x] | `res.redirect` sets no headers before throwing for a bad status | #7660, PR #7661 | master | Small | test/res.redirect.js: for 9999, 302.5 and `'301'` the error handler sees no `Location`, `Vary` or `Content-Type`; all three fail before. It calls `res.status` first only for such a status, so the error and its frames are 5.3.0's (test/fork-error-codes.js), and a valid status keeps the old order. A differential scenario lists the difference, and the generated harness allows its two calls with a bad status (`'/foo', 301` and `'301', '/foo'`), whose default error page 5.3.0 sent with those headers | [#240](https://github.com/abedmurrar/express/pull/240) |
-| [x] | `req.get` gives undefined for a missing header named after an `Object.prototype` property | #7658, PR #7659 | master | Small | test/req.get.js: `constructor`, `__proto__`, `toString` and others are undefined when not sent (fails before), and returned when sent; `set-cookie` is still an array. A string value skips the own-property check. A differential scenario lists the difference | [#240](https://github.com/abedmurrar/express/pull/240) |
+| [x] | `req.get` gives undefined for a missing header named after an `Object.prototype` property | #7658, PR #7659 (and #7676, closed, the same fix) | master | Small | test/req.get.js: `constructor`, `__proto__`, `toString` and others are undefined when not sent (fails before), and returned when sent; `set-cookie` is still an array. A string value skips the own-property check. A differential scenario lists the difference | [#240](https://github.com/abedmurrar/express/pull/240) |
 | [x] | Upstream's test and example fixes of 2026-12-22 to 25 | PRs #7650, #7653, #7654, #7657, #7668 | master | Small | the If-Modified-Since test sent the `toUTCString` function, `assert.throws` was given a message where it needs a pattern, `.set()` had an unused argument; the view-constructor example's failed request is now passed to the render callback once (its new test fails before); `res.render`'s comment says who sends the response | [#240](https://github.com/abedmurrar/express/pull/240) |
 | [x] | Mutation testing: raise the minimum score to what a full run reaches with the survivors' tests | | master | Small | from 90 to 94, just under the 94.25 of the full run in which no mutant ran out of time | [#267](https://github.com/abedmurrar/express/pull/267) |
 | [x] | Mutation testing: a time limit the test suite fits in | | master | Small | in the full run of 2026-12-26, 136 of 183 "timed out" mutants had only run past Stryker's limit, with no test failing, and counted as detected: the 95.22 it scored was too high: 94.01 with a longer limit that 37 mutants still ran past, and 94.25 with every mutant tested to the end and the tests added since. `timeoutFactor: 4` and `timeoutMS: 300000`, six shards instead of three, and saved results reused only with the same configuration | [#269](https://github.com/abedmurrar/express/pull/269) |
 | [x] | Tracing: a test for a handler that passes one error to `next()` and then throws or rejects with an error already reported | | master | Small | the one surviving tracing mutant with no test and no equivalent reason (`src/router/lib/tracing.ts`, `recordThrown`): the trace should keep the first error | #246, #253 |
+
+## Next: the gap to Fastify, measured over HTTP on 2026-12-28
+
+The instruction counter drives Express over an in-memory socket, so it never saw what a response costs to write. Measured over real HTTP on CI (Node 24.24.0, AMD EPYC 9V74, 50 connections, CPU time of the server per request), with the first row below done:
+
+| Scenario | Express | Fastify | Gap |
+|---|---|---|---|
+| hello | 16.7 µs | 13.6 µs | 3.1 µs |
+| json | 18.4 µs | 14.6 µs | 3.8 µs |
+| params | 18.9 µs | 13.8 µs | 5.1 µs |
+| mw10 | 18.3 µs | 14.0 µs | 4.3 µs |
+| routes100 | 20.2 µs | 14.1 µs | 6.1 µs |
+| post-json | 31.4 µs | 21.4 µs | 10.0 µs |
+| not-found | 16.2 µs | 14.2 µs | 2.0 µs |
+| query | 20.5 µs | 16.0 µs | 4.4 µs |
+
+About 8 µs of each is the kernel's write to the socket, which nobody can avoid. An Express handler that calls `res.end()` itself costs within 0.6 µs of plain `node:http`, so on `hello` the gap is `res.send`: the ETag's SHA-1 (about 1 µs), then the headers, one `setHeader` each.
+
+| Status | Item | Upstream | Line | Size | Proof | PR |
+|---|---|---|---|---|---|---|
+| [x] | `res.send` and `res.json`: an ASCII body leaves in one write with its headers. Express makes a Buffer of the body to hash it, and Node then writes the headers and the body as two pieces | | master | Small | test/fork-res-send-one-write.ts compares the bytes with those of a Buffer body for 14 kinds of response, HEAD and a 304, with latin1 header values; a replaced `res.end` and an app's own ETag function still get the Buffer. On one CI runner `hello` went from 54,912 to 60,872 requests per second (18.4 to 16.8 µs of CPU per request) | |
 
 ## Next: 5.x speed, from the profile of 2026-12-26
 
@@ -447,7 +468,7 @@ Checked on 2026-12-25: every package in VENDORED.md against its upstream reposit
 | [x] | ipaddr.js: the dotted part of an IPv6 address is plain decimal, so `::ffff:0x7f.0.0.1` is no longer read as `::ffff:127.0.0.1` (proxy-addr took it for loopback) | ipaddr.js 97f20854, unreleased, on its 2.x line | master | Small | upstream's tests; the fork's property test's reference is 1.9.1 with such strings rejected (abedmurrar/ipaddr.js#3). Upstream's other recent 2.x fixes (fractional prefix lengths, zone IDs in CIDR ranges, non-integer or out-of-range constructor parts) don't reach what proxy-addr calls, so they aren't taken | #245 |
 | [x] | qs 6.17.2: about 25 fixes and 9 speed-ups, released 2026-12-10 | qs 6.17.2 | master | Medium | the fork's property test against qs 6.17.2, and upstream's tests | #247 |
 | [x] | serve-static: a folder redirect leaves the parsed URL that parseurl keeps on the request as it was (its `path` became `null`) | serve-static PR 255, open | master | Small | upstream's tests, for a request with and without an `originalUrl`; checked first on 5.3.0 and on our build, which both had it (abedmurrar/serve-static#2) | |
-| [ ] | Open pull requests of 2026-12-24 to 26 in packages we vendor: take each if upstream merges it. body-parser PR 805 (`a=1&` counts as two parameters towards `parameterLimit`), negotiator PR 129 (the media range with more matching parameters wins), cookie PR 303 (a `TypeError` in place of a `URIError` for a value with half a surrogate pair), qs PR 682 (faster nested keys) | the PRs named | master | Small | each one's own tests | |
+| [ ] | Open pull requests of 2026-12-24 to 28 in packages we vendor: take each if upstream merges it. body-parser PR 805 (`a=1&` counts as two parameters towards `parameterLimit`), negotiator PR 129 (the media range with more matching parameters wins), cookie PR 303 (a `TypeError` in place of a `URIError` for a value with half a surrogate pair), qs PR 682 (faster nested keys), send PR 322 (an asctime date read as GMT) and 323 (preconditions and `Range` ignored where RFC 9110 says so), qs PR 684 (empty segments not counted towards `parameterLimit`) and 681 (a filter's output encoded once with commas; wrong since 6.17.2). qs PR 678 changes what arrays with repeated keys parse to, so it is one for 6.x at most | the PRs named | master | Small | each one's own tests | |
 | [ ] | qs's fixes after 6.17.2 (2026-12-16 to 24, on its main branch): take them when qs releases them | qs main | master | Small | the next qs release | |
 
 ## Won't do

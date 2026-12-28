@@ -41,6 +41,7 @@ const normalizeType = (require('./utils') as typeof import('./utils')).normalize
 const normalizeTypes = (require('./utils') as typeof import('./utils')).normalizeTypes
 const setCharset = (require('./utils') as typeof import('./utils')).setCharset
 const mimeContentType = (require('./utils') as typeof import('./utils')).mimeContentType
+const { etag: strongETag, wetag: weakETag } = require('./utils') as typeof import('./utils')
 const cookie = require('./cookie') as typeof import('./cookie')
 const send = require('./send') as SendFunction
 const { withCode } = require('./error-code') as typeof import('./error-code')
@@ -111,6 +112,9 @@ function setContentType(value: string): string | false {
 
 /** Not in Express 5.3.0: see app.render (src/application.ts). @private */
 const RENDER_CALLBACK_THREW = Symbol.for('express.renderCallbackThrew')
+
+/** Node's own `res.end`, which `ServerResponse` inherits: see res.send. @private */
+const nodeEnd = http.OutgoingMessage.prototype.end
 
 /** A header value, as `setHeader` takes it. */
 export type HeaderValue = number | string | readonly string[]
@@ -472,6 +476,20 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
       } else if (!generateETag && (chunk as { length: number }).length < 1000) {
         // just calculate length when no ETag + small chunk
         len = Buffer.byteLength(chunk as string, encoding)
+      } else if (
+        typeof chunk === 'string' &&
+        this.end === nodeEnd &&
+        (etagFn === weakETag || etagFn === strongETag) &&
+        (len = Buffer.byteLength(chunk)) === chunk.length
+      ) {
+        // Not in Express 5.3.0, which makes a Buffer of every body it hashes:
+        // Node then sends the headers and the body as two pieces, and a string
+        // together with the headers as one. As many bytes as characters means
+        // ASCII, and as latin1 the headers and the body are the same bytes as
+        // before (as utf8 a header such as "caf\u00e9" would not be). A res.end
+        // that something replaced, and an app's own ETag function, get the
+        // Buffer they always got.
+        encoding = 'latin1'
       } else {
         // convert chunk to Buffer and calculate
         chunk = Buffer.from(chunk as string, encoding)
@@ -488,10 +506,11 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
     }
 
     // populate ETag
-    // when generateETag is set, chunk went through Buffer.from above
+    // when generateETag is set, chunk is a Buffer or an ASCII string here, both
+    // hashed as they are: no encoding, as before
     let etag: string
     if (generateETag && len !== undefined) {
-      if ((etag = etagFn(chunk as Buffer, encoding))) {
+      if ((etag = etagFn(chunk as string | Buffer, undefined))) {
         this.set('ETag', etag)
       }
     }

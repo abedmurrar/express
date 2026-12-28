@@ -17,6 +17,7 @@
 
 import { Buffer } from 'node:buffer'
 import { hash } from 'node:crypto'
+import { crc32 } from 'node:zlib'
 import querystring from 'node:querystring'
 import type { Format, Parse } from './content-type'
 
@@ -487,6 +488,11 @@ export function remember<V>(cache: Map<string, V>, key: string, value: V): V {
  * @private
  */
 
+// Throwaway: measuring
+function weakTag(entity: string | Buffer, length: number): string {
+  return 'W/"' + length.toString(16) + '-' + crc32(entity).toString(16) + '"'
+}
+
 function createETagGenerator(options: { weak: boolean }): ETagFunction {
   const prefix = options.weak ? 'W/' : ''
 
@@ -495,12 +501,13 @@ function createETagGenerator(options: { weak: boolean }): ETagFunction {
     // Buffer first; crypto.hash encodes strings as UTF-8 exactly as
     // Buffer.from does. Other encodings still go through a Buffer.
     if (typeof body === 'string' && (encoding === undefined || encoding === 'utf8' || encoding === 'utf-8')) {
-      return prefix + entityTag(body, Buffer.byteLength(body, 'utf8'))
+      const length = Buffer.byteLength(body, 'utf8')
+      return options.weak ? weakTag(body, length) : entityTag(body, length)
     }
 
     const buf = !Buffer.isBuffer(body) ? Buffer.from(body, encoding) : body
 
-    return prefix + entityTag(buf, buf.length)
+    return options.weak ? weakTag(buf, buf.length) : prefix + entityTag(buf, buf.length)
   }
 }
 

@@ -43,7 +43,8 @@ const SETS = {
   'static-100k': ALL,
   'static-304': ALL,
   sendfile: ALL,
-  'sendfile-root': ALL
+  'sendfile-root': ALL,
+  'json-304': ALL
 }
 let targets = SETS.hello
 const BROWSER = {

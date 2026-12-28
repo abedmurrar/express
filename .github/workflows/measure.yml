@@ -120,6 +120,9 @@ jobs:
           elif [ "$SCENARIOS" = sendfile ]; then
             builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
             ONLY=sendfile@50,sendfile-root@50,static@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          elif [ "$SCENARIOS" = fresh ]; then
+            builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
+            ONLY=json-304@50,json@50,hello@50,shop@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = app ]; then
             export LEAN=1
             builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")

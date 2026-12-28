@@ -54,6 +54,7 @@ export type Scenario =
   | 'static-304'
   | 'sendfile'
   | 'sendfile-root'
+  | 'json-304'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -74,7 +75,8 @@ export const SCENARIOS: readonly Scenario[] = [
   'static-100k',
   'static-304',
   'sendfile',
-  'sendfile-root'
+  'sendfile-root',
+  'json-304'
 ]
 
 export interface Check {
@@ -125,6 +127,7 @@ export const CHECKS: Record<Scenario, Check> = {
   'static-304': { path: '/large.js', method: 'GET', headers: { 'if-none-match': '*' }, status: 304 },
   sendfile: { path: '/file', method: 'GET', status: 200, text: 'Hello World!' },
   'sendfile-root': { path: '/file', method: 'GET', status: 200, text: 'Hello World!' },
+  'json-304': { path: '/', method: 'GET', headers: { 'if-none-match': '*' }, status: 304 },
   app: { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },
   'app-post': { path: '/api/users', method: 'POST', body: POST_BODY, status: 200, json: JSON.parse(POST_BODY) }
 }
@@ -268,7 +271,7 @@ const express: Start = async (scenario, port, dir) => {
       res.send(req.params.slug)
     })
   }
-  if (scenario === 'json')
+  if (scenario === 'json' || scenario === 'json-304')
     app.get('/', (req: Request, res: Response) => {
       res.json(PAYLOAD)
     })
@@ -360,6 +363,8 @@ const fastify: Start = async (scenario, port) => {
   }
   if (scenario === 'params') app.get<{ Params: { id: string } }>('/user/:id', async (req) => req.params.id)
   if (scenario === 'json') app.get('/', async () => PAYLOAD)
+  // written by hand: Fastify has no ETag of its own
+  if (scenario === 'json-304') app.get('/', async (req, reply) => reply.code(304).send())
   if (scenario === 'post-json') app.post('/echo', async (req) => req.body)
   if (scenario === 'query') app.get('/search', async (req) => req.query)
   if (scenario === 'wait')

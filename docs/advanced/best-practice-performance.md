@@ -64,7 +64,7 @@ const options = { ...app.serverOptions(), optimizeEmptyRequests: true };
 http.createServer(options, app).listen(3000);
 ```
 
-In our benchmark on four machines, a small `GET` got 3% to 5% more requests per second. JSON `POST`s gained nothing, and lost 5% on one machine.
+In our benchmark on four machines, the smallest `GET` got 3% to 5% more requests per second. With ten middleware, three machines gained as much and one lost 5%. JSON `POST`s gained nothing, and lost 5% on that same machine. So measure it with your own app.
 
 The catch: such a request never emits `data` or `end`. Code that waits for `end` on every request then waits forever, in your app or in middleware. Check `req.readableEnded` first, and test your middleware with the option before you use it. Express's body parsers and its default 404 and error pages work with it since 5.5.9; in Express 5.3.0, a `GET` that ends in one of these pages gets no answer.
 

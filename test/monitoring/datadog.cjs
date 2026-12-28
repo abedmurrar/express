@@ -27,6 +27,13 @@ module.exports = async function report(run) {
         .map((span) => span.name + ' ' + span.resource + ' route ' + span.meta['http.route'] + ' error ' + span.error)
         .join(', ')
     )
+    // with datadog-code-security.cjs
+    const found = trace[0].meta['_dd.iast.json']
+    if (!found) continue
+    for (const { type, location } of JSON.parse(found).vulnerabilities) {
+      const file = location?.path?.replace(/^.*(?=node_modules)/, '') ?? 'the response'
+      lines.push('weakness ' + type + ' in ' + file + ' at ' + trace[0].resource)
+    }
   }
   return lines
 }

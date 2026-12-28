@@ -15,6 +15,7 @@ import type { Request } from './request'
 import type { ExpressResponse, RenderCallback, RenderOptions } from './response'
 import type {
   HandlerList,
+  HelperMethod,
   HttpMethod,
   HttpMethods,
   LayerHandler,
@@ -172,6 +173,7 @@ export interface Application extends EventEmitter, Omit<HttpMethods<ApplicationM
  */
 
 const flatten = Array.prototype.flat
+const slice = Array.prototype.slice
 
 /**
  * Application prototype.
@@ -363,7 +365,7 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
  * @public
  */
 
-app.use = function use(this: Application, fn: unknown, ...rest: unknown[]) {
+app.use = function use(this: Application, fn: unknown) {
   let offset = 0
   let path: PathParams = '/'
 
@@ -384,7 +386,8 @@ app.use = function use(this: Application, fn: unknown, ...rest: unknown[]) {
   }
 
   // middleware functions, and express apps (told apart below by having handle and set)
-  const fns = flatten.call(offset === 0 ? [fn, ...rest] : rest, Infinity) as Array<LayerHandler & Partial<Application>>
+  // from `arguments`, as in 5.3.0: Aikido's firewall changes that object to wrap them
+  const fns = flatten.call(slice.call(arguments, offset), Infinity) as Array<LayerHandler & Partial<Application>>
 
   if (fns.length === 0) {
     throw withCode(new TypeError('app.use() requires a middleware function'), 'EXPRESS_ERR_MIDDLEWARE_REQUIRED')
@@ -806,8 +809,10 @@ app.method = function method(this: Application, name, path, ...handlers) {
 app.all = function all(this: Application, path: PathParams, ...args: HandlerList[]) {
   const route = this.route(path)
 
-  for (let i = 0; i < methods.length; i++) {
-    route.method(methods[i] as HttpMethod, ...args)
+  for (const method of methods) {
+    // the helper where there is one, as in Express 5: tools such as Instana wrap those
+    if (helperMethods.includes(method as HelperMethod)) route[method as HelperMethod](...args)
+    else route.method(method, ...args)
   }
 
   return this

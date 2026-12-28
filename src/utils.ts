@@ -16,10 +16,10 @@
  */
 
 import { Buffer } from 'node:buffer'
-import { hash } from 'node:crypto'
 import querystring from 'node:querystring'
 import type { Format, Parse } from './content-type'
 
+const etag = require('./etag') as typeof import('./etag')
 const contentType = require('./content-type') as { format: Format; parse: Parse }
 const mime = require('./mime-types') as typeof import('./mime-types')
 const proxyaddr = require('./proxy-addr') as typeof import('./proxy-addr')
@@ -488,40 +488,16 @@ export function remember<V>(cache: Map<string, V>, key: string, value: V): V {
  */
 
 function createETagGenerator(options: { weak: boolean }): ETagFunction {
-  const prefix = options.weak ? 'W/' : ''
-
   return function generateETag(body, encoding) {
     // UTF-8 strings are hashed as they are, which skips copying them into a
     // Buffer first; crypto.hash encodes strings as UTF-8 exactly as
     // Buffer.from does. Other encodings still go through a Buffer.
     if (typeof body === 'string' && (encoding === undefined || encoding === 'utf8' || encoding === 'utf-8')) {
-      return prefix + entityTag(body, Buffer.byteLength(body, 'utf8'))
+      return etag(body, options)
     }
 
-    const buf = !Buffer.isBuffer(body) ? Buffer.from(body, encoding) : body
-
-    return prefix + entityTag(buf, buf.length)
+    return etag(!Buffer.isBuffer(body) ? Buffer.from(body, encoding) : body, options)
   }
-}
-
-/**
- * The entity tag of `etag` 1.8.1 for a body: its byte length in hex and the
- * first 27 characters of its base64 SHA-1, in quotes. The same output, through
- * Node's one-shot crypto.hash() instead of createHash().update().digest().
- *
- * @param {String|Buffer} entity
- * @param {Number} length the entity's length in bytes
- * @return {String}
- * @private
- */
-
-function entityTag(entity: string | Buffer, length: number): string {
-  if (length === 0) {
-    // the SHA-1 of an empty body
-    return '"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"'
-  }
-
-  return '"' + length.toString(16) + '-' + hash('sha1', entity, 'base64').substring(0, 27) + '"'
 }
 
 /**

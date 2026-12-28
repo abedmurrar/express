@@ -79,11 +79,13 @@ overrides:
 
 ### pnpm
 
-By default pnpm keeps every package in a folder with its real name, here `@abedmurrar/express`. Two kinds of package look for `express` and don't find the fork there: monitoring tools such as Datadog and OpenTelemetry ([details](./compatibility#monitoring-tools)), and types that extend Express's, such as `@types/express-ws`. npm's layout works for both:
+By default pnpm keeps every package in a folder with its real name, here `@abedmurrar/express`. Types that extend Express's, such as `@types/express-ws`, look for `express` and don't find the fork there. npm's layout works for them:
 
 ```yaml [pnpm-workspace.yaml]
 nodeLinker: hoisted
 ```
+
+Up to 5.5.10, monitoring and security tools such as Datadog, Elastic, OpenTelemetry and Aikido need this too ([details](./compatibility#monitoring-tools)). Later versions work with them in either layout.
 
 ### The latest master
 

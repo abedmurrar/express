@@ -6,8 +6,14 @@
 // Express 5.3.0 and on this repository's package, and fails if any status,
 // header or body differs. They use more of Express than an app does: NestJS
 // reads the router's stack and options, express-ws adds methods to routers,
-// and Socket.IO runs middleware on a response that isn't Node's. The last one
-// is an app under Jest, with faked timers, spies and mocks.
+// and Socket.IO runs middleware on a response that isn't Node's. One is an app
+// under Jest, with faked timers, spies and mocks. Two render a page with each
+// of eight view engines, and run 28 middleware packages, each in an app of its
+// own. The last one has Express's parts on connect, polka and Fastify, other
+// frameworks inside an Express app, and requests that no server made.
+//
+// Then runs an app of Express alone under Bun, under Deno, and on Node.js as one
+// file that esbuild made of it.
 //
 //   npm run test:frameworks
 
@@ -21,7 +27,19 @@ const { promisify } = require('node:util')
 const root = path.join(__dirname, '..')
 const source = path.join(root, 'test', 'frameworks')
 const major = Number.parseInt(require('../package.json').version, 10)
-const APPS = ['nest', 'mcp', 'apollo', 'trpc', 'express-ws', 'socketio', 'lambda', 'jest']
+const APPS = [
+  'nest',
+  'mcp',
+  'apollo',
+  'trpc',
+  'express-ws',
+  'socketio',
+  'lambda',
+  'jest',
+  'engines',
+  'middleware',
+  'mixed'
+]
 
 // npm runs scripts with the path of its own cli.js, which needs no shell on Windows.
 const npmCli = process.env.npm_execpath
@@ -43,9 +61,27 @@ function expectedHere(line) {
 // Production, so an error page has no stack trace, which names files.
 const env = Object.assign({}, process.env, { NODE_ENV: 'production' })
 
-async function node(args, cwd) {
-  const { stdout } = await promisify(execFile)(process.execPath, args, { cwd, env, timeout: 120000 })
+async function run(command, args, cwd) {
+  const { stdout } = await promisify(execFile)(command, args, { cwd, env, timeout: 120000 })
   return stdout
+}
+
+const node = (args, cwd) => run(process.execPath, args, cwd)
+
+// How to run test/frameworks/runtime.cjs in `folder`, other than with Node.js.
+const RUNTIMES = {
+  async bun(folder) {
+    const bun = path.join(folder, 'node_modules', 'bun')
+    // npm left this out (--ignore-scripts): it puts the executable in place
+    await node([path.join(bun, 'install.js')], folder)
+    return run(path.join(bun, 'bin', 'bun.exe'), ['runtime.cjs'], folder)
+  },
+  deno: (folder) => node(['node_modules/deno/bin.cjs', 'run', '--allow-all', 'runtime.cjs'], folder),
+  async esbuild(folder) {
+    const args = ['runtime.cjs', '--bundle', '--platform=node', '--outfile=bundle.cjs']
+    await node(['node_modules/esbuild/bin/esbuild', ...args], folder)
+    return node(['bundle.cjs'], folder)
+  }
 }
 
 // The frameworks with `express` as given, also for the ones that depend on it,
@@ -69,9 +105,10 @@ async function main() {
   try {
     const packed = await node([npmCli, 'pack', '--json', '--pack-destination', project], root)
     await Promise.all([install(original, '5.3.0'), install(fork, 'file:../' + JSON.parse(packed)[0].filename)])
-    for (const app of APPS) {
+    for (const app of [...APPS, ...Object.keys(RUNTIMES)]) {
+      const start = RUNTIMES[app] ?? ((folder) => node(['run.cjs', app], folder))
       const [expected, actual] = await Promise.all(
-        [original, fork].map(async (folder) => JSON.parse((await node(['run.cjs', app], folder)).trim()))
+        [original, fork].map(async (folder) => JSON.parse((await start(folder)).trim()))
       )
       assert.deepStrictEqual(actual, expected.map(expectedHere))
       console.log('ok: ' + app + ', the same ' + expected.length + ' answers')

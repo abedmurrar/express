@@ -8,7 +8,14 @@ Unreleased (fork)
 
 ## 🐞 Bug fixes
 
+* Everything in 5.5.10 (its section is further down): Datadog's protection, Datadog's Code Security and Elastic's agent see request bodies and unhandled errors again, and `require('express/index.js')` works again. 5.5.9 answered every request with a 404 on Bun; 6.0.0-rc.5, which has 5.5.8, didn't.
+* Everything in 5.5.11 (its section is further down): monitoring and security tools find Express when pnpm installed it, and Express loads a little faster.
+* `app.all()` adds its handlers with `route.get()`, `route.post()` and the other helpers again, as Express 5 does, and with `route.method()` only for a method without a helper (6.x). A tool that wraps the helpers, such as Instana's agent, didn't see those handlers in the release candidates.
 * A header value outside ASCII, such as `res.set('X-Name', 'café')`, is sent as latin1 with every body (6.x), as Node sends it. Express 5 sends it as UTF-8 when a response has no generated `ETag` and a body under 1,000 characters.
+
+## 📝 Docs
+
+* [MIGRATING-6.md](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md#some-security-and-monitoring-tools-stop-at-express-5) says that Aikido's firewall doesn't protect an app on 6.x, and what Elastic and OpenTelemetry record there.
 
 6.0.0-rc.5 / 2026-12-28
 =======================
@@ -111,6 +118,54 @@ See MIGRATING-6.md for what to change in an app.
 * A `json serializer` setting (6.x; #2422): a function, called as `serializer(value, res)`, that `res.json()`, `res.jsonp()` and `res.send(object)` use in place of `JSON.stringify`, such as a schema-compiled fast-json-stringify function, or one that reads `res.req` or `res.locals`. `json escape` still applies to what it returns; `json replacer` and `json spaces` are not used. Sub-apps inherit it.
 * Express apps run on Node's HTTP/2 compatibility API (6.x; #5462, discussions#407): `http2.createServer(app)` and `http2.createSecureServer({ allowHTTP1: true, ... }, app)`. An HTTP/2 request and response get prototypes made from `app.request` and `app.response` that keep `Http2ServerRequest`'s and `Http2ServerResponse`'s own members, where Express 5.3.0 replaced them and lost the request's URL (upstream PR #3730 by sogaani gave the app separate HTTP/2 objects instead). `req.host` reads the `:authority` pseudo-header, and the body parsers read a body sent without `Content-Length` (`hasBody` checks `Http2Stream#endAfterHeaders`, from jshttp/type-is#36 by sogaani). The types accept the app as an HTTP/2 request listener. The default error page leaves out the HTTP/1 connection headers HTTP/2 forbids (`Keep-Alive`, `Transfer-Encoding`, `Upgrade` and the like), so an app that set one gets the page instead of a second `ERR_HTTP2_INVALID_CONNECTION_HEADERS`, thrown where nothing caught it, ending the process.
 * Status messages come from Node's `http.STATUS_CODES` (6.x; [#169](https://github.com/abedmurrar/express/pull/169)): `res.sendStatus()`, the `res.redirect()` bodies, the default error page and its status message, and the static-file error pages, where Express 5 used the `statuses` package. The text is the same: the two tables match for all 63 codes on Node 22.23.4, 24.17.0 and 26.15.1, and Node already writes this text in the status line. `statuses` is no longer a dependency of Express; `http-errors` still installs it.
+5.5.11 / 2026-12-28
+===================
+
+## ⚡ Performance
+
+* Express loads a little faster: it scores a MIME type only when its file extension has more than one, which 48 of 1,239 have. From loading Express to the first answer takes 50.0 ms, against 51.2 before, 60.0 on Express 5.3.0 and 82.8 on Fastify (GitHub's AMD EPYC 9V45, the middle of 41 new processes).
+
+## 🐞 Bug fixes
+
+* Monitoring and security tools find Express when pnpm installed it, with nothing to configure. pnpm keeps the package in `node_modules/@abedmurrar/express/`, and the tools look for a folder named `express`. From 5.4.0 to 5.5.10, unless `nodeLinker: hoisted` is set, Aikido's firewall doesn't block an attack in a body or a route parameter there, Datadog's Code Security finds no weakness, Datadog and OpenTelemetry record no routes, Elastic leaves out the path a router is mounted at, and New Relic doesn't time `res.render()`. The package has Express's own files in `lib/node_modules/express/` too now, for such a folder.
+
+## 🧪 Tests
+
+* `npm run test:monitoring` and `npm run test:package` also run in the layout that pnpm makes.
+* The Measure workflow has a `start` task: the time from loading the framework to its first answer, next to the merge-base and other frameworks.
+* `npm run test:frameworks` also renders pages with eight view engines, runs 28 more middleware packages, such as express-validator, express-winston, pino-http and Feathers, and runs Express together with connect, polka, Fastify, Koa, Hono and h3. It requires the same answers as on Express 5.3.0, and all of them already gave them.
+
+## 📝 Docs
+
+* The performance page explains Node's compile cache, which takes about 6 ms of 50 off the start of a small app, and the benchmarks page compares how long the frameworks take to start.
+* The compatibility page has the size of an app bundled into one file: 85 kB compressed, instead of 279 kB with Express 5.3.0.
+* The benchmarks page has new numbers for `6.x`, from four machines: 34% to 96% more requests per second than Express 5.3.0. On the kind of CPU the old table came from, Fastify's lead on "Hello World" went from 1.37 to 1.15 times.
+
+5.5.10 / 2026-12-28
+===================
+
+## 🐞 Bug fixes
+
+* Datadog's App and API Protection sees request bodies again. It finds `body-parser` by its path, `node_modules/body-parser/`, and wraps the function that reads a body; since 5.4.0 this package has its own `body-parser`, where Datadog didn't look, so an attack in a JSON, form or text body was **neither reported nor blocked** (one in the URL, the query or a parameter was). The published package now has it in `lib/node_modules/body-parser/`, as it has the router. If you use that product, update.
+* Aikido's firewall protects handlers added with `app.use()` when it is started with `--require @aikidosec/firewall/instrument`, as apps that use `import` do. In that mode it rewrites Express's source to wrap the handlers `app.use()` gets, through the `arguments` object, which `app.use()` didn't read since 5.4.0: an attack in a body that reached such a handler was not blocked. Handlers of routes were protected.
+* Datadog's Code Security follows input from request bodies again, for the same reason as its protection: from 5.4.0 to 5.5.9 it missed a weakness such as a file name taken from `req.body`. And it no longer reports a weak hash in `express/lib/utils.js` for every response with an `ETag`. It ignores that SHA-1, which only tells whether a page changed, in the `etag` package, and `res.send` now calls the package's `etag` where it had a copy of its code.
+* Elastic's agent reports the errors that no error handler of the app took, as on Express 5.3.0. It finds `finalhandler` by its path, so that is in `lib/node_modules/finalhandler/` now. Missing since 5.4.0.
+* `require('express/index.js')` and `require('express/index')` work again, as on Express 5.3.0. The package's `exports` map, new in 5.4.0, didn't list them, so they threw `ERR_PACKAGE_PATH_NOT_EXPORTED`.
+* On Bun, every request to a server made by `app.listen()` or with `app.serverOptions()` got a 404 in 5.5.9: `req` had no URL and no method. The class that makes `req` passes on every argument again, as in 5.5.8. Node.js gives it one, so nothing changes there.
+
+## 🧪 Tests
+
+* `npm run test:monitoring` runs its app under New Relic and Elastic too, under Datadog with its Code Security, which must report the same weaknesses, and under Datadog's App and API Protection and Aikido's firewall set to block: attacks in a JSON, form and text body, in the query and in a parameter must be stopped, as on Express 5.3.0.
+* A new differential test wraps every method and getter of the app, request, response, router and route, on Express 5.3.0 and here, and requires more than 1,100 apps and requests to call the same ones. Code that replaces `res.send`, `res.set` or `Router.prototype.handle` relies on that.
+* A workflow looks up the npm versions our 30 copied packages follow in npm's security advisories every day (`npm run check:advisories`). `npm audit` looks packages up by name, so in an app it doesn't report an advisory for one of our copies, and nothing told us either. On 2026-12-28 there is none.
+* `npm run test:frameworks` also runs an app under Bun, under Deno and bundled into one file by esbuild, and requires the same answers as on Express 5.3.0.
+
+## 📝 Docs
+
+* The compatibility page says which versions of Node.js the New Relic agent stops (24.15 to 24.19, 25.8 and later, and 26.0 to 26.6, with any Express), and what it records differently with pnpm and on 6.x. It covers Elastic, Datadog's App and API Protection and Code Security, and Aikido's firewall too, which doesn't protect an app on 6.x.
+* The compatibility page has a section on Bun, Deno and bundlers.
+* The benchmarks page has the numbers of 5.5.9, from four machines with three kinds of CPU instead of one: 34% to 152% more requests per second than Express 5.3.0, and Fastify 1.11 to 1.50 times faster, depending on the scenario and the CPU (404s aside).
+* The security page says that `npm audit` can't report advisories for the packages this fork has copies of, and what we do about it.
 
 5.5.9 / 2026-12-28
 ==================

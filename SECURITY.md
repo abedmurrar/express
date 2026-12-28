@@ -12,6 +12,10 @@ Include what you found, how to reproduce it (a minimal app is ideal), the versio
 
 The report is confirmed and assessed. The fix is developed privately where possible, released, and then the advisory is published with credit to the reporter, unless they'd rather stay anonymous.
 
+## Packages we have copies of
+
+This fork has its own copies of 30 packages, such as `qs`, `send` and `path-to-regexp` ([VENDORED.md](VENDORED.md)). `npm audit` can't match an advisory for one of them to this package, so a workflow looks up the versions they follow every day (`npm run check:advisories`). If an advisory applies to our copy, we release a fix.
+
 ## Supported versions
 
 Only the latest commit on `master` (the line that is compatible with Express 5.3.0) gets security fixes, on Node.js 22, 24 and 26.

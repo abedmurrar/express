@@ -1,7 +1,8 @@
-// Not from upstream. match() stores each parameter with Reflect.set(), because
-// V8 never settles on the assignment 8.4.2 has: with one parameter name, it
-// misses its cache on every request. The params have to stay the objects the
-// assignment gave: no prototype, and the same names in the same order.
+// Not from upstream. match() stores each parameter under V8's shared copy of its
+// name. path-to-regexp 8.4.2 stores under the string its parser joined letter by
+// letter, for which V8 can miss its cache on every request. The params have to
+// stay the objects 8.4.2 gives: no prototype, and the same names in the same
+// order.
 
 import assert from 'node:assert'
 import { spawnSync } from 'node:child_process'
@@ -112,7 +113,7 @@ describe('path-to-regexp fork: how the params are stored', () => {
         .filter((line) => /^Keyed\w*IC,/.test(line))
       assert.ok(misses.length > 0, 'V8 logged no miss at all')
       const ours = misses.filter((line) => line.includes(',onlyname,')).length
-      // An assignment: about 1,000, on Express 5.3.0 too
+      // With the parser's string: about 1,000, on Express 5.3.0 too
       assert.ok(ours < 50, `${ours} misses in 1,000 matches`)
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })

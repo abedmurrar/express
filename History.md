@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+6.0.0-rc.6 / 2026-12-28
+=======================
+
 ## ⚡ Performance
 
 * Everything in 5.5.9 (its section is further down): simple paths are matched without a regular expression, `req` and `res` are made in fewer steps, the router does less for each middleware and for the routes a path can't match, and the body parsers read a body in fewer steps. Measured over HTTP on 6.x against 6.0.0-rc.5, on six machines, the middle results are 2% more requests per second for a short answer, 2% for a route with a parameter, 3% with ten middleware, 3% to 4% with 100 routes and 5% to 6% for a JSON POST.

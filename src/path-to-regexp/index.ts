@@ -411,7 +411,11 @@ export function match<P extends ParamData>(
     if (!m) return false
 
     const path = m[0]
-    const params = Object.create(null)
+    // Not in path-to-regexp 8.4.2, which has Object.create(null) for both: V8
+    // keeps that object as a hash table, and the same object made this way in
+    // the fast form of other objects. Without keys nothing is ever read from it.
+    const params: ReturnType<typeof Object.create> =
+      keys.length === 0 ? Object.create(null) : Object.setPrototypeOf({}, null)
 
     for (let i = 1; i < m.length; i++) {
       if (m[i] === undefined) continue

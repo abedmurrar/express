@@ -28,6 +28,7 @@ const ex = {
   'app: get(res.send), defaults': (e, a) => { a.get('/', (_q, res) => { res.send(BODY) }) }
 }
 const ready = () => process.send('ready')
+for (const name of (process.env.PRELOAD ?? '').split(',').filter(Boolean)) await import(name)
 if (plain[step]) http.createServer(plain[step]).listen(port, '127.0.0.1', ready)
 else if (step.startsWith('classes: ')) {
   const { withPrototype } = require(dir + '/lib/utils.js')

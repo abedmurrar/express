@@ -92,7 +92,8 @@ const expressSameHeaders: Start = (scenario, port, dir) => startExpress(scenario
 async function startExpress(scenario: Scenario, port: number, dir: string | undefined, sameHeaders: boolean) {
   const createApp: ExpressModule = dir === undefined ? expressOriginal : (require(dir) as ExpressModule)
   const app: Express = createApp()
-  if (sameHeaders) app.disable('etag').disable('x-powered-by')
+  app.disable('x-powered-by')
+  if (sameHeaders) app.disable('etag')
   if (scenario === 'mw10') {
     for (let i = 0; i < MIDDLEWARE; i++) {
       app.use((req: Request, res: Response, next: NextFunction) => {

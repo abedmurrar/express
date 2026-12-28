@@ -516,10 +516,15 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
     // determine if ETag should be generated (const, so that TypeScript narrows
     // etagFn through generateETag below). Not in Express 5.3.0: not for a 204,
     // 205 or 304, whose body is dropped below, so a conditional GET can't turn
-    // a 204 or 205 into a 304 with the ETag of a body nobody received
+    // a 204 or 205 into a 304 with the ETag of a body nobody received.
+    // 6.x: only for GET and HEAD, the methods req.fresh answers with a 304. In
+    // the response to a request that changes something, an ETag is the one of
+    // the resource's new state (RFC 9110, section 8.8), not of this body
     const etagFn = app.get('etag fn') as ETagFunction | undefined
+    const method = req.method
     const status = this.statusCode
     const generateETag =
+      (method === 'GET' || method === 'HEAD') &&
       status !== 204 &&
       status !== 205 &&
       status !== 304 &&
@@ -536,13 +541,10 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
       if (Buffer.isBuffer(chunk)) {
         // get length of Buffer
         len = chunk.length
-      } else if (!generateETag && (chunk as { length: number }).length < 1000) {
-        // just calculate length when no ETag + small chunk
-        len = Buffer.byteLength(chunk as string, encoding)
       } else if (
         typeof chunk === 'string' &&
         this.end === nodeEnd &&
-        (etagFn === weakETag || etagFn === strongETag) &&
+        (!generateETag || etagFn === weakETag || etagFn === strongETag) &&
         (len = Buffer.byteLength(chunk)) === chunk.length
       ) {
         // Not in Express 5.3.0, which makes a Buffer of every body it hashes:
@@ -552,6 +554,8 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
         // before (as utf8 a header such as "caf\u00e9" would not be). A res.end
         // that something replaced, and an app's own ETag function, get the
         // Buffer they always got.
+        // 6.x: a body without an ETag too. Express 5 gives Node a short one as
+        // a utf8 string, and Node then writes the headers as utf8 with it.
         encoding = 'latin1'
       } else {
         // convert chunk to Buffer and calculate

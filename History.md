@@ -1,6 +1,14 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* `res.send()`, `res.json()` and the methods that use them make an `ETag` only for `GET` and `HEAD` requests (6.x). Express 5 hashed the answer to a `POST`, `PUT`, `PATCH` or `DELETE` too, where nothing can use it and it says something else: the resource's new state. An `ETag` the app sets is kept. See MIGRATING-6.md.
+
+## 🐞 Bug fixes
+
+* A header value outside ASCII, such as `res.set('X-Name', 'café')`, is sent as latin1 with every body (6.x), as Node sends it. Express 5 sends it as UTF-8 when a response has no generated `ETag` and a body under 1,000 characters.
+
 6.0.0-rc.5 / 2026-12-28
 =======================
 

@@ -341,7 +341,10 @@ describe('res', function () {
       methods.forEach(function (method) {
         if (method === 'connect') return
 
-        it('should send ETag in response to ' + method.toUpperCase() + ' request', function (done) {
+        // 6.x: only for GET and HEAD (MIGRATING-6.md)
+        const sent = method === 'get' || method === 'head'
+
+        it(`should ${sent ? '' : 'not '}send ETag in response to ${method.toUpperCase()} request`, function (done) {
           const app = express()
 
           // 6.x: app.method() for the methods without a helper (MIGRATING-6.md)
@@ -349,7 +352,10 @@ describe('res', function () {
             res.send('kajdslfkasdf')
           })
 
-          request(app)[method]('/').expect('ETag', 'W/"c-IgR/L5SF7CJQff4wxKGF/vfPuZ0"').expect(200, done)
+          const test = request(app)[method]('/')
+          if (sent) test.expect('ETag', 'W/"c-IgR/L5SF7CJQff4wxKGF/vfPuZ0"')
+          else test.expect(utils.shouldNotHaveHeader('ETag'))
+          test.expect('Content-Length', '12').expect(200, done)
         })
       })
 
@@ -401,6 +407,53 @@ describe('res', function () {
         app.enable('etag')
 
         request(app).get('/').expect(utils.shouldNotHaveHeader('ETag')).expect(200, done)
+      })
+    })
+
+    // 6.x (MIGRATING-6.md)
+    describe('for a method other than GET and HEAD', function () {
+      it('should not call the etag function', function (done) {
+        const app = express()
+        const calls: string[] = []
+        app.set('etag', function () {
+          calls.push('called')
+          return '"x"'
+        })
+        app.use(function (req, res) {
+          res.json({ a: 1 })
+        })
+        request(app)
+          .post('/')
+          .expect(utils.shouldNotHaveHeader('ETag'))
+          .expect(200, '{"a":1}', function (err) {
+            if (err) return done(err)
+            assert.deepStrictEqual(calls, [])
+            request(app).get('/').expect('ETag', '"x"').expect(200, done)
+          })
+      })
+
+      it('should keep an ETag the app set', function (done) {
+        const app = express()
+        app.use(function (req, res) {
+          res.status(201).set('ETag', '"mine"').send('body')
+        })
+        request(app).post('/').expect('ETag', '"mine"').expect(201, 'body', done)
+      })
+
+      it('should send bodies of any kind and length', async function () {
+        const long = '\u20ac'.repeat(1000)
+        for (const body of ['', 'caf\u00e9', long, Buffer.from('caf\u00e9'), new Uint8Array([1, 2, 3])]) {
+          const app = express()
+          app.use(function (req, res) {
+            res.type('text/plain').send(body)
+          })
+          const bytes = Buffer.from(body as string)
+          await request(app)
+            .post('/')
+            .expect(utils.shouldNotHaveHeader('ETag'))
+            .expect('Content-Length', String(bytes.length))
+            .expect(200, bytes.toString())
+        }
       })
     })
 

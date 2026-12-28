@@ -50,6 +50,7 @@ const extname = path.extname
 const resolve = path.resolve
 const basename = path.basename
 const vary = require('./vary') as typeof import('./vary')
+const { canSendWhole, sendWhole } = require('./whole-response') as typeof import('./whole-response')
 
 /**
  * Not in Express 5.3.0: whether the res.send(object) deprecation has
@@ -95,10 +96,6 @@ function contentTypeOf(type: string): string {
 
 /** Node's own methods, which `ServerResponse` inherits: see res.send and typedByJson. @private */
 const { end: nodeEnd, getHeader: nodeGetHeader, setHeader: nodeSetHeader } = http.OutgoingMessage.prototype
-const { writeHead: nodeWriteHead } = http.ServerResponse.prototype
-const HTML = contentTypeOf('text/html')
-const JSON_TYPE = contentTypeOf('application/json')
-const sentHeaders = Symbol('sent headers')
 
 /** A header value, as `setHeader` takes it. */
 export type HeaderValue = number | string | readonly string[]
@@ -442,46 +439,6 @@ function textType(res: ExpressResponse): void {
 
 let typedByJson: ExpressResponse | undefined
 
-// Lab: a whole response in one writeHead(), when no header was set before, so
-// that Node doesn't keep each header in its store and read it back.
-function sendWhole(res: ExpressResponse, body: string, type: string): boolean {
-  const status = res.statusCode
-  const req = res.req
-  const method = req.method
-  if (
-    res.headersSent ||
-    method === 'HEAD' ||
-    status < 200 ||
-    status === 204 ||
-    status === 205 ||
-    status === 304 ||
-    res.end !== nodeEnd ||
-    res.writeHead !== nodeWriteHead ||
-    res.getHeaderNames().length !== 0
-  ) {
-    return false
-  }
-
-  const length = Buffer.byteLength(body)
-  const ascii = length === body.length
-  const chunk = ascii ? body : Buffer.from(body)
-  const headers = ['Content-Type', type, 'Content-Length', String(length)]
-  if ((method === 'GET' || method === 'QUERY') && status < 300) {
-    const etagFn = res.app.get('etag fn') as ETagFunction | undefined
-    if (etagFn !== undefined) {
-      if (etagFn !== weakETag && etagFn !== strongETag) return false
-      const conditions = req.headers
-      if (conditions['if-none-match'] || conditions['if-modified-since']) return false
-      headers.push('ETag', etagFn(chunk, undefined))
-    }
-  }
-
-  ;(res as unknown as { [sentHeaders]: string[] })[sentHeaders] = headers
-  res.writeHead(status, headers)
-  res.end(chunk, ascii ? 'latin1' : (undefined as unknown as BufferEncoding))
-  return true
-}
-
 function isPlain(response: ExpressResponse): boolean {
   return (
     response.send === plainSend &&
@@ -490,6 +447,25 @@ function isPlain(response: ExpressResponse): boolean {
     response.setHeader === nodeSetHeader &&
     response.getHeader === nodeGetHeader
   )
+}
+
+/**
+ * Send a string with every header at once, if this response allows it (see
+ * whole-response.ts), and return whether it was sent. An app's own ETag function
+ * gets a Buffer, from res.send().
+ * @private
+ */
+
+function sentWhole(res: ExpressResponse, type: string, body: string): boolean {
+  const app = res.app
+  if (app === undefined || res.req === undefined || !canSendWhole(res) || !isPlain(res) || res.type !== plainType) {
+    return false
+  }
+  let tag = app.get('etag fn') as ETagFunction | undefined
+  if (tag !== undefined && tag !== weakETag && tag !== strongETag) return false
+  const method = res.req.method
+  if ((method !== 'GET' && method !== 'QUERY') || res.statusCode >= 300) tag = undefined
+  return sendWhole(res, type, body, tag)
 }
 
 /**
@@ -507,7 +483,8 @@ function isPlain(response: ExpressResponse): boolean {
 
 res.send = function send(this: ExpressResponse, body?: unknown) {
   try {
-    if (typeof body === 'string' && typedByJson !== this && isPlain(this) && sendWhole(this, body, HTML)) return this
+    if (typeof body === 'string' && typedByJson !== this && sentWhole(this, 'text/html; charset=utf-8', body))
+      return this
 
     let chunk: unknown = body
     let encoding: BufferEncoding | undefined
@@ -678,7 +655,7 @@ res.json = function json(this: ExpressResponse, obj?: unknown) {
   try {
     const body = jsonText(this, obj)
 
-    if (typeof body === 'string' && isPlain(this) && sendWhole(this, body, JSON_TYPE)) return this
+    if (typeof body === 'string' && sentWhole(this, 'application/json; charset=utf-8', body)) return this
 
     // content-type
     if (!this.get('Content-Type')) {
@@ -1670,4 +1647,4 @@ function isInteger(value: unknown): value is number {
 }
 
 /** This file's own methods: see isPlain. @private */
-const { get: plainGet, send: plainSend, set: plainSet } = res
+const { get: plainGet, send: plainSend, set: plainSet, type: plainType } = res

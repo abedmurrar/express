@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+## 🧪 Tests
+
+* The Benchmark workflow, run by hand, takes the targets, the scenarios, the rounds and the number of runners, so that a small change can be compared with its base and Fastify on several kinds of CPU at once.
 ## ⚡ Performance
 
 * A router with many routes skips the ones a path can't match with half the work per route, and the same checks. Measured over HTTP, 3% to 7% more requests per second with 500 routes in one router; with 100, up to 3%, within the noise on some machines.

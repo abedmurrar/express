@@ -268,6 +268,15 @@ const express: Start = async (scenario, port, dir) => {
   if (scenario === 'app' || scenario === 'app-post') {
     if (process.env.APP !== 'cors') app.use(helmet())
     app.use(cors())
+    if (process.env.APP === 'usual') {
+      // the packages most apps add, from the checkout that MW_FROM names
+      const from = createRequire(process.env.MW_FROM as string)
+      app.use(from('morgan')('combined', { stream: { write() {} } }))
+      app.use(from('compression')())
+      app.use(from('cookie-parser')())
+      app.use(from('express-session')({ secret: 'x', resave: false, saveUninitialized: false }))
+      app.use(from('express-rate-limit').rateLimit({ limit: 1e9, standardHeaders: 'draft-8', legacyHeaders: false }))
+    }
     app.use(createApp.json())
     const users = createApp.Router()
     users.get('/', (req, res) => void res.json([]))

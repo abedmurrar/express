@@ -372,7 +372,10 @@ function send(
     res.end(body, 'utf8')
   }
 
-  if (isFinished(req)) {
+  // Not in finalhandler 2.1.1: `readableEnded`. On a server with Node's
+  // `optimizeEmptyRequests` (24.12), a request without a body starts out ended,
+  // before `complete` is set, and never emits the 'end' that is waited for below
+  if (isFinished(req) || req.readableEnded) {
     write()
     return
   }

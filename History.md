@@ -7,6 +7,7 @@ Unreleased (fork)
 * Aikido's firewall protects handlers added with `app.use()` when it is started with `--require @aikidosec/firewall/instrument`, as apps that use `import` do. In that mode it rewrites Express's source to wrap the handlers `app.use()` gets, through the `arguments` object, which `app.use()` didn't read since 5.4.0: an attack in a body that reached such a handler was not blocked. Handlers of routes were protected.
 * Datadog's Code Security follows input from request bodies again, for the same reason as its protection: from 5.4.0 to 5.5.9 it missed a weakness such as a file name taken from `req.body`. And it no longer reports a weak hash in `express/lib/utils.js` for every response with an `ETag`. It ignores that SHA-1, which only tells whether a page changed, in the `etag` package, and `res.send` now calls the package's `etag` where it had a copy of its code.
 * Elastic's agent reports the errors that no error handler of the app took, as on Express 5.3.0. It finds `finalhandler` by its path, so that is in `lib/node_modules/finalhandler/` now. Missing since 5.4.0.
+* `require('express/index.js')` and `require('express/index')` work again, as on Express 5.3.0. The package's `exports` map, new in 5.4.0, didn't list them, so they threw `ERR_PACKAGE_PATH_NOT_EXPORTED`.
 * On Bun, every request to a server made by `app.listen()` or with `app.serverOptions()` got a 404 in 5.5.9: `req` had no URL and no method. The class that makes `req` passes on every argument again, as in 5.5.8. Node.js gives it one, so nothing changes there.
 
 ## 🧪 Tests

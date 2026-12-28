@@ -8,6 +8,7 @@ Unreleased (fork)
 
 ## 🐞 Bug fixes
 
+* Everything in 5.5.10 (its section is further down): Datadog's protection, Datadog's Code Security and Elastic's agent see request bodies and unhandled errors again, `require('express/index.js')` works again, and so does Bun, where every request got a 404 in 6.0.0-rc.5.
 * `app.all()` adds its handlers with `route.get()`, `route.post()` and the other helpers again, as Express 5 does, and with `route.method()` only for a method without a helper (6.x). A tool that wraps the helpers, such as Instana's agent, didn't see those handlers in the release candidates.
 * A header value outside ASCII, such as `res.set('X-Name', 'café')`, is sent as latin1 with every body (6.x), as Node sends it. Express 5 sends it as UTF-8 when a response has no generated `ETag` and a body under 1,000 characters.
 
@@ -116,6 +117,10 @@ See MIGRATING-6.md for what to change in an app.
 * A `json serializer` setting (6.x; #2422): a function, called as `serializer(value, res)`, that `res.json()`, `res.jsonp()` and `res.send(object)` use in place of `JSON.stringify`, such as a schema-compiled fast-json-stringify function, or one that reads `res.req` or `res.locals`. `json escape` still applies to what it returns; `json replacer` and `json spaces` are not used. Sub-apps inherit it.
 * Express apps run on Node's HTTP/2 compatibility API (6.x; #5462, discussions#407): `http2.createServer(app)` and `http2.createSecureServer({ allowHTTP1: true, ... }, app)`. An HTTP/2 request and response get prototypes made from `app.request` and `app.response` that keep `Http2ServerRequest`'s and `Http2ServerResponse`'s own members, where Express 5.3.0 replaced them and lost the request's URL (upstream PR #3730 by sogaani gave the app separate HTTP/2 objects instead). `req.host` reads the `:authority` pseudo-header, and the body parsers read a body sent without `Content-Length` (`hasBody` checks `Http2Stream#endAfterHeaders`, from jshttp/type-is#36 by sogaani). The types accept the app as an HTTP/2 request listener. The default error page leaves out the HTTP/1 connection headers HTTP/2 forbids (`Keep-Alive`, `Transfer-Encoding`, `Upgrade` and the like), so an app that set one gets the page instead of a second `ERR_HTTP2_INVALID_CONNECTION_HEADERS`, thrown where nothing caught it, ending the process.
 * Status messages come from Node's `http.STATUS_CODES` (6.x; [#169](https://github.com/abedmurrar/express/pull/169)): `res.sendStatus()`, the `res.redirect()` bodies, the default error page and its status message, and the static-file error pages, where Express 5 used the `statuses` package. The text is the same: the two tables match for all 63 codes on Node 22.23.4, 24.17.0 and 26.15.1, and Node already writes this text in the status line. `statuses` is no longer a dependency of Express; `http-errors` still installs it.
+
+5.5.10 / 2026-12-28
+===================
+
 ## 🐞 Bug fixes
 
 * Datadog's App and API Protection sees request bodies again. It finds `body-parser` by its path, `node_modules/body-parser/`, and wraps the function that reads a body; since 5.4.0 this package has its own `body-parser`, where Datadog didn't look, so an attack in a JSON, form or text body was **neither reported nor blocked** (one in the URL, the query or a parameter was). The published package now has it in `lib/node_modules/body-parser/`, as it has the router. If you use that product, update.

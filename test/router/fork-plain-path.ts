@@ -9,6 +9,7 @@
 import assert from 'node:assert'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
+import util from 'node:util'
 import express from '../..'
 import baseline from 'express-baseline'
 
@@ -163,6 +164,7 @@ describe('a path matched by its text (fork)', function () {
       const own = match(path)
       assert.deepStrictEqual(own, match([path]), JSON.stringify(path))
       if (own) assert.ok(!('toString' in own.params))
+      assert.strictEqual(util.inspect(own), util.inspect(match([path])))
     }
     assert.throws(() => match('/a/%'), { message: "Failed to decode param '%'", status: 400 })
   })

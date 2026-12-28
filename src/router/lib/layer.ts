@@ -546,10 +546,13 @@ function decodeParam(val: string | undefined): string | undefined {
  * Makes params as path-to-regexp 9 makes them: objects without the members of
  * `Object.prototype`, from a class (which it doesn't export), so V8 keeps their
  * properties as those of any object, where it treats an `Object.create(null)`
- * as a dictionary.
+ * as a dictionary. It has that class's name too, which console.log() prints.
  */
-const NoParams = function () {} as unknown as new () => Params
-NoParams.prototype = Object.getPrototypeOf((pathRegexp.match('/')('/') as { params: Params }).params)
+const NoParams = (() => {
+  const C = function () {}
+  C.prototype = Object.getPrototypeOf((pathRegexp.match('/')('/') as { params: Params }).params)
+  return C as unknown as new () => Params
+})()
 
 /** A path that is plain up to a parameter at its end, such as "/users/:id". */
 const ONE_PARAM = /^([^\\:*{}()[\]+?!]*\/):([A-Za-z_$][\w$]*)$/

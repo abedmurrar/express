@@ -5,6 +5,8 @@ Unreleased (fork)
 
 * Each middleware costs the router less: it reads a handler's number of arguments on the layer's first request only, and compares an error with `'route'` and `'router'` only when there is one. Measured over HTTP, 1% to 5% more requests per second with ten middleware, depending on the machine.
 * A router with many routes skips the ones a path can't match with half the work per route, and the same checks. Measured over HTTP, 3% to 7% more requests per second with 500 routes in one router; with 100, up to 3%, within the noise on some machines.
+* A request runs less code: a path without parameters, such as `/health`, or with one at its end, such as `/users/:id`, is matched by comparing text, without a regular expression, and `req` and `res` are made in fewer steps. Measured over HTTP on six machines, 1% to 7% more requests per second, the most on an AMD EPYC 7763; for a route with a parameter another 1% to 4%, and with 100 of them another 2% to 6%.
+* `express.json()` and the other body parsers read a body without checking and converting the same options twice. Measured over HTTP, up to 1% more JSON POSTs per second.
 * `express.json()` and the other body parsers match a `Content-Type` that is exactly their own type, such as `application/json`, without parsing it, and look for a charset only when the header has parameters. Measured over HTTP, 1% to 4% more JSON POSTs per second, depending on the machine.
 
 ## 🐞 Bug fixes
@@ -19,6 +21,7 @@ Unreleased (fork)
 ## 📝 Docs
 
 * The compatibility page says how the test suites of real apps do on 6.x: all pass but 5 of Parse Server's 5,724 tests, which fail by two breaking changes.
+* The performance guide covers Node's `optimizeEmptyRequests` option, what it gains and what it breaks, and has new numbers for turning off `ETag` and `X-Powered-By`: 10% to 21% more requests per second.
 
 5.5.8 / 2026-12-28
 ==================

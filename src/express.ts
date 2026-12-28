@@ -31,8 +31,8 @@ const res = require('./response') as ExpressResponse
 const { hasRouter } = require('./router/lib/list-routes') as typeof import('./router/lib/list-routes')
 const { originalRoute } = require('./router/lib/original-route') as typeof import('./router/lib/original-route')
 const dc = require('node:diagnostics_channel') as typeof import('node:diagnostics_channel')
-const http = require('node:http') as typeof import('node:http')
-const { withPrototype } = require('./utils') as typeof import('./utils')
+const { requestPrototype, responsePrototype, serverClasses } =
+  require('./server-classes') as typeof import('./server-classes')
 
 /**
  * Published with `{ app }` by every `express()` call, once the app is set up
@@ -79,10 +79,7 @@ const additions = {
    * V8 more than the rest of a small request.
    */
   serverOptions: function serverOptions(this: Application) {
-    return {
-      IncomingMessage: withPrototype(http.IncomingMessage, this.request),
-      ServerResponse: withPrototype(http.ServerResponse, this.response)
-    }
+    return serverClasses(this)
   }
 }
 
@@ -110,12 +107,12 @@ function createApplication(): Application {
   mixin(app, additions)
 
   // expose the prototype that will get set on requests
-  app.request = Object.create(req, {
+  app.request = Object.defineProperties(requestPrototype(req), {
     app: { configurable: true, enumerable: true, writable: true, value: app }
   })
 
   // expose the prototype that will get set on responses
-  app.response = Object.create(res, {
+  app.response = Object.defineProperties(responsePrototype(res), {
     app: { configurable: true, enumerable: true, writable: true, value: app }
   })
 

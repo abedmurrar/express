@@ -308,4 +308,4 @@ class Cursor {
 }
 
 export type { Cursor }
-export { cursorFor, describe, isPlain, MIN_INDEXED }
+export { cursorFor, describe, MIN_INDEXED }

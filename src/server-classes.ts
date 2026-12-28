@@ -136,10 +136,11 @@ const mark: unique symbol = Symbol('express.changePrototype')
  * change makes V8 keep the object's properties in a dictionary, where one more
  * needs no new hidden class.
  */
-export function changePrototype(obj: { [mark]?: true }, proto: object, forgets = FORGETS_PROPERTIES): void {
-  if (forgets) obj[mark] = true
+export function changePrototype(obj: object, proto: object, forgets = FORGETS_PROPERTIES): void {
+  const marked = obj as { [mark]?: true }
+  if (forgets) marked[mark] = true
   Object.setPrototypeOf(obj, proto)
-  if (forgets) delete obj[mark]
+  if (forgets) delete marked[mark]
 }
 
 /** The servers that adoptServer() has looked at. */

@@ -79,6 +79,8 @@ const APP = `
 async function main() {
   const http = require('node:http')
   assert.strictEqual(express, require('express'))
+  assert.strictEqual(require('express/index'), express)
+  assert.strictEqual(require('express/index.js'), express)
   assert.strictEqual(require('express/lib/express'), express)
   assert.strictEqual(require('express/lib/express.js'), express)
   assert.strictEqual(require('express/package.json').name, '@abedmurrar/express')

@@ -1,5 +1,6 @@
 import assert from 'node:assert'
 import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import express from '../'
@@ -47,6 +48,20 @@ describe('export shape', function () {
 
   it('require("@abedmurrar/express") resolves to this package', function () {
     assert.strictEqual(require('@abedmurrar/express'), express)
+  })
+
+  it('gives every JavaScript file of Express 5.3.0, with and without its extension', function () {
+    const root = path.dirname(require.resolve('express-baseline/package.json'))
+    const files = fs.readdirSync(root, { recursive: true, encoding: 'utf8' })
+    const scripts = files.filter((file) => file.endsWith('.js') && !file.includes('node_modules'))
+
+    assert.deepStrictEqual(scripts.length, 7)
+    for (const file of scripts) {
+      const id = '@abedmurrar/express/' + file.replaceAll(path.sep, '/')
+      assert.strictEqual(typeof require(id), typeof require(path.join(root, file)), id)
+      assert.strictEqual(require(id.replace(/\.js$/, '')), require(id))
+    }
+    assert.strictEqual(require('@abedmurrar/express/index.js'), express)
   })
 
   it('has the own properties of Express 5.3.0, with the same types, function names and lengths', function () {

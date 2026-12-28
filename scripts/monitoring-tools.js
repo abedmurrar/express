@@ -1,8 +1,9 @@
 'use strict'
 
-// Runs an app under monitoring tools (Sentry, Datadog, New Relic, OpenTelemetry),
-// on Express 5.3.0 and on this repository's package, and fails if they record
-// anything else: route names, middleware, errors. The tools patch Express by
+// Runs an app under monitoring tools (Sentry, Datadog, New Relic, Elastic,
+// OpenTelemetry), on Express 5.3.0 and on this repository's package, and fails if
+// they record anything else (route names, middleware, errors) or if Datadog's
+// protection lets another attack through. The tools patch Express by
 // file path and version, so this uses the package as it would be published
 // (scripts/build.js --package), installed under the name `express`.
 //
@@ -16,15 +17,34 @@ const path = require('node:path')
 
 const root = path.join(__dirname, '..')
 const major = Number.parseInt(require('../package.json').version, 10)
-// OpenTelemetry's Express instrumentation supports Express 4 and 5 only.
-const TOOLS = ['sentry', 'datadog', 'newrelic', ...(major < 6 ? ['opentelemetry'] : [])]
+// Elastic and OpenTelemetry's Express instrumentation support Express 4 and 5 only.
+const TOOLS = [
+  'sentry',
+  'datadog',
+  'datadog-protection',
+  'newrelic',
+  ...(major < 6 ? ['elastic', 'opentelemetry'] : [])
+]
 
 // What 5.3.0 has to show under each tool, so a tool that sees nothing on
 // either (a new version of it, say) doesn't pass.
 const SEEN = {
   sentry: ['error thrown in GET /thrown/:x', 'span GET /api/users/:id route /api/users/:id'],
   datadog: [/^express\.request GET \/two\/:x route \/two\/:x error 0, router\.middleware logger /],
+  'datadog-protection': [
+    'response POST /attack/json 403',
+    'response POST /attack/form 403',
+    'response POST /attack/text 403',
+    /^response GET \/attack\/query\S* 403$/,
+    /^response GET \/attack\/param\/\S* 403$/,
+    'response POST /api/items 201'
+  ],
   newrelic: [/^WebTransaction\/Expressjs\/GET\/\/thrown\/:x 500 errors thrown .*\/Expressjs\/logger /],
+  elastic: [
+    'transaction GET /api/users/:id HTTP 2xx',
+    'error unhandled thrown in GET /unhandled/thrown/:x',
+    'error unhandled rejected in GET /unhandled/rejected/:x'
+  ],
   opentelemetry: ['span GET /api/users/:id route /api/users/:id']
 }
 
@@ -32,7 +52,9 @@ const SEEN = {
 const HOOKS = {
   sentry: [],
   datadog: ['--import', 'dd-trace/register.js'],
+  'datadog-protection': ['--import', 'dd-trace/register.js'],
   newrelic: ['--import', 'newrelic/esm-loader.mjs'],
+  elastic: ['--experimental-loader', 'elastic-apm-node/loader.mjs'],
   opentelemetry: ['--experimental-loader', '@opentelemetry/instrumentation/hook.mjs']
 }
 

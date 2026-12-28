@@ -1,8 +1,18 @@
 'use strict'
 
-// The app each tool watches, and the requests it gets, one at a time.
+// The apps each tool watches, and the requests they get, one at a time.
 
 const http = require('node:http')
+
+// What a tool that looks for attacks (Datadog) has to find, wherever it is.
+const ATTACK = '<script>alert(1)</script>'
+
+const BODIES = {
+  'POST /api/items': ['application/json', '{"a":1}'],
+  'POST /attack/json': ['application/json', JSON.stringify({ a: ATTACK })],
+  'POST /attack/form': ['application/x-www-form-urlencoded', 'a=' + encodeURIComponent(ATTACK)],
+  'POST /attack/text': ['text/plain', ATTACK]
+}
 
 const REQUESTS = [
   'GET /hello',
@@ -25,8 +35,16 @@ const REQUESTS = [
   'GET /rejected/1',
   'GET /passed',
   'GET /teapot',
+  'POST /attack/json',
+  'POST /attack/form',
+  'POST /attack/text',
+  'GET /attack/query?a=' + encodeURIComponent(ATTACK),
+  'GET /attack/param/' + encodeURIComponent(ATTACK),
   'GET /none'
 ]
+
+// to an app without an error handler
+const UNHANDLED = ['GET /unhandled/thrown/1', 'GET /unhandled/rejected/1', 'GET /unhandled/none']
 
 function addRoutes(express, app) {
   app.set('env', 'test')
@@ -101,6 +119,14 @@ function addRoutes(express, app) {
     })
   }
 
+  app.post('/attack/json', express.json(), answer)
+  app.post('/attack/form', express.urlencoded(), answer)
+  app.post('/attack/text', express.text(), answer)
+  app.get('/attack/query', function query(req, res) {
+    res.json(req.query)
+  })
+  app.get('/attack/param/:x', answer)
+
   app.get('/thrown/:x', function thrown() {
     throw new Error('thrown')
   })
@@ -118,10 +144,25 @@ function addRoutes(express, app) {
   })
 }
 
+function answer(_req, res) {
+  res.send('answer')
+}
+
+function addUnhandled(_express, app) {
+  app.set('env', 'test')
+  app.get('/unhandled/thrown/:x', function unhandledThrown() {
+    throw new Error('unhandled thrown')
+  })
+  app.get('/unhandled/rejected/:x', async function unhandledRejected() {
+    throw new Error('unhandled rejected')
+  })
+}
+
 function send(port, line) {
   const [method, path] = line.split(' ')
-  const body = method === 'POST' ? '{"a":1}' : undefined
-  const headers = body ? { 'content-type': 'application/json' } : {}
+  const [type, body] = BODIES[line] ?? []
+  // Datadog's rules take a request without a user agent for an attack
+  const headers = { 'user-agent': 'test', ...(body && { 'content-type': type }) }
   return new Promise((resolve, reject) => {
     http
       .request({ host: '127.0.0.1', port, method, path, headers, agent: false }, (res) => {
@@ -135,18 +176,23 @@ function send(port, line) {
 }
 
 /**
- * Runs the app on `express` and sends it the requests. Returns a line for each
+ * Runs the apps on `express` and sends them the requests. Returns a line for each
  * response. `onRequest(line)` is called before each request.
  */
 module.exports = async function run(express, onRequest) {
-  const app = express()
-  addRoutes(express, app)
-  const server = app.listen(0, '127.0.0.1')
-  await new Promise((resolve) => server.once('listening', resolve))
   const lines = []
-  for (const line of REQUESTS) {
-    onRequest?.(line)
-    lines.push('response ' + line + ' ' + (await send(server.address().port, line)))
+  for (const [addTo, requests] of [
+    [addRoutes, REQUESTS],
+    [addUnhandled, UNHANDLED]
+  ]) {
+    const app = express()
+    addTo(express, app)
+    const server = app.listen(0, '127.0.0.1')
+    await new Promise((resolve) => server.once('listening', resolve))
+    for (const line of requests) {
+      onRequest?.(line)
+      lines.push('response ' + line + ' ' + (await send(server.address().port, line)))
+    }
   }
   return lines
 }

@@ -152,7 +152,7 @@
     "lib/**/*.js",
     "lib/**/LICENSE",
     "lib/statuses/codes.json",
-    "lib/node_modules/router/package.json",
+    "lib/node_modules/*/package.json",
     "typings/*.d.ts",
     "typings/*.d.mts"
   ],

@@ -1,15 +1,18 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* Datadog's App and API Protection sees request bodies again. It finds `body-parser` by its path, `node_modules/body-parser/`, and wraps the function that reads a body; since 5.4.0 this package has its own `body-parser`, where Datadog didn't look, so an attack in a JSON, form or text body was **neither reported nor blocked** (one in the URL, the query or a parameter was). The published package now has it in `lib/node_modules/body-parser/`, as it has the router. If you use that product, update.
+* Elastic's agent reports the errors that no error handler of the app took, as on Express 5.3.0. It finds `finalhandler` by its path, so that is in `lib/node_modules/finalhandler/` now. Missing since 5.4.0.
+
 ## 🧪 Tests
 
-* `npm run test:monitoring` runs the app under New Relic too: with `require`, with `import` and with a subscriber to Express's own tracing channel, it records the same 42 lines as on Express 5.3.0.
+* `npm run test:monitoring` runs its app under New Relic and Elastic too, and under Datadog with its App and API Protection set to block: attacks in a JSON, form and text body, in the query and in a parameter must get a 403, as on Express 5.3.0.
 
 ## 📝 Docs
 
-* The compatibility page says which versions of Node.js the New Relic agent stops (24.15 to 24.19, 25.8 and later, and 26.0 to 26.6, with any Express), and what it records differently with pnpm and on 6.x.
-## 📝 Docs
-
+* The compatibility page says which versions of Node.js the New Relic agent stops (24.15 to 24.19, 25.8 and later, and 26.0 to 26.6, with any Express), and what it records differently with pnpm and on 6.x. It covers Elastic and Datadog's App and API Protection too.
 * The benchmarks page has the numbers of 5.5.9, from four machines with three kinds of CPU instead of one: 34% to 152% more requests per second than Express 5.3.0, and Fastify 1.11 to 1.50 times faster, depending on the scenario and the CPU (404s aside).
 
 5.5.9 / 2026-12-28

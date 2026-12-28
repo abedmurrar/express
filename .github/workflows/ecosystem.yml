@@ -8,9 +8,9 @@ name: ecosystem
 # express-mung, swagger-ui-express) on Express 5.3.0 and on
 # this repository, and fails if any test that passes on 5.3.0 fails here.
 #
-# Then runs an app under monitoring tools (Sentry, Datadog, New Relic,
-# OpenTelemetry) on both, and fails if they record anything else
-# (scripts/monitoring-tools.js).
+# Then runs an app under monitoring tools (Sentry, Datadog, New Relic, Elastic,
+# OpenTelemetry) on both, and fails if they record anything else, or if Datadog's
+# protection lets an attack through (scripts/monitoring-tools.js).
 #
 # Then runs an app of each framework built on Express (NestJS, the MCP SDK,
 # Apollo Server, tRPC, express-ws), one with Socket.IO, one behind the AWS

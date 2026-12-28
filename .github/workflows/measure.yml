@@ -78,14 +78,7 @@ jobs:
         if: inputs.task == 'ladder'
         run: |
           npm --prefix benchmarks/compare install --no-audit --no-fund --no-package-lock
-          builds=()
-          for ref in $TESTS; do
-            dir="$RUNNER_TEMP/$(echo "$ref" | tr / _)"
-            git worktree add --detach "$dir" "origin/$ref"
-            (cd "$dir" && npm install --no-audit --no-fund --no-package-lock && npm run build)
-            builds+=("$ref=$dir")
-          done
-          node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          for i in 1 2; do node benchmarks/compare/params-cost.mjs; done
 
       - name: Time per request
         if: inputs.task == 'time'

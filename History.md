@@ -1,9 +1,14 @@
 Unreleased (fork)
 =================
 
+## 🧪 Tests
+
+* A workflow looks up the npm versions our 30 copied packages follow in npm's security advisories every day (`npm run check:advisories`). `npm audit` looks packages up by name, so in an app it doesn't report an advisory for one of our copies, and nothing told us either. On 2026-12-28 there is none.
+
 ## 📝 Docs
 
 * The benchmarks page has the numbers of 5.5.9, from four machines with three kinds of CPU instead of one: 34% to 152% more requests per second than Express 5.3.0, and Fastify 1.11 to 1.50 times faster, depending on the scenario and the CPU (404s aside).
+* The security page says that `npm audit` can't report advisories for the packages this fork has copies of, and what we do about it.
 
 5.5.9 / 2026-12-28
 ==================

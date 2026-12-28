@@ -78,6 +78,8 @@ The router tries routes in order, as Express always has, where Fastify looks a r
 
 "Newer CPUs" are five runners with an EPYC 9V45 and one with a Xeon 6975P-C; the other rows are from runners with three or four kinds, among them the EPYC 9V74 and 7763. The more code a request runs, the more an older CPU loses, so those gain the most here and have the most left to gain: on six runners with those, Fastify is still 1.40 times faster with the mounted router (1.30 to 1.54).
 
+A small app has few routes, but often a few routers. With six, `/api/auth` to `/api/reviews`, with five routes each, `GET /api/reviews/7` gets 63% more requests per second than on Express 5.3.0 (39% to 67%, six runners with four kinds of CPU), and Fastify is 1.26 times faster (1.16 to 1.43).
+
 With 500 routes the fork now serves as many requests per second as with 100, and with the paths that start the same, 1.7 to 2.5 times as many as Express 5.3.0. The numbers for 100 and 500 routes hold until something outside the router reads `router.stack`, as Datadog, New Relic and Elastic do: from then on the router checks that each route it skips is still the same, as 5.5.11 always does.
 
 ## Other frameworks

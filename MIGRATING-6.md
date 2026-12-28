@@ -75,11 +75,11 @@ When a request has both a `Referer` and a `Referrer` header, `req.get('referer')
 
 `res.send()`, `res.json()`, `res.jsonp()` and `res.format()` don't make an `ETag` for a response whose `Cache-Control` header has `no-store` (in any case, among other directives). A cache doesn't keep such a response, so it has nothing to revalidate, and the server skips hashing the body. Such a response can't get a `304` from an `If-None-Match` either. An `ETag` the app sets itself is kept, and `res.sendFile()` and `express.static()` are unchanged. From upstream PR #6994 by Murat Kirazkaya.
 
-## ETags only for GET and HEAD
+## ETags only where a 304 can follow
 
-`res.send()`, `res.json()`, `res.jsonp()`, `res.format()` and `res.render()` make an `ETag` only when the request is a `GET` or a `HEAD`. Express 5 hashed the body of every response, and sent the hash with the answer to a `POST`, `PUT`, `PATCH` or `DELETE` too.
+`res.send()`, `res.json()`, `res.jsonp()`, `res.format()` and `res.render()` make an `ETag` only for a successful (2xx) response to a `GET`, `HEAD` or `QUERY` request. Express 5 hashed the body of every response, and sent the hash with the answer to a `POST`, `PUT`, `PATCH` or `DELETE`, and with errors, too.
 
-Nothing could use it there: Express answers `304 Not Modified` to `GET` and `HEAD` only. It was also wrong. In the answer to a request that changes something, an `ETag` stands for the new state of the resource ([RFC 9110, section 8.8](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.8)), and Express's was the hash of a body such as `{"ok":true}`. For `PUT`, the RFC says a server must not send one unless it saved exactly what it was given.
+Nothing in Express could use it there: it answers `304 Not Modified` to those three methods only, and only in place of a 2xx. For the others it was also wrong. In the answer to a request that changes something, an `ETag` stands for the new state of the resource ([RFC 9110, section 8.8](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.8)), and Express's was the hash of a body such as `{"ok":true}`. For `PUT`, the RFC says a server must not send one unless it saved exactly what it was given.
 
 An app whose clients read the `ETag` of such a response, for instance to send it back in `If-Match`, sets it itself, and Express keeps it:
 

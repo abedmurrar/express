@@ -2929,9 +2929,7 @@ const NO_STORE = '6.x: res.send() makes no ETag when Cache-Control has no-store 
   'Cache-Control: NO-STORE',
   'Cache-Control: no-store, max-age=0',
   '201 with Cache-Control: no-store',
-  '205 with Cache-Control: no-store',
-  '404 with Cache-Control: no-store',
-  '500 with Cache-Control: no-store'
+  '205 with Cache-Control: no-store'
 ].forEach(function (name) {
   allowed['ETag: ' + name] = NO_STORE
 })

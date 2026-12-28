@@ -135,6 +135,11 @@ const allowed: Difference[] = [
     ours: /^500 .* \|\| logged TypeError: Invalid (character|value) [^|]* 500\]$/s
   },
   {
+    why: 'an answer that a 304 can not follow has no ETag',
+    cases: /^res\.(sendStatus|status\(v\)\.(json|send)) \| (404|999)$/,
+    change: (theirs) => theirs.replace(/,\["etag","(?:[^"\\]|\\.)*"\]/, '')
+  },
+  {
     why: 'res.sendFile has its own etag option',
     cases: /^res\.sendFile \{etag\} \| (0|empty|NaN|false)$/,
     change: (theirs) => theirs.replace(/,\["etag","(?:[^"\\]|\\.)*"\]/, '')

@@ -30,12 +30,13 @@ if (!npmCli) {
   process.exit(1)
 }
 
-// 6.x sends no ETag with `Cache-Control: no-store`, and none for a method other
-// than GET and HEAD (MIGRATING-6.md). An answer's line starts with the method, or
-// with the name of the adapter and then the method.
+// 6.x sends no ETag with `Cache-Control: no-store`, and none with an answer that
+// can't become a 304 (MIGRATING-6.md). A line has the method, then the status.
 function expectedHere(line) {
-  const method = /(?:^|\| )([A-Z]+) /.exec(line)?.[1] ?? 'GET'
-  const none = line.includes('"cache-control":"no-store"') || (method !== 'GET' && method !== 'HEAD')
+  const method = /(?:^|\| )([A-Z]+) /.exec(line)?.[1]
+  const status = /(?:\| |"statusCode":)(\d{3})\b/.exec(line)?.[1]
+  const can304 = /^(?:GET|HEAD|QUERY)$/.test(method) && /^(?:2..|304)$/.test(status)
+  const none = line.includes('"cache-control":"no-store"') || !can304
   return major > 5 && none ? line.replace(/,"etag":"(?:[^"\\]|\\.)*"/, '') : line
 }
 

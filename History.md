@@ -3,7 +3,7 @@ Unreleased (fork)
 
 ## ⚡ Performance
 
-* `res.send()`, `res.json()` and the methods that use them make an `ETag` only for `GET` and `HEAD` requests (6.x). Express 5 hashed the answer to a `POST`, `PUT`, `PATCH` or `DELETE` too, where nothing can use it and it says something else: the resource's new state. An `ETag` the app sets is kept. See MIGRATING-6.md.
+* `res.send()`, `res.json()` and the methods that use them make an `ETag` only where a `304` can follow: for a successful response to a `GET`, `HEAD` or `QUERY` request (6.x). Express 5 hashed errors and the answers to a `POST`, `PUT`, `PATCH` or `DELETE` too. Nothing in Express can use those, and for a request that changes something, an `ETag` stands for the resource's new state, not for the answer's body. An `ETag` the app sets is kept. See MIGRATING-6.md.
 
 ## 🐞 Bug fixes
 

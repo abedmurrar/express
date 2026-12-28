@@ -517,17 +517,19 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
     // etagFn through generateETag below). Not in Express 5.3.0: not for a 204,
     // 205 or 304, whose body is dropped below, so a conditional GET can't turn
     // a 204 or 205 into a 304 with the ETag of a body nobody received.
-    // 6.x: only for GET and HEAD, the methods req.fresh answers with a 304. In
-    // the response to a request that changes something, an ETag is the one of
-    // the resource's new state (RFC 9110, section 8.8), not of this body
+    // 6.x: only where a 304 can follow, which is what req.fresh allows: a 2xx
+    // for GET, HEAD or QUERY. In the response to a request that changes
+    // something, an ETag is the one of the resource's new state (RFC 9110,
+    // section 8.8), not of this body
     const etagFn = app.get('etag fn') as ETagFunction | undefined
     const method = req.method
     const status = this.statusCode
     const generateETag =
-      (method === 'GET' || method === 'HEAD') &&
+      (method === 'GET' || method === 'HEAD' || method === 'QUERY') &&
+      status >= 200 &&
+      status < 300 &&
       status !== 204 &&
       status !== 205 &&
-      status !== 304 &&
       !this.get('ETag') &&
       typeof etagFn === 'function' &&
       !noStore(this.getHeader('cache-control'))

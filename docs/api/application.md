@@ -1652,7 +1652,7 @@ Sub-apps will not inherit the value of `view cache` in production (when `NODE_EN
 
 - **`etag`** · `Boolean | String | Function` · default: `weak`
 
-  Set the ETag response header, on responses to `GET` and `HEAD` requests (6.x; 5.x on every response). For possible values, see the `etag` options table below. [More about the HTTP ETag header](https://en.wikipedia.org/wiki/HTTP_ETag).
+  Set the ETag response header, on successful responses to `GET`, `HEAD` and `QUERY` requests (6.x; 5.x on every response). For possible values, see the `etag` options table below. [More about the HTTP ETag header](https://en.wikipedia.org/wiki/HTTP_ETag).
 
 - **`jsonp callback name`** · `String` · default: `"callback"`
 

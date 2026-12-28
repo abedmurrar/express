@@ -341,8 +341,8 @@ describe('res', function () {
       methods.forEach(function (method) {
         if (method === 'connect') return
 
-        // 6.x: only for GET and HEAD (MIGRATING-6.md)
-        const sent = method === 'get' || method === 'head'
+        // 6.x: only for the methods that can get a 304 (MIGRATING-6.md)
+        const sent = method === 'get' || method === 'head' || method === 'query'
 
         it(`should ${sent ? '' : 'not '}send ETag in response to ${method.toUpperCase()} request`, function (done) {
           const app = express()
@@ -411,7 +411,7 @@ describe('res', function () {
     })
 
     // 6.x (MIGRATING-6.md)
-    describe('for a method other than GET and HEAD', function () {
+    describe('for a method that never gets a 304', function () {
       it('should not call the etag function', function (done) {
         const app = express()
         const calls: string[] = []

@@ -52,7 +52,8 @@ concurrency:
 
 jobs:
   benchmark:
-    name: Benchmark
+    # without the matrix in it, GitHub would add " (1)" to the name on pull requests
+    name: ${{ github.event_name == 'pull_request' && 'Benchmark' || format('Benchmark {0}', matrix.machine) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:

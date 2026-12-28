@@ -1,7 +1,6 @@
 import assert from 'node:assert'
 import { tracingChannel } from 'node:diagnostics_channel'
 import fs from 'node:fs'
-import Module from 'node:module'
 import path from 'node:path'
 import request from 'supertest'
 
@@ -295,10 +294,10 @@ describe('a firewall that rewrites app.use() as it loads', function () {
     const code = fs.readFileSync(APPLICATION, 'utf8')
     assert.match(code, start)
     return loadPatched(function () {
-      const loaded = new Module(APPLICATION)
-      loaded.filename = APPLICATION
-      loaded.paths = module.paths
-      require.cache[APPLICATION] = loaded
+      require(APPLICATION)
+      const loaded = require.cache[APPLICATION]
+      assert.ok(loaded)
+      loaded.exports = {}
       Object.assign(loaded, { wrapArgs })
       const compile = Reflect.get(loaded, '_compile') as (code: string, file: string) => void
       compile.call(
@@ -306,7 +305,6 @@ describe('a firewall that rewrites app.use() as it loads', function () {
         code.replace(start, '$&\nObject.assign(arguments, module.wrapArgs(Array.from(arguments)))'),
         APPLICATION
       )
-      loaded.loaded = true
     })
   }
 

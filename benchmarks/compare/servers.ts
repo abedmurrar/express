@@ -25,6 +25,7 @@ declare module 'fastify' {
   }
 }
 
+const ROUTES = Number(process.env.ROUTES ?? 100)
 export type Scenario = 'hello' | 'json' | 'params' | 'mw10' | 'routes100' | 'post-json' | 'not-found' | 'query' | 'wait'
 
 export const SCENARIOS: readonly Scenario[] = [
@@ -61,7 +62,7 @@ export const CHECKS: Record<Scenario, Check> = {
   json: { path: '/', method: 'GET', status: 200, json: PAYLOAD },
   params: { path: '/user/abc', method: 'GET', status: 200, text: 'abc' },
   mw10: { path: '/', method: 'GET', status: 200, text: 'Hello World!' },
-  routes100: { path: '/r99/abc', method: 'GET', status: 200, text: 'abc' },
+  routes100: { path: `/r${ROUTES - 1}/abc`, method: 'GET', status: 200, text: 'abc' },
   'post-json': { path: '/echo', method: 'POST', body: POST_BODY, status: 200, json: JSON.parse(POST_BODY) },
   'not-found': { path: '/nope', method: 'GET', status: 404 },
   query: { path: `/search?${QUERY}`, method: 'GET', status: 200, json: QUERY_RESULT },
@@ -72,7 +73,6 @@ type ExpressModule = typeof expressOriginal
 type Start = (scenario: Scenario, port: number, dir?: string) => Promise<void>
 
 const MIDDLEWARE = 10
-const ROUTES = 100
 const require = createRequire(import.meta.url)
 
 function listen(server: http.Server, port: number): Promise<void> {

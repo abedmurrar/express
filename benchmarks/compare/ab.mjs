@@ -9,7 +9,7 @@ import autocannon from 'autocannon'
 import { CHECKS } from './servers.ts'
 const here = path.dirname(fileURLToPath(import.meta.url)); const PORT = 39181; const rounds = Number(process.argv[2]); const D = Number(process.env.SECONDS ?? 4)
 const builds = process.argv.slice(3).map((a) => a.split('=')); const DEFER = ['--require', path.join(here, 'defer.cjs')]; const E = (s) => ['child.ts', 'express', s, String(PORT), builds[0][1]]; const F = (s) => ['child.ts', 'fastify', s, String(PORT)]; const L = (s) => ['floor.ts', s, String(PORT)]
-const S = (step) => (s) => ['steps.ts', step, s, String(PORT), builds[0][1]]; const B = (dir) => (s) => ['child.ts', 'express', s, String(PORT), dir]; const ALL = [...builds.map(([n, d]) => [n, B(d), []]), ['fastify', F, []]]; const SETS = { 'post-json': ALL, hello: ALL }; let targets = SETS.hello
+const S = (step) => (s) => ['steps.ts', step, s, String(PORT), builds[0][1]]; const B = (dir) => (s) => ['child.ts', 'express', s, String(PORT), dir]; const ALL = [...builds.map(([n, d]) => [n, B(d), []]), ['fastify', F, []]]; const SETS = { 'post-json': ALL, hello: ALL, routes100: ALL }; let targets = SETS.hello
 const BROWSER = { 'sec-ch-ua': '"Chromium";v="142", "Google Chrome";v="142", "Not_A Brand";v="99"', 'sec-ch-ua-mobile': '?0', 'sec-ch-ua-platform': '"Linux"', 'upgrade-insecure-requests': '1', 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36', accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8', 'sec-fetch-site': 'none', 'sec-fetch-mode': 'navigate', 'sec-fetch-user': '?1', 'sec-fetch-dest': 'document', 'accept-encoding': 'gzip, deflate, br, zstd', 'accept-language': 'en-US,en;q=0.9', cookie: 'theme=dark; sid=s%3Aabcdefghijklmnopqrstuvwxyz012345' }; let extra = {}
 execFileSync('taskset', ['-cp', '2,3', String(process.pid)], { stdio: 'ignore' })
 const cpu = (p) => { const f = readFileSync(`/proc/${p.pid}/stat`, 'utf8').split(') ')[1].split(' '); return (Number(f[11]) + Number(f[12])) * 10000 }
@@ -18,7 +18,7 @@ const bytes = (s) => new Promise((ok) => { const c = CHECKS[s]; let t = ''; cons
 const med = (x) => [...x].sort((a, b) => a - b)[Math.floor(x.length / 2)]
 const lines = [`${os.cpus()[0].model}, Node ${process.version}, median of ${rounds}: CPU µs per request (requests per second; mean / p99 latency)`]
 for (const name of (process.env.ONLY ?? 'post-json@50,post-json@50@browser').split(',')) {
-  const [s, cs, b] = name.split('@'); extra = b ? BROWSER : {}; targets = SETS[s]; lines.push('', `| ${name} | ${targets.map(([n]) => n).join(' | ')} |`, `|---|${targets.map(() => '---').join('|')}|`); const conns = Number(cs); const got = targets.map(() => []); const raw = {}
+  const [s, cs, b] = name.split('@'); extra = b ? BROWSER : {}; targets = SETS[s]; lines.push('', `| ${name}, ${process.env.ROUTES ?? 100} routes | ${targets.map(([n]) => n).join(' | ')} |`, `|---|${targets.map(() => '---').join('|')}|`); const conns = Number(cs); const got = targets.map(() => []); const raw = {}
   for (let r = 0; r < rounds; r++) for (let i = 0; i < targets.length; i++) {
     const t = (i + r) % targets.length
     const p = await new Promise((res, rej) => { const fd = openSync('/tmp/gc.log', 'w'); const q = spawn('taskset', ['-c', '0,1', process.execPath, '--trace-gc', ...targets[t][2], path.join(here, targets[t][1](s)[0]), ...targets[t][1](s).slice(1)], { stdio: ['ignore', fd, 'inherit', 'ipc'] }); closeSync(fd); q.once('message', () => res(q)); q.once('exit', rej) })

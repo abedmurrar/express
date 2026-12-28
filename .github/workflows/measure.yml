@@ -89,7 +89,10 @@ jobs:
             (cd "$dir" && npm install --no-audit --no-fund --no-package-lock && npm run build)
             builds+=("$ref=$dir")
           done
-          if [ "$RUNS" = perf ]; then node benchmarks/compare/perf-parts.mjs "${builds[0]}"; else node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"; fi
+          if [ "$SCENARIOS" = routes ]; then
+            ROUTES=100 ONLY=routes100@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+            ROUTES=500 ONLY=routes100@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          elif [ "$RUNS" = perf ]; then node benchmarks/compare/perf-parts.mjs "${builds[0]}"; else node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"; fi
 
       - name: Time per request
         if: inputs.task == 'time'

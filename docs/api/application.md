@@ -886,8 +886,8 @@ https.createServer({ ...options, ...app.serverOptions() }, app).listen(443);
 :::
 
 `app.serverOptions()` gives the server the classes `app.listen()` uses, so each `req` and `res` is made with
-the app's prototypes. `http.createServer(app)` works too, but is slower: see
-[app.serverOptions()](#appserveroptions).
+the app's prototypes. `http.createServer(app)` works too, and is as fast from its second request on. When
+a function of yours calls the app, you need them: see [app.serverOptions()](#appserveroptions).
 
 The `app.listen()` method returns an [http.Server](https://nodejs.org/api/http.html#class-httpserver) object and (for HTTP) is a convenience method for the following:
 
@@ -1548,12 +1548,26 @@ http.createServer(app.serverOptions(), app).listen(80);
 https.createServer({ key, cert, ...app.serverOptions() }, app).listen(443);
 ```
 
-On a server made with `http.createServer(app)`, Node.js makes `req` and `res` with its own classes,
-and the app changes their prototypes on every request. That takes about 2.5 µs per request: timed on a
-CI runner on 2026-12-27 (Node.js 24.24, without the network or HTTP parsing), a route that sends
-"Hello World!" took 7.8 µs, against 5.3 µs with the app's classes. The cost is the same for every route,
-so it matters less the more a route does. With `app.serverOptions()`, as with `app.listen()`, there is
-nothing to change. Responses are the same either way.
+Without them, Node.js makes `req` and `res` with its own classes, and the app changes their prototypes
+on every request. On Node.js 24 that takes about 2.5 µs per request: timed on a CI runner on 2026-12-27
+(Node.js 24.24, without the network or HTTP parsing), a route that sends "Hello World!" took 7.8 µs,
+against 5.3 µs with the app's classes. On Node.js 20 to 23 it makes a small app
+[three to four times slower](/fork/benchmarks#on-node-js-22). Responses are the same either way.
+
+`http.createServer(app)` needs no options: the app gives the server its classes on the first request. It
+does that only when it is the server's one `request` listener. So use `app.serverOptions()` when a
+function of yours calls the app:
+
+```js
+http.createServer(app.serverOptions(), (req, res) => {
+  // something of your own first
+  app(req, res);
+}).listen(80);
+```
+
+On a server that also has an `upgrade` listener, as one for WebSockets has, or a `connect`,
+`checkContinue` or `checkExpectation` listener, each `req` is Node.js's own until the app gets it, as in
+Express 5.3.0.
 
 ### app.set()
 

@@ -48,6 +48,15 @@ function record(name) {
   }
 }
 
+/**
+ * A router where `execs` counts the layers tried, for paths with text outside
+ * ASCII: the router leaves those to the regular expression, where it compares
+ * other text. (Without regard to case, the index leaves such text out.)
+ */
+function countedRouter() {
+  return new Router({ caseSensitive: true })
+}
+
 /** Every layer tries its match: an own `match` isn't indexed. */
 function unindexed(router) {
   const match = Layer.prototype.match
@@ -361,7 +370,7 @@ describe('router path index (fork)', function () {
   })
 
   describe('tries only the layers whose path can match', function () {
-    const things = ['branches', 'commits', 'issues', 'pulls', 'labels', 'releases', 'hooks', 'keys']
+    const things = ['branchés', 'commíts', 'issués', 'pülls', 'labéls', 'reléases', 'höoks', 'kéys']
 
     function api(router, base) {
       for (const thing of things) {
@@ -373,36 +382,35 @@ describe('router path index (fork)', function () {
     }
 
     it('when they all start with the same parameters', async function () {
-      const router = api(new Router(), '/repos/:owner/:repo/')
-      const { trace, execs } = await run(router, '/repos/o/r/keys/7/events')
-      assert.deepStrictEqual(trace, ['keys/:id/events  /repos/o/r/keys/7/events {"owner":"o","repo":"r","id":"7"}'])
-      // the route that matches needs none, and any other tried would run its own
-      assert.strictEqual(execs, 0)
+      const router = api(countedRouter(), '/repos/:owner/:repo/')
+      const { trace, execs } = await run(router, '/repos/o/r/kéys/7/events')
+      assert.deepStrictEqual(trace, ['kéys/:id/events  /repos/o/r/kéys/7/events {"owner":"o","repo":"r","id":"7"}'])
+      assert.strictEqual(execs, 1)
     })
 
     it('in a router mounted at the resource', async function () {
       const outer = new Router()
-      outer.use('/repos', api(new Router(), '/:owner/:repo/'))
-      const { trace, execs } = await run(outer, '/repos/o/r/hooks/7')
-      assert.deepStrictEqual(trace, ['hooks/:id /repos /o/r/hooks/7 {"owner":"o","repo":"r","id":"7"}'])
-      assert.strictEqual(execs, 0)
+      outer.use('/repos', api(countedRouter(), '/:owner/:repo/'))
+      const { trace, execs } = await run(outer, '/repos/o/r/höoks/7')
+      assert.deepStrictEqual(trace, ['höoks/:id /repos /o/r/höoks/7 {"owner":"o","repo":"r","id":"7"}'])
+      assert.strictEqual(execs, 1)
     })
 
     it('between middleware, RegExps and wildcards, which it tries every time', async function () {
-      const router = new Router()
+      const router = countedRouter()
       router.use(record('first'))
       api(router, '/:owner/')
       router.route(/^\/o\//).all(record('RegExp'))
       router.route('/*rest').all(record('wildcard'))
       api(router, '/:owner/:repo/')
       router.use(record('last'))
-      const { trace, execs } = await run(router, '/o/keys/7')
+      const { trace, execs } = await run(router, '/o/kéys/7')
       assert.deepStrictEqual(
         trace.map((line) => line.split('  ')[0]),
-        ['first', 'keys/:id', 'RegExp', 'wildcard', 'last']
+        ['first', 'kéys/:id', 'RegExp', 'wildcard', 'last']
       )
-      // the wildcard's: the count leaves out the app's own RegExp
-      assert.strictEqual(execs, 1)
+      // the route's and the wildcard's: the count leaves out the app's own RegExp
+      assert.strictEqual(execs, 2)
     })
   })
 
@@ -471,43 +479,46 @@ describe('router path index (fork)', function () {
     })
 
     it('runs a layer put in place of another (the same length)', async function () {
-      const router = literalRouter()
-      await run(router, '/r11')
-      const other = new Router()
-      other.route('/r11').all(record('replaced'))
+      const router = countedRouter()
+      for (let i = 0; i < 12; i++) router.route('/é' + i).all(record('é' + i))
+      assert.strictEqual((await run(router, '/é11')).execs, 1)
+      const other = countedRouter()
+      other.route('/é11').all(record('replaced'))
       router.stack[3] = other.stack[0]
-      assert.deepStrictEqual((await run(router, '/r11')).trace, ['replaced  /r11 {}', 'r11  /r11 {}'])
+      assert.deepStrictEqual((await run(router, '/é11')).trace, ['replaced  /é11 {}', 'é11  /é11 {}'])
       // the request that found the change dropped the index; the next one has
       // a new one, which skips again
-      const again = await run(router, '/r11')
-      assert.deepStrictEqual(again.trace, ['replaced  /r11 {}', 'r11  /r11 {}'])
-      assert.ok(again.execs < (await run(unindexed(router), '/r11')).execs)
+      const again = await run(router, '/é11')
+      assert.deepStrictEqual(again.trace, ['replaced  /é11 {}', 'é11  /é11 {}'])
+      assert.strictEqual(again.execs, 2)
+      assert.strictEqual((await run(unindexed(router), '/é11')).execs, 12)
     })
 
     it('indexes a new stack array of the same length', async function () {
       const router = literalRouter()
       await run(router, '/r11')
-      const other = new Router()
-      for (let i = 0; i < 12; i++) other.route('/s' + i).all(record('s' + i))
+      const other = countedRouter()
+      for (let i = 0; i < 12; i++) other.route('/é' + i).all(record('é' + i))
       router.stack = other.stack
-      const ours = await run(router, '/s11')
-      assert.deepStrictEqual(ours.trace, ['s11  /s11 {}'])
-      assert.strictEqual(ours.execs, (await run(other, '/s11')).execs)
+      const ours = await run(router, '/é11')
+      assert.deepStrictEqual(ours.trace, ['é11  /é11 {}'])
+      assert.strictEqual(ours.execs, 1)
     })
 
     it('skips the layers around one with a match of its own', async function () {
-      const router = new Router()
-      for (let i = 0; i < 8; i++) router.route('/a' + i).all(record('a' + i))
-      router.route('/own').all(record('own'))
+      const router = countedRouter()
+      for (let i = 0; i < 8; i++) router.route('/á' + i).all(record('á' + i))
+      router.route('/ówn').all(record('ówn'))
       const own = router.stack[8]
       own.match = function (path) {
         return Layer.prototype.match.call(this, path)
       }
-      for (let i = 0; i < 8; i++) router.route('/b' + i).all(record('b' + i))
-      const ours = await run(router, '/b7')
-      assert.deepStrictEqual(ours.trace, ['b7  /b7 {}'])
-      // trying all 17 layers runs 17 regexes
-      assert.ok(ours.execs * 3 < (await run(unindexed(router), '/b7')).execs)
+      for (let i = 0; i < 8; i++) router.route('/é' + i).all(record('é' + i))
+      const ours = await run(router, '/é7')
+      assert.deepStrictEqual(ours.trace, ['é7  /é7 {}'])
+      // the one with its own, and the one that matches
+      assert.strictEqual(ours.execs, 2)
+      assert.strictEqual((await run(unindexed(router), '/é7')).execs, 17)
     })
 
     it('looks the new path up after a handler rewrites req.url', async function () {
@@ -608,15 +619,13 @@ describe('router path index (fork)', function () {
     })
 
     it('indexes routes added after the first request', async function () {
-      const router = literalRouter()
-      await run(router, '/r0')
-      for (let i = 12; i < 24; i++) router.route('/r' + i).all(record('r' + i))
-      const ours = await run(router, '/r23')
-      assert.deepStrictEqual(ours.trace, ['r23  /r23 {}'])
-      // as many regex runs as a router made with all 24 at once
-      const fresh = new Router()
-      for (let i = 0; i < 24; i++) fresh.route('/r' + i).all(record('r' + i))
-      assert.strictEqual(ours.execs, (await run(fresh, '/r23')).execs)
+      const router = countedRouter()
+      for (let i = 0; i < 12; i++) router.route('/é' + i).all(record('é' + i))
+      await run(router, '/é0')
+      for (let i = 12; i < 24; i++) router.route('/é' + i).all(record('é' + i))
+      const ours = await run(router, '/é23')
+      assert.deepStrictEqual(ours.trace, ['é23  /é23 {}'])
+      assert.strictEqual(ours.execs, 1)
     })
   })
 

@@ -51,6 +51,17 @@ app.disable('x-powered-by');
 
 In our [benchmark](/fork/benchmarks), this gives 10% to 21% more requests per second, depending on the scenario and the CPU (four scenarios on each of four machines on 2026-12-28). It's the work Fastify does by default, which sends neither header.
 
+The larger the body, the more its `ETag` costs, because the hash reads all of it. Without the two headers, JSON answers of 10 KB get 12% to 16% more requests per second, and of 100 KB 19% to 24% (six of GitHub's runners).
+
+With [helmet](/advanced/best-practice-security#use-helmet), turn `x-powered-by` off even if you keep the `ETag`:
+
+```js
+app.disable('x-powered-by');
+app.use(helmet());
+```
+
+The responses stay the same, because helmet takes the header away. But taking a header away makes Node.js keep the others in a slower kind of object. In an app with helmet, cors and a JSON API, not setting it in the first place gives 7% to 14% more requests per second (Node.js 24.24.0, six of GitHub's runners). The same goes for your own middleware: set a header when you know you want it, not to remove it later.
+
 In 6.x, which has no `X-Powered-By`, `res.send()` and `res.json()` are also faster when no header has been set on the response before: Node then gets all of them in one call, which gave 6% to 11% more requests per second in the same benchmark. Middleware that sets a header on every response, such as helmet or cors, turns that off.
 
 Keep the `ETag` when clients ask for the same resource again, as browsers do with `GET` requests: a body that hasn't changed is then answered with an empty `304 Not Modified`, which saves more than the hash costs. `express.static()` has [its own `etag` option](/api/express#expressstatic), which this doesn't change.

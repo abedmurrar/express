@@ -842,6 +842,11 @@ res.sendFile = function sendFile(
     opts = {}
   }
 
+  // Express 5.3.0 throws a TypeError too, when it sets `etag` on it
+  if (typeof opts !== 'object') {
+    throw new TypeError('options must be an object to res.sendFile')
+  }
+
   if (!opts.root && !pathIsAbsolute(path)) {
     throw withCode(
       new TypeError('path must be absolute or specify root to res.sendFile'),
@@ -852,12 +857,12 @@ res.sendFile = function sendFile(
   // create file stream
   const pathname = encodeURI(path)
 
-  // wire application etag option to send, as the default: a per-call etag
-  // option wins, and the caller's object is left as it is (send reads the
-  // inherited options, as res.download already relies on)
-  opts = Object.create(opts) as SendFileOptions
-  opts.etag ??= this.app.enabled('etag')
   const file = send(req, pathname, opts)
+  // wire application etag option to send, as the default: a per-call etag
+  // option wins. Set on the stream, because the caller's object is left as it
+  // is, and an object made from it (Object.create()) is of a new kind to V8 for
+  // every request, for which each option that send reads takes the slow way
+  if (opts.etag == null) file._etag = this.app.enabled('etag')
 
   // transfer
   sendfile(res, file, opts, function (err?: NodeJS.ErrnoException) {

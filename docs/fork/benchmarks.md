@@ -66,15 +66,58 @@ Over the four machines, `6.x` serves 34% to 96% more requests per second than Ex
 
 ## Apps with many routes
 
-The router tries routes in order, as Express always has, where Fastify looks a route up in a tree. Since the version after 5.5.11 the fork looks in a tree too, only to skip the routes that can't match, so the order stays. Measured on 2026-12-28, each app on six of GitHub's runners with three or four kinds of CPU (EPYC 9V74 and 7763, Xeon 6975P-C and 6973P-C), 9 rounds each, one server after the other; the middle result, and the range:
+The router tries routes in order, as Express always has, where Fastify looks a route up in a tree. Since the version after 5.5.11 the fork looks in a tree too, only to skip the routes that can't match, so the order stays. Measured on 2026-12-28, each app on six of GitHub's runners, 9 rounds each, one server after the other; the middle result, and the range:
 
 | App | Request | Change from 5.5.11 | Fastify was | Fastify is |
 |---|---|---|---|---|
 | 100 routes, `/r0/:id` to `/r99/:id` | `GET /r99/abc` | +3.0% (1.8% to 4.7%) | 1.26× | 1.22× |
 | 500 routes, `/r0/:id` to `/r499/:id` | `GET /r499/abc` | +16.6% (13.6% to 23.4%) | 1.44× | 1.23× |
 | 100 routes that start with `/repos/:owner/:repo/` | `GET /repos/octo/hello/statuses/42` | +47.4% (37.9% to 58.5%) | 2.08× | 1.38× |
+| the same, on newer CPUs | the same | +31.3% (30.0% to 41.9%) | 1.51× | 1.15× |
+| 16 routes in a router mounted at `/users`, on newer CPUs | `GET /users/7/friends/42` | +3.3% (0.7% to 6.2%) | 1.22× | 1.20× |
 
-With 500 routes the fork now serves as many requests per second as with 100, and the last app twice as many as on Express 5.3.0 (1.9 to 2.5 times). The numbers for 100 and 500 routes hold until something outside the router reads `router.stack`, as Datadog, New Relic and Elastic do: from then on the router checks that each route it skips is still the same, as 5.5.11 always does.
+"Newer CPUs" are five runners with an EPYC 9V45 and one with a Xeon 6975P-C; the other rows are from runners with three or four kinds, among them the EPYC 9V74 and 7763. The more code a request runs, the more an older CPU loses, so those gain the most here and have the most left to gain: on six runners with those, Fastify is still 1.40 times faster with the mounted router (1.30 to 1.54).
+
+With 500 routes the fork now serves as many requests per second as with 100, and with the paths that start the same, 1.7 to 2.5 times as many as Express 5.3.0. The numbers for 100 and 500 routes hold until something outside the router reads `router.stack`, as Datadog, New Relic and Elastic do: from then on the router checks that each route it skips is still the same, as 5.5.11 always does.
+
+## An app with the usual middleware
+
+Each scenario above does one thing. This app has what many have: [helmet](https://helmet.js.org/) and [cors](https://github.com/expressjs/cors) with their defaults, a JSON body parser, and a router mounted at `/api/users` that answers `GET /api/users/7` and `POST /api/users` with a small JSON object. Fastify has the same, with its own plugins for helmet and cors, and sends the same headers without the `ETag` and `X-Powered-By`. Measured on 2026-12-28 on six of GitHub's runners with three kinds of CPU, 7 rounds each, one server after the other; the middle result, and the range:
+
+| App | Request | 5.x: change from Express 5.3.0 | Fastify is | 6.x: change from Express 5.3.0 | Fastify is |
+|---|---|---|---|---|---|
+| helmet and cors | `GET` | +54% (39% to 76%) | 1.04× | +78% (53% to 101%) | 0.91× (slower) |
+| helmet and cors | `POST` | +47% (36% to 57%) | 1.04× | +86% (58% to 109%) | 0.83× (slower) |
+| cors alone | `GET` | +73% (52% to 94%) | 1.35× | +77% (53% to 101%) | 1.31× |
+
+"5.x" is the version after 5.5.11, and "6.x" is 6.0.0-rc.6. With helmet, most of a request's work is helmet's, which sets 12 headers; Fastify's plugin for it also builds the `Content-Security-Policy` again for each request.
+
+With helmet, one line makes 5.x faster than Fastify too: with [`app.disable('x-powered-by')`](/advanced/best-practice-performance#turn-off-the-headers-you-dont-use), which changes nothing in the response because helmet removes that header, the first row gets another 12% (7% to 14%), and Fastify is 0.89 times as fast (0.88 to 0.94, six more runners).
+
+## Larger answers
+
+The answers above are small. The larger they are, the more of the difference is the `ETag`, a hash of the whole body that Fastify doesn't make. JSON lists on 5.x, the version after 5.5.11, on six of GitHub's runners with three kinds of CPU, 5 rounds each:
+
+| Answer | Fastify is | Fastify is, with `ETag` and `X-Powered-By` off |
+|---|---|---|
+| 1 KB | 1.17× (1.13 to 1.24) | 1.10× |
+| 10 KB | 1.18× (1.17 to 1.20) | 1.04× |
+| 10 KB, with letters outside ASCII | 1.24× (1.23 to 1.27) | 1.05× |
+| 100 KB | 1.21× (1.20 to 1.24) | 1.00× |
+| 1 KB, sent as the body of a `POST` first | 1.09× (1.08 to 1.18) | 1.05× |
+| 10 KB, sent as the body of a `POST` first | 1.06× (1.05 to 1.08) | 0.99× |
+
+On `6.x`, which makes no `ETag` for a `POST`, Fastify is as fast on those (0.99 to 1.01, six other runners). On the `GET` requests it's 1.16 to 1.21 times faster there, and 0.97 to 0.99 with the `ETag` off.
+
+## Files
+
+`express.static()` next to Fastify's `@fastify/static`, on the version after 5.5.11. Express is ahead here, and most of all for a file the browser already has, which it asks for with the `ETag` and gets a `304 Not Modified` for. Measured on 2026-12-28 on six of GitHub's runners with three kinds of CPU, 9 rounds each, one server after the other; the middle result, and the range:
+
+| Request | Change from Express 5.3.0 | Fastify is |
+|---|---|---|
+| A file of 12 bytes | +10% (9% to 15%) | 0.75× (slower) |
+| A file of 100 KB | +6% (3% to 10%) | 0.81× (slower) |
+| A `304` for the file of 100 KB | +29% (24% to 36%) | 0.53× (slower) |
 
 ## Other frameworks
 

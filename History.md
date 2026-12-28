@@ -16,7 +16,7 @@ Unreleased (fork)
 
 ## 📝 Docs
 
-* The compatibility page says what to do when a package loads something only Express 5.3.0 installs: Parse Server 9 needs `npm install router` next to the fork.
+* The compatibility page says what to do when a package loads something only Express 5.3.0 installs: Parse Server 9 needs `npm install router@2.2.0` next to the fork.
 
 ## 📝 Docs
 

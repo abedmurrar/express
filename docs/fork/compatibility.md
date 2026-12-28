@@ -42,8 +42,10 @@ Bug fixes are the one intended difference. Each fix comes with a regression test
 **`Cannot find module 'router/lib/layer'`, or another package Express 5.3.0 installs?** Some package loads it without listing it as its own dependency. It worked because npm puts Express's dependencies where every package finds them, and the fork has its own copies inside instead. Install the missing one next to it. Parse Server 9 needs this:
 
 ```sh
-npm install router
+npm install router@2.2.0
 ```
+
+The version matters here: `router` 2.3.0 no longer sets `layer.params`, which Parse Server 9 reads for every batch request, so saving several objects at once fails with it, on Express 5.3.0 as well.
 
 If your app or a middleware package behaves differently on the fork than on Express 5.3.0 in any other way, that's a bug in the fork. Please [open an issue](https://github.com/abedmurrar/express/issues) with a small example.
 

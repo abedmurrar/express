@@ -145,8 +145,10 @@ const APPS = {
     env: { TESTING: '1', MONGODB_VERSION: '8.0.4', MONGODB_TOPOLOGY: 'standalone' },
     // It loads router/lib/layer without listing router, which it finds only
     // where npm puts Express 5.3.0's: neither run here has it there, and an app
-    // on the fork has to install it (docs/fork/compatibility.md)
-    alsoInstall: ['router@2']
+    // on the fork has to install it (docs/fork/compatibility.md). 2.2.0 is its
+    // lockfile's: 2.3.0 no longer sets layer.params, which every batch request
+    // reads, and 468 of its tests then fail on Express 5.3.0 too
+    alsoInstall: ['router@2.2.0']
   }
 }
 

@@ -4,6 +4,18 @@ Unreleased (fork)
 ## ⚡ Performance
 
 * Express loads a little faster: it scores a MIME type only when its file extension has more than one, which 48 of 1,239 have. From loading Express to the first answer takes 50.0 ms, against 51.2 before, 60.0 on Express 5.3.0 and 82.8 on Fastify (GitHub's AMD EPYC 9V45, the middle of 41 new processes).
+
+## 🧪 Tests
+
+* The Measure workflow has a `start` task: the time from loading the framework to its first answer, next to the merge-base and other frameworks.
+* `npm run test:frameworks` also renders pages with eight view engines, runs 28 more middleware packages, such as express-validator, express-winston, pino-http and Feathers, and runs Express together with connect, polka, Fastify, Koa, Hono and h3. It requires the same answers as on Express 5.3.0, and all of them already gave them.
+
+## 📝 Docs
+
+* The performance page explains Node's compile cache, which takes about 6 ms of 50 off the start of a small app, and the benchmarks page compares how long the frameworks take to start.
+* The compatibility page has the size of an app bundled into one file: 85 kB compressed, instead of 279 kB with Express 5.3.0.
+* The benchmarks page has new numbers for `6.x`, from four machines: 34% to 96% more requests per second than Express 5.3.0. On the kind of CPU the old table came from, Fastify's lead on "Hello World" went from 1.37 to 1.15 times.
+
 5.5.10 / 2026-12-28
 ===================
 
@@ -20,18 +32,13 @@ Unreleased (fork)
 
 * `npm run test:monitoring` runs its app under New Relic and Elastic too, under Datadog with its Code Security, which must report the same weaknesses, and under Datadog's App and API Protection and Aikido's firewall set to block: attacks in a JSON, form and text body, in the query and in a parameter must be stopped, as on Express 5.3.0.
 * A new differential test wraps every method and getter of the app, request, response, router and route, on Express 5.3.0 and here, and requires more than 1,100 apps and requests to call the same ones. Code that replaces `res.send`, `res.set` or `Router.prototype.handle` relies on that.
-* The Measure workflow has a `start` task: the time from loading the framework to its first answer, next to the merge-base and other frameworks.
-* `npm run test:frameworks` also renders pages with eight view engines and runs 28 more middleware packages, such as express-validator, express-winston, pino-http and Feathers, and requires the same answers as on Express 5.3.0. All of them already gave them.
-* `npm run test:frameworks` also renders pages with eight view engines, runs 28 more middleware packages, such as express-validator, express-winston, pino-http and Feathers, and runs Express together with connect, polka, Fastify, Koa, Hono and h3. It requires the same answers as on Express 5.3.0, and all of them already gave them.
 * A workflow looks up the npm versions our 30 copied packages follow in npm's security advisories every day (`npm run check:advisories`). `npm audit` looks packages up by name, so in an app it doesn't report an advisory for one of our copies, and nothing told us either. On 2026-12-28 there is none.
 * `npm run test:frameworks` also runs an app under Bun, under Deno and bundled into one file by esbuild, and requires the same answers as on Express 5.3.0.
 
 ## 📝 Docs
 
-* The performance page explains Node's compile cache, which takes about 6 ms of 50 off the start of a small app, and the benchmarks page compares how long the frameworks take to start.
 * The compatibility page says which versions of Node.js the New Relic agent stops (24.15 to 24.19, 25.8 and later, and 26.0 to 26.6, with any Express), and what it records differently with pnpm and on 6.x. It covers Elastic, Datadog's App and API Protection and Code Security, and Aikido's firewall too, which doesn't protect an app on 6.x.
-* The compatibility page has a section on Bun, Deno and bundlers, with the size of an app bundled into one file: 85 kB compressed instead of 279 kB with Express 5.3.0.
-* The benchmarks page has new numbers for `6.x`, from four machines: 34% to 96% more requests per second than Express 5.3.0. On the kind of CPU the old table came from, Fastify's lead on "Hello World" went from 1.37 to 1.15 times.
+* The compatibility page has a section on Bun, Deno and bundlers.
 * The benchmarks page has the numbers of 5.5.9, from four machines with three kinds of CPU instead of one: 34% to 152% more requests per second than Express 5.3.0, and Fastify 1.11 to 1.50 times faster, depending on the scenario and the CPU (404s aside).
 * The security page says that `npm audit` can't report advisories for the packages this fork has copies of, and what we do about it.
 

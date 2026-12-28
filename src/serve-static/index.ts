@@ -119,7 +119,6 @@ function createServeStatic(root: string, options?: ServeStaticOptions): ServeSta
       return
     }
 
-    let forwardError = !fallthrough
     let path = (parseUrl(req) as Url).pathname as string
 
     // make sure redirect occurs at mount. The original URL is parsed only
@@ -139,23 +138,11 @@ function createServeStatic(root: string, options?: ServeStaticOptions): ServeSta
       stream.on('headers', setHeaders)
     }
 
-    // add file listener for fallthrough
-    if (fallthrough) {
-      stream.on('file', function onFile() {
-        // once file is determined, always forward error
-        forwardError = true
-      })
-    }
+    // without a file, the next handler answers
+    if (fallthrough) stream._miss = () => next()
 
     // forward errors
-    stream.on('error', function error(err: HttpError) {
-      if (forwardError || !(err.statusCode < 500)) {
-        next(err)
-        return
-      }
-
-      next()
-    })
+    stream.on('error', (err: HttpError) => next(err))
 
     // pipe
     stream.pipe(res)

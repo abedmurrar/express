@@ -109,6 +109,8 @@ export interface SendStream extends NodeStream {
   /** in milliseconds */
   _maxage: number
   _root: string | null
+  /** called instead of an error under 500, as long as there is no file: see express.static() */
+  _miss: (() => void) | undefined
   error(status: number, err?: (Error & SendErrorDetails) | SendErrorDetails, code?: ErrorCode): void
   hasTrailingSlash(): boolean
   isConditionalGET(): string | undefined
@@ -265,6 +267,8 @@ function SendStream(this: SendStreamInit, req: IncomingMessage, path: string, op
   this._maxage = !isNaN(this._maxage) ? Math.min(Math.max(0, this._maxage), MAX_MAXAGE) : 0
 
   this._root = opts.root ? resolveRoot(opts.root) : null
+
+  this._miss = undefined
 }
 
 // the last root that resolve() gave back unchanged
@@ -311,6 +315,10 @@ const proto = SendStream.prototype as SendStream
  */
 
 proto.error = function error(status, err, code): boolean | void {
+  // express.static() has no file for this request: the next handler answers it,
+  // and nothing would see the error
+  if (this._miss !== undefined && status < 500) return void this._miss()
+
   // emit if listeners instead of responding
   if (hasListeners(this, 'error')) {
     return this.emit('error', createHttpError(status, err, code))
@@ -648,6 +656,9 @@ proto.pipe = function pipe(res) {
  */
 
 proto.send = function sendPath(path, stat, sizeUnknown) {
+  // there is a file, so an error from here on is one
+  this._miss = undefined
+
   let len = stat.size
   const options = this.options
   const opts: SendOptions = {}

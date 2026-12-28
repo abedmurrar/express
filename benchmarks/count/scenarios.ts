@@ -19,6 +19,7 @@ export type Scenario =
   | 'mw10'
   | 'routes100'
   | 'api100'
+  | 'mounted'
   | 'post-json'
   | 'not-found'
   | 'query'
@@ -35,6 +36,7 @@ export const SCENARIOS: readonly Scenario[] = [
   'mw10',
   'routes100',
   'api100',
+  'mounted',
   'post-json',
   'not-found',
   'query',
@@ -84,6 +86,7 @@ export const REQUESTS: Record<Scenario, Request> = {
   mw10: { method: 'GET', path: '/', status: 200, text: 'Hello World!' },
   routes100: { method: 'GET', path: '/r99/abc', status: 200, text: 'abc' },
   api100: { method: 'GET', path: '/repos/octo/hello/statuses/42', status: 200, text: '42' },
+  mounted: { method: 'GET', path: '/users/7/friends/42', status: 200, text: '42' },
   'post-json': { method: 'POST', path: '/echo', body: POST_BODY, status: 200, text: POST_BODY },
   'not-found': { method: 'GET', path: '/nope', status: 404 },
   query: { method: 'GET', path: `/search?${QUERY}`, status: 200, text: JSON.stringify(QUERY_RESULT) },
@@ -123,16 +126,20 @@ export interface ServerClasses {
 
 type Handler = (req: ExpressRequest, res: ExpressResponse, next: () => void) => void
 
-export interface App {
+interface Routes {
+  use(handler: Handler): void
+  use(path: string, handler: Handler): void
+  get(path: string, ...handlers: Handler[]): this
+  post(path: string, ...handlers: Handler[]): this
+  patch(path: string, ...handlers: Handler[]): this
+  delete(path: string, ...handlers: Handler[]): this
+}
+
+export interface App extends Routes {
   (req: IncomingMessage, res: ServerResponse): void
   // missing in Express 5.3.0
   serverOptions?(): ServerClasses
   set(setting: string, value: unknown): void
-  use(handler: Handler): void
-  get(path: string, ...handlers: Handler[]): App
-  post(path: string, ...handlers: Handler[]): App
-  patch(path: string, ...handlers: Handler[]): App
-  delete(path: string, ...handlers: Handler[]): App
 }
 
 export interface ExpressModule {
@@ -140,6 +147,7 @@ export interface ExpressModule {
   json(): Handler
   urlencoded(options: { extended: boolean }): Handler
   static(root: string): Handler
+  Router(): Routes & Handler
 }
 
 /**
@@ -179,6 +187,26 @@ const API = [
   'contributors'
 ].map((name) => `/repos/:owner/:repo/${name}`)
 
+// The routes of one resource, in a router of their own mounted at "/users"
+const USERS = [
+  ['get', '/'],
+  ['post', '/'],
+  ['get', '/:user'],
+  ['patch', '/:user'],
+  ['delete', '/:user'],
+  ['get', '/:user/posts'],
+  ['post', '/:user/posts'],
+  ['get', '/:user/posts/:id'],
+  ['patch', '/:user/posts/:id'],
+  ['delete', '/:user/posts/:id'],
+  ['get', '/:user/friends'],
+  ['post', '/:user/friends'],
+  ['get', '/:user/friends/:id'],
+  ['delete', '/:user/friends/:id'],
+  ['get', '/:user/settings'],
+  ['patch', '/:user/settings']
+] as const
+
 export function createApp(express: ExpressModule, scenario: Scenario): App {
   const app = express()
   if (scenario === 'mw10') {
@@ -204,6 +232,14 @@ export function createApp(express: ExpressModule, scenario: Scenario): App {
       app.get(path, send).post(path, send)
       app.get(`${path}/:id`, send).patch(`${path}/:id`, send).delete(`${path}/:id`, send)
     }
+  }
+  if (scenario === 'mounted') {
+    const users = express.Router()
+    for (const [method, path] of USERS)
+      users[method](path, (req, res) => {
+        res.send(req.params.id as string)
+      })
+    app.use('/users', users)
   }
   if (scenario === 'params') {
     app.get('/user/:id', (req, res) => {

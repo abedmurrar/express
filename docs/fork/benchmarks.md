@@ -19,6 +19,7 @@ The tables below are copied from [`benchmarks/results`](https://github.com/abedm
 | `mw10` | `GET /` | 10 middleware, each updating per-request state, then text |
 | `routes100` | `GET /r99/abc` | 100 parameter routes, hitting the last one |
 | `api100` | `GET /repos/octo/hello/statuses/42` | 100 routes that all start with `/repos/:owner/:repo/`; added on 2026-12-28, after the tables below |
+| `mounted` | `GET /users/7/friends/42` | 16 routes in a router mounted at `/users`; added on 2026-12-28, after the tables below |
 | `post-json` | `POST /echo` | Parse a JSON body and send it back |
 | `not-found` | `GET /nope` | No matching route: 404 |
 | `query` | `GET /search?q=express+router&page=2&…` | Parse a query string with a repeated key and send it back as JSON |

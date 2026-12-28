@@ -44,7 +44,9 @@ const SETS = {
   'static-304': ALL,
   sendfile: ALL,
   'sendfile-root': ALL,
-  'json-304': ALL
+  'json-304': ALL,
+  'post-count': ALL,
+  'post-form': ALL
 }
 let targets = SETS.hello
 const BROWSER = {
@@ -73,7 +75,7 @@ const load = (s, d, conns = 50) => {
   return autocannon({
     url: `http://127.0.0.1:${PORT}${c.path}`,
     method: c.method,
-    headers: { ...extra, ...c.headers, ...(c.body ? { 'content-type': 'application/json' } : {}) },
+    headers: { ...extra, ...(c.body ? { 'content-type': 'application/json' } : {}), ...c.headers },
     ...(c.body ? { body: c.body } : {}),
     connections: conns,
     duration: d,
@@ -86,7 +88,7 @@ const bytes = (s) =>
     let t = ''
     const k = net.connect(PORT, '127.0.0.1', () =>
       k.write(
-        `${c.method} ${c.path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n${c.body ? `Content-Type: application/json\r\nContent-Length: ${Buffer.byteLength(c.body)}\r\n` : ''}\r\n${c.body ?? ''}`.replace(
+        `${c.method} ${c.path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n${c.body ? `${c.headers?.['content-type'] ? '' : 'Content-Type: application/json\r\n'}Content-Length: ${Buffer.byteLength(c.body)}\r\n` : ''}\r\n${c.body ?? ''}`.replace(
           '\r\n\r\n',
           `\r\n${Object.entries(c.headers ?? {})
             .map((h) => `${h.join(': ')}\r\n`)

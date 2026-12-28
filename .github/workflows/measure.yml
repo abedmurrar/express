@@ -123,6 +123,13 @@ jobs:
           elif [ "$SCENARIOS" = fresh ]; then
             builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
             ONLY=json-304@50,json@50,hello@50,shop@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          elif [ "$SCENARIOS" = bodies ]; then
+            builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
+            for n in 10 100 1000; do
+              ITEMS=$n LABEL="$n users" ONLY=post-count@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+            done
+            ACCENT=1 ITEMS=100 LABEL="100 users with accents" ONLY=post-count@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+            ONLY=post-form@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = app ]; then
             export LEAN=1
             builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")

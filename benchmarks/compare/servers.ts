@@ -6,7 +6,6 @@
 // step. `npm run typecheck` checks it with strict TypeScript.
 
 import http from 'node:http'
-import querystring from 'node:querystring'
 import { Buffer } from 'node:buffer'
 import { createRequire } from 'node:module'
 import type { Express, NextFunction, Request, Response } from 'express'
@@ -26,6 +25,7 @@ import fastifyStatic from '@fastify/static'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import querystring from 'node:querystring'
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -55,6 +55,8 @@ export type Scenario =
   | 'sendfile'
   | 'sendfile-root'
   | 'json-304'
+  | 'post-count'
+  | 'post-form'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -76,7 +78,9 @@ export const SCENARIOS: readonly Scenario[] = [
   'static-304',
   'sendfile',
   'sendfile-root',
-  'json-304'
+  'json-304',
+  'post-count',
+  'post-form'
 ]
 
 export interface Check {
@@ -128,6 +132,15 @@ export const CHECKS: Record<Scenario, Check> = {
   sendfile: { path: '/file', method: 'GET', status: 200, text: 'Hello World!' },
   'sendfile-root': { path: '/file', method: 'GET', status: 200, text: 'Hello World!' },
   'json-304': { path: '/', method: 'GET', headers: { 'if-none-match': '*' }, status: 304 },
+  'post-count': { path: '/count', method: 'POST', body: POST_BODY, status: 200, text: `{"n":${ITEMS}}` },
+  'post-form': {
+    path: '/form',
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'name=Tobi+Ferret&email=tobi%40example.com&message=hello+there&subscribe=on&city=Paris&zip=75001',
+    status: 200,
+    text: '{"n":6}'
+  },
   app: { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },
   'app-post': { path: '/api/users', method: 'POST', body: POST_BODY, status: 200, json: JSON.parse(POST_BODY) }
 }
@@ -275,6 +288,14 @@ const express: Start = async (scenario, port, dir) => {
     app.get('/', (req: Request, res: Response) => {
       res.json(PAYLOAD)
     })
+  if (scenario === 'post-count')
+    app.post('/count', createApp.json({ limit: '1mb' }), (req: Request, res: Response) => {
+      res.json({ n: req.body.users.length })
+    })
+  if (scenario === 'post-form')
+    app.post('/form', createApp.urlencoded({ extended: true }), (req: Request, res: Response) => {
+      res.json({ n: Object.keys(req.body).length })
+    })
   if (scenario === 'post-json')
     app.post('/echo', createApp.json(), (req: Request, res: Response) => {
       res.json(req.body)
@@ -366,6 +387,14 @@ const fastify: Start = async (scenario, port) => {
   // written by hand: Fastify has no ETag of its own
   if (scenario === 'json-304') app.get('/', async (req, reply) => reply.code(304).send())
   if (scenario === 'post-json') app.post('/echo', async (req) => req.body)
+  if (scenario === 'post-count') app.post('/count', async (req: any) => ({ n: req.body.users.length }))
+  if (scenario === 'post-form') {
+    // what @fastify/formbody does
+    app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_req, body, done) =>
+      done(null, querystring.parse(body as string))
+    )
+    app.post('/form', async (req: any) => ({ n: Object.keys(req.body).length }))
+  }
   if (scenario === 'query') app.get('/search', async (req) => req.query)
   if (scenario === 'wait')
     app.get('/', async () => {

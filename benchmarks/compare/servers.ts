@@ -72,7 +72,8 @@ export const CHECKS: Record<Scenario, Check> = {
 type ExpressModule = typeof expressOriginal
 type Start = (scenario: Scenario, port: number, dir?: string) => Promise<void>
 
-const MIDDLEWARE = 10
+const MIDDLEWARE = Number(process.env.MW_COUNT ?? 10)
+const KIND = process.env.MW_KIND ?? 'locals'
 const require = createRequire(import.meta.url)
 
 function listen(server: http.Server, port: number): Promise<void> {
@@ -90,7 +91,20 @@ const express: Start = async (scenario, port, dir) => {
   const createApp: ExpressModule = dir === undefined ? expressOriginal : (require(dir) as ExpressModule)
   const app: Express = createApp()
   if (process.env.LEAN_HEADERS) app.disable('etag').disable('x-powered-by')
-  if (scenario === 'mw10') {
+  if (scenario === 'mw10' && KIND === 'empty') {
+    for (let i = 0; i < MIDDLEWARE; i++) {
+      app.use((req: Request, res: Response, next: NextFunction) => {
+        next()
+      })
+    }
+  } else if (scenario === 'mw10' && KIND === 'req') {
+    for (let i = 0; i < MIDDLEWARE; i++) {
+      app.use((req: Request & { hits?: number }, res: Response, next: NextFunction) => {
+        req.hits = (req.hits ?? 0) + 1
+        next()
+      })
+    }
+  } else if (scenario === 'mw10') {
     for (let i = 0; i < MIDDLEWARE; i++) {
       app.use((req: Request, res: Response, next: NextFunction) => {
         res.locals.hits = ((res.locals.hits as number | undefined) ?? 0) + 1

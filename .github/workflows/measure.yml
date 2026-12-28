@@ -108,7 +108,7 @@ jobs:
           elif [ "$SCENARIOS" = routes ]; then
             ROUTES=100 ONLY=routes100@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
             ROUTES=500 ONLY=routes100@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
-          elif [ "$RUNS" = gap ]; then PARTS="${SCENARIOS:-hello,mw10}" node benchmarks/compare/perf-gap.mjs "${builds[0]}"; elif [ "$RUNS" = perf ]; then PARTS="${SCENARIOS:-post-json,routes100}" node benchmarks/compare/perf-parts.mjs "${builds[0]}"; else node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"; fi
+          elif [ "$RUNS" = mw ]; then node benchmarks/compare/perf-mw.mjs "${builds[0]}"; elif [ "$RUNS" = gap ]; then PARTS="${SCENARIOS:-hello,mw10}" node benchmarks/compare/perf-gap.mjs "${builds[0]}"; elif [ "$RUNS" = perf ]; then PARTS="${SCENARIOS:-post-json,routes100}" node benchmarks/compare/perf-parts.mjs "${builds[0]}"; else node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"; fi
 
       - name: Time per request
         if: inputs.task == 'time'

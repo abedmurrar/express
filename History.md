@@ -24,6 +24,8 @@ Unreleased (fork)
 
 * The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks#an-app-with-the-usual-middleware) measures an app with helmet, cors, a JSON body parser and a mounted router, where Fastify is 1.04 times faster than 5.x, and slower than 6.x; and JSON answers of 1 to 100 KB, where the `ETag` is most of the difference.
 * The [performance page](https://abedmurrar.github.io/express/advanced/best-practice-performance#turn-off-the-headers-you-dont-use) says to turn `x-powered-by` off with helmet, which takes the header away anyway: 7% to 14% more requests per second on Node.js 24.24.0.
+* The performance page has [what the usual packages cost](https://abedmurrar.github.io/express/advanced/best-practice-performance#add-middleware-only-where-its-needed): on a small JSON answer, express-session doubles the time, compression, express-rate-limit, morgan and helmet add 39% to 65%, and cookie-parser and cors under 10%.
+* The benchmarks page has [larger request bodies](https://abedmurrar.github.io/express/fork/benchmarks#larger-request-bodies), and an app with seven of the usual packages.
 
 5.5.11 / 2026-12-28
 ===================

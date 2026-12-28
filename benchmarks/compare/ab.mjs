@@ -13,7 +13,7 @@ const cpu = (p) => { const f = readFileSync(`/proc/${p.pid}/stat`, 'utf8').split
 const load = (s, d) => { const c = CHECKS[s]; return autocannon({ url: `http://127.0.0.1:${PORT}${c.path}`, method: c.method, ...(c.body ? { body: c.body, headers: { 'content-type': 'application/json' } } : {}), connections: 50, duration: d, workers: 2 }) }
 const med = (x) => [...x].sort((a, b) => a - b)[Math.floor(x.length / 2)]
 const lines = [`${os.cpus()[0].model}, Node ${process.version}, median of ${rounds}: CPU µs per request (requests per second)`, '', `| scenario | ${targets.map(([n]) => n).join(' | ')} |`, `|---|${targets.map(() => '---').join('|')}|`]
-for (const s of (process.env.ONLY ?? 'hello,params,mw10,routes100').split(',')) {
+for (const s of (process.env.ONLY ?? 'hello,json,post-json').split(',')) {
   const got = targets.map(() => [])
   for (let r = 0; r < rounds; r++) for (let i = 0; i < targets.length; i++) {
     const t = (i + r) % targets.length

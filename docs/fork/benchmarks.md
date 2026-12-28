@@ -77,6 +77,21 @@ Requests per second from the run on the EPYC 9V74 above, the middle one of the t
 
 Framework versions: Express 5.3.0, Fastify 5.12.8, Koa 3.3.0, Hono 4.13.19, polka 0.5.2. Load generator: autocannon 9.0.0.
 
+## Starting
+
+What a serverless cold start or a restart waits for after Node.js itself has started: a new process loads the framework, makes a "Hello World" app, listens, and answers its first request. The middle of 41 processes each, on one of GitHub's runners (AMD EPYC 9V45, Node.js 24.24.0), on 2026-12-28:
+
+| Server | Files loaded | Time | With Node's [compile cache](../advanced/best-practice-performance.md#keep-the-compiled-code-between-starts) |
+|---|---|---|---|
+| Express 5.3.0 | 126 | 60.0 ms | 53.0 ms |
+| This fork | 80 | 50.0 ms | 43.9 ms |
+| Fastify | 247 | 82.8 ms | 66.8 ms |
+| Koa with `@koa/router` | 62 | 50.3 ms | 45.7 ms |
+| Hono | 29 | 42.0 ms | 38.5 ms |
+| `node:http` | 0 | 13.9 ms | 14.0 ms |
+
+"This fork" is the version after 5.5.9; 5.5.9 with the same fixes took 51.2 ms. To run it, start the Measure workflow with the task `start`: see [`benchmarks/compare`](https://github.com/abedmurrar/express/tree/master/benchmarks/compare#starting).
+
 ## Earlier runs
 
 On 2026-11-21, before any speed work, the first three changes (vendoring `router` and `send`, the coverage gate, Biome) were measured on a laptop (Intel Core i5-1135G7): every scenario was within about 3% of Express 5.3.0, the noise between runs. Those runs are the `foundation-*` files in `benchmarks/results`.

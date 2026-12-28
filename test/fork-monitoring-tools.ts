@@ -300,10 +300,12 @@ describe('a firewall that rewrites app.use() as it loads', function () {
       loaded.exports = {}
       Object.assign(loaded, { wrapArgs })
       const compile = Reflect.get(loaded, '_compile') as (code: string, file: string) => void
+      // another name: under its own, its coverage would be added to the
+      // original's, which has the same code in other places
       compile.call(
         loaded,
         code.replace(start, '$&\nObject.assign(arguments, module.wrapArgs(Array.from(arguments)))'),
-        APPLICATION
+        'rewritten by a firewall'
       )
     })
   }

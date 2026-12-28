@@ -111,13 +111,15 @@ On `6.x`, which makes no `ETag` for a `POST`, Fastify is as fast on those (0.99 
 
 ## Files
 
-`express.static()` next to Fastify's `@fastify/static`, on the version after 5.5.11. Express is ahead here, and most of all for a file the browser already has, which it asks for with the `ETag` and gets a `304 Not Modified` for. Measured on 2026-12-28 on six of GitHub's runners with three kinds of CPU, 9 rounds each, one server after the other; the middle result, and the range:
+`express.static()` and `res.sendFile()` next to Fastify's `@fastify/static`, on the version after 5.5.11. Express is ahead here, and most of all for a file the browser already has, which it asks for with the `ETag` and gets a `304 Not Modified` for. Measured on 2026-12-28 on six of GitHub's runners with three or four kinds of CPU, 9 rounds each, one server after the other; the middle result, and the range:
 
 | Request | Change from Express 5.3.0 | Fastify is |
 |---|---|---|
-| A file of 12 bytes | +10% (9% to 15%) | 0.75× (slower) |
-| A file of 100 KB | +6% (3% to 10%) | 0.81× (slower) |
-| A `304` for the file of 100 KB | +29% (24% to 36%) | 0.53× (slower) |
+| `express.static()`, a file of 12 bytes | +10% (9% to 15%) | 0.75× (slower) |
+| `express.static()`, a file of 100 KB | +6% (3% to 10%) | 0.81× (slower) |
+| `express.static()`, a `304` for the file of 100 KB | +29% (24% to 36%) | 0.53× (slower) |
+| `res.sendFile(file)`, 12 bytes | +7% (5% to 10%) | 0.94× (slower) |
+| `res.sendFile(name, { root, maxAge })`, 12 bytes | +9% (8% to 11%) | 0.92× (slower) |
 
 ## Other frameworks
 

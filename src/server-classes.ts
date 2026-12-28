@@ -42,6 +42,26 @@ function adopt<T extends object>(Base: AnyConstructor, Class: AnyConstructor, pa
   return proto as T
 }
 
+/**
+ * Whether the server of a new request's socket has a listener for requests that
+ * don't go to the app. Node makes `req` before it knows where it goes, and the app's
+ * has getters that a listener can't assign to: `req.query = …` in an 'upgrade'
+ * listener, as many WebSocket servers have, works on Node's own and throws on it.
+ *
+ * @private
+ */
+
+function hasOtherListeners(socket?: object): boolean {
+  const server = (socket as { server?: import('node:http').Server | null } | undefined)?.server
+  return (
+    typeof server?.listenerCount === 'function' &&
+    (server.listenerCount('upgrade') > 0 ||
+      server.listenerCount('connect') > 0 ||
+      server.listenerCount('checkContinue') > 0 ||
+      server.listenerCount('checkExpectation') > 0)
+  )
+}
+
 // Each object is checked as it's made: if the app's prototype no longer
 // inherits from Node's (its chain was pointed somewhere else, as in the
 // "Prototype" section of the overriding guide), a plain Node object is made and
@@ -55,7 +75,9 @@ export function requestPrototype<T extends object>(parent: T): T {
   const Base = http.IncomingMessage
   const Class = class IncomingMessage extends Base {}
   const proto = adopt(Base, Class, parent, function IncomingMessage(socket: import('node:net').Socket, ...rest: []) {
-    return isPrototypeOf.call(Base.prototype, proto) ? new Class(socket, ...rest) : new Base(socket, ...rest)
+    return isPrototypeOf.call(Base.prototype, proto) && !hasOtherListeners(socket)
+      ? new Class(socket, ...rest)
+      : new Base(socket, ...rest)
   })
   return proto
 }
@@ -83,9 +105,11 @@ function classFor(Base: Function, proto: object): Function {
   const own = classes.get(proto)
   if (own !== undefined && own.Base === Base) return own.make
 
-  // an app.request or app.response that the app put in the place of its own
-  function WithPrototype() {
-    return Reflect.construct(Base, arguments, isPrototypeOf.call(Base.prototype, proto) ? WithPrototype : Base)
+  // an app.request or app.response that the app put in the place of its own; the
+  // first argument is a socket or, for a response, its request, which has no server
+  function WithPrototype(first?: object) {
+    const own = isPrototypeOf.call(Base.prototype, proto) && !hasOtherListeners(first)
+    return Reflect.construct(Base, arguments, own ? WithPrototype : Base)
   }
   WithPrototype.prototype = proto
   return WithPrototype

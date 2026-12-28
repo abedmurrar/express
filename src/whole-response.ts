@@ -51,7 +51,14 @@ export function canSendWhole(res: ExpressResponse): boolean {
   if (
     res.app.settings['x-powered-by'] === true ||
     !nodesOwn ||
+    // compared before one is called: a stand-in for a response may have its own
+    res.setHeader !== setHeader ||
+    res.getHeader !== getHeader ||
     res.getHeaderNames !== getHeaderNames ||
+    res.getHeaders !== getHeaders ||
+    res.hasHeader !== hasHeader ||
+    res.writeHead !== writeHead ||
+    res.end !== end ||
     res.getHeaderNames().length !== 0
   ) {
     return false
@@ -69,13 +76,7 @@ export function canSendWhole(res: ExpressResponse): boolean {
     !headers['if-none-match'] &&
     !headers['if-modified-since'] &&
     res.statusMessage === undefined &&
-    !res.headersSent &&
-    res.setHeader === setHeader &&
-    res.getHeader === getHeader &&
-    res.getHeaders === getHeaders &&
-    res.hasHeader === hasHeader &&
-    res.writeHead === writeHead &&
-    res.end === end
+    !res.headersSent
   )
 }
 

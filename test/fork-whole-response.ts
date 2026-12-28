@@ -1,0 +1,287 @@
+// Not from upstream. A response that has no header yet when res.send() or
+// res.json() gets its text leaves in one writeHead() call (src/whole-response.ts).
+// The bytes, and what a logger reads from the response afterwards, are the ones
+// of Express 5.3.0. Anything that would see the difference gets the usual way.
+
+import assert from 'node:assert'
+import { Buffer } from 'node:buffer'
+import http from 'node:http'
+import net from 'node:net'
+import express from '..'
+import original from 'express-baseline'
+import type { AddressInfo } from 'node:net'
+
+type App = express.Express
+type Res = express.Response & Record<string, any>
+type Prepare = (app: App, create: typeof express) => void
+type Handler = (req: express.Request, res: Res, next: express.NextFunction) => unknown
+
+const GET = 'GET / HTTP/1.1\r\n'
+
+function attempt(read: () => unknown): unknown {
+  try {
+    return read()
+  } catch (err) {
+    return (err as { code: string }).code + ': ' + (err as Error).message
+  }
+}
+
+/** What a logger can ask a response that has been sent. */
+function seen(res: Res) {
+  const headers = attempt(() => res.getHeaders()) as object
+  return {
+    headers: { ...headers },
+    prototype: Object.getPrototypeOf(headers),
+    names: attempt(() => res.getHeaderNames()),
+    rawNames: attempt(() => res.getRawHeaderNames()),
+    type: attempt(() => res.getHeader('content-TYPE')),
+    etag: attempt(() => res.get('ETag')),
+    missing: attempt(() => res.getHeader('toString')),
+    has: attempt(() => [res.hasHeader('ETAG'), res.hasHeader('toString')]),
+    noName: attempt(() => res.getHeader(undefined as never)),
+    hasNoName: attempt(() => res.hasHeader(5 as never)),
+    late: attempt(() => res.setHeader('X-Late', '1')),
+    status: [res.statusCode, res.statusMessage, res.headersSent]
+  }
+}
+
+interface Answer {
+  bytes: string
+  logged: ReturnType<typeof seen>[]
+}
+
+/** The answer of an app of `create`, and whether it left in one writeHead() call. */
+function run(create: typeof express, prepare: Prepare, request: string) {
+  const app = create()
+  const answer: Answer = { bytes: '', logged: [] }
+  let whole = false
+  app.set('env', 'test').disable('x-powered-by')
+  app.use((_req, res: Res, next) => {
+    res.sendDate = false
+    res.on('finish', () => {
+      whole = Object.hasOwn(res, 'getRawHeaderNames')
+      answer.logged.push(seen(res))
+    })
+    next()
+  })
+  prepare(app, create)
+  return new Promise<{ answer: Answer; whole: boolean }>((resolve, reject) => {
+    const server = app.listen(0, '127.0.0.1', () => {
+      const socket = net.connect((server.address() as AddressInfo).port, '127.0.0.1')
+      socket.setEncoding('latin1')
+      socket.on('data', (chunk) => (answer.bytes += chunk))
+      socket.on('error', reject)
+      socket.on('close', () => server.close(() => resolve({ answer, whole })))
+      const body = request.startsWith('POST') ? 'Content-Length: 2\r\n\r\nhi' : '\r\n'
+      socket.write(request + 'Host: localhost\r\nConnection: close\r\n' + body)
+    })
+  })
+}
+
+/** Requires the answer of 5.3.0, sent in one call or not. */
+async function same(prepare: Prepare, whole: boolean, request = GET) {
+  const expected = await run(original as unknown as typeof express, prepare, request)
+  const actual = await run(express, prepare, request)
+  assert.deepStrictEqual(actual.answer, expected.answer)
+  assert.strictEqual(expected.answer.bytes.startsWith('HTTP/1.1 '), true)
+  assert.strictEqual(actual.whole, whole)
+}
+
+const all = (handler: Handler) => (app: App) => void app.all('/', handler as never)
+
+/** Replaces a method of the response with one that calls it, after `before()`. */
+const wrap = (name: string, before: (res: Res) => void = () => {}) =>
+  all((_req, res) => {
+    const method = res[name]
+    res[name] = function (this: Res, ...args: unknown[]) {
+      before(this)
+      return method.apply(this, args)
+    }
+    res.send('Hello')
+  })
+
+describe('a response in one writeHead() call (fork)', () => {
+  describe('is the response of 5.3.0', () => {
+    const responses: Record<string, Handler> = {
+      text: (_req, res) => res.send('Hello'),
+      'text outside ASCII': (_req, res) => res.send('caf\u00e9 \u20ac \u{1f600}'),
+      'half a surrogate pair': (_req, res) => res.send('a\ud83d'),
+      'long text': (_req, res) => res.send('0123456789'.repeat(20000)),
+      'long text outside ASCII': (_req, res) => res.send('\u00e9'.repeat(20000)),
+      'an empty string': (_req, res) => res.send(''),
+      JSON: (_req, res) => res.json({ hello: 'world' }),
+      'JSON outside ASCII': (_req, res) => res.json({ hello: 'w\u00f6rld' }),
+      'an object': (_req, res) => res.send({ hello: 'world' }),
+      'a 200 set again': (_req, res) => res.status(200).json([]),
+      'a 206': (_req, res) => res.status(206).send('part'),
+      'a 404': (_req, res) => res.status(404).json({ error: 'no' }),
+      'a status without a message': (_req, res) => res.status(999).send('x'),
+      'a header set and removed': (_req, res) => {
+        res.set('X-Gone', '1')
+        res.removeHeader('X-Gone')
+        res.send('Hello')
+      },
+      'a second answer': (_req, res) => {
+        res.send('one')
+        assert.throws(() => res.send('two'), { code: 'ERR_HTTP_HEADERS_SENT' })
+      }
+    }
+    for (const [name, handler] of Object.entries(responses)) {
+      it(name, () => same(all(handler), true))
+      it(name + ', to a POST', () => same(all(handler), true, 'POST / HTTP/1.1\r\n'))
+      it(name + ', without an ETag', () => same((app) => all(handler)(app.disable('etag')), true))
+    }
+
+    it('with a strong ETag', () =>
+      same((app) => all((_req, res) => res.send('Hello'))(app.set('etag', 'strong')), true))
+    it('to HTTP/1.0', () =>
+      same(
+        all((_req, res) => res.send('Hello')),
+        true,
+        'GET / HTTP/1.0\r\n'
+      ))
+    it('of a mounted app', () =>
+      same((app, create) => {
+        const sub = create()
+        all((_req, res) => res.json(1))(sub.disable('x-powered-by'))
+        app.use(sub)
+      }, true))
+  })
+
+  describe('is not used', () => {
+    const cases: Record<string, Prepare> = {
+      'with X-Powered-By': (app) => all((_req, res) => res.send('Hello'))(app.enable('x-powered-by')),
+      'with a header set before': all((_req, res) => res.set('X-Name', 'a').send('Hello')),
+      'with a type set before': all((_req, res) => res.type('txt').send('Hello')),
+      'for a Buffer': all((_req, res) => res.send(Buffer.from('Hello'))),
+      'without a body': all((_req, res) => res.send()),
+      'for JSON of undefined': all((_req, res) => res.json(undefined)),
+      'for a status Node refuses': (app) => {
+        all((_req, res) => {
+          res.statusCode = 1000
+          res.send('Hello')
+        })(app)
+        app.use(((err, _req, res, _next) => {
+          res.statusCode = 500
+          res.end(err.code)
+        }) as express.ErrorRequestHandler)
+      },
+      'for an informational status': all((_req, res) => {
+        res.statusCode = 199
+        res.send('Hello')
+      }),
+      'with a status message': all((_req, res) => {
+        res.statusMessage = 'Fine'
+        res.send('Hello')
+      }),
+      'once the headers are sent': all((_req, res) => {
+        res.writeHead(202)
+        assert.throws(() => res.send('Hello'), { code: 'ERR_HTTP_HEADERS_SENT' })
+        res.end()
+      }),
+      "with the app's own ETag function": (app) =>
+        all((_req, res) => res.send('Hello'))(
+          app.set('etag', (body: unknown, encoding: unknown) => `"${Buffer.isBuffer(body)} ${encoding}"`)
+        ),
+      "when the app's req.fresh is true": (app) => {
+        // it reads the headers of the response, as Express's own does
+        Object.defineProperty(app.request, 'fresh', {
+          get(this: express.Request) {
+            const res = this.res as Res
+            return /^W\//.test(res.get('ETag') as string) && res.hasHeader('Content-Length')
+          }
+        })
+        all((_req, res) => res.send('Hello'))(app)
+      },
+      'when res.type is replaced': (app) => {
+        app.response.type = function (this: express.Response, type: string) {
+          return this.set('Content-Type', 'x/' + type)
+        }
+        all((_req, res) => res.send('Hello'))(app)
+      },
+      'when res.set is replaced': (app) => {
+        const { set } = app.response
+        app.response.set = function (this: express.Response, ...args: unknown[]) {
+          this.setHeader('X-Set', String(args[0]))
+          return set.apply(this, args as never)
+        } as typeof set
+        all((_req, res) => res.json(1))(app)
+      },
+      'when res.end is replaced': wrap('end', (res) => res.setHeader('X-Names', res.getHeaderNames())),
+      'when res.writeHead is replaced': wrap('writeHead', (res) => res.setHeader('X-Names', res.getHeaderNames())),
+      'when res.setHeader is replaced': wrap('setHeader'),
+      'when res.getHeader is replaced': wrap('getHeader'),
+      'when res.getHeaders is replaced': wrap('getHeaders'),
+      'when res.getHeaderNames is replaced': wrap('getHeaderNames'),
+      'when res.hasHeader is replaced': wrap('hasHeader')
+    }
+    for (const [name, prepare] of Object.entries(cases)) it(name, () => same(prepare, false))
+
+    // no ETag, unlike 5.3.0: a fix of this fork
+    const bodiless = {
+      204: 'HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n',
+      205: 'HTTP/1.1 205 Reset Content\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 0\r\nConnection: close\r\n\r\n',
+      304: 'HTTP/1.1 304 Not Modified\r\nConnection: close\r\n\r\n'
+    }
+    for (const [status, bytes] of Object.entries(bodiless)) {
+      it('for a ' + status, async () => {
+        const { answer, whole } = await run(
+          express,
+          all((_req, res) => res.status(+status).send('dropped')),
+          GET
+        )
+        assert.strictEqual(answer.bytes, bytes)
+        assert.strictEqual(whole, false)
+      })
+    }
+
+    const text = all((_req, res) => res.send('Hello'))
+    it('for a HEAD request', () => same(text, false, 'HEAD / HTTP/1.1\r\n'))
+    it('for a request that gets a 304', () => same(text, false, GET + 'If-None-Match: *\r\n'))
+    it('for a request with another ETag', () => same(text, false, GET + 'If-None-Match: "x"\r\n'))
+    it('for a request with a date', () =>
+      same(text, false, GET + 'If-Modified-Since: Mon, 28 Dec 2026 10:00:00 GMT\r\n'))
+
+    it("for a response that isn't Node's", () => {
+      const calls: string[] = []
+      const req = { method: 'GET', headers: {}, app: express() }
+      const res = Object.create(express.response, {
+        app: { value: req.app.disable('x-powered-by') },
+        req: { value: req },
+        statusCode: { value: 200, writable: true },
+        getHeader: { value: () => undefined },
+        setHeader: { value: (name: string) => calls.push(name) },
+        end: { value: () => calls.push('end') }
+      })
+      res.send('Hello')
+      assert.deepStrictEqual(calls, ['Content-Type', 'Content-Length', 'ETag', 'end'])
+    })
+  })
+
+  describe("when an agent wrapped Node's methods before Express loaded", () => {
+    const file = require.resolve('../lib/whole-response')
+    for (const name of ['writeHead', 'end', 'getHeader', 'getHeaderNames', 'getHeaders', 'hasHeader', 'setHeader']) {
+      it('is not used with ' + name, () => {
+        const prototype = http.ServerResponse.prototype as unknown as Record<string, Function>
+        const own = Object.getOwnPropertyDescriptor(prototype, name)
+        const method = prototype[name] as Function
+        const cached = require.cache[file]
+        const req = new http.IncomingMessage(new net.Socket())
+        const res = Object.assign(new http.ServerResponse(req), { app: { settings: {} } })
+        delete require.cache[file]
+        try {
+          assert.strictEqual(require(file).canSendWhole(res), true)
+          delete require.cache[file]
+          prototype[name] = function (this: unknown, ...args: unknown[]) {
+            return method.apply(this, args)
+          }
+          assert.strictEqual(require(file).canSendWhole(res), false)
+        } finally {
+          if (own) Object.defineProperty(prototype, name, own)
+          else delete prototype[name]
+          require.cache[file] = cached
+        }
+      })
+    }
+  })
+})

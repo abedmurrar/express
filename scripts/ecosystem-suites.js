@@ -105,7 +105,7 @@ const PACKAGES = {
 }
 
 // version: the release to test, since none of these is installed here;
-// env: added to the suite's environment.
+// env: added to the suite's environment; alsoInstall: installed with express.
 const APPS = {
   'functions-framework': {
     repo: 'GoogleCloudPlatform/functions-framework-nodejs',
@@ -142,7 +142,11 @@ const APPS = {
     before: ['npm', ['run', 'build']],
     runner: 'jasmine',
     args: ['--seed=1'],
-    env: { TESTING: '1', MONGODB_VERSION: '8.0.4', MONGODB_TOPOLOGY: 'standalone' }
+    env: { TESTING: '1', MONGODB_VERSION: '8.0.4', MONGODB_TOPOLOGY: 'standalone' },
+    // It loads router/lib/layer without listing router, which it finds only
+    // where npm puts Express 5.3.0's: neither run here has it there, and an app
+    // on the fork has to install it (docs/fork/compatibility.md)
+    alsoInstall: ['router@2']
   }
 }
 
@@ -201,7 +205,8 @@ function useExpress(dir, spec, expressDir) {
   sh(
     'npm',
     ['install', '--no-save', '--ignore-scripts', '--no-audit', '--no-fund'].concat(keep, [
-      'express@file:' + expressDir
+      'express@file:' + expressDir,
+      ...(spec.alsoInstall || [])
     ]),
     dir
   )

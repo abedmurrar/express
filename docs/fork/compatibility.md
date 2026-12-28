@@ -38,7 +38,13 @@ Bug fixes are the one intended difference. Each fix comes with a regression test
 
 ## If something breaks
 
-If your app or a middleware package behaves differently on the fork than on Express 5.3.0, that's a bug in the fork. Please [open an issue](https://github.com/abedmurrar/express/issues) with a small example.
+**`Cannot find module 'router/lib/layer'`, or another package Express 5.3.0 installs?** Some package loads it without listing it as its own dependency. It worked because npm puts Express's dependencies where every package finds them, and the fork has its own copies inside instead. Install the missing one next to it. Parse Server 9 needs this:
+
+```sh
+npm install router
+```
+
+If your app or a middleware package behaves differently on the fork than on Express 5.3.0 in any other way, that's a bug in the fork. Please [open an issue](https://github.com/abedmurrar/express/issues) with a small example.
 
 ## Monitoring tools
 

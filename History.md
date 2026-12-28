@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* `res.send()` and `res.json()` give Node an ASCII body as a string, so the headers and the body leave in one write instead of two, with the same bytes. A body outside ASCII, a replaced `res.end` and an app's own `etag` function get a Buffer, as before.
+
 ## 🧪 Tests
 
 * `npm run test:frameworks` also runs an app with Socket.IO on its server: long-polling, WebSocket and the change from one to the other, a session both share, a route that sends to a room, and Express middleware on Socket.IO's own requests. All 24 results are the same as on Express 5.3.0.

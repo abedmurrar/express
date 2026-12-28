@@ -6,7 +6,7 @@ Unreleased (fork)
 * Each middleware costs the router less: it reads a handler's number of arguments on the layer's first request only, and compares an error with `'route'` and `'router'` only when there is one. Measured over HTTP, 1% to 5% more requests per second with ten middleware, depending on the machine.
 * A router with many routes skips the ones a path can't match with half the work per route, and the same checks. Measured over HTTP, 3% to 7% more requests per second with 500 routes in one router; with 100, up to 3%, within the noise on some machines.
 * A request runs less code: a path without parameters, such as `/health`, or with one at its end, such as `/users/:id`, is matched by comparing text, without a regular expression, and `req` and `res` are made in fewer steps. Measured over HTTP on six machines, 1% to 7% more requests per second, the most on an AMD EPYC 7763; for a route with a parameter another 1% to 4%, and with 100 of them another 2% to 6%.
-* `express.json()` and the other body parsers read a body without checking and converting the same options twice. Measured over HTTP, up to 1% more JSON POSTs per second.
+* `express.json()` and the other body parsers read a body without checking and converting the same options twice. Measured over HTTP, about 1% more JSON POSTs per second.
 * `express.json()` and the other body parsers match a `Content-Type` that is exactly their own type, such as `application/json`, without parsing it, and look for a charset only when the header has parameters. Measured over HTTP, 1% to 4% more JSON POSTs per second, depending on the machine.
 
 ## 🐞 Bug fixes
@@ -16,7 +16,7 @@ Unreleased (fork)
 ## 🧪 Tests
 
 * The Benchmark workflow, run by hand, takes the targets, the scenarios, the rounds and the number of runners, so that a small change can be compared with its base and Fastify on several kinds of CPU at once.
-* The scripts that run the test suites of community middleware and of apps stop a suite that hangs after 20 minutes, and say which suite it was and on which Express. For a test that passes on Express 5.3.0 only, they print its error too.
+* The scripts that run the test suites of community middleware and of apps stop a suite that hangs after 20 minutes, and say which suite it was and on which Express. For a test that passes on Express 5.3.0 only, they print its error too. `express-openapi-validator`'s suite, which now and then failed or never ended because of races in three of its own tests, runs a failed test again, up to twice.
 
 ## 📝 Docs
 

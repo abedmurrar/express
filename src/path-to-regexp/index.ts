@@ -409,7 +409,7 @@ export function match<P extends ParamData>(
   // Not in path-to-regexp 8.4.2, which stores with key.name. The parser joins a
   // name letter by letter, and V8 finds a cached property by the string itself,
   // not its text: with such a name the store below could miss its cache on every
-  // request. A property's key is always V8's one shared copy of the text.
+  // call. A property's key is always V8's one shared copy of the text.
   const names = keys.map((key) => Object.keys({ [key.name]: true })[0] as string)
 
   return function match(input: string) {

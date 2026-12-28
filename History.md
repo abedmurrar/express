@@ -4,6 +4,8 @@ Unreleased (fork)
 ## ⚡ Performance
 
 * Express loads a little faster: it scores a MIME type only when its file extension has more than one, which 48 of 1,239 have. From loading Express to the first answer takes 50.0 ms, against 51.2 before, 60.0 on Express 5.3.0 and 82.8 on Fastify (GitHub's AMD EPYC 9V45, the middle of 41 new processes).
+5.5.10 / 2026-12-28
+===================
 
 ## 🐞 Bug fixes
 

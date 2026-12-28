@@ -10,8 +10,8 @@
 // in-memory socket that throws the bytes away. So the counts don't depend on
 // the kernel, the loopback interface or how the bytes arrive, and every run
 // does the same work. Only Node's HTTP parser is left out, which Express
-// doesn't change. For the same reason `static` reads its file without the
-// thread pool (see readWithoutThreads).
+// doesn't change. For the same reason `static` and `sendfile` read their file
+// without the thread pool (see readWithoutThreads).
 
 import { Buffer } from 'node:buffer'
 import fs from 'node:fs'
@@ -119,7 +119,7 @@ async function main(): Promise<void> {
   }
   const name = scenario as Scenario
   const request = REQUESTS[name]
-  if (name === 'static' || name === 'static-304') readWithoutThreads()
+  if (name === 'static' || name === 'static-304' || name === 'sendfile') readWithoutThreads()
   const express = createRequire(import.meta.url)(path.resolve(dir)) as ExpressModule
   const app = createApp(express, name)
   const classes = serverClasses(app, name)

@@ -4,10 +4,17 @@ Unreleased (fork)
 ## ⚡ Performance
 
 * `res.send()` and `res.json()` give Node an ASCII body as a string, so the headers and the body leave in one write instead of two, with the same bytes. A body outside ASCII, a replaced `res.end` and an app's own `etag` function get a Buffer, as before.
+* `res.json()` sets its `Content-Type` once: `res.send()` no longer reads it back and sets the same value again. When something has replaced `res.send`, `res.set`, `res.get`, `res.setHeader` or `res.getHeader`, every call is made as before.
+* The router lists the names of a route's parameters on its first match only, and goes straight on for a route whose parameters have no `router.param()` callback.
+* `express.json()`, `express.urlencoded()`, `express.text()` and `express.raw()` read the number in `Content-Length` once per request instead of four times.
 
 ## 🧪 Tests
 
 * `npm run test:frameworks` also runs an app with Socket.IO on its server: long-polling, WebSocket and the change from one to the other, a session both share, a route that sends to a room, and Express middleware on Socket.IO's own requests. All 24 results are the same as on Express 5.3.0.
+
+## 📝 Docs
+
+* The performance guide says when to turn off the `ETag` and `X-Powered-By` headers, and what it gains: 8% to 17% more requests per second in our benchmark. The benchmark has a row with both off, the same work as Fastify does by default.
 
 5.5.7 / 2026-12-27
 ==================

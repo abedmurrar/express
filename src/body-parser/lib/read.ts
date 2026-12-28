@@ -23,6 +23,7 @@ const onFinished = require('../../on-finished') as OnFinished
 const zlib = require('node:zlib') as typeof import('node:zlib')
 const hasBody = (require('../../type-is') as typeof import('../../type-is')).hasBody
 const contentType = require('../../content-type') as { parse: Parse }
+const { readLength } = require('./utils') as Utils
 
 import type { Buffer } from 'node:buffer'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -32,7 +33,7 @@ import type { Debugger } from 'debug'
 import type { HttpError } from 'http-errors'
 import type { Options as RawBodyOptions, RawBodyError } from '../../raw-body'
 import type { OnFinished } from '../../on-finished'
-import type { NormalizedOptions } from './utils'
+import type { NormalizedOptions, Utils } from './utils'
 
 /** The request a parser reads: `req.body` is what it parsed. */
 export type BodyParserRequest = IncomingMessage & { body?: unknown }
@@ -102,8 +103,11 @@ function read(
     req.body = undefined
   }
 
+  const lengthHeader = req.headers['content-length']
+  const contentLength = readLength(lengthHeader)
+
   // skip requests without bodies
-  if (!hasBody(req)) {
+  if (typeof contentLength !== 'number' && !hasBody(req)) {
     debug('skip empty body')
     next()
     return
@@ -137,7 +141,7 @@ function read(
     }
   }
 
-  let length: string | undefined
+  let length: number | string | undefined
   let stream: BodyParserRequest | Transform
 
   const verify = options.verify
@@ -167,7 +171,9 @@ function read(
 
     // get the content stream
     if (contentEncoding === 'identity') {
+      // the header again: an app's own `type` function may have changed it
       length = req.headers['content-length']
+      if (length === lengthHeader) length = contentLength
       stream = req
     } else {
       stream = createDecompressionStream(contentEncoding, debug)

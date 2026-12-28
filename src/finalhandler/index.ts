@@ -372,7 +372,7 @@ function send(
     res.end(body, 'utf8')
   }
 
-  if (isFinished(req)) {
+  if (isFinished(req) || hasArrived(req)) {
     write()
     return
   }
@@ -383,6 +383,13 @@ function send(
   // flush the request
   onFinished(req, write)
   req.resume()
+}
+
+/** Throwaway: 6.x's check. */
+function hasArrived(req: IncomingMessage): boolean {
+  if (req.complete) return true
+  const length = req.headers['content-length']
+  return req.headers['transfer-encoding'] === undefined && (length === undefined || length === '0')
 }
 
 /**

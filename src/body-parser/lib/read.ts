@@ -15,7 +15,8 @@
  */
 
 const createError = require('http-errors') as typeof import('http-errors')
-const getBody = require('../../raw-body') as typeof import('../../raw-body')
+const { readStream, toLength, wrap } =
+  require('../../raw-body/read-stream') as typeof import('../../raw-body/read-stream')
 // Express's TextDecoder-based decoding, in place of iconv-lite (see
 // src/charset.ts and VENDORED.md)
 const charset = require('../../charset') as typeof import('../../charset')
@@ -31,7 +32,8 @@ import type { Transform } from 'node:stream'
 import type { Parse } from '../../content-type'
 import type { Debugger } from 'debug'
 import type { HttpError } from 'http-errors'
-import type { Options as RawBodyOptions, RawBodyError } from '../../raw-body'
+import type { RawBodyError } from '../../raw-body'
+import type { ReadCallback, StreamLike } from '../../raw-body/read-stream'
 import type { OnFinished } from '../../on-finished'
 import type { NormalizedOptions, Utils } from './utils'
 
@@ -191,16 +193,17 @@ function read(
     return next(err)
   }
 
-  // set raw-body options
-  const rawBodyOptions = {
-    length,
-    encoding: verify ? null : encoding,
-    limit: options.limit
-  } as RawBodyOptions
-
   // read body
   if (debug.enabled) debug('read body')
-  getBody(stream, rawBodyOptions, function (error: RawBodyError, body: Buffer | string) {
+  readStream(
+    stream as unknown as StreamLike,
+    verify ? null : encoding,
+    typeof length === 'number' ? length : toLength(length),
+    options.limit,
+    wrap(onBody as ReadCallback, 'bound-anonymous-fn')
+  )
+
+  function onBody(error: RawBodyError, body: Buffer | string): void {
     if (error) {
       let _error: HttpError
 
@@ -272,7 +275,7 @@ function read(
     }
 
     next()
-  })
+  }
 }
 
 /**

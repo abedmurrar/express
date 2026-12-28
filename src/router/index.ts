@@ -303,6 +303,8 @@ proto.handle = function handleRequest(req, res, callback) {
   const self = this
   let slashAdded = false
   let slashMarked = false
+  let mounted = false // whether the last layer had a mount path for next() to undo
+  let pathUrl: string | undefined // the req.url whose path next() read last
   let sync = 0
   // made for the first layer with params (not in router 2.2.0, which makes
   // it for every request): runParams() reads it only for such a layer
@@ -329,6 +331,7 @@ proto.handle = function handleRequest(req, res, callback) {
   const traced = requestChannel.hasSubscribers
   const keepPattern = traced || layerWrapped
   if (keepPattern) done = restore(done, req as RouterRequest & MatchedRequest, matchedRoute)
+  const plain = !debugging && !keepPattern && !this.mergeParams
 
   // setup next layer
   req.next = next
@@ -346,6 +349,35 @@ proto.handle = function handleRequest(req, res, callback) {
   next()
 
   function next(err?: unknown): void | NodeJS.Immediate {
+    // Not in router 2.2.0 or 2.3.0: the step to a middleware without a mount
+    // path, which matches every path and has no parameters. When the layer
+    // before it had no mount path and left req.url alone, this is all that the
+    // steps below would do.
+    if (
+      err === undefined &&
+      plain &&
+      !mounted &&
+      pathUrl !== undefined &&
+      pathUrl === req.url &&
+      idx < stack.length &&
+      sync < 100
+    ) {
+      const layer = stack[idx] as LayerInstance
+      if (layer.slash && layer.match === layerMatch) {
+        idx++
+        sync++
+        try {
+          layer.match(pathUrl)
+        } catch (err) {
+          return next(err)
+        }
+        req.params = layer.params as Params
+        layer.handleRequest(req, res, next)
+        sync = 0
+        return
+      }
+    }
+
     // Not in router 2.2.0: whether there is an error at all, before it is
     // compared with 'route' here and with 'router' below. V8 calls a helper to
     // compare a value that can be anything, and nearly every call has none.
@@ -357,33 +389,36 @@ proto.handle = function handleRequest(req, res, callback) {
     // has subscribers, so an untraced request gets nothing new.
     if (err && requestChannel.hasSubscribers) recordError(req, err)
 
-    // remove added slash, unless the layer rewrote the path under a mount
-    // path that has no trailing slash
-    if (slashAdded) {
-      const pathIsRoot = req.url === '/' || req.url.startsWith('/?')
-      if (pathIsRoot || (removed.endsWith('/') && req.url[0] === '/')) {
-        req.url = req.url.slice(1)
+    if (mounted) {
+      // remove added slash, unless the layer rewrote the path under a mount
+      // path that has no trailing slash
+      if (slashAdded) {
+        const pathIsRoot = req.url === '/' || req.url.startsWith('/?')
+        if (pathIsRoot || (removed.endsWith('/') && req.url[0] === '/')) {
+          req.url = req.url.slice(1)
+        }
+        slashAdded = false
       }
-      slashAdded = false
-    }
 
-    // forget the slash this router added (see addedSlashUrl)
-    if (slashMarked) {
-      addedSlashUrl.delete(req)
-      slashMarked = false
-    }
+      // forget the slash this router added (see addedSlashUrl)
+      if (slashMarked) {
+        addedSlashUrl.delete(req)
+        slashMarked = false
+      }
 
-    // leave the mount this router entered (see trimPrefix)
-    if (entered !== undefined) {
-      ;(req as RouterRequest & MatchedRequest)[mountMatch] = entered.parent
-      entered = undefined
-    }
+      // leave the mount this router entered (see trimPrefix)
+      if (entered !== undefined) {
+        ;(req as RouterRequest & MatchedRequest)[mountMatch] = entered.parent
+        entered = undefined
+      }
 
-    // restore altered req.url
-    if (removed.length !== 0) {
-      req.baseUrl = parentUrl
-      req.url = protohost + removed + req.url.slice(protohost.length)
-      removed = ''
+      // restore altered req.url
+      if (removed.length !== 0) {
+        req.baseUrl = parentUrl
+        req.url = protohost + removed + req.url.slice(protohost.length)
+        removed = ''
+      }
+      mounted = false
     }
 
     // signal to exit router
@@ -409,6 +444,7 @@ proto.handle = function handleRequest(req, res, callback) {
     if (path == null) {
       return done(layerError)
     }
+    pathUrl = req.url
 
     // a strict router below a mount that had no slash after it (see addedSlashUrl)
     const noSlash = self.strict && addedSlashUrl.get(req) === req.url
@@ -587,6 +623,8 @@ proto.handle = function handleRequest(req, res, callback) {
   }
 
   function trimPrefix(layer: LayerInstance, layerError: unknown, layerPath: string, path: string) {
+    mounted = !layer.slash || layerPath.length !== 0
+
     if (layerPath.length !== 0 && !trimMountPath(layerPath, path)) {
       next(layerError)
       return

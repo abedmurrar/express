@@ -80,7 +80,7 @@ jobs:
           npm --prefix benchmarks/compare install --no-audit --no-fund --no-package-lock
           git worktree add --detach "$RUNNER_TEMP/one" origin/send-one-write
           (cd "$RUNNER_TEMP/one" && npm install --no-audit --no-fund --no-package-lock && npm run build)
-          node benchmarks/compare/why.mjs "$RUNS" "$RUNNER_TEMP/one"
+          node benchmarks/compare/scen.mjs "$RUNS" "$RUNNER_TEMP/one"
 
       - name: Time per request
         if: inputs.task == 'time'

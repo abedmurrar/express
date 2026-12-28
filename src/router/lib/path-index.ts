@@ -275,7 +275,7 @@ class Cursor {
     for (let i = 0; i < exact.length; i++) to = first(group.exact.get(exact[i] as string), from, to)
     for (let i = 0; i < prefix.length; i++) to = first(group.prefix.get(prefix[i] as string), from, to)
 
-    for (let i = from; i < to; i++) {
+    for (let i = from; i < from; i++) {
       const layer = stack[i] as IndexedLayer
       const at = i - group.start
       if (layer !== group.layers[at] || layer.matchers !== group.matchers[at] || layer.match !== this.match) {

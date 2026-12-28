@@ -7,6 +7,11 @@
 // reported but not counted against us.
 //
 //   node scripts/ecosystem-suites.js [package ...]
+//
+// With --apps, the same for applications and servers built on Express 5, each
+// at the release named below. They take longer, so they run weekly and by hand.
+//
+//   node scripts/ecosystem-suites.js --apps [app ...]
 
 const { execFileSync } = require('node:child_process')
 const fs = require('node:fs')
@@ -99,6 +104,70 @@ const PACKAGES = {
   }
 }
 
+// version: the release to test, since none of these is installed here;
+// env: added to the suite's environment; alsoInstall: installed with express;
+// expected: the tests a breaking change of 6.x makes fail, by its section in
+// MIGRATING-6.md. Each must still fail, so the list never goes stale.
+const APPS = {
+  'functions-framework': {
+    repo: 'GoogleCloudPlatform/functions-framework-nodejs',
+    version: '5.1.0',
+    lockfile: true,
+    before: ['npx', ['tsc', '-p', '.']],
+    runner: 'mocha',
+    args: ['--recursive', '--exit', 'build/test']
+  },
+  'firebase-functions': {
+    repo: 'firebase/firebase-functions',
+    version: '7.4.1',
+    lockfile: true,
+    runner: 'mocha',
+    // its .mocharc.yaml; types aren't checked, as for express-openapi-validator
+    args: [
+      '--extension',
+      'ts',
+      '--require',
+      'ts-node/register/transpile-only',
+      '--require',
+      'source-map-support/register',
+      '--file',
+      './mocha/setup.ts',
+      '--exit',
+      'spec/**/*.spec.ts'
+    ]
+  },
+  // Needs MongoDB on localhost:27017. A fixed seed, so both runs have the same order.
+  'parse-server': {
+    repo: 'parse-community/parse-server',
+    version: '9.12.0',
+    lockfile: true,
+    before: ['npm', ['run', 'build']],
+    runner: 'jasmine',
+    // Left out: "can set trust proxy" sets a hop count, which throws on 6.x
+    // (MIGRATING-6.md, "trust proxy no longer takes a hop count"). Parse Server
+    // is listening by then, so the test leaves that server running, and it
+    // answers the later tests that start one with other options.
+    args: ['--seed=1', '--filter=^(?!middlewares can set trust proxy$)'],
+    // Refused by express.json() before Parse Server sees them: a 400 as well,
+    // without Parse Server's own error code
+    expected: {
+      'JSON bodies with `__proto__` get a 400': [
+        'Vulnerabilities Request denylist (GHSA-q342-9w2p-57fp) Denylist bypass via sibling nested objects denies constructor after a sibling nested object',
+        'Vulnerabilities Request denylist (GHSA-q342-9w2p-57fp) Denylist bypass via sibling nested objects denies __proto__ after a sibling nested object',
+        'Vulnerabilities (GHSA-c442-97qw-j6c6) SQL Injection via $regex query operator field name in PostgreSQL adapter (GHSA-9ccr-fpp6-78qf) Schema poisoning via __proto__ bypassing requestKeywordDenylist and addField CLP rejects __proto__ in request body via HTTP',
+        'Vulnerabilities Object prototype pollution denies object prototype to be polluted with keyword "constructor"'
+      ]
+    },
+    env: { TESTING: '1', MONGODB_VERSION: '8.0.4', MONGODB_TOPOLOGY: 'standalone' },
+    // It loads router/lib/layer without listing router, which it finds only
+    // where npm puts Express 5.3.0's: neither run here has it there, and an app
+    // on the fork has to install it (docs/fork/compatibility.md). 2.2.0 is its
+    // lockfile's: 2.3.0 no longer sets layer.params, which every batch request
+    // reads, and 468 of its tests then fail on Express 5.3.0 too
+    alsoInstall: ['router@2.2.0']
+  }
+}
+
 function sh(cmd, args, cwd, opts) {
   return execFileSync(
     cmd,
@@ -134,7 +203,7 @@ function cloneRelease(url, version, dir) {
 }
 
 function checkout(name, spec) {
-  const version = installedVersion(name)
+  const version = spec.version || installedVersion(name)
   const dir = path.join(cache, name + '-' + version)
   if (!fs.existsSync(path.join(dir, 'package.json'))) {
     fs.mkdirSync(cache, { recursive: true })
@@ -160,7 +229,8 @@ function useExpress(dir, spec, expressDir) {
   sh(
     'npm',
     ['install', '--no-save', '--ignore-scripts', '--no-audit', '--no-fund'].concat(keep, [
-      'express@file:' + expressDir
+      'express@file:' + expressDir,
+      ...(spec.alsoInstall || [])
     ]),
     dir
   )
@@ -180,11 +250,14 @@ function runSuite(dir, spec) {
   const args = {
     mocha: ['--no-config'].concat(spec.args, ['--reporter', 'json', '--reporter-options', 'output=' + report]),
     jest: spec.args.concat(['--json', '--outputFile', report, '--silent']),
-    vitest: ['run'].concat(spec.args, ['--reporter', 'json', '--outputFile', report, '--silent'])
+    vitest: ['run'].concat(spec.args, ['--reporter', 'json', '--outputFile', report, '--silent']),
+    jasmine: spec.args.concat(['--reporter=' + path.join(__dirname, 'jasmine-json-reporter.js')])
   }[spec.runner]
   fs.rmSync(report, { force: true })
   try {
-    out = sh(bin, args, dir, { env: Object.assign({}, process.env, { NODE_ENV: 'test', FORCE_COLOR: '0' }) })
+    out = sh(bin, args, dir, {
+      env: Object.assign({}, process.env, { NODE_ENV: 'test', FORCE_COLOR: '0', ECOSYSTEM_REPORT: report }, spec.env)
+    })
   } catch (err) {
     out = err.stdout // a non-zero exit only means some tests failed
     if (!fs.existsSync(report) && out.indexOf('{') === -1)
@@ -207,6 +280,11 @@ function runSuite(dir, spec) {
     json.failures.forEach(function (t) {
       add(t.fullTitle, 'failed')
     })
+  } else if (spec.runner === 'jasmine') {
+    json.forEach(function (t) {
+      add(t.fullName, t.status)
+    })
+    printReasons(json)
   } else {
     json.testResults.forEach(function (file) {
       file.assertionResults.forEach(function (t) {
@@ -217,11 +295,33 @@ function runSuite(dir, spec) {
   return results
 }
 
+// The most common failure messages, so a run says why tests fail on Express
+// 5.3.0 as well, such as a service this machine doesn't have.
+function printReasons(tests) {
+  const counts = {}
+  tests.forEach(function (t) {
+    if (t.status !== 'failed') return
+    const reason = String(t.message).split('\n')[0].slice(0, 160)
+    counts[reason] = (counts[reason] || 0) + 1
+  })
+  Object.keys(counts)
+    .sort(function (a, b) {
+      return counts[b] - counts[a]
+    })
+    .slice(0, 8)
+    .forEach(function (reason) {
+      console.log('  ' + counts[reason] + ' failed: ' + reason)
+    })
+}
+
 function main() {
-  const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(PACKAGES)
+  const args = process.argv.slice(2)
+  const suites = args[0] === '--apps' ? APPS : PACKAGES
+  const picked = suites === APPS ? args.slice(1) : args
+  const names = picked.length ? picked : Object.keys(suites)
   let problems = 0
   names.forEach(function (name) {
-    const spec = PACKAGES[name]
+    const spec = suites[name]
     if (!spec) throw new Error('unknown package: ' + name)
     const co = checkout(name, spec)
     useExpress(co.dir, spec, baseline)
@@ -229,8 +329,12 @@ function main() {
     useExpress(co.dir, spec, root)
     const after = runSuite(co.dir, spec)
     const titles = Object.keys(before)
+    const expected = Object.values(spec.expected || {}).flat()
     const regressed = titles.filter(function (t) {
-      return before[t] === 'passed' && after[t] !== 'passed'
+      return before[t] === 'passed' && after[t] !== 'passed' && !expected.includes(t)
+    })
+    const stale = expected.filter(function (t) {
+      return before[t] !== 'passed' || after[t] !== 'failed'
     })
     const alsoFailOn530 = titles.filter(function (t) {
       return before[t] === 'failed'
@@ -248,17 +352,23 @@ function main() {
         ' tests; ' +
         passed +
         ' pass on Express 5.3.0; ' +
-        (passed - regressed.length) +
+        (passed - regressed.length - expected.length + stale.length) +
         ' of those pass on this fork' +
-        (alsoFailOn530.length ? '; ' + alsoFailOn530.length + ' fail on 5.3.0 as well (written for Express 4)' : '')
+        (expected.length ? '; ' + (expected.length - stale.length) + ' fail by a breaking change' : '') +
+        (alsoFailOn530.length
+          ? '; ' + alsoFailOn530.length + ' fail on 5.3.0 as well' + (suites === APPS ? '' : ' (written for Express 4)')
+          : '')
     )
     regressed.concat(missing).forEach(function (t) {
       console.log('  REGRESSION: ' + t)
     })
-    problems += regressed.length + missing.length
+    stale.forEach(function (t) {
+      console.log('  NO LONGER DIFFERENT, remove it from `expected`: ' + t)
+    })
+    problems += regressed.length + missing.length + stale.length
   })
   if (problems) {
-    console.log(problems + ' test(s) pass on Express 5.3.0 but not on this fork')
+    console.log(problems + ' test(s) differ from Express 5.3.0')
     process.exit(1)
   }
 }

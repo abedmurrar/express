@@ -1,6 +1,14 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* Everything in 5.5.8 (its section is further down): `res.send()` and `res.json()` write the headers and an ASCII body at once, `res.json()` sets its `Content-Type` once, a route's parameters no longer miss V8's cache (in path-to-regexp 9 too, which 6.x routes with), and the body parsers read `Content-Length` once. Its change to 404s isn't needed here: 6.x answers a request that has arrived at once.
+
+## 🧪 Tests
+
+* The test suites of apps built on Express run on 6.x too. All 120 tests of functions-framework and all 1,000 of firebase-functions pass, and 5,719 of Parse Server's 5,724. The other 5 fail by two breaking changes: a hop count in `trust proxy`, and JSON bodies with a `__proto__` key. MIGRATING-6.md says what each means for a Parse Server app.
+
 6.0.0-rc.4 / 2026-12-27
 =======================
 
@@ -91,6 +99,30 @@ See MIGRATING-6.md for what to change in an app.
 * A `json serializer` setting (6.x; #2422): a function, called as `serializer(value, res)`, that `res.json()`, `res.jsonp()` and `res.send(object)` use in place of `JSON.stringify`, such as a schema-compiled fast-json-stringify function, or one that reads `res.req` or `res.locals`. `json escape` still applies to what it returns; `json replacer` and `json spaces` are not used. Sub-apps inherit it.
 * Express apps run on Node's HTTP/2 compatibility API (6.x; #5462, discussions#407): `http2.createServer(app)` and `http2.createSecureServer({ allowHTTP1: true, ... }, app)`. An HTTP/2 request and response get prototypes made from `app.request` and `app.response` that keep `Http2ServerRequest`'s and `Http2ServerResponse`'s own members, where Express 5.3.0 replaced them and lost the request's URL (upstream PR #3730 by sogaani gave the app separate HTTP/2 objects instead). `req.host` reads the `:authority` pseudo-header, and the body parsers read a body sent without `Content-Length` (`hasBody` checks `Http2Stream#endAfterHeaders`, from jshttp/type-is#36 by sogaani). The types accept the app as an HTTP/2 request listener. The default error page leaves out the HTTP/1 connection headers HTTP/2 forbids (`Keep-Alive`, `Transfer-Encoding`, `Upgrade` and the like), so an app that set one gets the page instead of a second `ERR_HTTP2_INVALID_CONNECTION_HEADERS`, thrown where nothing caught it, ending the process.
 * Status messages come from Node's `http.STATUS_CODES` (6.x; [#169](https://github.com/abedmurrar/express/pull/169)): `res.sendStatus()`, the `res.redirect()` bodies, the default error page and its status message, and the static-file error pages, where Express 5 used the `statuses` package. The text is the same: the two tables match for all 63 codes on Node 22.23.4, 24.17.0 and 26.15.1, and Node already writes this text in the status line. `statuses` is no longer a dependency of Express; `http-errors` still installs it.
+
+5.5.8 / 2026-12-28
+==================
+
+## ⚡ Performance
+
+* `res.send()` and `res.json()` give Node an ASCII body as a string, so the headers and the body leave in one write instead of two, with the same bytes. A body outside ASCII, a replaced `res.end` and an app's own `etag` function get a Buffer, as before.
+* `res.json()` sets its `Content-Type` once: `res.send()` no longer reads it back and sets the same value again. When something has replaced `res.send`, `res.set`, `res.get`, `res.setHeader` or `res.getHeader`, every call is made as before.
+* The router lists the names of a route's parameters on its first match only, and goes straight on for a route whose parameters have no `router.param()` callback.
+* A route's parameters are stored under names V8 finds in its cache. In an app with one parameter name it could miss it on every request. Measured over HTTP, 2% to 8% more requests per second for `/user/:id` and 3% to 8% with 100 routes, depending on the machine. `req.params` is the same object as before.
+* The default 404 and error pages wait for the end of the request with less work: 7% more requests per second for a 404, measured over HTTP. They are written at the same moment, in the same async context.
+* `express.json()`, `express.urlencoded()`, `express.text()` and `express.raw()` read the number in `Content-Length` once per request instead of four times.
+
+## 🧪 Tests
+
+* `npm run test:frameworks` also runs an app with Socket.IO on its server: long-polling, WebSocket and the change from one to the other, a session both share, a route that sends to a room, and Express middleware on Socket.IO's own requests. All 24 results are the same as on Express 5.3.0.
+* `npm run test:app-suites` runs the own test suites of apps built on Express, on Express 5.3.0 and on the fork: Google's functions-framework, firebase-functions and Parse Server. All 6,844 tests pass on both. It runs once a week.
+* The HTTP benchmark runs each server with Node's own memory settings. It limited each to 256 MB, which could make V8 slow for a whole round and cost the fork about 40% of its requests per second on 404s.
+
+## 📝 Docs
+
+* The performance guide says when to turn off the `ETag` and `X-Powered-By` headers, and what it gains: 4% to 17% more requests per second in our benchmark, depending on the scenario and the CPU. The benchmark has a row with both off, the same work as Fastify does by default.
+* The compatibility page says what to do when a package loads something only Express 5.3.0 installs: Parse Server 9 needs `npm install router@2.2.0` next to the fork.
+* The benchmark page has new numbers, from 2026-12-28: 26% to 72% more requests per second than Express 5.3.0, with Fastify 1.05 to 1.23 times faster than the fork.
 
 5.5.7 / 2026-12-27
 ==================

@@ -40,6 +40,19 @@ app.use(compression());
 
 For a high-traffic website in production, the best way to put compression in place is to implement it at a reverse proxy level (see [Use a reverse proxy](#use-a-reverse-proxy)). In that case, you do not need to use compression middleware. For details on enabling gzip compression in Nginx, see [Module ngx_http_gzip_module](https://nginx.org/en/docs/http/ngx_http_gzip_module.html) in the Nginx documentation.
 
+### Turn off the headers you don't use
+
+By default, Express adds an `ETag` to every response made with `res.send()` and `res.json()`, and `X-Powered-By` to every response. The `ETag` is a SHA-1 hash of the whole body, made for each response. If no client uses them, turn both off:
+
+```js
+app.disable('etag');
+app.disable('x-powered-by');
+```
+
+In our [benchmark](/fork/benchmarks), this gives 4% to 17% more requests per second, depending on the scenario and the CPU (two runs on 2026-12-28). It's the work Fastify does by default, which sends neither header.
+
+Keep the `ETag` when clients ask for the same resource again, as browsers do with `GET` requests: a body that hasn't changed is then answered with an empty `304 Not Modified`, which saves more than the hash costs. `express.static()` has [its own `etag` option](/api/express#expressstatic), which this doesn't change.
+
 ### Don't use synchronous functions
 
 Synchronous functions and methods tie up the executing process until they return. A single call to a synchronous function might return in a few microseconds or milliseconds, however in high-traffic websites, these calls add up and reduce the performance of the app. Avoid their use in production.

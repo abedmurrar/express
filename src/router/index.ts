@@ -509,8 +509,9 @@ proto.handle = function handleRequest(req, res, callback) {
     // callback below was made: a layer with no parameters (every middleware,
     // and a route without any) goes on at once, so the callback is made only
     // for a layer whose parameter callbacks it has to wait for (2026-12-26:
-    // about 2% less time through ten middleware).
-    if (layerKeys.length === 0) {
+    // about 2% less time through ten middleware). The same for a layer whose
+    // parameters have no callback, which runParams() would only step over.
+    if (!hasParamCallback(self.params, layerKeys)) {
       if (route) {
         // a route's own layer: route.dispatch traces its handlers
         layer.handleRequest(req, res, next)
@@ -978,6 +979,19 @@ function mountsAtRoot(router: Router, target: Router, seen: Set<Router>): boolea
     }
   }
 
+  return false
+}
+
+/**
+ * Whether any of a layer's parameters has a `router.param()` callback. Not in
+ * router 2.2.0.
+ * @private
+ */
+
+function hasParamCallback(params: Record<string, ParamCallback[]>, keys: string[]): boolean {
+  for (let i = 0; i < keys.length; i++) {
+    if (params[keys[i] as string]) return true
+  }
   return false
 }
 

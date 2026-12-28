@@ -83,9 +83,16 @@ function wantsHello(scenario: Scenario): boolean {
 
 // Express and Express-compatible trees: the original from npm, or this
 // repository (at the base ref or the branch head) loaded from `dir`.
-const express: Start = async (scenario, port, dir) => {
+const express: Start = (scenario, port, dir) => startExpress(scenario, port, dir, false)
+
+// The same with the two headers off that Fastify doesn't send by default, the
+// ETag (a SHA-1 of every body) and X-Powered-By: the same work as Fastify.
+const expressSameHeaders: Start = (scenario, port, dir) => startExpress(scenario, port, dir, true)
+
+async function startExpress(scenario: Scenario, port: number, dir: string | undefined, sameHeaders: boolean) {
   const createApp: ExpressModule = dir === undefined ? expressOriginal : (require(dir) as ExpressModule)
   const app: Express = createApp()
+  if (sameHeaders) app.disable('etag').disable('x-powered-by')
   if (scenario === 'mw10') {
     for (let i = 0; i < MIDDLEWARE; i++) {
       app.use((req: Request, res: Response, next: NextFunction) => {
@@ -299,5 +306,13 @@ const nodeHttp: Start = async (scenario, port) => {
   await listen(server, port)
 }
 
-export const FRAMEWORKS = { express, fastify, koa, hono, polka, 'node-http': nodeHttp } satisfies Record<string, Start>
+export const FRAMEWORKS = {
+  express,
+  'express-same-headers': expressSameHeaders,
+  fastify,
+  koa,
+  hono,
+  polka,
+  'node-http': nodeHttp
+} satisfies Record<string, Start>
 export type Framework = keyof typeof FRAMEWORKS

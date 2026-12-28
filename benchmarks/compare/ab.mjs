@@ -7,14 +7,16 @@ import { fileURLToPath } from 'node:url'
 import autocannon from 'autocannon'
 import { CHECKS } from './servers.ts'
 const here = path.dirname(fileURLToPath(import.meta.url)); const PORT = 39181; const rounds = Number(process.argv[2]); const D = Number(process.env.SECONDS ?? 4)
-const builds = process.argv.slice(3).map((a) => a.split('=')); const SETS = { default: [], 'no pretenuring': ['--no-allocation-site-pretenuring'], 'single-threaded': ['--single-threaded'], 'count flags': ['--single-threaded', '--predictable', '--hash-seed=1', '--random-seed=1', '--initial-old-space-size=512', '--no-allocation-site-pretenuring', '--invocation-count-for-turbofan=3000', '--invocation-count-for-maglev=400'] }
-const targets = Object.entries(SETS).flatMap(([set, flags]) => builds.map(([n, d]) => [`${n}, ${set}`, (s) => ['express', s, String(PORT), d], flags]))
+const builds = process.argv.slice(3).map((a) => a.split('=')); const COUNT = { seeds: ['--hash-seed=1', '--random-seed=1'], predictable: ['--single-threaded', '--predictable'], 'old space 512': ['--initial-old-space-size=512'], 'turbofan 3000': ['--invocation-count-for-turbofan=3000'], 'maglev 400': ['--invocation-count-for-maglev=400'], 'both tiers late': ['--invocation-count-for-turbofan=3000', '--invocation-count-for-maglev=400'] }
+const ALL = [...COUNT.seeds, ...COUNT.predictable, ...COUNT['old space 512'], ...COUNT['both tiers late'], '--no-allocation-site-pretenuring']
+const [[, DIR]] = builds
+const targets = [...Object.entries({ default: [], ...COUNT, all: ALL }).map(([set, flags]) => [`express, ${set}`, (s) => ['express', s, String(PORT), DIR], flags]), ['fastify, default', (s) => ['fastify', s, String(PORT)], []], ['fastify, all', (s) => ['fastify', s, String(PORT)], ALL]]
 execFileSync('taskset', ['-cp', '2,3', String(process.pid)], { stdio: 'ignore' })
 const cpu = (p) => { const f = readFileSync(`/proc/${p.pid}/stat`, 'utf8').split(') ')[1].split(' '); return (Number(f[11]) + Number(f[12])) * 10000 }
 const load = (s, d) => { const c = CHECKS[s]; return autocannon({ url: `http://127.0.0.1:${PORT}${c.path}`, method: c.method, ...(c.body ? { body: c.body, headers: { 'content-type': 'application/json' } } : {}), connections: 50, duration: d, workers: 2 }) }
 const med = (x) => [...x].sort((a, b) => a - b)[Math.floor(x.length / 2)]
 const lines = [`${os.cpus()[0].model}, Node ${process.version}, median of ${rounds}: CPU µs per request (requests per second)`, '', `| scenario | ${targets.map(([n]) => n).join(' | ')} |`, `|---|${targets.map(() => '---').join('|')}|`]
-for (const s of (process.env.ONLY ?? 'params,routes100').split(',')) {
+for (const s of (process.env.ONLY ?? 'params,hello').split(',')) {
   const got = targets.map(() => [])
   for (let r = 0; r < rounds; r++) for (let i = 0; i < targets.length; i++) {
     const t = (i + r) % targets.length

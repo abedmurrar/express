@@ -1,6 +1,18 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* A router with many routes skips the ones a path can't match with half the work per route, and the same checks. Measured over HTTP, 3% to 7% more requests per second with 500 routes in one router; with 100, up to 3%, within the noise on some machines.
+
+## 🧪 Tests
+
+* The scripts that run the test suites of community middleware and of apps stop a suite that hangs after 20 minutes, and say which suite it was and on which Express.
+
+## 📝 Docs
+
+* The compatibility page says how the test suites of real apps do on 6.x: all pass but 5 of Parse Server's 5,724 tests, which fail by two breaking changes.
+
 5.5.8 / 2026-12-28
 ==================
 

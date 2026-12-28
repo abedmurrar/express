@@ -96,6 +96,13 @@ Each scenario above does one thing. This app has what many have: [helmet](https:
 
 With helmet, one line makes 5.x faster than Fastify too: with [`app.disable('x-powered-by')`](/advanced/best-practice-performance#turn-off-the-headers-you-dont-use), which changes nothing in the response because helmet removes that header, the first row gets another 12% (7% to 14%), and Fastify is 0.89 times as fast (0.88 to 0.94, six more runners).
 
+With more packages, less of the time is Express's. This is the same app with [morgan](https://github.com/expressjs/morgan), [compression](https://github.com/expressjs/compression), [cookie-parser](https://github.com/expressjs/cookie-parser), [express-session](https://github.com/expressjs/session) and [express-rate-limit](https://express-rate-limit.github.io/) too, on six runners with three kinds of CPU, 9 rounds each. On the same kinds of CPU, a `GET` takes three to four and a half times as long as with helmet and cors alone:
+
+| Request | 5.x: change from Express 5.3.0 | 6.x: change from Express 5.3.0 |
+|---|---|---|
+| `GET` | +12% (9% to 15%) | +20% (14% to 22%) |
+| `POST` | +13% (11% to 15%) | +21% (13% to 26%) |
+
 ## Larger answers
 
 The answers above are small. The larger they are, the more of the difference is the `ETag`, a hash of the whole body that Fastify doesn't make. JSON lists on 5.x, the version after 5.5.11, on six of GitHub's runners with three kinds of CPU, 5 rounds each:

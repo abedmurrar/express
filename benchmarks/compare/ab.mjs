@@ -27,7 +27,16 @@ const ALL = FLAGS
       ...(process.env.LEAN ? [[`${builds.at(-1)[0]}-lean`, B(builds.at(-1)[1]), [], { LEAN_HEADERS: '1' }]] : []),
       ['fastify', F, []]
     ]
-const SETS = { 'post-json': ALL, hello: ALL, routes100: ALL, api: ALL, 'api-mounted': ALL, json: ALL }
+const SETS = {
+  'post-json': ALL,
+  hello: ALL,
+  routes100: ALL,
+  api: ALL,
+  'api-mounted': ALL,
+  json: ALL,
+  app: ALL,
+  'app-post': ALL
+}
 let targets = SETS.hello
 const BROWSER = {
   'sec-ch-ua': '"Chromium";v="142", "Google Chrome";v="142", "Not_A Brand";v="99"',

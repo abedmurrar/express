@@ -108,6 +108,12 @@ jobs:
           elif [ "$SCENARIOS" = api ]; then
             builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
             ONLY=api@50,api-mounted@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          elif [ "$SCENARIOS" = app ]; then
+            export LEAN=1
+            builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
+            [ "${#builds[@]}" -gt 1 ] && builds=("${builds[-1]}" "${builds[@]:0:${#builds[@]}-1}")
+            LABEL="helmet and cors" ONLY=app@50,app-post@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+            LABEL="cors alone" APP=cors ONLY=app@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = sizes ]; then
             export LEAN=1
             LABEL="1 KB" ITEMS=10 ONLY=json@50,post-json@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"

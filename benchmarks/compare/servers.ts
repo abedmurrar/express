@@ -18,6 +18,10 @@ import { bodyParser } from '@koa/bodyparser'
 import { Hono } from 'hono'
 import { serve } from '@hono/node-server'
 import polkaFactory from 'polka'
+import helmet from 'helmet'
+import cors from 'cors'
+import fastifyHelmet from '@fastify/helmet'
+import fastifyCors from '@fastify/cors'
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -38,6 +42,8 @@ export type Scenario =
   | 'wait'
   | 'api'
   | 'api-mounted'
+  | 'app'
+  | 'app-post'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -50,7 +56,9 @@ export const SCENARIOS: readonly Scenario[] = [
   'query',
   'wait',
   'api',
-  'api-mounted'
+  'api-mounted',
+  'app',
+  'app-post'
 ]
 
 export interface Check {
@@ -93,7 +101,9 @@ export const CHECKS: Record<Scenario, Check> = {
   query: { path: `/search?${QUERY}`, method: 'GET', status: 200, json: QUERY_RESULT },
   wait: { path: '/', method: 'GET', status: 200, text: 'Hello World!' },
   api: { path: '/repos/octo/hello/statuses/42', method: 'GET', status: 200, text: '42' },
-  'api-mounted': { path: '/users/7/friends/42', method: 'GET', status: 200, text: '42' }
+  'api-mounted': { path: '/users/7/friends/42', method: 'GET', status: 200, text: '42' },
+  app: { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },
+  'app-post': { path: '/api/users', method: 'POST', body: POST_BODY, status: 200, json: JSON.parse(POST_BODY) }
 }
 
 // an API with its owner in the path: 100 routes that start the same
@@ -184,6 +194,18 @@ const express: Start = async (scenario, port, dir) => {
     for (const [method, path] of USERS) users[method](path, (req, res) => void res.send(req.params.id))
     app.use('/users', users)
   }
+  // what a real app looks like: helmet, cors, a JSON parser and a router
+  if (scenario === 'app' || scenario === 'app-post') {
+    if (process.env.APP !== 'cors') app.use(helmet())
+    app.use(cors())
+    app.use(createApp.json())
+    const users = createApp.Router()
+    users.get('/', (req, res) => void res.json([]))
+    users.post('/', (req, res) => void res.json(req.body))
+    users.get('/:id', (req, res) => void res.json(PAYLOAD))
+    users.delete('/:id', (req, res) => void res.sendStatus(204))
+    app.use('/api/users', users)
+  }
   if (scenario === 'params') {
     app.get('/user/:id', (req: Request<{ id: string }>, res: Response) => {
       res.send(req.params.id)
@@ -244,6 +266,19 @@ const fastify: Start = async (scenario, port) => {
       },
       { prefix: '/users' }
     )
+  if (scenario === 'app' || scenario === 'app-post') {
+    if (process.env.APP !== 'cors') await app.register(fastifyHelmet)
+    await app.register(fastifyCors)
+    app.register(
+      async (users) => {
+        users.get('/', async () => [])
+        users.post('/', async (req) => req.body)
+        users.get('/:id', async () => PAYLOAD)
+        users.delete('/:id', async (req, reply) => reply.code(204).send())
+      },
+      { prefix: '/api/users' }
+    )
+  }
   if (scenario === 'params') app.get<{ Params: { id: string } }>('/user/:id', async (req) => req.params.id)
   if (scenario === 'json') app.get('/', async () => PAYLOAD)
   if (scenario === 'post-json') app.post('/echo', async (req) => req.body)

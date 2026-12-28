@@ -118,6 +118,22 @@ describe('requests that never reach the app (fork)', function () {
     }
   })
 
+  it("leave the server's other requests Node's own until the app gets them, where Node doesn't ask", async function () {
+    const app = helloApp(express)
+    const server = app.listen(0, '127.0.0.1').on('upgrade', (_req, socket) => socket.destroy())
+    await new Promise((resolve) => server.once('listening', resolve))
+    // as on Node 22.20
+    Object.assign(server, { shouldUpgradeCallback: undefined })
+    const protos: unknown[] = []
+    server.prependListener('request', (req) => protos.push(Object.getPrototypeOf(req)))
+    try {
+      assert.strictEqual(await hello(server), 'hello /')
+      assert.deepStrictEqual(protos, [http.IncomingMessage.prototype])
+    } finally {
+      server.close()
+    }
+  })
+
   it('go to the app when shouldUpgradeCallback says no, as in Express 5.3.0', async function () {
     if (!asks) return
     for (const create of [express, baseline]) {

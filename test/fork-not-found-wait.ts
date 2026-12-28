@@ -45,6 +45,10 @@ async function run(create: typeof express, raw: string, middleware: Middleware):
   app.use((req, res, next) => middleware(req, res, next, (event) => events.push(event)))
 
   const server = http.createServer(app).listen(0, '127.0.0.1')
+  // The server can close before the connection does, on Windows. Express 5.3.0
+  // answers a destroyed request when the connection closes
+  const closed: Promise<unknown>[] = []
+  server.on('connection', (socket) => closed.push(once(socket, 'close')))
   await once(server, 'listening')
   const client = net.connect((server.address() as net.AddressInfo).port, '127.0.0.1')
   let answer = ''
@@ -55,6 +59,7 @@ async function run(create: typeof express, raw: string, middleware: Middleware):
   await once(client, 'close')
   server.close()
   await once(server, 'close')
+  await Promise.all(closed)
   return [...events, answer.replaceAll(/^Date: .*\r\n/gm, '')]
 }
 

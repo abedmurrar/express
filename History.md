@@ -14,7 +14,7 @@ Unreleased (fork)
 
 ## 📝 Docs
 
-* [MIGRATING-6.md](MIGRATING-6.md#some-security-and-monitoring-tools-stop-at-express-5) says that Aikido's firewall doesn't protect an app on 6.x, and what Elastic and OpenTelemetry record there.
+* [MIGRATING-6.md](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md#some-security-and-monitoring-tools-stop-at-express-5) says that Aikido's firewall doesn't protect an app on 6.x, and what Elastic and OpenTelemetry record there.
 
 6.0.0-rc.5 / 2026-12-28
 =======================

@@ -117,7 +117,7 @@ On `6.x`, which makes no `ETag` for a `POST`, Fastify is as fast on those (0.99 
 |---|---|---|
 | A file of 12 bytes | +10% (9% to 15%) | 0.75× (slower) |
 | A file of 100 KB | +6% (3% to 10%) | 0.81× (slower) |
-| A `304` for either | +29% (24% to 36%) | 0.53× (slower) |
+| A `304` for the small file | +29% (24% to 36%) | 0.53× (slower) |
 
 ## Other frameworks
 

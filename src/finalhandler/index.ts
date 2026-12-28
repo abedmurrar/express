@@ -384,7 +384,7 @@ function send(
   // request has arrived and nothing has started to read it, so resume() below
   // leads to its 'end' (or 'close', if it's destroyed first) in this same
   // async context. on-finished also listens on the socket and keeps the
-  // context, which took 9% of a 404's time (2026-12-28)
+  // context, which took 7% of a 404's time (2026-12-28)
   if (req.complete && req.readableFlowing === null) {
     let written = false
     const writeOnce = (): void => {

@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 📝 Docs
+
+* The benchmarks page has the numbers of 5.5.9, from four machines with three kinds of CPU instead of one: 34% to 152% more requests per second than Express 5.3.0, and Fastify 1.11 to 1.50 times faster, depending on the scenario and the CPU (404s aside).
+
 5.5.9 / 2026-12-28
 ==================
 

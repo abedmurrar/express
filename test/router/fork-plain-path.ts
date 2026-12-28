@@ -67,13 +67,24 @@ const paths = [
   'a/:id',
   '/*all',
   '/a{/b}',
-  '/\\:id'
+  '/\\:id',
+  // other syntax, and then a part that is plain
+  '/*all/b',
+  '/a{/b}/c',
+  '/:x-:y/b',
+  '/a/:x.c/:y',
+  '/\\:id/b'
 ]
 const urls = [
   ...new Set([
     ...paths.filter((p) => p.startsWith('/')),
     '/A',
     '/a/B',
+    '/x/y/b',
+    '/a/c',
+    '/x-y/b',
+    '/a/x.c/y',
+    '/:id/b',
     '/a/b/',
     '/a/b/c',
     '/ab',

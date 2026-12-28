@@ -1,4 +1,5 @@
 // Throwaway: node ab.mjs <rounds> name=dir ...: CPU per request of several Express builds and Fastify, alternating.
+import { Buffer } from 'node:buffer'
 import { execFileSync, spawn } from 'node:child_process'
 import { appendFileSync, closeSync, openSync, readFileSync } from 'node:fs'
 import net from 'node:net'
@@ -20,8 +21,13 @@ const ALL = FLAGS
       ...FLAGS.map((f) => [`express ${f.join(' ')}`, B(builds[0][1]), f]),
       ...FLAGS.map((f) => [`fastify ${f.join(' ')}`, F, f])
     ]
-  : [...builds.map(([n, d]) => [n, B(d), []]), ['fastify', F, []]]
-const SETS = { 'post-json': ALL, hello: ALL, routes100: ALL, api: ALL, 'api-mounted': ALL }
+  : [
+      ...builds.map(([n, d]) => [n, B(d), []]),
+      // LEAN=1: the last build again, without ETag and X-Powered-By
+      ...(process.env.LEAN ? [[`${builds.at(-1)[0]}-lean`, B(builds.at(-1)[1]), [], { LEAN_HEADERS: '1' }]] : []),
+      ['fastify', F, []]
+    ]
+const SETS = { 'post-json': ALL, hello: ALL, routes100: ALL, api: ALL, 'api-mounted': ALL, json: ALL }
 let targets = SETS.hello
 const BROWSER = {
   'sec-ch-ua': '"Chromium";v="142", "Google Chrome";v="142", "Not_A Brand";v="99"',
@@ -62,7 +68,7 @@ const bytes = (s) =>
     let t = ''
     const k = net.connect(PORT, '127.0.0.1', () =>
       k.write(
-        `${c.method} ${c.path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n${c.body ? `Content-Type: application/json\r\nContent-Length: ${c.body.length}\r\n` : ''}\r\n${c.body ?? ''}`
+        `${c.method} ${c.path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n${c.body ? `Content-Type: application/json\r\nContent-Length: ${Buffer.byteLength(c.body)}\r\n` : ''}\r\n${c.body ?? ''}`
       )
     )
     k.on('data', (d) => (t += d))
@@ -78,7 +84,7 @@ for (const name of (process.env.ONLY ?? 'post-json@50,post-json@50@browser').spl
   targets = SETS[s]
   lines.push(
     '',
-    `| ${name}, ${process.env.ROUTES ?? 100} routes | ${targets.map(([n]) => n).join(' | ')} |`,
+    `| ${name}, ${process.env.LABEL ?? `${process.env.ROUTES ?? 100} routes`} | ${targets.map(([n]) => n).join(' | ')} |`,
     `|---|${targets.map(() => '---').join('|')}|`
   )
   const conns = Number(cs)
@@ -100,7 +106,7 @@ for (const name of (process.env.ONLY ?? 'post-json@50,post-json@50@browser').spl
             path.join(here, targets[t][1](s)[0]),
             ...targets[t][1](s).slice(1)
           ],
-          { stdio: ['ignore', fd, 'inherit', 'ipc'] }
+          { stdio: ['ignore', fd, 'inherit', 'ipc'], env: { ...process.env, ...targets[t][3] } }
         )
         closeSync(fd)
         q.once('message', () => res(q))
@@ -137,7 +143,7 @@ for (const name of (process.env.ONLY ?? 'post-json@50,post-json@50@browser').spl
   const all = Object.entries(raw)
   const odd = all.slice(0, -1).filter(([, t]) => t !== all.at(-2)[1])
   console.log(
-    `BYTES ${name}: ${odd.length ? `DIFFERENT ${odd.map(([n, t]) => `${n}\n${t}`).join('\n---\n')}\n=== express\n${all.at(-2)[1]}` : 'the same'}`
+    `BYTES ${name}: ${odd.length ? `DIFFERENT ${odd.map(([n, t]) => `${n}\n${t.slice(0, 300)}`).join('\n---\n')}\n=== ${all.at(-2)[0]}\n${all.at(-2)[1].slice(0, 300)}` : 'the same'}`
   )
   lines.push(
     `| ${name} | ${got.map((g) => `${med(g.map((x) => x.cpu)).toFixed(2)} (${Math.round(med(g.map((x) => x.rps))).toLocaleString('en-US')}; ${med(g.map((x) => x.lat)).toFixed(2)} / ${med(g.map((x) => x.p99))} ms)`).join(' | ')} |`

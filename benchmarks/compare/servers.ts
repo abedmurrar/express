@@ -63,8 +63,20 @@ export interface Check {
   json?: unknown
 }
 
-export const PAYLOAD = { hello: 'world', n: 42, list: [1, 2, 3], nested: { a: true, b: 'x' } }
-const POST_BODY = JSON.stringify({ user: 'tobi', tags: ['a', 'b'], n: 7 })
+// ITEMS=n: a list of n users of about 100 bytes each, to answer with and to post
+const ITEMS = Number(process.env.ITEMS ?? 0)
+const users = Array.from({ length: ITEMS }, (_, i) => ({
+  id: i,
+  name: `${process.env.ACCENT ? 'Zoé' : 'Zoe'} Martin ${i}`,
+  email: `user${i}@example.com`,
+  active: i % 2 === 0,
+  score: i * 1.5,
+  tags: ['a', 'b']
+}))
+export const PAYLOAD: object = ITEMS
+  ? { users }
+  : { hello: 'world', n: 42, list: [1, 2, 3], nested: { a: true, b: 'x' } }
+const POST_BODY = JSON.stringify(ITEMS ? PAYLOAD : { user: 'tobi', tags: ['a', 'b'], n: 7 })
 // A flat query string. Express reads it with the extended ("qs") parser; the
 // other frameworks with their own, which give the same object for it.
 const QUERY = 'q=express+router&page=2&sort=desc&limit=20&tag=a&tag=b'

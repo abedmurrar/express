@@ -379,7 +379,7 @@ res.links = function (this: ExpressResponse, links: Record<string, string | stri
  */
 
 function textType(res: ExpressResponse): void {
-  const type = res.get('Content-Type')
+  const type = readHeader(res, 'Content-Type', 'content-type')
 
   // a value with no "/" isn't a media type and has no charset to set:
   // res.set keeps an unknown type such as "not-a-type" as given, and it
@@ -410,6 +410,22 @@ function isPlain(response: ExpressResponse): boolean {
     response.setHeader === nodeSetHeader &&
     response.getHeader === nodeGetHeader
   )
+}
+
+/**
+ * `response.get(name)` for a header that res.send() and res.json() look at
+ * themselves. Not in Express 5.3.0: by its lower-case name, which finds the
+ * same header with a third of the work. Node lower-cases the name it is given,
+ * and V8 has to look the string this makes up in its table of names before it
+ * can read the header. Something that replaced res.get or res.getHeader is
+ * called with the name as before.
+ * @private
+ */
+
+function readHeader(response: ExpressResponse, name: string, lowerCase: string) {
+  return response.get === plainGet && response.getHeader === nodeGetHeader
+    ? response.getHeader(lowerCase)
+    : response.get(name)
 }
 
 /**
@@ -484,7 +500,11 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
     const etagFn = app.get('etag fn') as ETagFunction | undefined
     const status = this.statusCode
     const generateETag =
-      status !== 204 && status !== 205 && status !== 304 && !this.get('ETag') && typeof etagFn === 'function'
+      status !== 204 &&
+      status !== 205 &&
+      status !== 304 &&
+      !readHeader(this, 'ETag', 'etag') &&
+      typeof etagFn === 'function'
 
     // chunk is a string or an ArrayBufferView here, or any other value that
     // passed the switch untouched (a function, symbol or bigint), which Buffer
@@ -522,7 +542,7 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
 
       // Because Content-Length and Transfer-Encoding can't be present in the response headers together,
       // Content-Length should be added only if there is no Transfer-Encoding header
-      if (!this.get('Transfer-Encoding')) {
+      if (!readHeader(this, 'Transfer-Encoding', 'transfer-encoding')) {
         this.set('Content-Length', len)
       }
     }
@@ -591,7 +611,7 @@ res.json = function json(this: ExpressResponse, obj?: unknown) {
     const body = stringify(obj, replacer, spaces, escape)
 
     // content-type
-    if (!this.get('Content-Type')) {
+    if (!readHeader(this, 'Content-Type', 'content-type')) {
       this.set('Content-Type', 'application/json')
       if (typeof body === 'string' && isPlain(this)) typedByJson = this
     }

@@ -25,6 +25,7 @@ import fastifyStatic from '@fastify/static'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { createGunzip } from 'node:zlib'
 import querystring from 'node:querystring'
 
 declare module 'fastify' {
@@ -424,7 +425,17 @@ const fastify: Start = async (scenario, port) => {
   // written by hand: Fastify has no ETag of its own
   if (scenario === 'json-304') app.get('/', async (req, reply) => reply.code(304).send())
   if (scenario === 'post-json') app.post('/echo', async (req) => req.body)
-  if (scenario === 'post-count') app.post('/count', async (req: any) => ({ n: req.body.users.length }))
+  if (scenario === 'post-count') {
+    // as Fastify's docs show it: it has no decompression of its own
+    if (process.env.GZIP)
+      app.addHook('preParsing', async (_req, _reply, payload) => {
+        const plain: any = payload.pipe(createGunzip())
+        plain.receivedEncodedLength = 0
+        payload.on('data', (chunk) => (plain.receivedEncodedLength += chunk.length))
+        return plain
+      })
+    app.post('/count', async (req: any) => ({ n: req.body.users.length }))
+  }
   if (scenario === 'post-form') {
     // what @fastify/formbody does
     app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_req, body, done) =>

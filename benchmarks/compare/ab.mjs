@@ -6,8 +6,13 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { gzipSync } from 'node:zlib'
 import autocannon from 'autocannon'
 import { CHECKS } from './servers.ts'
+// GZIP=1: the bodies are sent compressed
+if (process.env.GZIP)
+  for (const c of Object.values(CHECKS))
+    if (c.body) Object.assign(c, { body: gzipSync(c.body), headers: { ...c.headers, 'content-encoding': 'gzip' } })
 const here = path.dirname(fileURLToPath(import.meta.url))
 const PORT = 39181
 const rounds = Number(process.argv[2])
@@ -79,7 +84,8 @@ const load = (s, d, conns = 50) => {
     ...(c.body ? { body: c.body } : {}),
     connections: conns,
     duration: d,
-    workers: conns > 1 ? 2 : 1
+    // a worker can't be given a Buffer
+    ...(process.env.GZIP ? {} : { workers: conns > 1 ? 2 : 1 })
   })
 }
 const bytes = (s) =>
@@ -88,12 +94,13 @@ const bytes = (s) =>
     let t = ''
     const k = net.connect(PORT, '127.0.0.1', () =>
       k.write(
-        `${c.method} ${c.path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n${c.body ? `${c.headers?.['content-type'] ? '' : 'Content-Type: application/json\r\n'}Content-Length: ${Buffer.byteLength(c.body)}\r\n` : ''}\r\n${c.body ?? ''}`.replace(
+        `${c.method} ${c.path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n${c.body ? `${c.headers?.['content-type'] ? '' : 'Content-Type: application/json\r\n'}Content-Length: ${Buffer.byteLength(c.body)}\r\n` : ''}\r\n${(process.env.GZIP ? c.body?.toString('latin1') : c.body) ?? ''}`.replace(
           '\r\n\r\n',
           `\r\n${Object.entries(c.headers ?? {})
             .map((h) => `${h.join(': ')}\r\n`)
             .join('')}\r\n`
-        )
+        ),
+        process.env.GZIP ? 'latin1' : 'utf8'
       )
     )
     k.on('data', (d) => (t += d))

@@ -130,6 +130,11 @@ jobs:
             done
             ACCENT=1 ITEMS=100 LABEL="100 users with accents" ONLY=post-count@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
             ONLY=post-form@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          elif [ "$SCENARIOS" = gzip ]; then
+            builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
+            for n in 10 100; do
+              GZIP=1 ITEMS=$n LABEL="$n users, gzip" ONLY=post-count@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+            done
           elif [ "$SCENARIOS" = miss ]; then
             builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
             LABEL="files first" ONLY=miss@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"

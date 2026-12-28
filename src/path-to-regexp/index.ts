@@ -411,7 +411,7 @@ export function match<P extends ParamData>(
     if (!m) return false
 
     const path = m[0]
-    const params = Object.create(null)
+    const params: ReturnType<typeof Object.create> = Object.setPrototypeOf({}, null)
 
     for (let i = 1; i < m.length; i++) {
       if (m[i] === undefined) continue

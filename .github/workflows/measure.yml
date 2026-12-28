@@ -9,6 +9,9 @@ name: measure
 # - profile: where each scenario's time goes, the branch next to the
 #   merge-base (benchmarks/count/profile.ts); the .cpuprofile files are an
 #   artifact.
+# - start: how long a new process takes from loading the framework to its
+#   first answer, the branch next to the merge-base, Express 5.3.0 and other
+#   frameworks (benchmarks/compare/start.ts).
 # - test: the test files in `tests`, on the branch as it is. A planted bug is
 #   a throwaway branch with the bug committed, run with its tests.
 
@@ -22,9 +25,10 @@ on:
         options:
           - time
           - profile
+          - start
           - test
       against:
-        description: 'time and profile: the branch to compare with (its merge-base with this one)'
+        description: 'time, profile and start: the branch to compare with (its merge-base with this one)'
         required: false
         default: 'master'
       scenarios:
@@ -79,8 +83,8 @@ jobs:
           node benchmarks/count/run.ts --counter time --against "origin/$AGAINST"
           --runs "$RUNS" --target 2e9 --jobs 1 ${SCENARIOS:+--scenarios "$SCENARIOS"}
 
-      - name: Build the merge-base to profile against
-        if: inputs.task == 'profile'
+      - name: Build the merge-base to compare with
+        if: inputs.task == 'profile' || inputs.task == 'start'
         run: |
           git worktree add --detach "$RUNNER_TEMP/base" "$(git merge-base HEAD "origin/$AGAINST")"
           cd "$RUNNER_TEMP/base"
@@ -90,6 +94,12 @@ jobs:
       - name: Profile
         if: inputs.task == 'profile'
         run: node benchmarks/count/profile.ts --baseline "$RUNNER_TEMP/base" ${SCENARIOS:+--scenarios "$SCENARIOS"}
+
+      - name: Time the start
+        if: inputs.task == 'start'
+        run: |
+          npm --prefix benchmarks/compare install --no-audit --no-fund --no-package-lock
+          node benchmarks/compare/start.ts --baseline "$RUNNER_TEMP/base"
 
       - name: Upload the profiles
         if: inputs.task == 'profile'

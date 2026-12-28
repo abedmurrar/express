@@ -39,9 +39,10 @@ function files(dir) {
 }
 
 // Every source file compiled, every licence, the entries and the types; nothing
-// else. Three packages are there twice, for monitoring tools and for packagers
-// (scripts/build.js).
+// else. Four packages are there twice, for monitoring tools and for packagers, and
+// so are Express's own files, for pnpm (scripts/build.js).
 const TWICE = ['body-parser', 'etag', 'finalhandler', 'router']
+const OWN = ['application', 'express', 'request', 'response', 'utils', 'view']
 
 function expectedFiles() {
   const compiled = files(path.join(root, 'src'))
@@ -66,6 +67,9 @@ function expectedFiles() {
       compiled,
       copied,
       'lib/find-packages.js',
+      ['index.js', 'package.json'].concat(OWN.map((name) => 'lib/' + name + '.js')).map(function (file) {
+        return 'lib/node_modules/express/' + file
+      }),
       files(path.join(root, 'typings')).map(function (file) {
         return 'typings/' + file
       })
@@ -89,6 +93,12 @@ async function main() {
     const copies = loaded.filter((file) => file.endsWith('/' + name + '/index.js'))
     assert.deepStrictEqual(copies, [folder + '/' + name + '/index.js'])
   }
+  // Express's own files: the copies in a folder that isn't named express, or none
+  const own = Object.keys(require.cache).filter((file) => /lib[\\\\/]node_modules[\\\\/]express[\\\\/]/.test(file))
+  assert.strictEqual(own.length, ownCopies)
+  assert.strictEqual(require('express/lib/application'), express.application)
+  assert.strictEqual(require('express/lib/request'), express.request)
+  assert.strictEqual(require('express/lib/response'), express.response)
   for (const file of libFiles) require('express/' + file)
   for (const name of ['application', 'request', 'response', 'Route', 'Router', 'json', 'raw', 'text', 'urlencoded', 'static']) {
     assert.ok(named[name], 'missing export: ' + name)
@@ -233,8 +243,8 @@ try {
   })
 
   write('file.txt', 'hello')
-  function runApp(folder, label) {
-    const values = Object.entries({ libFiles: reachable, twice: TWICE, folder }).map(function (entry) {
+  function runApp(folder, label, ownCopies) {
+    const values = Object.entries({ libFiles: reachable, twice: TWICE, folder, ownCopies }).map(function (entry) {
       return 'const ' + entry[0] + ' = ' + JSON.stringify(entry[1]) + '\n'
     })
     Object.keys(HEADERS).forEach(function (name) {
@@ -242,16 +252,26 @@ try {
       run(name + label + ' (Node ' + process.version + ')', [name])
     })
   }
-  runApp('lib/node_modules', '')
+  runApp('lib/node_modules', '', 0)
 
   write('tsconfig.json', JSON.stringify(TSCONFIG))
   write('types.cts', TYPES)
   write('types.mts', TYPES)
   run('types', [path.join(root, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', 'tsconfig.json'])
 
+  // pnpm's layout: a folder with the package's real name, and a link to it
+  const scoped = path.join(project, 'node_modules', '@abedmurrar', 'express')
+  fs.mkdirSync(path.dirname(scoped))
+  fs.renameSync(installed, scoped)
+  fs.symlinkSync(scoped, installed, 'junction')
+  runApp('lib/node_modules', " in pnpm's layout", OWN.length + 1)
+
   // What electron-builder and @electron/packager leave of the package.
-  fs.rmSync(path.join(installed, 'lib', 'node_modules'), { recursive: true })
-  runApp('express/lib', ' without the node_modules folder in lib')
+  fs.rmSync(path.join(scoped, 'lib', 'node_modules'), { recursive: true })
+  runApp('express/lib', " in pnpm's layout, without the node_modules folder in lib", 0)
+  fs.unlinkSync(installed)
+  fs.renameSync(scoped, installed)
+  runApp('express/lib', ' without the node_modules folder in lib', 0)
 } finally {
   fs.rmSync(project, { recursive: true, force: true, maxRetries: 5 })
 }

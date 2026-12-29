@@ -31,6 +31,13 @@ Mutants that turned out to be missing tests, added on 2026-12-26 and 2026-12-27:
 - 71: the `__proto__` half: assigning a string to `__proto__` on a plain object does nothing.
 - 106 and 107: the shortcuts in `decode`: replacing no "+", or decoding text with no `%`, gives the same text.
 
+### `src/server-classes.ts`
+
+Added on 2026-12-29, by name, since `mutation-baseline.md` is older than this file:
+
+- `FORGETS_PROPERTIES` and the three lines of `changePrototype()` that use it: they only make V8 12 (Node.js 20 to 23) faster, and the mutation run is on Node.js 24. On Node.js 22, `test/fork-change-prototype.ts` counts the hidden classes, and fails when `FORGETS_PROPERTIES` is false or the property isn't set to `true`. Doing it on V8 13 too, or deleting a property that wasn't set, costs a little time and changes nothing else.
+- `if (upgrades)` in `returnsUpgrades()` forced true: a request that isn't handed to the `upgrade` listener goes to the app, which gives it the app's prototype again.
+
 ### `src/request.ts`
 
 - 191: `req.get`'s check for a string value: a string is always the header's own, and `Object.hasOwn` says so too. The check is there for speed.

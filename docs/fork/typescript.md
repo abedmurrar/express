@@ -46,6 +46,33 @@ app.get('/list{/:page}', (req, res) => {
 
 A name the path doesn't have, such as `req.params.name` in the first route, is a type error. When the path is only known as a `string`, or is an array of paths, `req.params` is a `ParamsDictionary`: any name is allowed, and its value is a `string`, or a `string[]` for a wildcard. A RegExp path gives a `ParamsFlatDictionary`, with the capture groups by number: `req.params[0]` is the first.
 
+### With a middleware in front
+
+A middleware typed as `RequestHandler`, or with a plain `Request`, takes any route's parameters. In front of a handler it takes that handler's types away: `req.params.id` is a `string | string[]` there, as with `@types/express`. Make the middleware generic, and the path types the handler again:
+
+```ts
+import type { NextFunction, Request, Response } from 'express'
+
+function requireUser<P>(req: Request<P>, res: Response, next: NextFunction) {
+  if (req.get('authorization')) next()
+  else res.sendStatus(401)
+}
+
+app.get('/users/:id/posts', requireUser, (req, res) => {
+  const id: string = req.params.id
+  res.send(id)
+})
+```
+
+For a middleware you can't change, such as an `authenticate` from a package, use [`app.route()`](/api/application#approute), where the path alone types every handler:
+
+```ts
+app.route('/users/:id/friends').get(authenticate, (req, res) => {
+  const id: string = req.params.id
+  res.send(id)
+})
+```
+
 ## Params, body, query and res.locals
 
 `Request` and `Response` take type arguments, in this order:

@@ -40,12 +40,12 @@ const users = [
 
 const User = {
   index: function (req, res) {
-    res.send(users)
+    res.json(users)
   },
   show: function (req, res) {
     // digits only, so that 'length' or '__proto__' is not a user
     const user = /^\d+$/.test(req.params.id) && users[req.params.id]
-    res.send(user || { error: 'Cannot find user' })
+    res.json(user || { error: 'Cannot find user' })
   },
   destroy: function (req, res, id) {
     const destroyed = id in users
@@ -56,7 +56,7 @@ const User = {
     const range = users.slice(a, b + 1)
     switch (format) {
       case 'json':
-        res.send(range)
+        res.json(range)
         break
       case 'html':
       default:
@@ -76,7 +76,7 @@ const User = {
 
 // curl http://localhost:3000/users     -- responds with all users
 // curl http://localhost:3000/users/1   -- responds with user 1
-// curl http://localhost:3000/users/4   -- responds with error
+// curl http://localhost:3000/users/9   -- responds with error
 // curl http://localhost:3000/users/1..3 -- responds with several users
 // curl -X DELETE http://localhost:3000/users/1  -- deletes the user
 

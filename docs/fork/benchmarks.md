@@ -75,7 +75,7 @@ Fastify makes no `ETag`, so its `304` is written by hand here and does less: it 
 
 ## Apps with many routes
 
-The router tries routes in order, as Express always has, where Fastify looks a route up in a tree. Since the version after 5.5.11 the fork looks in a tree too, only to skip the routes that can't match, so the order stays. Measured on 2026-12-28, each app on six of GitHub's runners, 9 rounds each, one server after the other; the middle result, and the range:
+The router tries routes in order, as Express always has, where Fastify looks a route up in a tree. Since 5.5.12 the fork looks in a tree too, only to skip the routes that can't match, so the order stays. Measured on 2026-12-28, each app on six of GitHub's runners, 9 rounds each, one server after the other; the middle result, and the range:
 
 | App | Request | Change from 5.5.11 | Fastify was | Fastify is |
 |---|---|---|---|---|
@@ -101,7 +101,7 @@ Each scenario above does one thing. This app has what many have: [helmet](https:
 | helmet and cors | `POST` | +47% (36% to 57%) | 1.04× | +86% (58% to 109%) | 0.83× (slower) |
 | cors alone | `GET` | +73% (52% to 94%) | 1.35× | +77% (53% to 101%) | 1.31× |
 
-"5.x" is the version after 5.5.11, and "6.x" is 6.0.0-rc.6. With helmet, most of a request's work is helmet's, which sets 12 headers; Fastify's plugin for it also builds the `Content-Security-Policy` again for each request.
+"5.x" is 5.5.12, and "6.x" is 6.0.0-rc.6. With helmet, most of a request's work is helmet's, which sets 12 headers; Fastify's plugin for it also builds the `Content-Security-Policy` again for each request.
 
 With helmet, one line makes 5.x faster than Fastify too: with [`app.disable('x-powered-by')`](/advanced/best-practice-performance#turn-off-the-headers-you-dont-use), which changes nothing in the response because helmet removes that header, the first row gets another 12% (7% to 14%), and Fastify is 0.89 times as fast (0.88 to 0.94, six more runners).
 
@@ -114,7 +114,7 @@ With more packages, less of the time is Express's. This is the same app with [mo
 
 ## Larger answers
 
-The answers above are small. The larger they are, the more of the difference is the `ETag`, a hash of the whole body that Fastify doesn't make. JSON lists on 5.x, the version after 5.5.11, on six of GitHub's runners with three kinds of CPU, 5 rounds each:
+The answers above are small. The larger they are, the more of the difference is the `ETag`, a hash of the whole body that Fastify doesn't make. JSON lists on 5.5.12, on six of GitHub's runners with three kinds of CPU, 5 rounds each:
 
 | Answer | Fastify is | Fastify is, with `ETag` and `X-Powered-By` off |
 |---|---|---|
@@ -129,7 +129,7 @@ On `6.x`, which makes no `ETag` for a `POST`, Fastify is as fast on those (0.99 
 
 ## Larger request bodies
 
-A `POST` that is read with `express.json()` or `express.urlencoded()` and answered with a number. On 5.x, the version after 5.5.11, on six of GitHub's runners with four kinds of CPU, 9 rounds each, one server after the other; the middle result, and the range:
+A `POST` that is read with `express.json()` or `express.urlencoded()` and answered with a number. On 5.5.12, on six of GitHub's runners with four kinds of CPU, 9 rounds each, one server after the other; the middle result, and the range:
 
 | Body | Change from Express 5.3.0 | Fastify is |
 |---|---|---|
@@ -157,18 +157,26 @@ The gap is much larger on Node.js 20 to 23. Express 5.3.0 changes the prototypes
 | post-json | `http.createServer(app)` | +242% (169% to 260%) | 4.2× | 1.24× |
 | helmet and cors | `http.createServer(app)` | +216% (170% to 245%) | 2.9× | 0.91× (slower) |
 
-"Fastify was" is how many times Express 5.3.0's requests per second Fastify serves there, and "Fastify is" the fork's. `http.createServer(app)` is this fast since the version after 5.5.11. Without that change the same version was 4% to 14% faster than Express 5.3.0, and Fastify 2.8 to 4.5 times faster than the fork.
+"Fastify was" is how many times Express 5.3.0's requests per second Fastify serves there, and "Fastify is" the fork's. `http.createServer(app)` is this fast since 5.5.12. Without that change the same version was 4% to 14% faster than Express 5.3.0, and Fastify 2.8 to 4.5 times faster than the fork.
 
-Three ways to start an app still change the prototypes of each request on Node.js 20 to 23. The same version there, with `hello` and `json`, on six more runners, 5 rounds each; the middle result:
+Three other ways to start an app change something on every request. With `hello` and the app with helmet and cors, on six more runners, 5 rounds each, against Express 5.3.0 started the same way; the middle result, and the range:
 
-| Server | Change from Express 5.3.0 with `app.listen()` |
-|---|---|
-| `app.listen()` or `http.createServer(app)` | +275% to +285% |
-| `http.createServer(app)` with an `upgrade` listener, as for WebSockets | +42% and +45% |
-| The app mounted in another `express()` app | +33% and +38% |
-| `http.createServer((req, res) => app(req, res))` | +1% and +5% |
+| Server | hello | helmet and cors |
+|---|---|---|
+| `http.createServer(app)` with an `upgrade` listener, as for WebSockets | +224% (196% to 309%) | +182% (156% to 250%) |
+| `http.createServer((req, res) => app(req, res))` | +139% (118% to 182%) | +127% (111% to 154%) |
+| The app mounted in another `express()` app | +149% (125% to 196%) | +131% (114% to 163%) |
 
-For the last one, pass [`app.serverOptions()`](/api/application#appserveroptions) first. For a mounted app, `express.Router()` does the same without the cost, unless it needs settings of its own.
+For the second one, pass [`app.serverOptions()`](/api/application#appserveroptions) first, and the server makes `req` and `res` for the app. For a mounted app, `express.Router()` does the same without the cost, unless it needs settings of its own. 
+The same three with Node.js 24.24.0, on six runners with four kinds of CPU:
+
+| Server | hello | helmet and cors |
+|---|---|---|
+| `http.createServer(app)` with an `upgrade` listener, as for WebSockets | +54% (50% to 62%) | +42% (35% to 58%) |
+| `http.createServer((req, res) => app(req, res))` | +30% (18% to 40%) | +32% (23% to 44%) |
+| The app mounted in another `express()` app | +42% (34% to 47%) | +37% (30% to 48%) |
+
+There, a function that calls the app costs `hello` 16% of the requests per second, and a mounted app 22% ([how to avoid it](/advanced/best-practice-performance#let-the-server-make-the-apps-requests)).
 
 ## On Node.js 26
 
@@ -186,7 +194,7 @@ Measured on 2026-12-29 with Node.js 26.15.0 and `app.listen()`, on six of GitHub
 
 ## Other kinds of request
 
-What an app also answers, on 5.x, the version after 5.5.11. Each app gives the same answer in Express and in Fastify, apart from the headers that only Express sends, and the short text that Express puts in a redirect. Measured on 2026-12-29 on six of GitHub's runners with three kinds of CPU, 5 rounds each, one server after the other; the middle result, and the range:
+What an app also answers, on 5.5.12. Each app gives the same answer in Express and in Fastify, apart from the headers that only Express sends, and the short text that Express puts in a redirect. Measured on 2026-12-29 on six of GitHub's runners with three kinds of CPU, 5 rounds each, one server after the other; the middle result, and the range:
 
 | Request | Change from Express 5.3.0 | Fastify is |
 |---|---|---|
@@ -203,7 +211,7 @@ What an app also answers, on 5.x, the version after 5.5.11. Each app gives the s
 
 ## Files
 
-`express.static()` and `res.sendFile()` next to Fastify's `@fastify/static`, on the version after 5.5.11. Express is ahead here, and most of all for a file the browser already has, which it asks for with the `ETag` and gets a `304 Not Modified` for. Measured on 2026-12-28 on six of GitHub's runners with three or four kinds of CPU, 9 rounds each, one server after the other; the middle result, and the range:
+`express.static()` and `res.sendFile()` next to Fastify's `@fastify/static`, on 5.5.12. Express is ahead here, and most of all for a file the browser already has, which it asks for with the `ETag` and gets a `304 Not Modified` for. Measured on 2026-12-28 on six of GitHub's runners with three or four kinds of CPU, 9 rounds each, one server after the other; the middle result, and the range:
 
 | Request | Change from Express 5.3.0 | Fastify is |
 |---|---|---|

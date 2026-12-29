@@ -53,7 +53,7 @@ old promise library) is an ordinary return value, so wrap it in
 ```js [JavaScript]
 app.get('/user/:id', async (req, res) => {
   const user = await getUserById(req.params.id);
-  res.send(user);
+  res.json(user);
 });
 ```
 
@@ -62,7 +62,7 @@ import { type Request, type Response } from 'express';
 
 app.get('/user/:id', async (req: Request, res: Response) => {
   const user = await getUserById(req.params.id);
-  res.send(user);
+  res.json(user);
 });
 ```
 

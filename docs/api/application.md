@@ -1595,9 +1595,15 @@ http.createServer(app.serverOptions(), (req, res) => {
 }).listen(80);
 ```
 
-On a server that also has an `upgrade` listener, as one for WebSockets has, or a `connect`,
-`checkContinue` or `checkExpectation` listener, each `req` is Node.js's own until the app gets it, as in
-Express 5.3.0.
+Do the same for Socket.IO, which puts a function of its own in front of the app:
+
+```js
+const server = http.createServer(app.serverOptions(), app);
+const io = new Server(server);
+```
+
+A request that Node.js gives to the server's `upgrade` listener, as for a WebSocket, has Node.js's own
+class, as in Express 5.3.0.
 
 ### app.set()
 

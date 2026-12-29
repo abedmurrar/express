@@ -3,8 +3,20 @@ Unreleased (fork)
 
 ## ⚡ Performance
 
+* Everything in 5.5.12 (its section is further down): an app with many routes skips the ones a path can't match, `http.createServer(app)` gives the server the app's classes as `app.listen()` does, `express.static()` and `res.sendFile()` do less for each file, and a compressed request body no longer keeps its request in memory.
+* A server that takes WebSockets next to the app makes each `req` with the app's class too, and gives an upgrade request Node's own prototype back just before the `upgrade` listener gets it (Node.js 22.21 and 24.9 or later). On Node.js 24.24.0 such a server answers 9% more requests per second with a small app (8% to 11%), and 5% more with helmet and cors (4% to 8%), than when it made every `req` with Node's class (six GitHub runners with four kinds of CPU).
 * A `304 Not Modified` from `res.send()` and `res.json()` gives Node all its headers in one call too, when nothing has set a header on the response before (6.x). It has the same bytes as before. It used to go the long way: `Content-Type` and `Content-Length` were set and then taken away again. A small JSON answer the client already has is answered 4% to 23% more often per second, 17% in the middle of six machines. Other answers are as fast as they were.
 * An app mounted in another no longer changes the prototypes of `req` and `res`, unless it has added something to its own `request` or `response`: it sets `req.app` and `res.app`, and puts them back afterwards (6.x). A small mounted app answers 14% more requests per second (12% to 22%), and one with helmet and cors 11% (6% to 13%), on six GitHub runners with five kinds of CPU and Node.js 24.24.0. See [the migration guide](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md#a-mounted-app-sets-reqapp-instead-of-changing-prototypes).
+
+## 🐞 Bug fixes
+
+* Everything in 5.5.12 (its section is further down): WebSocket listeners get a request they can set `req.query` on, an app can set a `req.originalRoute` of its own, and a layer removed with `delete router.stack[i]` no longer makes requests throw.
+
+## 📝 Docs
+
+* The performance page says how to [let the server make the app's requests](https://abedmurrar.github.io/express/advanced/best-practice-performance#let-the-server-make-the-apps-requests) with Socket.IO or a function that calls the app, 16% on Node.js 24, and that an app mounted in another costs 22%, where a router costs neither.
+* The examples and guides send JSON with `res.json()`, since `res.send()` with an object is deprecated in the fork.
+* Four outdated comments in the examples are corrected: a wildcard's parameter, `res.locals`, and two that named the wrong user or folder (upstream PR #7666).
 
 6.0.0-rc.6 / 2026-12-28
 =======================
@@ -127,6 +139,9 @@ See MIGRATING-6.md for what to change in an app.
 * A `json serializer` setting (6.x; #2422): a function, called as `serializer(value, res)`, that `res.json()`, `res.jsonp()` and `res.send(object)` use in place of `JSON.stringify`, such as a schema-compiled fast-json-stringify function, or one that reads `res.req` or `res.locals`. `json escape` still applies to what it returns; `json replacer` and `json spaces` are not used. Sub-apps inherit it.
 * Express apps run on Node's HTTP/2 compatibility API (6.x; #5462, discussions#407): `http2.createServer(app)` and `http2.createSecureServer({ allowHTTP1: true, ... }, app)`. An HTTP/2 request and response get prototypes made from `app.request` and `app.response` that keep `Http2ServerRequest`'s and `Http2ServerResponse`'s own members, where Express 5.3.0 replaced them and lost the request's URL (upstream PR #3730 by sogaani gave the app separate HTTP/2 objects instead). `req.host` reads the `:authority` pseudo-header, and the body parsers read a body sent without `Content-Length` (`hasBody` checks `Http2Stream#endAfterHeaders`, from jshttp/type-is#36 by sogaani). The types accept the app as an HTTP/2 request listener. The default error page leaves out the HTTP/1 connection headers HTTP/2 forbids (`Keep-Alive`, `Transfer-Encoding`, `Upgrade` and the like), so an app that set one gets the page instead of a second `ERR_HTTP2_INVALID_CONNECTION_HEADERS`, thrown where nothing caught it, ending the process.
 * Status messages come from Node's `http.STATUS_CODES` (6.x; [#169](https://github.com/abedmurrar/express/pull/169)): `res.sendStatus()`, the `res.redirect()` bodies, the default error page and its status message, and the static-file error pages, where Express 5 used the `statuses` package. The text is the same: the two tables match for all 63 codes on Node 22.23.4, 24.17.0 and 26.15.1, and Node already writes this text in the status line. `statuses` is no longer a dependency of Express; `http-errors` still installs it.
+5.5.12 / 2026-12-29
+===================
+
 ## ⚡ Performance
 
 * An app with many routes no longer pays for each of them on every request. The router skips the routes a path can't match, and still looked at every one it skipped, to see that nothing had changed it since. Now it looks only once something outside the router has read `router.stack`, which is a `Proxy` of the router's array: before that, nothing can have changed. An app with 500 routes gets 13.6% to 23.4% more requests per second, as many as with 100 (`GET /r99/abc`, six GitHub runners with three kinds of CPU, against 5.5.11), and one with 100 routes 1.8% to 4.7% more. With a tool that reads `router.stack`, such as Datadog, New Relic or Elastic, the router looks at each one as before.

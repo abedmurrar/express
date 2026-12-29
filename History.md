@@ -3,6 +3,7 @@ Unreleased (fork)
 
 ## ⚡ Performance
 
+* An app mounted in another is entered in fewer steps (6.x). For every request, Express looked whether the mounted app had added something to its own `request` or `response`. Now it makes these two objects when something first reads them, so an app that never does has nothing to look at. A small JSON answer from a mounted app: 5.4% more requests per second (median of six GitHub runners, 3.1% to 6.5%). Fastify is 1.26 times faster there, and 1.09 times with the same headers.
 * An API behind `express.static()`, as in many apps, answers 11.5% more requests per second on Node.js 24.15 and later (median of six GitHub runners, 8.1% to 17.1%). Node made an error for each request without a file, which nothing read; `express.static()` now asks it for none. Without a file, a request goes on to the next handler as before, and any other error still ends in a 500. A function that an app or a test put in the place of `fs.stat` is called as before.
 * A request that `express.static()` finds no file for is passed on faster. An API behind it, as in many apps, answers 3.5% more requests per second (median of six GitHub runners, 2.1% to 4.9%). `express.static()` and `res.sendFile()` no longer split a path into its parts to look for a hidden file, and decode only a path that has a `%`.
 * A form in an app that takes JSON too answers 3.3% more requests per second (0.1% to 4.9%): `express.json()` no longer splits two content types that can't match. The same holds for `req.is()`.
@@ -12,7 +13,6 @@ Unreleased (fork)
 * The test of Node.js 22's hidden classes tries more than one app. In about one app of 64, V8 keeps the classes of `req` and `res` in the same place of a cache, and the test failed.
 * The robustness tests write their 32 MB file whole. It was made without writing its contents, and Windows sometimes takes seconds to read such a file the first time, so a test of slow clients could time out. That happens with Express 5.3.0 too: 8 of 1,508 downloads took more than 1.5 seconds, and 10 of 1,508 with the fork; with a file written whole, none of 1,816 with either.
 * The comparison of unusual values with Express 5.3.0 asks again when Windows has no port for a request. It makes about 8,000 connections to each version, and Windows keeps a port for a while after a connection ends.
-* An app mounted in another is entered in fewer steps (6.x). For every request, Express looked whether the mounted app had added something to its own `request` or `response`. Now it makes these two objects when something first reads them, so an app that never does has nothing to look at. A small JSON answer from a mounted app: 5.4% more requests per second (median of six GitHub runners, 3.1% to 6.5%). Fastify is 1.26 times faster there, and 1.09 times with the same headers.
 
 ## 📝 Docs
 

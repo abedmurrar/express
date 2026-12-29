@@ -4,7 +4,7 @@ Unreleased (fork)
 ## ⚡ Performance
 
 * A `304 Not Modified` from `res.send()` and `res.json()` gives Node all its headers in one call too, when nothing has set a header on the response before (6.x). It has the same bytes as before. It used to go the long way: `Content-Type` and `Content-Length` were set and then taken away again. A small JSON answer the client already has is answered 4% to 23% more often per second, 17% in the middle of six machines. Other answers are as fast as they were.
-* An app mounted in another no longer changes the prototypes of `req` and `res`, unless it has added something to its own `request` or `response`: it sets `req.app` and `res.app`, and puts them back afterwards (6.x). See [the migration guide](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md#a-mounted-app-sets-reqapp-instead-of-changing-prototypes).
+* An app mounted in another no longer changes the prototypes of `req` and `res`, unless it has added something to its own `request` or `response`: it sets `req.app` and `res.app`, and puts them back afterwards (6.x). A small mounted app answers 14% more requests per second (12% to 22%), and one with helmet and cors 11% (6% to 13%), on six GitHub runners with five kinds of CPU and Node.js 24.24.0. See [the migration guide](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md#a-mounted-app-sets-reqapp-instead-of-changing-prototypes).
 
 6.0.0-rc.6 / 2026-12-28
 =======================

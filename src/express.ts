@@ -31,8 +31,8 @@ const res = require('./response') as ExpressResponse
 const { hasRouter } = require('./router/lib/list-routes') as typeof import('./router/lib/list-routes')
 const { originalRoute } = require('./router/lib/original-route') as typeof import('./router/lib/original-route')
 const dc = require('node:diagnostics_channel') as typeof import('node:diagnostics_channel')
-const { requestPrototype, responsePrototype, serverClasses } =
-  require('./server-classes') as typeof import('./server-classes')
+const { serverClasses } = require('./server-classes') as typeof import('./server-classes')
+const { definePrototypes } = require('./app-prototypes') as typeof import('./app-prototypes')
 
 /**
  * Published with `{ app }` by every `express()` call, once the app is set up
@@ -106,15 +106,8 @@ function createApplication(): Application {
   mixin(app, proto)
   mixin(app, additions)
 
-  // expose the prototype that will get set on requests
-  app.request = Object.defineProperties(requestPrototype(req), {
-    app: { configurable: true, enumerable: true, writable: true, value: app }
-  })
-
-  // expose the prototype that will get set on responses
-  app.response = Object.defineProperties(responsePrototype(res), {
-    app: { configurable: true, enumerable: true, writable: true, value: app }
-  })
+  // expose the prototypes that will get set on requests and responses
+  definePrototypes(app, req, res)
 
   app.init()
 

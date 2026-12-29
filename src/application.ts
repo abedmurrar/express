@@ -76,6 +76,7 @@ const { mountedApps, unusedRouterGetters } =
 const { configureRouter } = require('./router/lib/configure') as typeof import('./router/lib/configure')
 const { layersOf } = require('./router/lib/stack-watch') as typeof import('./router/lib/stack-watch')
 const { isHttp2, requestPrototype, responsePrototype } = require('./http2') as typeof import('./http2')
+const { addsNothing, inheritPrototypes, isUnread } = require('./app-prototypes') as typeof import('./app-prototypes')
 
 /**
  * The settings read with a known type: the defaults `defaultConfiguration()`
@@ -262,8 +263,7 @@ app.defaultConfiguration = function defaultConfiguration(this: Application) {
     }
 
     // inherit protos
-    Object.setPrototypeOf(this.request, parent.request)
-    Object.setPrototypeOf(this.response, parent.response)
+    inheritPrototypes(this, parent)
     Object.setPrototypeOf(this.engines, parent.engines)
     Object.setPrototypeOf(this.settings, parent.settings)
 
@@ -303,20 +303,6 @@ function setApp(message: { app: Application }, app: Application): void {
 }
 
 /**
- * Whether `proto`, an app's `request` or `response`, inherits from `caller` and
- * each object on the way has `app` alone: nothing added by the app.
- *
- * @private
- */
-
-function addsOnlyApp(proto: object, caller: object | null): boolean {
-  for (let at = proto; at !== caller; at = Object.getPrototypeOf(at)) {
-    if (Reflect.ownKeys(at).length !== 1 || !Object.hasOwn(at, 'app')) return false
-  }
-  return true
-}
-
-/**
  * Dispatch a req, res pair into the application. Starts pipeline processing.
  *
  * If no callback is provided, then default error handlers will respond
@@ -350,7 +336,7 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
   const nested = callback !== undefined && 'app' in req
   // 6.x: when this app's prototypes only add `app` to the caller's, req and res
   // get that (setApp) and keep the caller's prototypes, which are slow to change
-  const swaps = !nested || !addsOnlyApp(this.request, reqProto) || !addsOnlyApp(this.response, resProto)
+  const swaps = !nested || !addsNothing(this, reqProto, resProto)
 
   if (nested) {
     const reqApp = req.app
@@ -381,8 +367,10 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
       }
     }
   }
-  setApp(req, this.request.app)
-  setApp(res, this.response.app)
+  // reading this.request would make it, for an app that never needs one
+  const unread = !swaps && isUnread(this)
+  setApp(req, unread ? this : this.request.app)
+  setApp(res, unread ? this : this.response.app)
 
   // setup locals
   if (!res.locals) {

@@ -6,6 +6,10 @@ Unreleased (fork)
 * A server that takes WebSockets next to the app makes each `req` with the app's class too, and gives an upgrade request Node's own prototype back just before the `upgrade` listener gets it (Node.js 22.21 and 24.9 or later). On Node.js 24.24.0 such a server answers 9% more requests per second with a small app (8% to 11%), and 5% more with helmet and cors (4% to 8%), than when it made every `req` with Node's class (six GitHub runners with four kinds of CPU).
 * On Node.js 20 to 23, two ways to start an app still have to change the prototypes of each request: a function that calls the app, and an app mounted in another `express()` app. V8 then made a new hidden class for each property added afterwards, and no longer does: `req` and `res` keep their properties in a dictionary there. Those apps serve 1.6 to 2.7 times as many requests per second as without it, and 2.1 to 3 times as many as Express 5.3.0 (six GitHub runners with three kinds of CPU, Node.js 22.24.0).
 
+## 🐞 Bug fixes
+
+* A router with a route removed by `delete router.stack[i]` can be mounted at `/` again, as in Express 5.3.0: `use()` threw `Cannot read properties of undefined (reading 'slash')`. `router.listRoutes()` leaves the removed route out. To remove a route, `splice()` is still the better way: a request that gets as far as the hole throws, in Express 5.3.0 too.
+
 ## 📝 Docs
 
 * The performance page says how to [let the server make the app's requests](https://abedmurrar.github.io/express/advanced/best-practice-performance#let-the-server-make-the-apps-requests) with Socket.IO or a function that calls the app, 16% on Node.js 24, and that an app mounted in another costs 22%, where a router costs neither.

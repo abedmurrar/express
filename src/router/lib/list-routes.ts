@@ -54,8 +54,9 @@ export function listRoutes(router: Router): RouteInfo[] {
   const routes: RouteInfo[] = []
 
   for (const layer of layersOf(router)) {
-    const route = layer.route
-    const mounted = route ? undefined : mountedRouter(layer)
+    // undefined: a hole, after `delete router.stack[i]`
+    const route = layer?.route
+    const mounted = route || !layer ? undefined : mountedRouter(layer)
 
     if (!route && !mounted) {
       continue

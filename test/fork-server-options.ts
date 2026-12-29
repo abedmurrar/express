@@ -98,7 +98,8 @@ describe('app.serverOptions() (fork)', function () {
   })
 
   it("inherits from a class put in the place of Node's after the app was made", function () {
-    const app = express()
+    const [app, read] = [express(), express()]
+    assert.ok(read.request) // made now, from Node's class
     const { IncomingMessage } = http
     class Patched extends IncomingMessage {
       patched = true
@@ -106,9 +107,11 @@ describe('app.serverOptions() (fork)', function () {
     Object.setPrototypeOf(express.request, Patched.prototype)
     http.IncomingMessage = Patched as typeof http.IncomingMessage
     try {
-      const req = new (app.serverOptions().IncomingMessage)(new net.Socket())
-      assert.strictEqual((req as Patched).patched, true)
-      assert.strictEqual(Object.getPrototypeOf(req), app.request)
+      for (const each of [app, read]) {
+        const req = new (each.serverOptions().IncomingMessage)(new net.Socket())
+        assert.strictEqual((req as Patched).patched, true)
+        assert.strictEqual(Object.getPrototypeOf(req), each.request)
+      }
     } finally {
       http.IncomingMessage = IncomingMessage
       Object.setPrototypeOf(express.request, IncomingMessage.prototype)

@@ -28,8 +28,10 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm install --ignore-scripts --include=dev
       - run: npm run build
-      - name: the same steps on the fork, 5.3.0 and a server without files
+      - name: a new file for every download, and the same one
         run: |
-          timeout 900 node lab/slow.cjs . 1000000 > /dev/null 2>&1 &
-          timeout 900 node lab/slow.cjs node_modules/express-baseline 1000000 > /dev/null 2>&1 &
-          timeout 900 node lab/held.cjs 780 fork=. old=node_modules/express-baseline memory=node
+          timeout 1300 node lab/slow.cjs . 1000000 > /dev/null 2>&1 &
+          timeout 1300 node lab/slow.cjs node_modules/express-baseline 1000000 > /dev/null 2>&1 &
+          FRESH=1 timeout 500 node lab/held.cjs 360 fork=. old=node_modules/express-baseline memory=node
+          FRESH=1 FULL=1 timeout 500 node lab/held.cjs 360 fork=. old=node_modules/express-baseline memory=node
+          timeout 200 node lab/held.cjs 120 fork=. old=node_modules/express-baseline memory=node

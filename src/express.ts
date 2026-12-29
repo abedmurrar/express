@@ -129,7 +129,8 @@ function createApplication(): Application {
  * `req.originalRoute`: the full path pattern of the route that matched
  * (expressjs/express#2501), built by the router when it is read. Not in
  * Express 5.3.0. Not enumerable, so the request prototype keeps the own
- * enumerable keys it has in Express 5.3.0.
+ * enumerable keys it has in Express 5.3.0. Assigning `req.originalRoute` sets an
+ * own property, as in Express 5.3.0, where an app may use the name itself.
  */
 
 Object.defineProperty(req, 'originalRoute', {
@@ -137,6 +138,9 @@ Object.defineProperty(req, 'originalRoute', {
   enumerable: false,
   get: function getOriginalRoute(this: Request) {
     return originalRoute(this)
+  },
+  set: function setOriginalRoute(this: Request, value: unknown) {
+    Object.defineProperty(this, 'originalRoute', { configurable: true, enumerable: true, writable: true, value: value })
   }
 })
 

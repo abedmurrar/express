@@ -128,6 +128,28 @@ describe('requests that never reach the app (fork)', function () {
     }
   })
 
+  it("change the server's shouldUpgradeCallback once, and only for a server that has an upgrade listener", async function () {
+    const app = helloApp(express)
+    const server = http.createServer(app.serverOptions(), app).listen(0, '127.0.0.1') as http.Server & {
+      shouldUpgradeCallback?: unknown
+    }
+    await new Promise((resolve) => server.once('listening', resolve))
+    try {
+      const own = server.shouldUpgradeCallback
+      await hello(server)
+      assert.strictEqual(server.shouldUpgradeCallback, own)
+
+      server.on('upgrade', (_req, socket) => socket.destroy())
+      await hello(server)
+      const changed = server.shouldUpgradeCallback
+      assert.strictEqual(changed === own, !asks)
+      await hello(server)
+      assert.strictEqual(server.shouldUpgradeCallback, changed)
+    } finally {
+      server.close()
+    }
+  })
+
   it("leave the server's other requests Node's own until the app gets them, where Node doesn't ask", async function () {
     const app = helloApp(express)
     const server = app.listen(0, '127.0.0.1').on('upgrade', (_req, socket) => socket.destroy())

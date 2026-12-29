@@ -5,6 +5,7 @@ Unreleased (fork)
 
 * A router with `mergeParams: true` copies its parent's parameters faster. `req.params` has no prototype, and V8 leaves its optimized code to copy such an object with `Object.assign()`. A route behind two routers, `/users/:user/posts/:post`, answers 5.6% more requests per second (median of six GitHub runners, 3.3% to 7.5%). Handlers get the same `req.params` as before.
 
+* An API behind `express.static()`, as in many apps, answers 10.5% more requests per second on Node.js 24.15 and later (median of five GitHub runners, 5.7% to 17.2%). Node made an error for each request without a file, which nothing read; `express.static()` now asks it for none. Without a file, a request goes on to the next handler as before, and any other error still ends in a 500. A function that an app or a test put in the place of `fs.stat` is called as before.
 * A request that `express.static()` finds no file for is passed on faster. An API behind it, as in many apps, answers 3.5% more requests per second (median of six GitHub runners, 2.1% to 4.9%). `express.static()` and `res.sendFile()` no longer split a path into its parts to look for a hidden file, and decode only a path that has a `%`.
 * A form in an app that takes JSON too answers 3.3% more requests per second (0.1% to 4.9%): `express.json()` no longer splits two content types that can't match. The same holds for `req.is()`.
 

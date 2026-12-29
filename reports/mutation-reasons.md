@@ -147,6 +147,7 @@ Every survivor here changes how much the index skips, never which layer runs: th
 - 453: `statusCode >= 200` forced true: a 1xx is never a file's final status.
 - 619: the `'ignore'` case label: `default` is the same case.
 - 704: `options.end !== undefined` forced true: the length is compared with NaN, which is never smaller.
+- `!text.includes('%')` in `decode()` (added 2026-12-30, by name): decoding a path with no `%` gives the same path, more slowly.
 - 706: `len >= bytes`: when they're equal, setting `len` to `bytes` changes nothing.
 - 720 and 741: -2, for a range to ignore: the number has no `length`, so `ranges.length === 1` is false for -2 and 2 alike.
 - 881: the early `cleanup()` on a read error: the error ends the response, which runs the same cleanup.

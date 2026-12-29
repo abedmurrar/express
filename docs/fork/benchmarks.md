@@ -134,6 +134,64 @@ A `POST` that is read with `express.json()` or `express.urlencoded()` and answer
 
 The larger the JSON, the more of the time is `JSON.parse()`, which is the same for all three.
 
+## On Node.js 22
+
+The gap is much larger on Node.js 20 to 23. Express 5.3.0 changes the prototypes of every request's `req` and `res`, and in those versions V8 then makes a new hidden class for each property that's added to the object, so none of its caches fit the next request. Node.js 24 and 26 don't do that. The fork avoids it by letting the server make `req` and `res` [with the app's prototypes](/api/application#appserveroptions). Measured on 2026-12-28 and 29 with Node.js 22.24.0, twice on six of GitHub's runners with four and five kinds of CPU, 7 rounds each; the middle result, and the range:
+
+| App | Server | Change from Express 5.3.0 | Fastify was | Fastify is |
+|---|---|---|---|---|
+| hello | `app.listen()` | +276% (209% to 309%) | 4.5× | 1.23× |
+| json | `app.listen()` | +278% (192% to 310%) | 4.5× | 1.24× |
+| post-json | `app.listen()` | +254% (171% to 276%) | 4.3× | 1.23× |
+| helmet and cors | `app.listen()` | +241% (164% to 264%) | 2.9× | 0.89× (slower) |
+| hello | `http.createServer(app)` | +258% (205% to 307%) | 4.6× | 1.29× |
+| post-json | `http.createServer(app)` | +242% (169% to 260%) | 4.2× | 1.24× |
+| helmet and cors | `http.createServer(app)` | +216% (170% to 245%) | 2.9× | 0.91× (slower) |
+
+"Fastify was" is how many times Express 5.3.0's requests per second Fastify serves there, and "Fastify is" the fork's. `http.createServer(app)` is this fast since the version after 5.5.11. Without that change the same version was 4% to 14% faster than Express 5.3.0, and Fastify 2.8 to 4.5 times faster than the fork.
+
+Three ways to start an app still change the prototypes of each request on Node.js 20 to 23. The same version there, with `hello` and `json`, on six more runners, 5 rounds each; the middle result:
+
+| Server | Change from Express 5.3.0 with `app.listen()` |
+|---|---|
+| `app.listen()` or `http.createServer(app)` | +275% to +285% |
+| `http.createServer(app)` with an `upgrade` listener, as for WebSockets | +42% and +45% |
+| The app mounted in another `express()` app | +33% and +38% |
+| `http.createServer((req, res) => app(req, res))` | +1% and +5% |
+
+For the last one, pass [`app.serverOptions()`](/api/application#appserveroptions) first. For a mounted app, `express.Router()` does the same without the cost, unless it needs settings of its own.
+
+## On Node.js 26
+
+Measured on 2026-12-29 with Node.js 26.15.0 and `app.listen()`, on six of GitHub's runners with three kinds of CPU, 5 rounds each; the middle result, and the range:
+
+| App | Change from Express 5.3.0 | Fastify is |
+|---|---|---|
+| hello | +54% (31% to 57%) | 1.17× (1.13 to 1.26) |
+| json | +63% (38% to 66%) | 1.20× (1.11 to 1.28) |
+| mw10 | +62% (39% to 63%) | 1.25× (1.18 to 1.42) |
+| post-json | +69% (44% to 86%) | 1.20× (1.09 to 1.21) |
+| Six routers of five routes each | +73% (37% to 79%) | 1.23× (1.16 to 1.37) |
+| helmet and cors | +61% (40% to 79%) | 1.00× (0.95 to 1.01) |
+| A small file, with `express.static()` | +8% (4% to 12%) | 0.77× (slower) |
+
+## Other kinds of request
+
+What an app also answers, on 5.x, the version after 5.5.11. Each app gives the same answer in Express and in Fastify, apart from the headers that only Express sends, and the short text that Express puts in a redirect. Measured on 2026-12-29 on six of GitHub's runners with three kinds of CPU, 5 rounds each, one server after the other; the middle result, and the range:
+
+| Request | Change from Express 5.3.0 | Fastify is |
+|---|---|---|
+| A handler that throws, and an error handler that answers with JSON | +44% (39% to 64%) | 1.24× (1.16 to 1.27) |
+| The same, from an `async` handler | +42% (39% to 60%) | 1.21× (1.12 to 1.24) |
+| A 404 with JSON, in an app with five routes | +69% (52% to 75%) | 1.21× (1.14 to 1.31) |
+| `res.redirect()` | +32% (23% to 35%) | 1.30× (1.20 to 1.40) |
+| A query string with six values, sent back as JSON | +58% (47% to 75%) | 1.25× (1.23 to 1.32) |
+| A `Buffer` of 1 KB | +33% (29% to 34%) | 1.25× (1.20 to 1.35) |
+| A stream piped to the response | +20% (19% to 23%) | 0.72× (slower) |
+| `req.ip`, `req.protocol` and `req.hostname` behind a proxy, sent back as JSON | +82% (69% to 101%) | 0.95× (0.89 to 1.05) |
+| `DELETE`, answered with a 204 | +34% (27% to 38%) | 1.10× (1.04 to 1.13) |
+| A small JSON answer to a request with a browser's 13 headers | +61% (43% to 67%) | 1.20× (1.14 to 1.21) |
+
 ## Files
 
 `express.static()` and `res.sendFile()` next to Fastify's `@fastify/static`, on the version after 5.5.11. Express is ahead here, and most of all for a file the browser already has, which it asks for with the `ETag` and gets a `304 Not Modified` for. Measured on 2026-12-28 on six of GitHub's runners with three or four kinds of CPU, 9 rounds each, one server after the other; the middle result, and the range:

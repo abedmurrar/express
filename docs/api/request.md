@@ -452,7 +452,8 @@ read it doesn't pay for it.
 - It can be read after the response is sent, for example in a `res.on('finish')` listener.
 
 `req.originalRoute` is a getter on the request prototype, and not an enumerable one, so
-`Object.keys(express.request)` lists the same names as Express 5.3.0.
+`Object.keys(express.request)` lists the same names as Express 5.3.0. An app that sets a
+`req.originalRoute` of its own reads that one.
 
 ### req.originalUrl
 

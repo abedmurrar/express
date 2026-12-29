@@ -295,6 +295,16 @@ Environment=NODE_ENV=production
 
 For more information, see [Using Environment Variables In systemd Units](https://www.flatcar.org/docs/latest/setup/systemd/environment-variables/).
 
+### Let the server make the app's requests
+
+`app.listen()` and `http.createServer(app)` make a server that creates each `req` and `res` for the app. Three things take that away, and the app then changes the prototypes of both on every request, as Express 5.3.0 does:
+
+* A function of your own that calls the app, as in `http.createServer((req, res) => app(req, res))`. Pass [`app.serverOptions()`](/api/application#appserveroptions) as the first argument.
+* An app made with `express()` and mounted in another app with `app.use()`. Unless it needs settings of its own, make it with [`express.Router()`](/api/router).
+* An `upgrade` listener on the server, as for WebSockets. There, only `req` is changed.
+
+On Node.js 24 and later that costs a few microseconds per request. On Node.js 20 to 23 it makes a small app [about three to four times slower](/fork/benchmarks#on-nodejs-22).
+
 ### Use the latest LTS version of Node.js
 
 Running your app on a recent Node.js release is one of the easiest ways to improve performance. Each new version of Node.js ships with cumulative improvements to the V8 JavaScript engine and the runtime itself, so the same Express app can handle significantly more requests simply by upgrading. Benchmarks such as NodeSource's [Node.js Performance Report](https://nodesource.com/pages/content-node-performance-report-wb.html) show how much throughput can improve from one Node.js version to the next. For production, use the latest [LTS release](https://nodejs.org/en/about/previous-releases) of Node.js, and keep it up to date as new versions come out.

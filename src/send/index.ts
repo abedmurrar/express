@@ -601,7 +601,7 @@ proto.pipe = function pipe(res) {
     return res
   }
 
-  let parts: string[]
+  let hidden: boolean
   if (root !== null) {
     // normalize
     if (path) {
@@ -615,8 +615,7 @@ proto.pipe = function pipe(res) {
       return res
     }
 
-    // explode path parts
-    parts = path.split(sep)
+    hidden = containsDotFile(path)
 
     // join from optional root dir (join normalizes)
     path = join(root, path)
@@ -628,15 +627,14 @@ proto.pipe = function pipe(res) {
       return res
     }
 
-    // explode path parts
-    parts = normalize(path).split(sep)
+    hidden = containsDotFile(normalize(path))
 
     // resolve the path
     path = resolve(path)
   }
 
   // dotfile handling
-  if (containsDotFile(parts)) {
+  if (hidden) {
     debug('%s dotfile "%s"', this._dotfiles, path)
     switch (this._dotfiles) {
       case 'allow':
@@ -1048,17 +1046,16 @@ function collapseLeadingSlashes(str: string): string {
 }
 
 /**
- * Determine if path parts contain a dotfile.
+ * Determine if a part of the path is a dotfile: a dot at its start, with more
+ * after it. `send` splits the path into an array of its parts for this, which
+ * V8 does outside its optimized code.
  *
  * @api private
  */
 
-function containsDotFile(parts: string[]): boolean {
-  for (let i = 0; i < parts.length; i++) {
-    const part = parts[i] as string
-    if (part.length > 1 && part[0] === '.') {
-      return true
-    }
+function containsDotFile(path: string): boolean {
+  for (let at = path.indexOf('.'); at !== -1; at = path.indexOf('.', at + 1)) {
+    if ((at === 0 || path[at - 1] === sep) && at + 1 < path.length && path[at + 1] !== sep) return true
   }
 
   return false
@@ -1132,8 +1129,12 @@ function createHttpError(status: number, err?: (Error & SendErrorDetails) | Send
  */
 
 function decode(path: string): string | -1 {
+  // not in `send`: a path with nothing encoded is the same decoded
+  const text = String(path)
+  if (!text.includes('%')) return text
+
   try {
-    return decodeURIComponent(path)
+    return decodeURIComponent(text)
   } catch {
     return -1
   }

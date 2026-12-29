@@ -110,6 +110,8 @@ export interface SendStream extends NodeStream {
   /** in milliseconds */
   _maxage: number
   _root: string | null
+  /** set by `express.static()`: called for a missing file in place of an 'error' event */
+  _onMissing: (() => void) | null
   error(status: number, err?: (Error & SendErrorDetails) | SendErrorDetails, code?: ErrorCode): void
   hasTrailingSlash(): boolean
   isConditionalGET(): string | undefined
@@ -194,6 +196,21 @@ const MAX_MAXAGE = 60 * 60 * 24 * 365 * 1000 // 1 year
 const UP_PATH_REGEXP = /(?:^|[\\/])\.\.(?:[\\/]|$)/
 
 /**
+ * Node's own `fs.stat()`, to tell when an app or a test has replaced it.
+ * @private
+ */
+
+const nodeStat = fs.stat
+
+/**
+ * Asks `fs.stat()` for no error when there is no file. `@types/node` has the
+ * option for `fs.statSync()` only.
+ * @private
+ */
+
+const NO_ERROR_IF_MISSING = { throwIfNoEntry: false } as { bigint?: false }
+
+/**
  * Module exports.
  * @public
  */
@@ -266,6 +283,8 @@ function SendStream(this: SendStreamInit, req: IncomingMessage, path: string, op
   this._maxage = !isNaN(this._maxage) ? Math.min(Math.max(0, this._maxage), MAX_MAXAGE) : 0
 
   this._root = opts.root ? resolveRoot(opts.root) : null
+
+  this._onMissing = null
 }
 
 // the last root that resolve() gave back unchanged
@@ -801,7 +820,20 @@ proto.sendFile = function sendFile(path) {
   const self = this
 
   debug('stat "%s"', path)
-  fs.stat(path, function onstat(err, stat) {
+  // Not in send: an error for a missing file costs Node more than looking for
+  // it. A function that replaced fs.stat gets the two arguments it always got.
+  // Node.js before 24.15 has no such option, and gives the error
+  const onMissing = this._onMissing
+  if (onMissing !== null && this._extensions.length === 0 && fs.stat === nodeStat) {
+    fs.stat(path, NO_ERROR_IF_MISSING, function onstatOrMissing(err, stat: Stats | undefined) {
+      if (!err && stat === undefined) onMissing()
+      else onstat(err, stat as Stats)
+    })
+  } else {
+    fs.stat(path, onstat)
+  }
+
+  function onstat(err: NodeJS.ErrnoException | null, stat: Stats) {
     const pathEndsWithSep = path[path.length - 1] === sep
     if (err && err.code === 'ENOENT' && !extname(path) && !pathEndsWithSep) {
       // not found, check extensions
@@ -812,7 +844,7 @@ proto.sendFile = function sendFile(path) {
     if (pathEndsWithSep) return self.error(404, undefined, 'EXPRESS_ERR_SEND_NOT_FOUND')
     self.emit('file', path, stat)
     self.send(path, stat)
-  })
+  }
 
   function nextExtension(err?: NodeJS.ErrnoException) {
     if (self._extensions.length <= i) {

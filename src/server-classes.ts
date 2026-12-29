@@ -42,6 +42,35 @@ function adopt<T extends object>(Base: AnyConstructor, Class: AnyConstructor, pa
   return proto as T
 }
 
+type UpgradeCheck = (this: object, req: object) => boolean
+type UpgradingServer = import('node:http').Server & { shouldUpgradeCallback?: UpgradeCheck }
+
+/** The upgrade checks made by returnsUpgrades(). */
+const upgradeChecks = new WeakSet<object>()
+
+/**
+ * Whether `server` gives a request that it hands to an 'upgrade' listener Node's own
+ * prototype back. Node asks `server.shouldUpgradeCallback` before it does, since
+ * 22.21 and 24.9: the first call here puts a check around it.
+ *
+ * @private
+ */
+
+function returnsUpgrades(server: UpgradingServer): boolean {
+  const check = server.shouldUpgradeCallback
+  if (typeof check !== 'function') return false
+  if (upgradeChecks.has(check)) return true
+
+  const own: UpgradeCheck = function shouldUpgradeCallback(req) {
+    const upgrades = Reflect.apply(check, this, [req])
+    if (upgrades) Object.setPrototypeOf(req, http.IncomingMessage.prototype)
+    return upgrades
+  }
+  upgradeChecks.add(own)
+  server.shouldUpgradeCallback = own
+  return true
+}
+
 /**
  * Whether the server of a new request's socket has a listener for requests that
  * don't go to the app. Node makes `req` before it knows where it goes, and the app's
@@ -52,10 +81,10 @@ function adopt<T extends object>(Base: AnyConstructor, Class: AnyConstructor, pa
  */
 
 function hasOtherListeners(socket?: object): boolean {
-  const server = (socket as { server?: import('node:http').Server | null } | undefined)?.server
+  const server = (socket as { server?: UpgradingServer | null } | undefined)?.server
   return (
     typeof server?.listenerCount === 'function' &&
-    (server.listenerCount('upgrade') > 0 ||
+    ((server.listenerCount('upgrade') > 0 && !returnsUpgrades(server)) ||
       server.listenerCount('connect') > 0 ||
       server.listenerCount('checkContinue') > 0 ||
       server.listenerCount('checkExpectation') > 0)
@@ -121,6 +150,26 @@ export function serverClasses(app: { request: object; response: object }) {
     IncomingMessage: classFor(http.IncomingMessage, app.request),
     ServerResponse: classFor(http.ServerResponse, app.response)
   }
+}
+
+// V8 12 (Node 22) keeps no record of a property added to an object whose prototype
+// was changed: each one makes a new hidden class, for every request, which none of
+// its caches know (`Map::IsDetached` in its map.cc). V8 13 (Node 24) does.
+const FORGETS_PROPERTIES = Number.parseInt(process.versions.v8, 10) < 13
+
+const mark: unique symbol = Symbol('express.changePrototype')
+
+/**
+ * `Object.setPrototypeOf(obj, proto)` for a `req` or `res`, which gets more
+ * properties afterwards. On V8 12, deleting a property that was there before the
+ * change makes V8 keep the object's properties in a dictionary, where one more
+ * needs no new hidden class.
+ */
+export function changePrototype(obj: object, proto: object, forgets = FORGETS_PROPERTIES): void {
+  const marked = obj as { [mark]?: true }
+  if (forgets) marked[mark] = true
+  Object.setPrototypeOf(obj, proto)
+  if (forgets) delete marked[mark]
 }
 
 /** The servers that adoptServer() has looked at. */

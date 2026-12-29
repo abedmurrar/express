@@ -50,7 +50,7 @@ return a Promise, so their errors reach Express with no extra work. For example:
 ```js [JavaScript]
 app.get('/user/:id', async (req, res) => {
   const user = await getUserById(req.params.id);
-  res.send(user);
+  res.json(user);
 });
 ```
 
@@ -59,7 +59,7 @@ import { type Request, type Response } from 'express';
 
 app.get('/user/:id', async (req: Request, res: Response) => {
   const user = await getUserById(req.params.id);
-  res.send(user);
+  res.json(user);
 });
 ```
 

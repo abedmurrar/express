@@ -82,6 +82,7 @@ export type Scenario =
   | 'n-cookie'
   | 'n-async'
   | 'n-headers'
+  | 'n-form'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -125,7 +126,8 @@ export const SCENARIOS: readonly Scenario[] = [
   'n-subapp',
   'n-cookie',
   'n-async',
-  'n-headers'
+  'n-headers',
+  'n-form'
 ]
 
 export interface Check {
@@ -236,6 +238,15 @@ export const CHECKS: Record<Scenario, Check> = {
     json: { id: '7', user: 'tobi', role: 'admin' }
   },
   'n-headers': { path: '/', method: 'GET', status: 200, json: PAYLOAD },
+  // a form in an app that takes JSON too: express.json() looks at it first
+  'n-form': {
+    path: '/form',
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'name=Tobi+Ferret&email=tobi%40example.com&message=hello+there&subscribe=on&city=Paris&zip=75001',
+    status: 200,
+    json: { n: 6 }
+  },
   app: {
     path: '/api/users/7',
     method: 'GET',
@@ -503,6 +514,13 @@ const express: Start = async (scenario, port, dir) => {
     app.post('/count', createApp.json({ limit: '1mb' }), (req: Request, res: Response) => {
       res.json({ n: req.body.users.length })
     })
+  if (scenario === 'n-form') {
+    app.use(createApp.json())
+    app.use(createApp.urlencoded({ extended: true }))
+    app.post('/form', (req: Request, res: Response) => {
+      res.json({ n: Object.keys(req.body).length })
+    })
+  }
   if (scenario === 'post-form')
     app.post('/form', createApp.urlencoded({ extended: true }), (req: Request, res: Response) => {
       res.json({ n: Object.keys(req.body).length })
@@ -707,7 +725,7 @@ const fastify: Start = async (scenario, port) => {
       })
     app.post('/count', async (req: any) => ({ n: req.body.users.length }))
   }
-  if (scenario === 'post-form') {
+  if (scenario === 'post-form' || scenario === 'n-form') {
     // what @fastify/formbody does
     app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_req, body, done) =>
       done(null, querystring.parse(body as string))

@@ -179,6 +179,8 @@ jobs:
           elif [ "$SCENARIOS" = kinds ]; then
             builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
             ONLY=k-error@50,k-async-error@50,k-404@50,k-redirect@50,k-query@50,k-buffer@50,k-stream@50,k-proxy@50,k-204@50,json@50@browser node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          elif [ "$SCENARIOS" = forms ]; then
+            ONLY=n-form@50,post-form@50,post-json@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = files ]; then
             ONLY=static-304@50,miss@50,static@50,sendfile@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = subapp ]; then

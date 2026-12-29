@@ -40,7 +40,7 @@ const checker = program.getTypeChecker()
 // The overloads no call can pick, because one before them takes the same
 // arguments. As in @types/express; they are numbered as in the declarations.
 const unreachable = [
-  'IRouterMatcher overload 5',
+  'IRouterMatcher overload 6',
   'IRouterHandler overload 5',
   'IRouterHandler overload 6',
   'Response.render overload 2',

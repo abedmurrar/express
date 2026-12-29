@@ -136,7 +136,8 @@ describe('robustness: keep-alive reuse', function () {
       assert.deepStrictEqual(r.marked, ['x-marked-main', 'x-marked-sub'])
       assert.deepStrictEqual(r.body, {
         app: 'sub',
-        mainPrototype: false,
+        // 6.x: `sub` adds nothing to its req, so the request keeps the outer app's prototype
+        mainPrototype: true,
         params: { id: '7' },
         locals: { main: 'b', sub: 'b' },
         route: '/item/:id',

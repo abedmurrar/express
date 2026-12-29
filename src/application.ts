@@ -666,7 +666,8 @@ function reconfigureRouters(app: Application): void {
   configureRouter(router, routingOptions(app))
 
   for (const layer of layersOf(router)) {
-    const mounted = mountedApps.get(layer.handle)
+    // undefined: a hole, after `delete router.stack[i]`
+    const mounted = mountedApps.get(layer?.handle)
 
     if (mounted !== undefined) reconfigureRouters(mounted as Application)
   }

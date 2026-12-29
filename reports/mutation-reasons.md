@@ -14,6 +14,7 @@ Mutants that turned out to be missing tests, added on 2026-12-26 and 2026-12-27:
 - 192: the name of the private setting that says "trust proxy" is still the default: any name no app sets works the same.
 - 366 and 369: `app.use`'s search for a path when the first argument is a function, and into an empty array: the loop finds the same first argument.
 - `if (!callback) adoptServer(req, this)` always run (added on 2026-12-29): an app called with a callback isn't the server's own `request` listener, so `adoptServer()` looks at the server and changes nothing.
+- In `app.handle()` (added on 2026-12-29): `if (swaps)` in `restoreCaller()` always run gives `req` and `res` the prototypes they still have, and `reqProto !== this.request &&` left out before `isHttp2(req)`: an HTTP/2 request never has `this.request` itself as its prototype.
 - 897: `&&` in the array check: it differs only when the old "views" was an array and the new one a string whose length and characters equal the array's entries one by one (`['a', 'b']` then `'ab'`).
 
 ### `src/charset.ts`
@@ -51,6 +52,7 @@ Added on 2026-12-29, by name, since `mutation-baseline.md` is older than this fi
 
 ### `src/response.ts`
 
+- `encoding === 'latin1'` never true in `res.send()` (added on 2026-12-29): the ETag function counts the body's length itself, and makes the same ETag.
 - 97: the Content-Type cache never read: the same type is worked out again each time.
 - 105 and 106: the Content-Type cache's bound and its writes: memory and speed only.
 - 412: `''` for `'utf8'`: Node reads an empty encoding as UTF-8.

@@ -7,6 +7,7 @@ Unreleased (fork)
 
 ## 📝 Docs
 
+* The [differences page](https://abedmurrar.github.io/express/fork/differences) says which charset names of a request body `iconv-lite` took and Node.js doesn't, such as `utf_8`, `win1252` and `cesu-8`: `express.text()` answers those with a 415 since 5.4.0.
 * The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks#the-fork-compared-with-express-530-and-fastify) has the numbers of 5.5.13 and 6.0.0-rc.7, from four machines each. Fastify is 1.08 to 1.55 times faster than 5.x, 404s aside, and 1.02 to 1.26 times with the same headers; with those, 6.x is about as fast as Fastify, except with ten middleware or a mounted router.
 * It also says what [Node.js 22](https://abedmurrar.github.io/express/fork/benchmarks#on-nodejs-22) does in one start of the app in 64, when a function calls the app or the app is mounted in another: the app gains about a third of what it gains otherwise.
 

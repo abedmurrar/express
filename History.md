@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.12 / 2026-12-29
+===================
+
 ## ⚡ Performance
 
 * An app with many routes no longer pays for each of them on every request. The router skips the routes a path can't match, and still looked at every one it skipped, to see that nothing had changed it since. Now it looks only once something outside the router has read `router.stack`, which is a `Proxy` of the router's array: before that, nothing can have changed. An app with 500 routes gets 13.6% to 23.4% more requests per second, as many as with 100 (`GET /r99/abc`, six GitHub runners with three kinds of CPU, against 5.5.11), and one with 100 routes 1.8% to 4.7% more. With a tool that reads `router.stack`, such as Datadog, New Relic or Elastic, the router looks at each one as before.

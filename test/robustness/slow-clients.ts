@@ -164,8 +164,56 @@ describe('robustness: slow clients', function () {
     // reads the rest and checks the whole body arrived.
     async function readSlowly(app, target) {
       const responded = deferred()
-      app.onResponse = responded.resolve
+      let stage = 'listen',
+        theRes = null,
+        t0 = Date.now()
+      const times = []
+      const at = (name) => {
+        times.push(stage + ' ' + (Date.now() - t0))
+        stage = name
+      }
+      const report = setTimeout(() => {
+        const c = socket,
+          w = theRes && theRes.socket
+        process.stderr.write(
+          'STUCK at ' +
+            stage +
+            ' after ' +
+            times.join(', ') +
+            ' client ' +
+            JSON.stringify({
+              bytesRead: c.bytesRead,
+              received,
+              paused: c.isPaused(),
+              flowing: c.readableFlowing,
+              ended: c.readableEnded,
+              destroyed: c.destroyed,
+              connecting: c.connecting,
+              len: c.readableLength
+            }) +
+            ' res ' +
+            JSON.stringify(
+              theRes && {
+                sent: theRes.headersSent,
+                need: theRes.writableNeedDrain,
+                len: theRes.writableLength,
+                ended: theRes.writableEnded,
+                finished: theRes.writableFinished,
+                bytesWritten: w && w.bytesWritten,
+                sockLen: w && w.writableLength,
+                sockNeed: w && w.writableNeedDrain,
+                destroyed: w && w.destroyed
+              }
+            ) +
+            '\n'
+        )
+      }, 7000)
+      app.onResponse = (r) => {
+        theRes = r
+        responded.resolve(r)
+      }
       server = await support.listen(app)
+      at('first bytes')
 
       const socket = connect(server)
       let received = 0
@@ -179,7 +227,9 @@ describe('robustness: slow clients', function () {
       })
       socket.write(rawRequest('GET', target, { Connection: 'close' }))
       await paused.promise
+      at('response')
       const res = await responded.promise
+      at('held back')
 
       let last = -1
       let steady = 0
@@ -192,12 +242,15 @@ describe('robustness: slow clients', function () {
         return (res.writableNeedDrain || res.writableFinished) && steady >= 10
       }, 'the server to be held back by the paused client')
       const buffered = res.writableLength
+      at('end')
 
       const ended = new Promise<any>(function (resolve) {
         socket.on('end', resolve)
       })
       socket.resume()
       await ended
+      clearTimeout(report)
+      if (Date.now() - t0 > 2000) process.stderr.write('SLOW ' + times.join(', ') + ' end ' + (Date.now() - t0) + '\n')
 
       return { buffered: buffered, received: received }
     }

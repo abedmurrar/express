@@ -16,8 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        try: [1, 2, 3, 4]
-        node: [22, 24]
+        try: [1, 2, 3, 4, 5, 6]
+        node: [24]
     defaults:
       run:
         shell: bash
@@ -28,15 +28,15 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm install --ignore-scripts --include=dev
       - run: npm run build
-      - name: both versions at once, two of each, for load
+      - name: a new file each time, on both versions
         run: |
-          for i in 1 2; do
-            timeout 600 node lab/slow.cjs . 1500 > fork-$i.log 2>&1 &
-            timeout 600 node lab/slow.cjs node_modules/express-baseline 1500 > old-$i.log 2>&1 &
-          done
+          timeout 240 node lab/fresh.cjs . 400 > fork.log 2>&1 &
+          timeout 240 node lab/fresh.cjs node_modules/express-baseline 400 > old.log 2>&1 &
           wait
-          for f in fork-1 fork-2 old-1 old-2; do echo "RESULT $f"; tail -15 $f.log; done
+          for f in fork old; do echo "RESULT $f"; tail -8 $f.log; done
       - name: the test itself, with load
         run: |
-          timeout 600 node lab/slow.cjs . 100000 > /dev/null 2>&1 &
-          for i in $(seq 1 15); do npx vitest run test/robustness/slow-clients.ts 2>&1 | grep -E "Tests |FAIL|Timeout" | sed "s/^/VITEST $i /"; done || true
+          timeout 1200 node lab/slow.cjs . 1000000 > /dev/null 2>&1 &
+          timeout 1200 node lab/slow.cjs node_modules/express-baseline 1000000 > /dev/null 2>&1 &
+          end=$(( $(date +%s) + 1140 )); i=0
+          while [ $(date +%s) -lt $end ]; do i=$((i+1)); npx vitest run test/robustness/slow-clients.ts 2>&1 | grep -E "Tests |STUCK|SLOW" | sed "s/^/VITEST $i /"; done || true

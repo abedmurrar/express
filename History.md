@@ -11,14 +11,12 @@ Unreleased (fork)
 ## 🐞 Bug fixes
 
 * Everything in 5.5.12 (its section is further down): WebSocket listeners get a request they can set `req.query` on, an app can set a `req.originalRoute` of its own, and a layer removed with `delete router.stack[i]` no longer makes requests throw.
+* A router with a route removed by `delete router.stack[i]` can be mounted at `/` again, as in Express 5.3.0: `use()` threw `Cannot read properties of undefined (reading 'slash')`. `router.listRoutes()` leaves the removed route out. To remove a route, `splice()` is still the better way: a request that gets as far as the hole throws, in Express 5.3.0 too.
+* An app with such a removed route can be mounted on an app with other [routing settings](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md): that threw too, in the release candidates only.
 
 ## 🚀 Improvements
 
 * In TypeScript, a handler behind a middleware such as `authenticate` keeps the types of its route's parameters: `req.params.id` is a `string`, where it was `string | string[]` (6.x). See [the migration guide](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md#a-middleware-in-front-keeps-the-routes-parameter-types).
-
-## 🐞 Bug fixes
-
-* A router with a route removed by `delete router.stack[i]` can be mounted at `/` again, as in Express 5.3.0: `use()` threw `Cannot read properties of undefined (reading 'slash')`. `router.listRoutes()` leaves the removed route out. To remove a route, `splice()` is still the better way: a request that gets as far as the hole throws, in Express 5.3.0 too.
 
 ## 📝 Docs
 

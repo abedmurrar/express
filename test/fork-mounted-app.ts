@@ -211,7 +211,133 @@ describe('apps mounted in apps (fork)', function () {
       protos.push(String(Object.getPrototypeOf(req) === outer.request && Object.getPrototypeOf(res) === outer.response))
       res.send('ok')
     })
-    await request(outer).get('/').expect(200, 'ok')
-    assert.deepStrictEqual(protos, ['plain: outer, outer', 'adds: its own, its own', 'true'])
+    // the second time, `plain.request` has been read
+    for (let i = 0; i < 2; i++) {
+      protos.length = 0
+      await request(outer).get('/').expect(200, 'ok')
+      assert.deepStrictEqual(protos, ['plain: outer, outer', 'adds: its own, its own', 'true'])
+    }
+  })
+
+  it('give req and res the app that they name', async function () {
+    const all = []
+    for (const create of [express, baseline]) {
+      const [outer, app, named] = [create(), create(), create()]
+      named.set('name', 'named')
+      app.request.app = named
+      app.response.app = named
+      app.use((req, res) => void res.json([req.app.get('name'), res.app.get('name'), req.app === app]))
+      outer.use(app)
+      all.push(await ask(outer, '/'))
+    }
+    assert.deepStrictEqual(all[0], all[1])
+  })
+
+  it('inherit from the app they were mounted in last', async function () {
+    const all = []
+    for (const create of [express, baseline]) {
+      const [first, last, app] = [create(), create(), create()]
+      first.use(app)
+      last.use(app)
+      Object.defineProperty(first.request, 'mine', mine('first'))
+      Object.defineProperty(last.request, 'mine', mine('last'))
+      app.use((req: any, res) => void res.json([req.mine(), req.app === app, res.app === app]))
+      const answers = [await ask(first, '/'), await ask(last, '/')]
+      all.push([
+        answers,
+        Object.getPrototypeOf(app.request) === last.request,
+        Object.getPrototypeOf(app.response) === last.response
+      ])
+    }
+    assert.deepStrictEqual(all[0], all[1])
+  })
+})
+
+// made when something first reads them (src/app-prototypes.ts)
+describe('app.request and app.response (fork)', function () {
+  const NAMES = ['request', 'response'] as const
+
+  it('are plain properties once read, as in Express 5.3.0', function () {
+    for (const name of NAMES) {
+      const app = express()
+      const keys = Object.keys(app)
+      const value = app[name]
+      assert.deepStrictEqual(Object.getOwnPropertyDescriptor(app, name), {
+        configurable: true,
+        enumerable: true,
+        writable: true,
+        value
+      })
+      assert.strictEqual(app[name], value)
+      assert.strictEqual(Object.getPrototypeOf(value), express[name])
+      assert.deepStrictEqual(Object.keys(app), keys)
+    }
+  })
+
+  it('are not made by a request through a mounted app', async function () {
+    const outer = express()
+    const app = express()
+    app.use((req, res) => void res.json([req.app === app, res.app === app]))
+    outer.use('/m', app)
+    await request(outer).get('/m').expect(200, [true, true])
+    for (const name of NAMES) assert.ok(Object.getOwnPropertyDescriptor(app, name)?.get, name)
+  })
+
+  it('can be replaced before anything reads them', async function () {
+    const all = []
+    for (const create of [express, baseline]) {
+      const outer = create()
+      const app = create()
+      outer.use(app)
+      app.request = Object.create(create.request, { app: { value: app }, mine: mine('replaced') })
+      app.use((req: any, res) => void res.json([req.mine(), res.app === app]))
+      all.push([await ask(outer, '/'), Object.getPrototypeOf(app.response) === outer.response])
+    }
+    assert.deepStrictEqual(all[0], all[1])
+  })
+
+  it('inherit from what replaced those of the app around them, unless read before (MIGRATING-6.md)', function () {
+    for (const name of NAMES) {
+      const outer = express()
+      const [unread, read] = [express(), express()]
+      outer.use(unread)
+      outer.use(read)
+      const old = outer[name]
+      assert.strictEqual(Object.getPrototypeOf(read[name]), old)
+      const replacement = Object.create(express[name])
+      outer[name] = replacement
+      assert.strictEqual(Object.getPrototypeOf(unread[name]), replacement)
+      assert.strictEqual(Object.getPrototypeOf(read[name]), old)
+    }
+  })
+
+  it('can be made while a tool that wraps Object.setPrototypeOf reads them', function () {
+    const app = express()
+    const original = Object.setPrototypeOf
+    let reads = 0
+    Object.setPrototypeOf = function setPrototypeOf(object: any, proto: object | null) {
+      if (proto === app.request || proto === app.response) reads++
+      return original(object, proto)
+    }
+    try {
+      assert.strictEqual(app.request.app, app)
+      assert.strictEqual(app.response.app, app)
+    } finally {
+      Object.setPrototypeOf = original
+    }
+    assert.strictEqual(reads, 0)
+  })
+
+  it('stay those of the app when an object made from it, or a copy, uses them', function () {
+    for (const name of NAMES) {
+      const app = express()
+      const copy = Object.defineProperties({}, Object.getOwnPropertyDescriptors(app)) as Express
+      const made = Object.create(app) as Express
+      const other = {} as never
+      made[name] = other
+      assert.strictEqual(made[name], other)
+      assert.strictEqual(app[name].app, app)
+      assert.strictEqual(copy[name], app[name])
+    }
   })
 })

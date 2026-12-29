@@ -1,0 +1,102 @@
+/*!
+ * express
+ * MIT Licensed
+ */
+
+'use strict'
+
+/**
+ * `app.request` and `app.response`, the prototypes an app gives `req` and
+ * `res`, made when something first reads them. Express 5.3.0 makes both with
+ * the app.
+ *
+ * An app mounted in another needs them only for what it adds to them. One that
+ * nobody has read has nothing added, so app.handle() can tell without looking
+ * at their properties, which took V8 about 4,000 instructions of the 47,000 of
+ * a small request (2026-12-29).
+ */
+
+import type { Application } from './application'
+import type { Request } from './request'
+import type { ExpressResponse } from './response'
+
+const { requestPrototype, responsePrototype } = require('./server-classes') as typeof import('./server-classes')
+
+/** The apps whose prototypes nothing has read, each with the app it is mounted in. */
+const unread = new WeakMap<Application, Application | null>()
+
+/** Give `app` its `request` and `response`, which inherit from these until it is mounted. */
+export function definePrototypes(app: Application, request: Request, response: ExpressResponse): void {
+  const own = {} as Pick<Application, 'request' | 'response'>
+  unread.set(app, null)
+  defineLazy('request')
+  defineLazy('response')
+
+  function defineLazy(name: 'request' | 'response') {
+    Object.defineProperty(app, name, {
+      configurable: true,
+      enumerable: true,
+      get: function getPrototype() {
+        make()
+        return own[name]
+      },
+      set: function setPrototype(this: Application, value: unknown) {
+        make()
+        define(this, name, value)
+      }
+    })
+  }
+
+  // both become plain properties, as in Express 5.3.0. A tool's own
+  // Object.setPrototypeOf may read them while they are made: undefined, then
+  function make() {
+    const parent = unread.get(app)
+    if (parent === undefined) return
+    unread.delete(app)
+    own.request = define(requestPrototype(request), 'app', app)
+    own.response = define(responsePrototype(response), 'app', app)
+    define(app, 'request', own.request)
+    define(app, 'response', own.response)
+    if (parent !== null) inherit(app, parent)
+  }
+}
+
+/** Make the prototypes of `app` inherit from those of `parent`, which it was mounted in. */
+export function inheritPrototypes(app: Application, parent: Application): void {
+  if (unread.has(app)) unread.set(app, parent)
+  else inherit(app, parent)
+}
+
+/** Whether nothing has read the prototypes of `app`. */
+export function isUnread(app: Application): boolean {
+  return unread.has(app)
+}
+
+/**
+ * Whether the prototypes of `app` inherit from those `req` and `res` have, and
+ * each object on the way has `app` alone: nothing added by an app.
+ */
+export function addsNothing(app: Application, reqProto: object | null, resProto: object | null): boolean {
+  let at: Application | null = app
+  for (let parent = unread.get(at); parent !== undefined; parent = unread.get(at)) {
+    if (parent === null) return false
+    at = parent
+  }
+  return addsOnlyApp(at.request, reqProto) && addsOnlyApp(at.response, resProto)
+}
+
+function addsOnlyApp(proto: object, caller: object | null): boolean {
+  for (let at = proto; at !== caller; at = Object.getPrototypeOf(at)) {
+    if (Reflect.ownKeys(at).length !== 1 || !Object.hasOwn(at, 'app')) return false
+  }
+  return true
+}
+
+function inherit(app: Application, parent: Application): void {
+  Object.setPrototypeOf(app.request, parent.request)
+  Object.setPrototypeOf(app.response, parent.response)
+}
+
+function define<T extends object>(object: T, name: string, value: unknown): T {
+  return Object.defineProperty(object, name, { configurable: true, enumerable: true, writable: true, value })
+}

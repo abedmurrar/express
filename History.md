@@ -12,6 +12,7 @@ Unreleased (fork)
 * The test of Node.js 22's hidden classes tries more than one app. In about one app of 64, V8 keeps the classes of `req` and `res` in the same place of a cache, and the test failed.
 * The robustness tests write their 32 MB file whole. It was made without writing its contents, and Windows sometimes takes seconds to read such a file the first time, so a test of slow clients could time out. That happens with Express 5.3.0 too: 8 of 1,508 downloads took more than 1.5 seconds, and 10 of 1,508 with the fork; with a file written whole, none of 1,816 with either.
 * The comparison of unusual values with Express 5.3.0 asks again when Windows has no port for a request. It makes about 8,000 connections to each version, and Windows keeps a port for a while after a connection ends.
+* An app mounted in another is entered in fewer steps (6.x). For every request, Express looked whether the mounted app had added something to its own `request` or `response`. Now it makes these two objects when something first reads them, so an app that never does has nothing to look at. A small JSON answer from a mounted app: 5.4% more requests per second (median of six GitHub runners, 3.1% to 6.5%). Fastify is 1.26 times faster there, and 1.09 times with the same headers.
 
 ## 📝 Docs
 

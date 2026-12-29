@@ -224,6 +224,19 @@ describe('listRoutes', function () {
     ])
   })
 
+  it('should leave out a hole in the stack, as after `delete router.stack[i]`', function () {
+    const router = new Router()
+    router.get('/one', noop)
+    router.get('/two', noop)
+    router.get('/three', noop)
+    delete router.stack[1]
+
+    assert.deepStrictEqual(router.listRoutes(), [
+      { path: '/one', methods: ['GET', 'HEAD'], router: undefined },
+      { path: '/three', methods: ['GET', 'HEAD'], router: undefined }
+    ])
+  })
+
   it('should allow consumers to recurse into cyclic routers without blowing the stack', function () {
     const router = new Router()
     const inner = new Router()

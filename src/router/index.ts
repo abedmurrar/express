@@ -969,8 +969,9 @@ function mountsAtRoot(router: Router, target: Router, seen: Set<Router>): boolea
 
   seen.add(router)
 
-  for (const layer of layersOf(router)) {
-    if (layer.slash && layer.handle instanceof Router && mountsAtRoot(layer.handle as Router, target, seen)) {
+  for (const layer of layersOf(router) as Array<LayerInstance | undefined>) {
+    // undefined: a hole, after `delete router.stack[i]`
+    if (layer?.slash && layer.handle instanceof Router && mountsAtRoot(layer.handle as Router, target, seen)) {
       return true
     }
   }

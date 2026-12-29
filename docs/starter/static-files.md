@@ -56,6 +56,12 @@ serving static assets.
 
 :::
 
+::: tip
+
+Put `express.static` after your routes, or [give it a path of its own](/advanced/best-practice-performance#look-for-files-last). Before them, it looks on the disk for every request to them.
+
+:::
+
 To create a virtual path prefix (where the path does not actually exist in the file system) for files that are served by the `express.static` function, [specify a mount path](/api/application#appuse) for the static directory, as shown below:
 
 ```js

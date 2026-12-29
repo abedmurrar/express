@@ -42,6 +42,55 @@ function adopt<T extends object>(Base: AnyConstructor, Class: AnyConstructor, pa
   return proto as T
 }
 
+type UpgradeCheck = (this: object, req: object) => boolean
+type UpgradingServer = import('node:http').Server & { shouldUpgradeCallback?: UpgradeCheck }
+
+/** The upgrade checks made by returnsUpgrades(). */
+const upgradeChecks = new WeakSet<object>()
+
+/**
+ * Whether `server` gives a request that it hands to an 'upgrade' listener Node's own
+ * prototype back. Node asks `server.shouldUpgradeCallback` before it does, since
+ * 22.21 and 24.9: the first call here puts a check around it.
+ *
+ * @private
+ */
+
+function returnsUpgrades(server: UpgradingServer): boolean {
+  const check = server.shouldUpgradeCallback
+  if (typeof check !== 'function') return false
+  if (upgradeChecks.has(check)) return true
+
+  const own: UpgradeCheck = function shouldUpgradeCallback(req) {
+    const upgrades = Reflect.apply(check, this, [req])
+    if (upgrades) Object.setPrototypeOf(req, http.IncomingMessage.prototype)
+    return upgrades
+  }
+  upgradeChecks.add(own)
+  server.shouldUpgradeCallback = own
+  return true
+}
+
+/**
+ * Whether the server of a new request's socket has a listener for requests that
+ * don't go to the app. Node makes `req` before it knows where it goes, and the app's
+ * has getters that a listener can't assign to: `req.query = …` in an 'upgrade'
+ * listener, as many WebSocket servers have, works on Node's own and throws on it.
+ *
+ * @private
+ */
+
+function hasOtherListeners(socket?: object): boolean {
+  const server = (socket as { server?: UpgradingServer | null } | undefined)?.server
+  return (
+    typeof server?.listenerCount === 'function' &&
+    ((server.listenerCount('upgrade') > 0 && !returnsUpgrades(server)) ||
+      server.listenerCount('connect') > 0 ||
+      server.listenerCount('checkContinue') > 0 ||
+      server.listenerCount('checkExpectation') > 0)
+  )
+}
+
 // Each object is checked as it's made: if the app's prototype no longer
 // inherits from Node's (its chain was pointed somewhere else, as in the
 // "Prototype" section of the overriding guide), a plain Node object is made and
@@ -55,7 +104,9 @@ export function requestPrototype<T extends object>(parent: T): T {
   const Base = http.IncomingMessage
   const Class = class IncomingMessage extends Base {}
   const proto = adopt(Base, Class, parent, function IncomingMessage(socket: import('node:net').Socket, ...rest: []) {
-    return isPrototypeOf.call(Base.prototype, proto) ? new Class(socket, ...rest) : new Base(socket, ...rest)
+    return isPrototypeOf.call(Base.prototype, proto) && !hasOtherListeners(socket)
+      ? new Class(socket, ...rest)
+      : new Base(socket, ...rest)
   })
   return proto
 }
@@ -83,9 +134,11 @@ function classFor(Base: Function, proto: object): Function {
   const own = classes.get(proto)
   if (own !== undefined && own.Base === Base) return own.make
 
-  // an app.request or app.response that the app put in the place of its own
-  function WithPrototype() {
-    return Reflect.construct(Base, arguments, isPrototypeOf.call(Base.prototype, proto) ? WithPrototype : Base)
+  // an app.request or app.response that the app put in the place of its own; the
+  // first argument is a socket or, for a response, its request, which has no server
+  function WithPrototype(first?: object) {
+    const own = isPrototypeOf.call(Base.prototype, proto) && !hasOtherListeners(first)
+    return Reflect.construct(Base, arguments, own ? WithPrototype : Base)
   }
   WithPrototype.prototype = proto
   return WithPrototype
@@ -96,5 +149,36 @@ export function serverClasses(app: { request: object; response: object }) {
   return {
     IncomingMessage: classFor(http.IncomingMessage, app.request),
     ServerResponse: classFor(http.ServerResponse, app.response)
+  }
+}
+
+/** The servers that adoptServer() has looked at. */
+const servers = new WeakSet<object>()
+
+/**
+ * Let the server that made `req` make its next requests with the app's classes, as
+ * one from app.listen() does. This is for `http.createServer(app)`, where nothing
+ * tells Node that the server is for an Express app, and only when the app is the
+ * server's one 'request' listener by its first request: another one in front of it,
+ * or a function that calls the app, would see the difference.
+ *
+ * Node keeps the two classes under symbols of its own. They are found by what they
+ * hold, so a class given to createServer() stays, and where a runtime keeps them
+ * somewhere else nothing happens and app.handle() swaps each request's prototypes.
+ */
+export function adoptServer(req: { socket?: object }, app: { request: object; response: object }): void {
+  // null on a socket that isn't a server's, and anything on a made-up request
+  const server = (req.socket as { server?: import('node:http').Server | null } | undefined)?.server
+  if (typeof server?.listeners !== 'function' || servers.has(server)) return
+  servers.add(server)
+
+  const listeners: unknown[] = server.listeners('request')
+  if (listeners.length !== 1 || listeners[0] !== app) return
+
+  const { IncomingMessage, ServerResponse } = serverClasses(app)
+  const store = server as unknown as Record<symbol, unknown>
+  for (const key of Object.getOwnPropertySymbols(server)) {
+    if (store[key] === http.IncomingMessage) store[key] = IncomingMessage
+    else if (store[key] === http.ServerResponse) store[key] = ServerResponse
   }
 }

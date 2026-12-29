@@ -1,0 +1,80 @@
+// Not from upstream. Where app.handle() has to change the prototypes of req and res,
+// V8 12 (Node 22) made a new hidden class for each property added afterwards, for
+// every request, and none of its caches knew the next one. 5.x works around that; no
+// version of Node that 6.x runs on should do it.
+
+import assert from 'node:assert'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
+import v8 from 'node:v8'
+import express from '..'
+
+v8.setFlagsFromString('--allow-natives-syntax')
+const haveSameMap = new Function('a', 'b', 'return %HaveSameMap(a, b)') as (a: object, b: object) => boolean
+
+type Express = ReturnType<typeof express>
+
+/** How many of 20 requests, one after another, have `req` and `res` of the class of the one before. */
+async function sameClasses(server: http.Server): Promise<{ req: number; res: number }> {
+  const same = { req: 0, res: 0 }
+  let last: { req: object; res: object } | undefined
+  const { emit } = server
+  server.emit = function (this: http.Server, event: string, ...args: any[]) {
+    if (event === 'request') {
+      const [req, res] = args
+      res.on('close', () => {
+        if (last && haveSameMap(last.req, req)) same.req++
+        if (last && haveSameMap(last.res, res)) same.res++
+        last = { req, res }
+      })
+    }
+    return Reflect.apply(emit, this, [event, ...args])
+  } as typeof emit
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const agent = new http.Agent({ keepAlive: true, maxSockets: 1 })
+  try {
+    for (let i = 0; i < 21; i++)
+      await new Promise((resolve, reject) => {
+        http
+          .get({ port: (server.address() as AddressInfo).port, host: '127.0.0.1', agent }, (res) => {
+            res.resume().on('end', resolve)
+          })
+          .on('error', reject)
+      })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  } finally {
+    agent.destroy()
+    server.close()
+  }
+  return same
+}
+
+function app(): Express {
+  const app = express()
+  app.use((req, res, next) => {
+    Object.assign(req, { user: 1 })
+    Object.assign(res, { started: 2 })
+    next()
+  })
+  app.get('/', (req, res) => void res.json({ a: 1 }))
+  return app
+}
+
+describe('changing the prototypes of req and res (fork)', function () {
+  it('gives each request the hidden class of the one before', async function () {
+    const called = app()
+    const sockets = http.createServer(app())
+    sockets.on('upgrade', (_req, socket) => socket.destroy())
+    const servers = {
+      'a function that calls the app': http.createServer((req, res) => called(req, res)),
+      'an app mounted in another': http.createServer(express().use(app())),
+      'a server with an upgrade listener': sockets,
+      'the app itself': http.createServer(app())
+    }
+    for (const [name, server] of Object.entries(servers)) {
+      const { req, res } = await sameClasses(server)
+      // the first few may differ, while V8 settles
+      assert.ok(req >= 15 && res >= 15, `${name}: ${req} and ${res} of 20`)
+    }
+  })
+})

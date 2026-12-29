@@ -195,3 +195,55 @@ app.use((req: import('node:http').IncomingMessage, res: import('node:http').Serv
 // here has exactOptionalPropertyTypes).
 const cookie: express.CookieOptions = { priority: undefined, sameSite: undefined }
 void cookie
+
+// Behind a middleware typed for any route, the path still types the parameters (6.x).
+const anyRoute: RequestHandler = (_req, _res, next) => next()
+function anyRequest(_req: Request, _res: Response, next: NextFunction) {
+  next()
+}
+app.get('/users/:id', anyRoute, (req, res) => {
+  const id: string = req.params.id
+  // @ts-expect-error a name the path doesn't have, as without the middleware
+  void req.params.org
+  res.send(id)
+})
+app.use('/files/*path', anyRequest, anyRoute, (req, _res, next) => {
+  const segments: string[] = req.params.path
+  void segments
+  next()
+})
+express.Router().put('/users/:id', anyRoute, async (req, res) => {
+  const id: string = req.params.id
+  res.send(id)
+})
+
+// What a middleware says of the body, the query, the answer or the parameters still types the handler behind it.
+interface Body {
+  name: string
+}
+const checksBody: RequestHandler<any, any, Body> = (_req, _res, next) => next()
+const checksAll: RequestHandler<ParamsDictionary, Body, Body, { page: string }> = (_req, _res, next) => next()
+const checksParams: RequestHandler<{ id: number }> = (_req, _res, next) => next()
+app.post('/users/:id', checksBody, (req, res) => {
+  const { name }: Body = req.body
+  // @ts-expect-error not in the body that checksBody lets through
+  void req.body.age
+  res.send(name + req.params.id.trim())
+})
+app.post('/users/:id', checksAll, (req, res) => {
+  const page: string = req.query.page + req.params.id.trim()
+  // @ts-expect-error not in the body that checksAll lets through
+  void req.body.age
+  // @ts-expect-error an answer that checksAll doesn't allow
+  res.json(page)
+})
+app.post('/users/:id', checksParams, (req, res) => {
+  const id: number = req.params.id
+  res.json(id)
+})
+
+// Type arguments passed by hand mean what they did: the path, the parameters, the answer, the body.
+app.post<string, { id: 'a' | 'b' }, Body>('/users/:id', anyRoute, (req, res) => {
+  const id: 'a' | 'b' = req.params.id
+  res.json({ name: id })
+})

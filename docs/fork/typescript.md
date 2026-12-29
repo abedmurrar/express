@@ -48,12 +48,12 @@ A name the path doesn't have, such as `req.params.name` in the first route, is a
 
 ### With a middleware in front
 
-A middleware typed as `RequestHandler`, or with a plain `Request`, takes any route's parameters. In front of a handler it takes that handler's types away: `req.params.id` is a `string | string[]` there, as with `@types/express`. Make the middleware generic, and the path types the handler again:
+A middleware in front of the handler doesn't change its parameters, also one typed as `RequestHandler` or with a plain `Request`, which takes any route's:
 
 ```ts
 import type { NextFunction, Request, Response } from 'express'
 
-function requireUser<P>(req: Request<P>, res: Response, next: NextFunction) {
+function requireUser(req: Request, res: Response, next: NextFunction) {
   if (req.get('authorization')) next()
   else res.sendStatus(401)
 }
@@ -64,14 +64,7 @@ app.get('/users/:id/posts', requireUser, (req, res) => {
 })
 ```
 
-For a middleware you can't change, such as an `authenticate` from a package, use [`app.route()`](/api/application#approute), where the path alone types every handler:
-
-```ts
-app.route('/users/:id/friends').get(authenticate, (req, res) => {
-  const id: string = req.params.id
-  res.send(id)
-})
-```
+With `@types/express`, and on 5.x, `req.params.id` is a `string | string[]` there. A middleware that says more, such as a validator typed `RequestHandler<any, any, NewUser>`, types `req.body` in the handlers after it.
 
 ## Params, body, query and res.locals
 

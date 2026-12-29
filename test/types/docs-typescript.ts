@@ -80,7 +80,7 @@ import { exactly } from './exact.js'
 {
   const app = express()
 
-  function requireUser<P>(req: Request<P>, res: Response, next: NextFunction) {
+  function requireUser(req: Request, res: Response, next: NextFunction) {
     if (req.get('authorization')) next()
     else res.sendStatus(401)
   }
@@ -90,15 +90,11 @@ import { exactly } from './exact.js'
     res.send(id)
   })
 
-  const authenticate: RequestHandler = (_req, _res, next) => next()
-  app.route('/users/:id/friends').get(authenticate, (req, res) => {
-    const id: string = req.params.id
-    res.send(id)
-  })
-
   // what the text says
-  app.get('/users/:id', authenticate, (req, res) => {
-    exactly<string | string[] | undefined>()(req.params.id)
+  const validate: RequestHandler<any, any, { email: string }> = (_req, _res, next) => next()
+  app.post('/users/:id', validate, (req, res) => {
+    exactly<string>()(req.params.id)
+    exactly<{ email: string }>()(req.body)
     res.end()
   })
 }

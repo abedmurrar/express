@@ -333,12 +333,28 @@ type RouteParameter<Rest extends string, Value> = Rest extends `"${infer Name}"$
         RouteParameters<Value extends string ? (Next extends `\\${string}${infer After}` ? After : Next) : Next>
       : unknown)
 
+/** TypeScript 5.4's `NoInfer`, for the versions before it. */
+type NotInferred<T> = [T][T extends any ? 0 : never]
+
 /* eslint-disable @definitelytyped/no-unnecessary-generics */
 export interface IRouterMatcher<
   T,
   // biome-ignore lint/correctness/noUnusedVariables: unused, as in @types, but callers may pass it
   Method extends 'all' | 'get' | 'post' | 'put' | 'delete' | 'patch' | 'options' | 'head' | 'query' = any
 > {
+  // Not in @types: P comes from the path alone. In the next one a middleware typed for
+  // any route (`RequestHandler`) sets it, to ParamsDictionary, for the handlers after it
+  <
+    Route extends string | RegExp,
+    P = RouteParameters<Route>,
+    ResBody = any,
+    ReqBody = any,
+    ReqQuery = ParsedQs,
+    LocalsObj extends Record<string, any> = Record<string, any>
+  >(
+    path: Route,
+    ...handlers: Array<RequestHandler<NotInferred<P>, ResBody, ReqBody, ReqQuery, LocalsObj>>
+  ): T
   <
     Route extends string | RegExp,
     P = RouteParameters<Route>,

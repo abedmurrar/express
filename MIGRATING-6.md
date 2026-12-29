@@ -363,6 +363,19 @@ app.get('/*splat/:id', (req) => {
 
 The same goes for nested optional groups, quoted names (`/:"my name"`) and an escaped character after a name (`/:id\\:cancel`). No name a path gave before is gone or has another type. A handler written for these names is no longer assignable to the `@types/express` handler type for the same path: type it with Express 6's own types.
 
+## A middleware in front keeps the route's parameter types
+
+In TypeScript, a middleware typed for any route (`RequestHandler`, or a function that takes a plain `Request`) no longer changes `req.params` in the handlers after it:
+
+```ts
+app.get('/users/:id', authenticate, (req, res) => {
+  req.params.id   // Express 5: string | string[]; Express 6: string
+  req.params.org  // Express 5: string | string[]; Express 6: a type error, as without authenticate
+})
+```
+
+A router with `mergeParams` also gets its parent's parameters, which its own paths don't name. Give their type yourself, as routes without a middleware already had to: `(req: Request<{ org: string; id: string }>, res) => …`. What a middleware says of the body or the query, as a validator does, still reaches the handler.
+
 ## Views are looked up asynchronously
 
 A view's file is looked up with `fs.stat` on its first render, where Express 5 used `fs.statSync` when `app.render()` created the view: with `view cache` off, as outside production, that blocked the event loop on every render. A missing view now reaches the render callback after `app.render()` returns, so a callback that throws on it ends the process:

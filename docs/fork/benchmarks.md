@@ -150,16 +150,15 @@ The gap is much larger on Node.js 20 to 23. Express 5.3.0 changes the prototypes
 
 "Fastify was" is how many times Express 5.3.0's requests per second Fastify serves there, and "Fastify is" the fork's. `http.createServer(app)` is this fast since the version after 5.5.11. Without that change the same version was 4% to 14% faster than Express 5.3.0, and Fastify 2.8 to 4.5 times faster than the fork.
 
-Three ways to start an app still change the prototypes of each request on Node.js 20 to 23. The same version there, with `hello` and `json`, on six more runners, 5 rounds each; the middle result:
+Three other ways to start an app change something on every request. With `hello` and the app with helmet and cors, on six more runners, 5 rounds each, against Express 5.3.0 started the same way; the middle result, and the range:
 
-| Server | Change from Express 5.3.0 with `app.listen()` |
-|---|---|
-| `app.listen()` or `http.createServer(app)` | +275% to +285% |
-| `http.createServer(app)` with an `upgrade` listener, as for WebSockets | +42% and +45% |
-| The app mounted in another `express()` app | +33% and +38% |
-| `http.createServer((req, res) => app(req, res))` | +1% and +5% |
+| Server | hello | helmet and cors |
+|---|---|---|
+| `http.createServer(app)` with an `upgrade` listener, as for WebSockets | +224% (196% to 309%) | +182% (156% to 250%) |
+| `http.createServer((req, res) => app(req, res))` | +139% (118% to 182%) | +127% (111% to 154%) |
+| The app mounted in another `express()` app | +149% (125% to 196%) | +131% (114% to 163%) |
 
-For the last one, pass [`app.serverOptions()`](/api/application#appserveroptions) first. For a mounted app, `express.Router()` does the same without the cost, unless it needs settings of its own.
+For the second one, pass [`app.serverOptions()`](/api/application#appserveroptions) first, and it's as fast as `app.listen()`. For a mounted app, `express.Router()` does the same without the cost, unless it needs settings of its own. On Node.js 24 the first costs nothing, and the other two [16% and 22%](/advanced/best-practice-performance#let-the-server-make-the-apps-requests) of the requests per second.
 
 ## On Node.js 26
 

@@ -98,6 +98,16 @@ describe('requests that never reach the app (fork)', function () {
     assert.strictEqual(got.after, 'hello /')
   })
 
+  it('can be made without a socket, or with one that is no server\u2019s', function () {
+    const app = helloApp(express)
+    const { IncomingMessage } = app.serverOptions()
+    for (const socket of [undefined, new net.Socket()]) {
+      const req = new (IncomingMessage as unknown as new (socket?: net.Socket) => http.IncomingMessage)(socket)
+      assert.strictEqual(Object.getPrototypeOf(req), app.request)
+      assert.strictEqual(req.socket, socket)
+    }
+  })
+
   // Node 22.21 and 24.9 added the option, and @types/node doesn't have it yet
   const asks = 'shouldUpgradeCallback' in http.createServer()
 

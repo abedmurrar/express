@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+6.0.0-rc.7 / 2026-12-29
+=======================
+
 ## ⚡ Performance
 
 * Everything in 5.5.12 (its section is further down): an app with many routes skips the ones a path can't match, `http.createServer(app)` gives the server the app's classes as `app.listen()` does, `express.static()` and `res.sendFile()` do less for each file, and a compressed request body no longer keeps its request in memory.

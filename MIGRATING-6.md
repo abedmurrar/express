@@ -292,6 +292,22 @@ A sub-app that changed its own routing setting after its router was created, but
 
 Mounting one sub-app under two parents that disagree on a routing setting the sub-app inherits now throws `EXPRESS_ERR_CONFLICTING_ROUTING_SETTING`: its routes can follow only one. Set the setting on the sub-app itself to mount it under both.
 
+## A mounted app sets req.app instead of changing prototypes
+
+Express 5 gives `req` and `res` the prototypes of a mounted app (`blog.request` and `blog.response`) while that app runs, and the outer app's again afterwards. Express 6 does that only when the mounted app has added something to its `request` or `response`. When it hasn't, `req` and `res` keep the outer app's prototypes, which have the same members, and get the mounted app as their own `app` property:
+
+```js
+const blog = express()
+blog.get('/', (req, res) => {
+  req.app === blog                               // true in both
+  Object.getPrototypeOf(req) === blog.request    // Express 5: true. Express 6: false
+  Object.keys(req).includes('app')               // Express 5: false. Express 6: true
+})
+app.use('/blog', blog)
+```
+
+`req.app`, `res.app` and everything that reads the app's settings (`req.ip`, `req.protocol`, `res.render()` and the rest) give what they did. Compare `req.app` with an app, not prototypes. An `app` property that your own code puts on `req` or `res` is replaced while a mounted app runs, and put back afterwards.
+
 ## Helpers only for the common methods; `method()` for the rest
 
 Apps, routers and routes have a helper (`app.get()`, `router.post()`, `route.put()`, ...) only for `delete`, `get`, `head`, `options`, `patch`, `post`, `put`, `query` and `trace`. Every other method Node supports goes through `method()`, which takes the method in any letter case:
@@ -346,6 +362,19 @@ app.get('/*splat/:id', (req) => {
 ```
 
 The same goes for nested optional groups, quoted names (`/:"my name"`) and an escaped character after a name (`/:id\\:cancel`). No name a path gave before is gone or has another type. A handler written for these names is no longer assignable to the `@types/express` handler type for the same path: type it with Express 6's own types.
+
+## A middleware in front keeps the route's parameter types
+
+In TypeScript, a middleware typed for any route (`RequestHandler`, or a function that takes a plain `Request`) no longer changes `req.params` in the handlers after it:
+
+```ts
+app.get('/users/:id', authenticate, (req, res) => {
+  req.params.id   // Express 5: string | string[]; Express 6: string
+  req.params.org  // Express 5: string | string[]; Express 6: a type error, as without authenticate
+})
+```
+
+A router with `mergeParams` also gets its parent's parameters, which its own paths don't name. Give their type yourself, as routes without a middleware already had to: `(req: Request<{ org: string; id: string }>, res) => …`. What a middleware says of the body or the query, as a validator does, still reaches the handler.
 
 ## Views are looked up asynchronously
 

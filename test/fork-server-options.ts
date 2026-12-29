@@ -201,9 +201,11 @@ describe('app.serverOptions() (fork)', function () {
     await request(server).get('/').expect(200, 'hello')
   })
 
-  it("gives a mounted app's requests the mounted app's prototypes while it runs", async function () {
+  it('gives the requests of a mounted app that adds to them its prototypes while it runs', async function () {
     const app = express()
     const blog = express()
+    // 6.x: one that adds nothing keeps the app's (test/fork-mounted-app.ts)
+    Object.assign(blog.request, { mine: true })
     blog.get('/', function (req, res) {
       res.send(String(Object.getPrototypeOf(req) === blog.request))
     })

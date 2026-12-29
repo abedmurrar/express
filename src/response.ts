@@ -458,14 +458,22 @@ function isPlain(response: ExpressResponse): boolean {
 
 function sentWhole(res: ExpressResponse, type: string, body: string): boolean {
   const app = res.app
-  if (app === undefined || res.req === undefined || !canSendWhole(res) || !isPlain(res) || res.type !== plainType) {
+  if (
+    app === undefined ||
+    res.req === undefined ||
+    !canSendWhole(res) ||
+    !isPlain(res) ||
+    res.type !== plainType ||
+    res.status !== plainStatus
+  ) {
     return false
   }
   let tag = app.get('etag fn') as ETagFunction | undefined
   if (tag !== undefined && tag !== weakETag && tag !== strongETag) return false
   const method = res.req.method
   if ((method !== 'GET' && method !== 'QUERY') || res.statusCode >= 300) tag = undefined
-  return sendWhole(res, type, body, tag)
+  sendWhole(res, type, body, tag)
+  return true
 }
 
 /**
@@ -1659,4 +1667,4 @@ function isInteger(value: unknown): value is number {
 }
 
 /** This file's own methods: see isPlain. @private */
-const { get: plainGet, send: plainSend, set: plainSet, type: plainType } = res
+const { get: plainGet, send: plainSend, set: plainSet, status: plainStatus, type: plainType } = res

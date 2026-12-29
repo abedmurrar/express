@@ -292,6 +292,31 @@ app.defaultConfiguration = function defaultConfiguration(this: Application) {
 }
 
 /**
+ * Give `req` or `res` an `app` of its own where it reads another: it kept the
+ * prototype of the app around this one, or an app that did so set `app` before.
+ *
+ * @private
+ */
+
+function setApp(message: { app: Application }, app: Application): void {
+  if (message.app !== app) message.app = app
+}
+
+/**
+ * Whether `proto`, an app's `request` or `response`, inherits from `caller` and
+ * each object on the way has `app` alone: nothing added by the app.
+ *
+ * @private
+ */
+
+function addsOnlyApp(proto: object, caller: object | null): boolean {
+  for (let at = proto; at !== caller; at = Object.getPrototypeOf(at)) {
+    if (Reflect.ownKeys(at).length !== 1 || !Object.hasOwn(at, 'app')) return false
+  }
+  return true
+}
+
+/**
  * Dispatch a req, res pair into the application. Starts pipeline processing.
  *
  * If no callback is provided, then default error handlers will respond
@@ -317,15 +342,26 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
   const resProto: object | null = Object.getPrototypeOf(res)
 
   // Not in 5.3.0: running inside another Express app (mounted with app.use()
-  // or router.use(), or called as its middleware), give the caller back its
-  // prototypes when control returns to it, so req.app, req.ip and the rest
+  // or router.use(), or called as its middleware), give the caller back its app
+  // and prototypes when control returns to it, so req.app, req.ip and the rest
   // read the caller's settings again (#7427). 5.3.0 did this only in
   // app.use()'s mounted_app wrapper. A caller that is not an Express app (no
   // req.app) keeps this app's prototypes, as in 5.3.0.
-  if (callback && 'app' in req) {
+  const nested = callback !== undefined && 'app' in req
+  // 6.x: when this app's prototypes only add `app` to the caller's, req and res
+  // get that (setApp) and keep the caller's prototypes, which are slow to change
+  const swaps = !nested || !addsOnlyApp(this.request, reqProto) || !addsOnlyApp(this.response, resProto)
+
+  if (nested) {
+    const reqApp = req.app
+    const resApp = res.app
     done = function restoreCaller(err?: unknown) {
-      Object.setPrototypeOf(req, reqProto)
-      Object.setPrototypeOf(res, resProto)
+      if (swaps) {
+        Object.setPrototypeOf(req, reqProto)
+        Object.setPrototypeOf(res, resProto)
+      }
+      setApp(req, reqApp)
+      setApp(res, resApp)
       callback(err)
     }
   }
@@ -333,16 +369,20 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
   // alter the prototypes, unless the server already made req and res with
   // them. Not in 5.3.0: a request from Node's HTTP/2 compatibility API gets
   // prototypes made from the app's that keep its class's members (src/http2.ts)
-  if (reqProto !== this.request && isHttp2(req)) {
-    Object.setPrototypeOf(req, requestPrototype(this.request))
-    Object.setPrototypeOf(res, responsePrototype(this.response))
-  } else {
-    if (reqProto !== this.request) Object.setPrototypeOf(req, this.request)
-    if (resProto !== this.response) {
-      Object.setPrototypeOf(res, this.response)
-      if (!callback) adoptServer(req, this)
+  if (swaps) {
+    if (reqProto !== this.request && isHttp2(req)) {
+      Object.setPrototypeOf(req, requestPrototype(this.request))
+      Object.setPrototypeOf(res, responsePrototype(this.response))
+    } else {
+      if (reqProto !== this.request) Object.setPrototypeOf(req, this.request)
+      if (resProto !== this.response) {
+        Object.setPrototypeOf(res, this.response)
+        if (!callback) adoptServer(req, this)
+      }
     }
   }
+  setApp(req, this.request.app)
+  setApp(res, this.response.app)
 
   // setup locals
   if (!res.locals) {
@@ -626,7 +666,8 @@ function reconfigureRouters(app: Application): void {
   configureRouter(router, routingOptions(app))
 
   for (const layer of layersOf(router)) {
-    const mounted = mountedApps.get(layer.handle)
+    // undefined: a hole, after `delete router.stack[i]`
+    const mounted = mountedApps.get(layer?.handle)
 
     if (mounted !== undefined) reconfigureRouters(mounted as Application)
   }

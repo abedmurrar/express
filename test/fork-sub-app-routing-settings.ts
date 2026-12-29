@@ -262,6 +262,43 @@ describe('routing settings of mounted sub-apps (fork)', function () {
     await request(app).get('/blog/Post/bad').expect(500, 'caught bad')
   })
 
+  it('leave a hole in the routes alone, as after `delete router.stack[i]`', async function () {
+    const app = express()
+    app.enable('case sensitive routing')
+    const blog = express()
+    blog.get('/one', (_req, res) => void res.send('one'))
+    blog.use((_req, res) => void res.send('before the hole'))
+    blog.get('/two', (_req, res) => void res.send('two'))
+    delete blog.router.stack[2]
+    app.use('/blog', blog)
+    await request(app).get('/blog/one').expect(200, 'one')
+    await request(app).get('/blog/ONE').expect(200, 'before the hole')
+  })
+
+  for (const [setting, path] of [
+    ['case sensitive routing', '/POST7/list'],
+    ['strict routing', '/post7/list/']
+  ] as const) {
+    it(`change "${setting}" of an app with many routes that has answered requests before the mount`, async function () {
+      for (const on of [true, false]) {
+        const blog = express()
+        blog.set(setting, !on)
+        for (let i = 0; i < 20; i++) blog.get(`/post${i}/list`, (_req, res) => void res.send(String(i)))
+        await request(blog).get('/post7/list').expect(200, '7')
+        await request(blog)
+          .get(path)
+          .expect(on ? 200 : 404)
+        blog.set(setting, on)
+        const app = express()
+        app.use('/blog', blog)
+        await request(app).get('/blog/post7/list').expect(200, '7')
+        await request(app)
+          .get(`/blog${path}`)
+          .expect(on ? 404 : 200)
+      }
+    })
+  }
+
   it('do not change a router mounted with use(), which has its own options', async function () {
     const app = express()
     const blog = express()

@@ -223,15 +223,6 @@ function firstMatch(branch: Branch, path: string, at: number, from: number, best
 const indexes = new WeakMap<readonly IndexedLayer[], PathIndex>()
 
 /**
- * Drop the index of `stack`, after the router itself has given its layers other
- * matchers (lib/configure.ts): it is made again for the next request.
- */
-
-function forget(stack: readonly IndexedLayer[]): void {
-  indexes.delete(stack)
-}
-
-/**
  * A cursor over the index of `stack`, or undefined when it isn't worth using.
  * The index is made again when the stack has another length; a change that
  * keeps the length is found when a request would skip a changed layer. `match`
@@ -317,4 +308,4 @@ class Cursor {
 }
 
 export type { Cursor }
-export { cursorFor, describe, forget, MIN_INDEXED }
+export { cursorFor, describe, MIN_INDEXED }

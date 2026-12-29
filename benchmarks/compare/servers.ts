@@ -421,7 +421,7 @@ const express: Start = async (scenario, port, dir) => {
     })
   if (scenario === 'k-redirect') app.get('/', (req, res) => res.redirect('/login'))
   if (scenario === 'render' || scenario === 'render-bare') {
-    app.set('views', VIEWS)
+    app.set('views', VIEWS).enable('view cache')
     const bare = (_file: string, options: { title?: string }, done: (err: null, html: string) => void) =>
       done(null, `<p>${options.title}</p>`)
     app.engine('ejs', scenario === 'render' ? ejs.renderFile : (bare as never))

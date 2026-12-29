@@ -76,6 +76,33 @@ import { exactly } from './exact.js'
   })
 }
 
+// "With a middleware in front"
+{
+  const app = express()
+
+  function requireUser<P>(req: Request<P>, res: Response, next: NextFunction) {
+    if (req.get('authorization')) next()
+    else res.sendStatus(401)
+  }
+
+  app.get('/users/:id/posts', requireUser, (req, res) => {
+    const id: string = req.params.id
+    res.send(id)
+  })
+
+  const authenticate: RequestHandler = (_req, _res, next) => next()
+  app.route('/users/:id/friends').get(authenticate, (req, res) => {
+    const id: string = req.params.id
+    res.send(id)
+  })
+
+  // what the text says
+  app.get('/users/:id', authenticate, (req, res) => {
+    exactly<string | string[] | undefined>()(req.params.id)
+    res.end()
+  })
+}
+
 // "Params, body, query and res.locals"
 {
   interface User {

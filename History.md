@@ -16,6 +16,10 @@ Unreleased (fork)
 
 * In TypeScript, a handler behind a middleware such as `authenticate` keeps the types of its route's parameters: `req.params.id` is a `string`, where it was `string | string[]` (6.x). See [the migration guide](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md#a-middleware-in-front-keeps-the-routes-parameter-types).
 
+## 🐞 Bug fixes
+
+* A router with a route removed by `delete router.stack[i]` can be mounted at `/` again, as in Express 5.3.0: `use()` threw `Cannot read properties of undefined (reading 'slash')`. `router.listRoutes()` leaves the removed route out. To remove a route, `splice()` is still the better way: a request that gets as far as the hole throws, in Express 5.3.0 too.
+
 ## 📝 Docs
 
 * The performance page says how to [let the server make the app's requests](https://abedmurrar.github.io/express/advanced/best-practice-performance#let-the-server-make-the-apps-requests) with Socket.IO or a function that calls the app, 16% on Node.js 24, and that an app mounted in another costs 22%, where a router costs neither.

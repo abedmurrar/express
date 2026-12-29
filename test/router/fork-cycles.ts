@@ -137,6 +137,17 @@ describe('Router mounted on itself', function () {
 
   // each router mounts the one before it twice, so a check that walked the same
   // router again would take 2^40 steps
+  it('allows a router with a hole in its stack, as after `delete router.stack[i]`', function (done) {
+    const inner = new Router()
+    inner.get('/one', (_req, res) => void res.end('one'))
+    inner.get('/two', (_req, res) => void res.end('two'))
+    delete inner.stack[1]
+    const outer = new Router()
+    outer.use(inner)
+    assert.throws(() => inner.use(outer), isCycleError)
+    rawrequest(createServer(outer)).get('/one').expect(200, 'one', done)
+  })
+
   it('checks a router mounted many times over only once', function () {
     let router = new Router()
     const first = router

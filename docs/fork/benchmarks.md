@@ -158,7 +158,16 @@ Three other ways to start an app change something on every request. With `hello`
 | `http.createServer((req, res) => app(req, res))` | +139% (118% to 182%) | +127% (111% to 154%) |
 | The app mounted in another `express()` app | +149% (125% to 196%) | +131% (114% to 163%) |
 
-For the second one, pass [`app.serverOptions()`](/api/application#appserveroptions) first, and it's as fast as `app.listen()`. For a mounted app, `express.Router()` does the same without the cost, unless it needs settings of its own. On Node.js 24 the first costs nothing, and the other two [16% and 22%](/advanced/best-practice-performance#let-the-server-make-the-apps-requests) of the requests per second.
+For the second one, pass [`app.serverOptions()`](/api/application#appserveroptions) first, and the server makes `req` and `res` for the app. For a mounted app, `express.Router()` does the same without the cost, unless it needs settings of its own. 
+The same three with Node.js 24.24.0, on six runners with four kinds of CPU:
+
+| Server | hello | helmet and cors |
+|---|---|---|
+| `http.createServer(app)` with an `upgrade` listener, as for WebSockets | +54% (50% to 62%) | +42% (35% to 58%) |
+| `http.createServer((req, res) => app(req, res))` | +30% (18% to 40%) | +32% (23% to 44%) |
+| The app mounted in another `express()` app | +42% (34% to 47%) | +37% (30% to 48%) |
+
+There, a function that calls the app costs `hello` 16% of the requests per second, and a mounted app 22% ([how to avoid it](/advanced/best-practice-performance#let-the-server-make-the-apps-requests)).
 
 ## On Node.js 26
 

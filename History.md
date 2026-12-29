@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.13 / 2026-12-29
+===================
+
 ## ⚡ Performance
 
 * A server that takes WebSockets next to the app makes each `req` with the app's class too, and gives an upgrade request Node's own prototype back just before the `upgrade` listener gets it (Node.js 22.21 and 24.9 or later). On Node.js 24.24.0 such a server answers 9% more requests per second with a small app (8% to 11%), and 5% more with helmet and cors (4% to 8%), than when it made every `req` with Node's class (six GitHub runners with four kinds of CPU).

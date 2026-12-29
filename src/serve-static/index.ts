@@ -145,6 +145,7 @@ function createServeStatic(root: string, options?: ServeStaticOptions): ServeSta
         // once file is determined, always forward error
         forwardError = true
       })
+      stream._onMissing = next
     }
 
     // forward errors

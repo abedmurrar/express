@@ -1,8 +1,20 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* An API behind `express.static()`, as in many apps, answers 11.5% more requests per second on Node.js 24.15 and later (median of six GitHub runners, 8.1% to 17.1%). Node made an error for each request without a file, which nothing read; `express.static()` now asks it for none. Without a file, a request goes on to the next handler as before, and any other error still ends in a 500. A function that an app or a test put in the place of `fs.stat` is called as before.
+* A request that `express.static()` finds no file for is passed on faster. An API behind it, as in many apps, answers 3.5% more requests per second (median of six GitHub runners, 2.1% to 4.9%). `express.static()` and `res.sendFile()` no longer split a path into its parts to look for a hidden file, and decode only a path that has a `%`.
+* A form in an app that takes JSON too answers 3.3% more requests per second (0.1% to 4.9%): `express.json()` no longer splits two content types that can't match. The same holds for `req.is()`.
+
+## 🧪 Tests
+
+* The test of Node.js 22's hidden classes tries more than one app. In about one app of 64, V8 keeps the classes of `req` and `res` in the same place of a cache, and the test failed.
+* The robustness tests write their 32 MB file whole. It was made without writing its contents, and Windows sometimes takes seconds to read such a file the first time, so a test of slow clients could time out. That happens with Express 5.3.0 too: 8 of 1,508 downloads took more than 1.5 seconds, and 10 of 1,508 with the fork; with a file written whole, none of 1,816 with either.
+
 ## 📝 Docs
 
+* The [differences page](https://abedmurrar.github.io/express/fork/differences) says which charset names of a request body `iconv-lite` took and Node.js doesn't, such as `utf_8`, `win1252` and `cesu-8`: `express.text()` answers those with a 415 since 5.4.0.
 * The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks#the-fork-compared-with-express-530-and-fastify) has the numbers of 5.5.13 and 6.0.0-rc.7, from four machines each. Fastify is 1.08 to 1.55 times faster than 5.x, 404s aside, and 1.02 to 1.26 times with the same headers; with those, 6.x is about as fast as Fastify, except with ten middleware or a mounted router.
 
 6.0.0-rc.7 / 2026-12-29

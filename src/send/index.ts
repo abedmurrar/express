@@ -110,6 +110,8 @@ export interface SendStream extends NodeStream {
   /** in milliseconds */
   _maxage: number
   _root: string | null
+  /** set by `express.static()`: called for a missing file in place of an 'error' event */
+  _onMissing: (() => void) | null
   error(status: number, err?: (Error & SendErrorDetails) | SendErrorDetails, code?: ErrorCode): void
   hasTrailingSlash(): boolean
   isConditionalGET(): string | undefined
@@ -194,6 +196,23 @@ const MAX_MAXAGE = 60 * 60 * 24 * 365 * 1000 // 1 year
 const UP_PATH_REGEXP = /(?:^|[\\/])\.\.(?:[\\/]|$)/
 
 /**
+ * Node's own `fs.stat()`, to tell when an app or a test has replaced it. It has
+ * one parameter before the optional ones, and a replacement that takes a path
+ * and a callback has two.
+ * @private
+ */
+
+const nodeStat = fs.stat.length === 1 ? fs.stat : null
+
+/**
+ * Asks `fs.stat()` for no error when there is no file. `@types/node` has the
+ * option for `fs.statSync()` only.
+ * @private
+ */
+
+const NO_ERROR_IF_MISSING = { throwIfNoEntry: false } as { bigint?: false }
+
+/**
  * Module exports.
  * @public
  */
@@ -266,6 +285,8 @@ function SendStream(this: SendStreamInit, req: IncomingMessage, path: string, op
   this._maxage = !isNaN(this._maxage) ? Math.min(Math.max(0, this._maxage), MAX_MAXAGE) : 0
 
   this._root = opts.root ? resolveRoot(opts.root) : null
+
+  this._onMissing = null
 }
 
 // the last root that resolve() gave back unchanged
@@ -581,7 +602,7 @@ proto.pipe = function pipe(res) {
     return res
   }
 
-  let parts: string[]
+  let hidden: boolean
   if (root !== null) {
     // normalize
     if (path) {
@@ -595,8 +616,7 @@ proto.pipe = function pipe(res) {
       return res
     }
 
-    // explode path parts
-    parts = path.split(sep)
+    hidden = containsDotFile(path)
 
     // join from optional root dir (join normalizes)
     path = join(root, path)
@@ -608,15 +628,14 @@ proto.pipe = function pipe(res) {
       return res
     }
 
-    // explode path parts
-    parts = normalize(path).split(sep)
+    hidden = containsDotFile(normalize(path))
 
     // resolve the path
     path = resolve(path)
   }
 
   // dotfile handling
-  if (containsDotFile(parts)) {
+  if (hidden) {
     debug('%s dotfile "%s"', this._dotfiles, path)
     switch (this._dotfiles) {
       case 'allow':
@@ -801,7 +820,20 @@ proto.sendFile = function sendFile(path) {
   const self = this
 
   debug('stat "%s"', path)
-  fs.stat(path, function onstat(err, stat) {
+  // Not in send: an error for a missing file costs Node more than looking for
+  // it. A function that replaced fs.stat gets the two arguments it always got.
+  // Node.js before 24.15 doesn't know the option, and gives the error
+  const onMissing = this._onMissing
+  if (onMissing !== null && this._extensions.length === 0 && fs.stat === nodeStat) {
+    fs.stat(path, NO_ERROR_IF_MISSING, function onstatOrMissing(err, stat: Stats | undefined) {
+      if (!err && stat === undefined) onMissing()
+      else onstat(err, stat as Stats)
+    })
+  } else {
+    fs.stat(path, onstat)
+  }
+
+  function onstat(err: NodeJS.ErrnoException | null, stat: Stats) {
     const pathEndsWithSep = path[path.length - 1] === sep
     if (err && err.code === 'ENOENT' && !extname(path) && !pathEndsWithSep) {
       // not found, check extensions
@@ -812,7 +844,7 @@ proto.sendFile = function sendFile(path) {
     if (pathEndsWithSep) return self.error(404, undefined, 'EXPRESS_ERR_SEND_NOT_FOUND')
     self.emit('file', path, stat)
     self.send(path, stat)
-  })
+  }
 
   function nextExtension(err?: NodeJS.ErrnoException) {
     if (self._extensions.length <= i) {
@@ -1015,17 +1047,16 @@ function collapseLeadingSlashes(str: string): string {
 }
 
 /**
- * Determine if path parts contain a dotfile.
+ * Determine if a part of the path is a dotfile: a dot at its start, with more
+ * after it. `send` splits the path into an array of its parts for this, which
+ * V8 does outside its optimized code.
  *
  * @api private
  */
 
-function containsDotFile(parts: string[]): boolean {
-  for (let i = 0; i < parts.length; i++) {
-    const part = parts[i] as string
-    if (part.length > 1 && part[0] === '.') {
-      return true
-    }
+function containsDotFile(path: string): boolean {
+  for (let at = path.indexOf('.'); at !== -1; at = path.indexOf('.', at + 1)) {
+    if ((at === 0 || path[at - 1] === sep) && at + 1 < path.length && path[at + 1] !== sep) return true
   }
 
   return false
@@ -1099,8 +1130,12 @@ function createHttpError(status: number, err?: (Error & SendErrorDetails) | Send
  */
 
 function decode(path: string): string | -1 {
+  // not in `send`: a path with nothing encoded is the same decoded
+  const text = String(path)
+  if (!text.includes('%')) return text
+
   try {
-    return decodeURIComponent(path)
+    return decodeURIComponent(text)
   } catch {
     return -1
   }

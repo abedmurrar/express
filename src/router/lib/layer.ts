@@ -21,6 +21,7 @@ const debug = (require('node:util') as typeof import('node:util')).debuglog('rou
 const { withCode } = require('../../error-code') as typeof import('../../error-code')
 const symbols = require('./symbols') as typeof import('./symbols')
 const pathIndex = require('./path-index') as typeof import('./path-index')
+const { layerMethods } = require('./stack-watch') as typeof import('./stack-watch')
 const { handoff, publishEnd, recordThrown, requestChannel, traceAsyncEnd, wrapNext } =
   require('./tracing') as typeof import('./tracing')
 const matchedRoute: typeof symbols.matchedRoute = symbols.matchedRoute
@@ -169,7 +170,7 @@ function Layer(this: Layer, path: PathParams, options: LayerOptions | undefined,
       trailing: !opts.strict,
       decode: decodeParam
     } as MatchOptions)
-    const fn = typeof text === 'string' ? textMatcher(text, match) : match
+    const fn = typeof text === 'string' ? textMatcher(text, opts.end !== false, match) : match
 
     // Not in router 2.2.0: what the path requires, for the router's index
     // (path-index.ts). path-to-regexp's defaults: end true, sensitive false.
@@ -513,6 +514,9 @@ proto.match = function match(path) {
   return true
 }
 
+// for lib/stack-watch.ts: these three are given a layer as `this`
+Object.assign(layerMethods, { handleError: proto.handleError, handleRequest: proto.handleRequest, match: proto.match })
+
 /**
  * Decode param value.
  *
@@ -542,6 +546,22 @@ function decodeParam(val: string | undefined): string | undefined {
   }
 }
 
+/** A path of plain ASCII text and parameters that are whole parts, such as "/users/:id/posts". */
+const WHOLE_PARTS = /^(?:\/(?:[^\\/:*{}()[\]+?!\x80-\uffff]*|:[A-Za-z_$][\w$]*))+$/
+
+/** The parameters in such a path. */
+const PARAM = /:([A-Za-z_$][\w$]*)/
+
+/**
+ * Whether `path` has another text than `lower`, in lower case, at `at`. A letter
+ * outside ASCII is never the same as one of `lower`, which is ASCII.
+ *
+ * @private
+ */
+function differs(path: string, lower: string, at: number): boolean {
+  return path.slice(at, at + lower.length).toLowerCase() !== lower
+}
+
 /**
  * Makes params as path-to-regexp 9 makes them: objects without the members of
  * `Object.prototype`, from a class (which it doesn't export), so V8 keeps their
@@ -554,48 +574,86 @@ const NoParams = (() => {
   return C as unknown as new () => Params
 })()
 
-/** A path that is plain up to a parameter at its end, such as "/users/:id". */
-const ONE_PARAM = /^([^\\:*{}()[\]+?!]*\/):([A-Za-z_$][\w$]*)$/
-
 /**
  * `match` for a path that comparing text can answer, without a regular
- * expression: one without path-to-regexp's syntax, such as "/health", for a
- * request for exactly that path, and one with a single parameter at its end,
- * such as "/users/:id", for a request that starts with the same text and has
- * no slash after it. Any other request goes to `match`: with a slash at the
- * end, in upper case, or below a mount path. Not in router 2.2.0: running a
- * regular expression takes more code than the rest of the match, which a
- * processor's instruction cache doesn't hold from one request to the next.
+ * expression: one of plain text and parameters that are whole parts. A request
+ * with the same text matches; on a mount path (`end` false), another part has to
+ * follow. One with another text, or with more or fewer parts, doesn't. `match`
+ * decides about the others: with the text in another case, a slash at the end, or
+ * an encoded character in a parameter.
+ * Not in router 2.2.0: running a regular expression takes more code than the
+ * rest of the match, and each has code of its own, which a processor's
+ * instruction cache doesn't hold from one request to the next.
  *
  * @private
  */
-function textMatcher(text: string, match: MatchFunction<Params>): MatchFunction<Params> {
-  if (pathIndex.isPlain(text)) {
-    return function plainPathMatcher(path) {
-      return path === text ? { path, params: new NoParams() } : match(path)
+function textMatcher(text: string, end: boolean, match: MatchFunction<Params>): MatchFunction<Params> {
+  if (!WHOLE_PARTS.test(text)) return match
+
+  // [text, name, text, name, ... text]: split() keeps what a group matched
+  const parts = text.split(PARAM)
+  const start = parts[0] as string
+  const lowerStart = start.toLowerCase()
+
+  if (parts.length === 1) {
+    if (end) {
+      return function plainPathMatcher(path) {
+        if (path === start) return { path, params: new NoParams() }
+        if (typeof path !== 'string') return match(path)
+        const more = path.length - start.length
+        const near = more === 0 || (more === 1 && path.endsWith('/'))
+        return near && !differs(path, lowerStart, 0) ? match(path) : false
+      }
+    }
+
+    return function mountPathMatcher(path) {
+      if (typeof path !== 'string') return match(path)
+      // the text ends where a part does, which one character shows for most others
+      if (path.length > start.length && path.charCodeAt(start.length) !== 47 /* / */) return false
+      if (path.length > start.length + 1 && path.startsWith(start)) {
+        return { path: start, params: new NoParams() }
+      }
+      return differs(path, lowerStart, 0) ? false : match(path)
     }
   }
 
-  const parts = ONE_PARAM.exec(text)
-  if (parts === null) return match
+  // V8's shared copies of the names: see match() in path-to-regexp
+  const names = parts.filter((_, i) => i % 2 === 1).map((name) => Object.keys({ [name]: true })[0] as string)
+  /** What follows each parameter. */
+  const texts = parts.filter((_, i) => i % 2 === 0).slice(1)
+  const lowerTexts = texts.map((text) => text.toLowerCase())
 
-  const start = parts[1] as string
-  // V8's shared copy of the name: see match() in path-to-regexp
-  const name = Object.keys({ [parts[2] as string]: true })[0] as string
-
-  return function oneParamMatcher(path) {
-    if (
-      typeof path !== 'string' ||
-      path.length === start.length ||
-      !path.startsWith(start) ||
-      path.indexOf('/', start.length) !== -1
-    ) {
-      return match(path)
-    }
+  return function partsMatcher(path) {
+    if (typeof path !== 'string') return match(path)
+    // the text before the first parameter ends with a slash
+    if (path.charCodeAt(start.length - 1) !== 47 /* / */) return false
+    if (!path.startsWith(start)) return differs(path, lowerStart, 0) ? false : match(path)
 
     const params = new NoParams()
-    params[name] = decodeParam(path.slice(start.length))
-    return { path, params }
+    let at = start.length
+
+    for (let i = 0; i < names.length; i++) {
+      const slash = path.indexOf('/', at)
+      const to = slash === -1 ? path.length : slash
+      if (to === at) return false
+
+      const text = texts[i] as string
+      if (text !== '' && !path.startsWith(text, to)) {
+        return differs(path, lowerTexts[i] as string, to) ? false : match(path)
+      }
+
+      params[names[i] as string] = path.slice(at, to)
+      at = to + text.length
+    }
+
+    if (path.length > at) {
+      // one slash more, which `match` decides about, or another part
+      if (path.length === at + 1 || (!end && !path.startsWith('/', at))) return match(path)
+      if (end) return false
+    }
+
+    if (path.indexOf('%') !== -1) return match(path)
+    return { path: end ? path : path.slice(0, at), params }
   }
 }
 

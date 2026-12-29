@@ -51,9 +51,60 @@ app.disable('x-powered-by');
 
 In our [benchmark](/fork/benchmarks), this gives 10% to 21% more requests per second, depending on the scenario and the CPU (four scenarios on each of four machines on 2026-12-28). It's the work Fastify does by default, which sends neither header.
 
+The larger the body, the more its `ETag` costs, because the hash reads all of it. Without the two headers, JSON answers of 10 KB get 12% to 16% more requests per second, and of 100 KB 19% to 24% (six of GitHub's runners).
+
+With [helmet](/advanced/best-practice-security#use-helmet), turn `x-powered-by` off even if you keep the `ETag`:
+
+```js
+app.disable('x-powered-by');
+app.use(helmet());
+```
+
+The responses stay the same, because helmet takes the header away. But taking a header away makes Node.js keep the others in a slower kind of object. In an app with helmet, cors and a JSON API, not setting it in the first place gives 7% to 14% more requests per second (Node.js 24.24.0, six of GitHub's runners). The same goes for your own middleware: set a header when you know you want it, not to remove it later.
+
 In 6.x, which has no `X-Powered-By`, `res.send()` and `res.json()` are also faster when no header has been set on the response before: Node then gets all of them in one call, which gave 6% to 11% more requests per second in the same benchmark. Middleware that sets a header on every response, such as helmet or cors, turns that off.
 
 Keep the `ETag` when clients ask for the same resource again, as browsers do with `GET` requests: a body that hasn't changed is then answered with an empty `304 Not Modified`, which saves more than the hash costs. `express.static()` has [its own `etag` option](/api/express#expressstatic), which this doesn't change.
+
+### Add middleware only where it's needed
+
+Middleware added with `app.use(handler)` runs for every request that gets to it, whether the request needs it or not. In an app with a few packages, they take more time than Express does. This is what each of them adds to a small JSON answer from a router, which takes 15 to 45 µs of CPU time without any (Node.js 24.24.0, six of GitHub's runners, 5 rounds each; the middle result, and the range):
+
+| Package | Adds |
+|---|---|
+| [express-session](https://github.com/expressjs/session), for a visitor without a session | 105% (94% to 155%) |
+| [compression](https://github.com/expressjs/compression), for an answer too small to compress | 65% (62% to 97%) |
+| [express-rate-limit](https://express-rate-limit.github.io/) | 59% (45% to 69%) |
+| [morgan](https://github.com/expressjs/morgan), without writing the line anywhere | 40% (33% to 49%) |
+| [helmet](https://helmet.js.org/) | 39% (37% to 44%) |
+| [cookie-parser](https://github.com/expressjs/cookie-parser), with three cookies | 8% (6% to 10%) |
+| [cors](https://github.com/expressjs/cors) | 7% (5% to 9%) |
+
+So give a package only to the routes that use it. Here the API, which has no sessions, doesn't pay for them:
+
+```js
+app.use(helmet());
+app.use('/api', apiRouter);
+app.use(session({ secret, resave: false, saveUninitialized: false }));
+app.use(pagesRouter);
+```
+
+If you write middleware yourself, [name the functions you put on `res`](/guide/writing-middleware#replacing-a-method-of-the-response) before you assign them. Most of what compression costs above comes from not doing so.
+
+A handler that waits for a database takes milliseconds, and then these microseconds hardly count. Don't leave out a package that protects your app, such as helmet or a rate limit, to save them.
+
+### Look for files last
+
+`express.static()` looks on the disk for every `GET` and `HEAD` request that gets to it, to see if there's a file with that name. Before the routes, it does so for each request to your API too. A small JSON answer then takes 2.1 times the CPU time of the same answer with the files after the route (1.9 to 2.2 times, on six of GitHub's runners with Node.js 24.24.0). Put it after the routes, or give the files a path of their own:
+
+```js
+app.use('/static', express.static('public')); // only looks for requests to /static
+app.use('/api', apiRouter);
+app.use(express.static('public')); // or here, once no route has answered
+app.use(notFoundHandler);
+```
+
+After the routes, a route wins over a file with the same path: with an `app.get('/')`, the folder's `index.html` is no longer sent for `/`. Keep the files before a route that matches everything, such as the one that sends a single-page app's HTML, and before your 404 handler. If the files come after a middleware that asks for a login, visitors who aren't logged in don't get them.
 
 ### Let Node.js skip the body of requests without one
 
@@ -69,6 +120,16 @@ http.createServer(options, app).listen(3000);
 In our benchmark on four machines, the smallest `GET` got 3% to 5% more requests per second. With ten middleware, three machines gained as much and one lost 5%. JSON `POST`s gained nothing, and lost 5% on that same machine. So measure it with your own app.
 
 The catch: such a request never emits `data` or `end`. Code that waits for `end` on every request then waits forever, in your app or in middleware. Check `req.readableEnded` first, and test your middleware with the option before you use it. Express's body parsers and its default 404 and error pages work with it since 5.5.9; in Express 5.3.0, a `GET` that ends in one of these pages gets no answer.
+
+### Write paths as strings
+
+The router tries your routes in the order you added them, and skips the ones whose path can't match without running their regular expressions, however many there are: in our [benchmark](/fork/benchmarks#apps-with-many-routes), an app with 500 routes serves as many requests per second as one with 100. It can only do that for a path that is a string. These are tried for every request that gets to them:
+
+- a RegExp, such as `app.get(/^\/users\/(\d+)$/, handler)`
+- a path that starts with a wildcard or an optional part, such as `/*path` or `{/:lang}/about`
+- middleware without a path, such as `app.use(handler)`, which has to run
+
+Any other string can be skipped, with parameters too: `/repos/:owner/:repo/issues/:id` is only tried for a path with that `repos` and that `issues` in it.
 
 ### Don't use synchronous functions
 
@@ -233,6 +294,22 @@ Environment=NODE_ENV=production
 ```
 
 For more information, see [Using Environment Variables In systemd Units](https://www.flatcar.org/docs/latest/setup/systemd/environment-variables/).
+
+### Let the server make the app's requests
+
+`app.listen()` and `http.createServer(app)` make a server that creates each `req` and `res` for the app. Two things take that away, and the app then changes the prototypes of both on every request, as Express 5.3.0 does:
+
+* **A function that calls the app.** A small app gets 14% to 20% fewer requests per second for it. That can be your own function, or Socket.IO's: on a server made with `http.createServer(app)`, it puts its own in front of the app. Give the server the classes with [`app.serverOptions()`](/api/application#appserveroptions):
+
+  ```js
+  const server = http.createServer(app.serverOptions(), app);
+  const io = new Server(server);
+  ```
+
+  A server that `app.listen()` returned has them already.
+* **An app mounted in another app** with `app.use()`. A small one gets 21% to 25% fewer requests per second. Unless it needs settings of its own, make it with [`express.Router()`](/api/router) instead of `express()`.
+
+Measured on 2026-12-29 with Node.js 24.24.0, on six of GitHub's runners with four kinds of CPU. On Node.js 22 [both cost more](/fork/benchmarks#on-nodejs-22).
 
 ### Use the latest LTS version of Node.js
 

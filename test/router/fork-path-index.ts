@@ -30,7 +30,8 @@ function run(router, url, method?) {
     let execs = 0
     const exec = RegExp.prototype.exec
     RegExp.prototype.exec = function () {
-      execs++
+      // path-to-regexp's, not the ones that read a path to index it
+      if (this.source.startsWith('^(?:')) execs++
       return exec.apply(this, arguments)
     }
     router({ method: method || 'GET', url, headers: {}, trace }, {}, function (err) {
@@ -45,6 +46,15 @@ function record(name) {
     req.trace.push(name + ' ' + req.baseUrl + ' ' + req.url + ' ' + JSON.stringify(req.params))
     next()
   }
+}
+
+/**
+ * A router where `execs` counts the layers tried, for paths with text outside
+ * ASCII: the router leaves those to the regular expression, where it compares
+ * other text. (Without regard to case, the index leaves such text out.)
+ */
+function countedRouter() {
+  return new Router({ caseSensitive: true })
 }
 
 /** Every layer tries its match: an own `match` isn't indexed. */
@@ -258,6 +268,161 @@ describe('router path index (fork)', function () {
     })
   })
 
+  // Every kind of part a path can have, from so few texts that many paths share
+  // them, and requests made of the same texts. That puts most layers in the same
+  // branches of the index, next to parameters, wildcards and optional groups.
+  describe('runs the same handlers as trying every layer, for paths that share their parts', function () {
+    this.timeout(timeout(RUNS, 60))
+
+    const text = fc.constantFrom('a', 'b', 'A', 'é', 'σ', 'k', '', 'a.b')
+    const part = fc.oneof(
+      { weight: 6, arbitrary: text },
+      { weight: 4, arbitrary: fc.constant(':p') },
+      {
+        weight: 3,
+        arbitrary: fc.constantFrom(
+          'v:p',
+          ':p.b',
+          ':p-:p',
+          '*p',
+          'a*p',
+          ':p*p',
+          'a{:p}',
+          'a{/b}',
+          '{:p}',
+          'a{/:p}',
+          ':"p/q"',
+          ':"p"',
+          'a\\/b',
+          '\\:p',
+          '\\*',
+          'a"b'
+        )
+      }
+    )
+    const sharedPath = fc
+      .array(part, { minLength: 1, maxLength: 4 })
+      .map(function (parts) {
+        let n = 0
+        return '/' + parts.join('/').replace(/([:*]"?)p/g, (all, start) => start + 'p' + n++)
+      })
+      // path-to-regexp refuses some, such as a parameter right after a wildcard
+      .filter(function (path) {
+        try {
+          return Boolean(new Layer(path, {}, function () {}))
+        } catch {
+          return false
+        }
+      })
+    const layer = fc.record({
+      kind: fc.constantFrom('use', 'route', 'route', 'route'),
+      path: fc.oneof({ weight: 8, arbitrary: sharedPath }, { weight: 1, arbitrary: fc.tuple(sharedPath, sharedPath) }),
+      // set between two layers, as an app that changes its settings late does
+      caseSensitive: fc.boolean(),
+      strict: fc.boolean()
+    })
+    const url = fc
+      .array(fc.oneof(text, fc.constantFrom('v1', 'x.b', 'x-y', 'B', 'ς', '\u212A', ':p', '*', 'a"b', 'a%2Fb', '%')), {
+        minLength: 1,
+        maxLength: 5
+      })
+      .map((parts) => '/' + parts.join('/'))
+
+    function router(layers) {
+      const router = new Router()
+      layers.forEach(function (layer, i) {
+        router.caseSensitive = layer.caseSensitive
+        router.strict = layer.strict
+        if (layer.kind === 'use') router.use(layer.path, record('use' + i))
+        else router.route(layer.path).all(record('route' + i))
+      })
+      return router
+    }
+
+    it('for random routers and requests', async function () {
+      let ran = 0
+      let ours = 0
+      let theirs = 0
+
+      await check(
+        fc.asyncProperty(
+          fc.array(layer, { minLength: 10, maxLength: 40 }),
+          fc.array(url, { minLength: 1, maxLength: 10 }),
+          async function (layers, urls) {
+            const indexed = router(layers)
+            const reference = unindexed(router(layers))
+            for (const url of urls) {
+              const one = await run(indexed, url)
+              const all = await run(reference, url)
+              assert.deepStrictEqual([one.trace, one.finished], [all.trace, all.finished], url)
+              if (all.trace.length) ran++
+              ours += one.execs
+              theirs += all.execs
+            }
+          }
+        )
+      )
+
+      // not vacuous: handlers ran, and the index skipped most of the layers
+      assert.ok(ran > RUNS, ran + ' requests ran a handler')
+      assert.ok(ours * 2 < theirs, ours + ' of ' + theirs + ' regular expressions run')
+    })
+  })
+
+  describe('tries only the layers whose path can match', function () {
+    const things = ['branchés', 'commíts', 'issués', 'pülls', 'labéls', 'reléases', 'höoks', 'kéys']
+
+    function api(router, base) {
+      for (const thing of things) {
+        for (const path of [thing, thing + '/:id', thing + '/:id/events', thing + '/:id/events/:event']) {
+          router.route(base + path).all(record(path))
+        }
+      }
+      return router
+    }
+
+    it('when they all start with the same parameters', async function () {
+      const router = api(countedRouter(), '/repos/:owner/:repo/')
+      const { trace, execs } = await run(router, '/repos/o/r/kéys/7/events')
+      assert.deepStrictEqual(trace, ['kéys/:id/events  /repos/o/r/kéys/7/events {"owner":"o","repo":"r","id":"7"}'])
+      assert.strictEqual(execs, 1)
+    })
+
+    it('in a router mounted at the resource', async function () {
+      const outer = new Router()
+      outer.use('/repos', api(countedRouter(), '/:owner/:repo/'))
+      const { trace, execs } = await run(outer, '/repos/o/r/höoks/7')
+      assert.deepStrictEqual(trace, ['höoks/:id /repos /o/r/höoks/7 {"owner":"o","repo":"r","id":"7"}'])
+      assert.strictEqual(execs, 1)
+    })
+
+    it('between middleware, RegExps and wildcards, which it tries every time', async function () {
+      const router = countedRouter()
+      router.use(record('first'))
+      api(router, '/:owner/')
+      router.route(/^\/o\//).all(record('RegExp'))
+      router.route('/*rest').all(record('wildcard'))
+      api(router, '/:owner/:repo/')
+      router.use(record('last'))
+      const { trace, execs } = await run(router, '/o/kéys/7')
+      assert.deepStrictEqual(
+        trace.map((line) => line.split('  ')[0]),
+        ['first', 'kéys/:id', 'RegExp', 'wildcard', 'last']
+      )
+      // the route's and the wildcard's: the count leaves out the app's own RegExp
+      assert.strictEqual(execs, 2)
+    })
+  })
+
+  it('tries a list of paths with a RegExp in it every time', async function () {
+    const router = new Router()
+    for (let i = 0; i < 10; i++) router.route('/r' + i).all(record('r' + i))
+    router.route(['/list', /^\/r\d/]).all(record('list'))
+    router.route([/^\/r3/, '/list']).all(record('other list'))
+    assert.deepStrictEqual((await run(router, '/r3')).trace, ['r3  /r3 {}', 'list  /r3 {}', 'other list  /r3 {}'])
+    assert.deepStrictEqual((await run(router, '/list')).trace, ['list  /list {}', 'other list  /list {}'])
+  })
+
   describe('an auth check among literal routes', function () {
     function app() {
       const router = new Router()
@@ -314,43 +479,46 @@ describe('router path index (fork)', function () {
     })
 
     it('runs a layer put in place of another (the same length)', async function () {
-      const router = literalRouter()
-      await run(router, '/r11')
-      const other = new Router()
-      other.route('/r11').all(record('replaced'))
+      const router = countedRouter()
+      for (let i = 0; i < 12; i++) router.route('/é' + i).all(record('é' + i))
+      assert.strictEqual((await run(router, '/é11')).execs, 1)
+      const other = countedRouter()
+      other.route('/é11').all(record('replaced'))
       router.stack[3] = other.stack[0]
-      assert.deepStrictEqual((await run(router, '/r11')).trace, ['replaced  /r11 {}', 'r11  /r11 {}'])
+      assert.deepStrictEqual((await run(router, '/é11')).trace, ['replaced  /é11 {}', 'é11  /é11 {}'])
       // the request that found the change dropped the index; the next one has
       // a new one, which skips again
-      const again = await run(router, '/r11')
-      assert.deepStrictEqual(again.trace, ['replaced  /r11 {}', 'r11  /r11 {}'])
-      assert.ok(again.execs < (await run(unindexed(router), '/r11')).execs)
+      const again = await run(router, '/é11')
+      assert.deepStrictEqual(again.trace, ['replaced  /é11 {}', 'é11  /é11 {}'])
+      assert.strictEqual(again.execs, 2)
+      assert.strictEqual((await run(unindexed(router), '/é11')).execs, 12)
     })
 
     it('indexes a new stack array of the same length', async function () {
       const router = literalRouter()
       await run(router, '/r11')
-      const other = new Router()
-      for (let i = 0; i < 12; i++) other.route('/s' + i).all(record('s' + i))
+      const other = countedRouter()
+      for (let i = 0; i < 12; i++) other.route('/é' + i).all(record('é' + i))
       router.stack = other.stack
-      const ours = await run(router, '/s11')
-      assert.deepStrictEqual(ours.trace, ['s11  /s11 {}'])
-      assert.strictEqual(ours.execs, (await run(other, '/s11')).execs)
+      const ours = await run(router, '/é11')
+      assert.deepStrictEqual(ours.trace, ['é11  /é11 {}'])
+      assert.strictEqual(ours.execs, 1)
     })
 
     it('skips the layers around one with a match of its own', async function () {
-      const router = new Router()
-      for (let i = 0; i < 8; i++) router.route('/a' + i).all(record('a' + i))
-      router.route('/own').all(record('own'))
+      const router = countedRouter()
+      for (let i = 0; i < 8; i++) router.route('/á' + i).all(record('á' + i))
+      router.route('/ówn').all(record('ówn'))
       const own = router.stack[8]
       own.match = function (path) {
         return Layer.prototype.match.call(this, path)
       }
-      for (let i = 0; i < 8; i++) router.route('/b' + i).all(record('b' + i))
-      const ours = await run(router, '/b7')
-      assert.deepStrictEqual(ours.trace, ['b7  /b7 {}'])
-      // trying all 17 layers runs 17 regexes
-      assert.ok(ours.execs * 3 < (await run(unindexed(router), '/b7')).execs)
+      for (let i = 0; i < 8; i++) router.route('/é' + i).all(record('é' + i))
+      const ours = await run(router, '/é7')
+      assert.deepStrictEqual(ours.trace, ['é7  /é7 {}'])
+      // the one with its own, and the one that matches
+      assert.strictEqual(ours.execs, 2)
+      assert.strictEqual((await run(unindexed(router), '/é7')).execs, 17)
     })
 
     it('looks the new path up after a handler rewrites req.url', async function () {
@@ -387,6 +555,26 @@ describe('router path index (fork)', function () {
       assert.deepStrictEqual((await run(router, '/r11')).trace, ['R11  /r11 {}'])
     })
 
+    it('runs a layer whose matchers configureRouter rebuilt, in every router with that stack', async function () {
+      const router = new Router({ caseSensitive: true })
+      const other = new Router({ caseSensitive: true })
+      for (let i = 0; i < 12; i++) router.route('/R' + i).all(record('R' + i))
+      other.stack = router.stack
+      assert.deepStrictEqual((await run(other, '/r11')).trace, [])
+      configureRouter(router, { caseSensitive: false, strict: false, strictMount: false })
+      assert.deepStrictEqual((await run(other, '/r11')).trace, ['R11  /r11 {}'])
+    })
+
+    it('runs a layer whose matchers configureRouter rebuilt during the request', async function () {
+      const router = new Router({ caseSensitive: true })
+      router.route('/r11').all(function (req, res, next) {
+        configureRouter(router, { caseSensitive: false, strict: false, strictMount: false })
+        next()
+      })
+      for (let i = 0; i < 12; i++) router.route('/R' + i).all(record('R' + i))
+      assert.deepStrictEqual((await run(router, '/r11')).trace, ['R11  /r11 {}'])
+    })
+
     it('tries every layer once Layer.prototype.match is replaced', async function () {
       const router = literalRouter()
       await run(router, '/r11')
@@ -415,16 +603,29 @@ describe('router path index (fork)', function () {
       assert.deepStrictEqual((await run(router, '/b3')).trace, [])
     })
 
-    it('indexes routes added after the first request', async function () {
+    it('runs routes added during the request, once each', async function () {
       const router = literalRouter()
-      await run(router, '/r0')
-      for (let i = 12; i < 24; i++) router.route('/r' + i).all(record('r' + i))
-      const ours = await run(router, '/r23')
-      assert.deepStrictEqual(ours.trace, ['r23  /r23 {}'])
-      // as many regex runs as a router made with all 24 at once
-      const fresh = new Router()
-      for (let i = 0; i < 24; i++) fresh.route('/r' + i).all(record('r' + i))
-      assert.strictEqual(ours.execs, (await run(fresh, '/r23')).execs)
+      router.route('/r3').all(function add(req, res, next) {
+        for (const name of ['one', 'two', 'three']) router.route('/r3').all(record(name))
+        router.route('/r4').all(record('not this one'))
+        next()
+      })
+      assert.deepStrictEqual((await run(router, '/r3')).trace, [
+        'r3  /r3 {}',
+        'one  /r3 {}',
+        'two  /r3 {}',
+        'three  /r3 {}'
+      ])
+    })
+
+    it('indexes routes added after the first request', async function () {
+      const router = countedRouter()
+      for (let i = 0; i < 12; i++) router.route('/é' + i).all(record('é' + i))
+      await run(router, '/é0')
+      for (let i = 12; i < 24; i++) router.route('/é' + i).all(record('é' + i))
+      const ours = await run(router, '/é23')
+      assert.deepStrictEqual(ours.trace, ['é23  /é23 {}'])
+      assert.strictEqual(ours.execs, 1)
     })
   })
 

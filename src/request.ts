@@ -892,9 +892,9 @@ Object.defineProperty(req, 'signal', {
 
     const res = this.res
 
-    // No Express app has handled this request yet (for example in an
-    // 'upgrade' or 'checkContinue' listener on an app.listen() server), so
-    // there is no response to watch: read what Express 5.3.0 would, Node's
+    // No Express app has handled this request yet (in a 'request' listener put
+    // in front of the app on an app.listen() server), so there is no response
+    // to watch: read what Express 5.3.0 would, Node's
     // own signal (Node 24.16 and 26.1 added it), or undefined before them
     if (!res) return Reflect.get(http.IncomingMessage.prototype, 'signal', this)
 

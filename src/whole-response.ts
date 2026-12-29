@@ -17,7 +17,7 @@
 import { Buffer } from 'node:buffer'
 import type { ServerResponse } from 'node:http'
 import type { ExpressResponse } from './response'
-import type { ETagFunction } from './utils'
+import type { OwnETagFunction } from './utils'
 
 const http = require('node:http') as typeof import('node:http')
 
@@ -83,10 +83,10 @@ export function canSendWhole(res: ExpressResponse): boolean {
  * it. Returns false, with nothing sent, if the app's own `req.fresh` says that the
  * client has this response already.
  */
-export function sendWhole(res: ExpressResponse, type: string, body: string, tag: ETagFunction | undefined): boolean {
+export function sendWhole(res: ExpressResponse, type: string, body: string, tag: OwnETagFunction | undefined): boolean {
   const length = Buffer.byteLength(body)
   const headers = ['Content-Type', type, 'Content-Length', String(length)]
-  if (tag !== undefined) headers.push('ETag', tag(body))
+  if (tag !== undefined) headers.push('ETag', tag(body, undefined, length))
 
   // Node has no record of these headers, and req.fresh and loggers ask for them
   const sent = res as unknown as SentResponse

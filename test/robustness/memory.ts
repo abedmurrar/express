@@ -47,6 +47,8 @@ const SCENARIOS = [
   'params',
   'mw10',
   'routes100',
+  'api100',
+  'mounted',
   'post-json',
   'not-found',
   'query',
@@ -55,6 +57,7 @@ const SCENARIOS = [
   'static',
   'listen',
   'static-304',
+  'sendfile',
   'signal'
 ]
 

@@ -13,6 +13,7 @@ Mutants that turned out to be missing tests, added on 2026-12-26 and 2026-12-27:
 - 41, 259 and 396: the debug namespace and messages: debug is off in the tests, and the text changes no response.
 - 192: the name of the private setting that says "trust proxy" is still the default: any name no app sets works the same.
 - 366 and 369: `app.use`'s search for a path when the first argument is a function, and into an empty array: the loop finds the same first argument.
+- `if (!callback) adoptServer(req, this)` always run (added on 2026-12-29): an app called with a callback isn't the server's own `request` listener, so `adoptServer()` looks at the server and changes nothing.
 - 897: `&&` in the array check: it differs only when the old "views" was an array and the new one a string whose length and characters equal the array's entries one by one (`['a', 'b']` then `'ab'`).
 
 ### `src/charset.ts`
@@ -167,3 +168,47 @@ Every survivor here changes how much the index skips, never which layer runs: th
 - 272: one step past the extensions: it looks for the view's name followed by `undefined`, which is no file.
 - 367: the shortcut for a name with no extension: no engine and no listed extension is `''` (each has its dot), so the checks below answer false.
 - 420: the empty catch: an empty block returns undefined too.
+
+## Since that commit
+
+By line of commit 784af313 (#322).
+
+### `src/router/index.ts`
+
+- 321: a small stack given an index too, or one of exactly `MIN_INDEXED` layers left without one: the index only skips layers whose path can't match.
+
+### `src/router/lib/path-index.ts`
+
+- 109: the pattern of a path without a slash at its start kept: such a path matches no request, so whether it's skipped makes no difference, and the empty one is found in the tree for the requests it does match.
+- 169: a layer without a pattern not marked as one that always runs: it's in the root's `open` list, so the lookup stops at it all the same.
+- 177: whether a table with few layers to skip is indexed: only the speed.
+- 191: one step past the positions, where `undefined < best` is false, and `<=` for two equal positions.
+- 207: the early return before the rest of the path is read: reading on can only find an earlier layer to try, which its own `match` then decides.
+- 233 and 235: the index built again for every request: the same index.
+- 286: a request path without a slash at its start, such as `*`, looked up in the tree: it finds nothing there, and no path in the tree matches it.
+- 292: every skipped layer checked, where the first one answers for all of them: the same answer, slower.
+
+### `src/router/lib/stack-watch.ts`
+
+- 87 and 94: the shortcut from the router to its watch: without it, the WeakMap gives the same one.
+
+By line of commit dbb65519 (#323).
+
+### `src/router/lib/layer.ts`
+
+- 617: the check for an empty text left out: every path starts with it, at any place, so `startsWith()` says the same.
+
+### `src/utils.ts`
+
+- 66: `{ weak: false }` replaced with `{}`: `etag()` makes a strong tag of a string or a Buffer by default.
+- 438: a UTF-8 string not hashed as it is: it goes through a Buffer below, which has the same bytes and gives the same tag, slower.
+
+By line of commit 7d442432 (#324).
+
+### `src/router/lib/layer.ts`
+
+- 629: the look at one character left out: the text before the first parameter ends with a slash, so comparing it says no as well, later.
+
+### `src/send/index.ts`
+
+- 981 and 982: when the remembered dates and types are emptied, and remembering them at all: the same text is worked out again.

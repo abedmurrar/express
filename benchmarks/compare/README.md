@@ -22,6 +22,8 @@ It compares, under the same load and on the same machine:
 | `params` | `GET /user/abc` | Read a route parameter |
 | `mw10` | `GET /` | 10 middleware, each updating per-request state, then text |
 | `routes100` | `GET /r99/abc` | 100 parameter routes, hitting the last one |
+| `api100` | `GET /repos/octo/hello/statuses/42` | 100 routes that all start with `/repos/:owner/:repo/` |
+| `mounted` | `GET /users/7/friends/42` | 16 routes in a router mounted at `/users` |
 | `post-json` | `POST /echo` | Parse a JSON body and send it back |
 | `not-found` | `GET /nope` | No matching route: 404 |
 | `query` | `GET /search?q=express+router&page=2&sort=desc&limit=20&tag=a&tag=b` | Read a flat query string (Express with the extended parser) and send it as JSON |

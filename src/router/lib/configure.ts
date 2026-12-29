@@ -17,6 +17,8 @@ import type { Router } from '../index'
 import type { LayerConstructor } from './layer'
 
 const Layer = require('./layer') as LayerConstructor
+const { forget } = require('./path-index') as typeof import('./path-index')
+const { layersOf } = require('./stack-watch') as typeof import('./stack-watch')
 
 /** The router options that routing settings give. */
 export interface RoutingOptions {
@@ -53,7 +55,10 @@ export function configureRouter(router: Router, options: RoutingOptions): void {
   }
 
   if (rematch) {
-    for (const layer of router.stack) {
+    const layers = layersOf(router)
+    forget(layers)
+
+    for (const layer of layers) {
       const route = layer.route !== undefined
       const fresh = new Layer(
         layer.rawPath,

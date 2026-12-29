@@ -424,6 +424,24 @@ describe('req', function () {
       })
     })
 
+    // Express 5.3.0 has no req.originalRoute, so an app may set its own
+    it('can be assigned, which sets an own property as in Express 5.3.0', async function () {
+      for (const createApp of [express, require('express-baseline') as typeof express]) {
+        const app = createApp()
+        app.use(function (req, res, next) {
+          // @ts-expect-error read-only in the types; assigned to test that it can be
+          req.originalRoute = 'mine'
+          next()
+        })
+        app.get('/users/:id', function (req, res) {
+          res.json([req.originalRoute, Object.getOwnPropertyDescriptor(req, 'originalRoute')])
+        })
+        await request(app)
+          .get('/users/7')
+          .expect(200, ['mine', { value: 'mine', writable: true, enumerable: true, configurable: true }])
+      }
+    })
+
     it('should not be an enumerable property of the request prototype', function () {
       const descriptor = Object.getOwnPropertyDescriptor(express.request, 'originalRoute')
       assert.strictEqual(typeof descriptor.get, 'function')

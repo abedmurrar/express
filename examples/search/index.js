@@ -52,7 +52,7 @@ async function initializeRedis() {
 app.get('/search/{:query}', function (req, res, next) {
   const query = req.params.query || ''
   db.sMembers(query)
-    .then((vals) => res.send(vals))
+    .then((vals) => res.json(vals))
     .catch((err) => {
       console.error(`Redis error for query "${query}":`, err)
       next(err)

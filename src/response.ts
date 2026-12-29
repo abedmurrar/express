@@ -23,7 +23,7 @@ import type { Application } from './application'
 import type { OnFinished } from './on-finished'
 import type { Request } from './request'
 import type { SendFunction, SendStream } from './send'
-import type { ETagFunction } from './utils'
+import type { ETagFunction, OwnETagFunction } from './utils'
 
 const contentDisposition = require('./content-disposition') as typeof import('./content-disposition')
 const createError = require('./http-errors') as CreateHttpErrorModule
@@ -602,7 +602,14 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
     // hashed as they are: no encoding, as before
     let etag: string
     if (generateETag && len !== undefined) {
-      if ((etag = etagFn(chunk as string | Buffer, undefined))) {
+      // latin1 is the ASCII string above: one of our own functions, which takes
+      // the length counted there. An app's own gets the two arguments it always got
+      if (
+        (etag =
+          encoding === 'latin1'
+            ? (etagFn as OwnETagFunction)(chunk as string, undefined, len)
+            : etagFn(chunk as string | Buffer, undefined))
+      ) {
         this.set('ETag', etag)
       }
     }
@@ -827,6 +834,11 @@ res.sendFile = function sendFile(
     opts = {}
   }
 
+  // Express 5.3.0 throws a TypeError too, when it sets `etag` on it
+  if (typeof opts !== 'object') {
+    throw new TypeError('options must be an object to res.sendFile')
+  }
+
   if (!opts.root && !pathIsAbsolute(path)) {
     throw withCode(
       new TypeError('path must be absolute or specify root to res.sendFile'),
@@ -837,12 +849,12 @@ res.sendFile = function sendFile(
   // create file stream
   const pathname = encodeURI(path)
 
-  // wire application etag option to send, as the default: a per-call etag
-  // option wins, and the caller's object is left as it is (send reads the
-  // inherited options, as res.download already relies on)
-  opts = Object.create(opts) as SendFileOptions
-  opts.etag ??= this.app.enabled('etag')
   const file = send(req, pathname, opts)
+  // wire application etag option to send, as the default: a per-call etag
+  // option wins. Set on the stream, because the caller's object is left as it
+  // is, and an object made from it (Object.create()) is of a new kind to V8 for
+  // every request, for which each option that send reads takes the slow way
+  if (opts.etag == null) file._etag = this.app.enabled('etag')
 
   // transfer
   sendfile(res, file, opts, function (err?: NodeJS.ErrnoException) {

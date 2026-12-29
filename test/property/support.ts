@@ -12,7 +12,10 @@
 
 import http from 'node:http'
 import { Buffer } from 'node:buffer'
+import { createRequire } from 'node:module'
+import { isDeepStrictEqual } from 'node:util'
 import fc from 'fast-check'
+import qs from 'qs'
 import type { AddressInfo } from 'node:net'
 
 const DEFAULT_SEED = 20261121
@@ -161,17 +164,17 @@ const QUERY_CHARS = URL_CHARS.filter(function (ch) {
 const rawQuery = fc.string({ unit: fc.constantFrom.apply(fc, QUERY_CHARS), maxLength: 40 })
 const queryString = fc.oneof(structuredQuery, rawQuery)
 
-// Whether qs 6.17.2 parses `str` differently from qs 6.17.1, the version the
-// Express 5.3.0 baseline pins: a "&"-separated part with "%5B" or "%5D" after
-// its first "=" now splits at that "=" ("a=%5D=" is { a: ']=' }, where 6.17.1
-// gave { 'a=]': '' }; qs's "split on the first `=` when encoded brackets come
-// after it"). Some such parts parse the same in both; comparisons with the
-// baseline skip them all, and the comparisons with qs 6.17.2 still cover them.
-function qsSplitChanged(str: string): boolean {
-  return str.split('&').some(function (part) {
-    const eq = part.indexOf('=')
-    return eq !== -1 && /%5[bd]/i.test(part.slice(eq + 1))
-  })
+// Whether qs 6.17.2, whose results the fork gives, parses `str` differently from
+// qs 6.17.1, the version the Express 5.3.0 baseline pins. A part with an encoded
+// bracket after its first "=" splits at that "=" in 6.17.2 ("a=%5D=" is
+// { a: ']=' }, not { 'a=]': '' }), and an empty value is kept when a key is
+// there twice, once in brackets ("[a]&a" is { a: ['', ''] }, not { a: '' }).
+// Comparisons with the baseline skip these; those with qs 6.17.2 cover them.
+const qs1 = createRequire(require.resolve('express-baseline/package.json'))('qs')
+
+function qsChanged(str: string): boolean {
+  const options = { allowPrototypes: true }
+  return !isDeepStrictEqual(qs1.parse(str, options), qs.parse(str, options))
 }
 
-export { check, timeout, listen, PROPERTY, FUZZ, URL_CHARS, QUERY_CHARS, queryString, qsSplitChanged }
+export { check, timeout, listen, PROPERTY, FUZZ, URL_CHARS, QUERY_CHARS, queryString, qsChanged }

@@ -67,13 +67,14 @@ const compileETag = (require('./utils') as typeof import('./utils')).compileETag
 const compileQueryParser = (require('./utils') as typeof import('./utils')).compileQueryParser
 const compileTrust = (require('./utils') as typeof import('./utils')).compileTrust
 const { viewNotFound } = require('./utils') as typeof import('./utils')
-const { serverClasses } = require('./server-classes') as typeof import('./server-classes')
+const { adoptServer, serverClasses } = require('./server-classes') as typeof import('./server-classes')
 const resolve = (require('node:path') as typeof import('node:path')).resolve
 const Router = require('./router') as RouterConstructor
 const { withCode } = require('./error-code') as typeof import('./error-code')
 const { mountedApps, unusedRouterGetters } =
   require('./router/lib/list-routes') as typeof import('./router/lib/list-routes')
 const { configureRouter } = require('./router/lib/configure') as typeof import('./router/lib/configure')
+const { layersOf } = require('./router/lib/stack-watch') as typeof import('./router/lib/stack-watch')
 const { isHttp2, requestPrototype, responsePrototype } = require('./http2') as typeof import('./http2')
 
 /**
@@ -329,7 +330,7 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
     }
   }
 
-  // alter the prototypes, unless app.listen() already made req and res with
+  // alter the prototypes, unless the server already made req and res with
   // them. Not in 5.3.0: a request from Node's HTTP/2 compatibility API gets
   // prototypes made from the app's that keep its class's members (src/http2.ts)
   if (reqProto !== this.request && isHttp2(req)) {
@@ -337,7 +338,10 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
     Object.setPrototypeOf(res, responsePrototype(this.response))
   } else {
     if (reqProto !== this.request) Object.setPrototypeOf(req, this.request)
-    if (resProto !== this.response) Object.setPrototypeOf(res, this.response)
+    if (resProto !== this.response) {
+      Object.setPrototypeOf(res, this.response)
+      if (!callback) adoptServer(req, this)
+    }
   }
 
   // setup locals
@@ -621,7 +625,7 @@ function reconfigureRouters(app: Application): void {
 
   configureRouter(router, routingOptions(app))
 
-  for (const layer of router.stack) {
+  for (const layer of layersOf(router)) {
     const mounted = mountedApps.get(layer.handle)
 
     if (mounted !== undefined) reconfigureRouters(mounted as Application)

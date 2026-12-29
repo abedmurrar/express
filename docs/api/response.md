@@ -601,7 +601,7 @@ res.format({
   },
 
   'application/json'() {
-    res.send({ message: 'hey' });
+    res.json({ message: 'hey' });
   },
 
   default() {
@@ -625,7 +625,7 @@ res.format({
   },
 
   json() {
-    res.send({ message: 'hey' });
+    res.json({ message: 'hey' });
   },
 });
 ```
@@ -941,10 +941,9 @@ For example:
 
 ```js
 res.send(Buffer.from('whoop'));
-res.send({ some: 'json' });
 res.send('<p>some html</p>');
 res.status(404).send('Sorry, we cannot find that!');
-res.status(500).send({ error: 'something blew up' });
+res.status(500).send('something blew up');
 ```
 
 This method performs many useful tasks for simple non-streaming responses:

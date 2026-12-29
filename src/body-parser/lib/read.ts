@@ -234,7 +234,7 @@ function read(
     // avoid decompression errors on the finished stream
     if (stream !== req) {
       req.unpipe(stream as Transform)
-      stream.on('error', () => {})
+      stream.on('error', ignoreError)
       stream.destroy()
 
       // consume any remaining bytes so the HTTP request can finish
@@ -276,6 +276,18 @@ function read(
     next()
   }
 }
+
+/**
+ * Ignore an error of a decompression stream that is no longer needed.
+ *
+ * Not in body-parser 2.4.0, which makes a function for each request. The stream
+ * keeps it, and only a full garbage collection frees the stream. A function made
+ * in read() holds what read() knows, so the request, the response and the body
+ * stayed in memory as long.
+ *
+ * @private
+ */
+function ignoreError(): void {}
 
 /**
  * Create a decompression stream for the given encoding.

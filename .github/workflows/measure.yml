@@ -179,6 +179,10 @@ jobs:
           elif [ "$SCENARIOS" = kinds ]; then
             builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
             ONLY=k-error@50,k-async-error@50,k-404@50,k-redirect@50,k-query@50,k-buffer@50,k-stream@50,k-proxy@50,k-204@50,json@50@browser node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          elif [ "$SCENARIOS" = shapes ]; then
+            export LEAN=1
+            builds=("5.3.0=${builds[0]#*=}/node_modules/express-baseline" "${builds[@]}")
+            ONLY=n-raw@50,n-text@50,n-wild@50,n-nested@50,n-subapp@50,n-cookie@50,n-async@50,n-headers@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = ends ]; then
             export MW_FROM="${builds[0]#*=}/package.json"
             ENDS=1 LABEL="res.end replaced" ONLY=json@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"

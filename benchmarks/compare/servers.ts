@@ -23,6 +23,7 @@ import fastifyHelmet from '@fastify/helmet'
 import fastifyCors from '@fastify/cors'
 import fastifyStatic from '@fastify/static'
 import fastifyView from '@fastify/view'
+import fastifyCookie from '@fastify/cookie'
 import ejs from 'ejs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
@@ -73,6 +74,14 @@ export type Scenario =
   | 'k-204'
   | 'render'
   | 'render-bare'
+  | 'n-raw'
+  | 'n-text'
+  | 'n-wild'
+  | 'n-nested'
+  | 'n-subapp'
+  | 'n-cookie'
+  | 'n-async'
+  | 'n-headers'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -108,7 +117,15 @@ export const SCENARIOS: readonly Scenario[] = [
   'k-proxy',
   'k-204',
   'render',
-  'render-bare'
+  'render-bare',
+  'n-raw',
+  'n-text',
+  'n-wild',
+  'n-nested',
+  'n-subapp',
+  'n-cookie',
+  'n-async',
+  'n-headers'
 ]
 
 export interface Check {
@@ -191,6 +208,34 @@ export const CHECKS: Record<Scenario, Check> = {
   'k-204': { path: '/users/7', method: 'DELETE', status: 204 },
   render: { path: '/', method: 'GET', status: 200 },
   'render-bare': { path: '/', method: 'GET', status: 200, text: '<p>Users</p>' },
+  'n-raw': {
+    path: '/hook',
+    method: 'POST',
+    headers: { 'content-type': 'application/octet-stream', 'x-signature': 'sha256=abc' },
+    body: POST_BODY,
+    status: 200,
+    json: { n: Buffer.byteLength(POST_BODY) }
+  },
+  'n-text': {
+    path: '/note',
+    method: 'POST',
+    headers: { 'content-type': 'text/plain' },
+    body: 'hello there, this is a note',
+    status: 200,
+    json: { n: 27 }
+  },
+  'n-wild': { path: '/files/docs/2026/report.pdf', method: 'GET', status: 200, text: 'docs/2026/report.pdf' },
+  'n-nested': { path: '/users/7/posts/9', method: 'GET', status: 200, json: { user: '7', post: '9' } },
+  'n-subapp': { path: '/admin/users/7', method: 'GET', status: 200, json: PAYLOAD },
+  'n-cookie': { path: '/login', method: 'GET', status: 200, json: { ok: true } },
+  'n-async': {
+    path: '/orders/7',
+    method: 'GET',
+    headers: { authorization: 'Bearer abcdef' },
+    status: 200,
+    json: { id: '7', user: 'tobi', role: 'admin' }
+  },
+  'n-headers': { path: '/', method: 'GET', status: 200, json: PAYLOAD },
   app: {
     path: '/api/users/7',
     method: 'GET',
@@ -267,6 +312,9 @@ function wantsHello(scenario: Scenario): boolean {
 
 // Express and Express-compatible trees: the original from npm, or this
 // repository (at the base ref or the branch head) loaded from `dir`.
+const findUser = async (header: string) => (header === 'Bearer abcdef' ? 'tobi' : undefined)
+const findRole = async (user: string) => (user === 'tobi' ? 'admin' : 'guest')
+const findOrder = async (id: string) => id
 const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 1))
 // an app whose req and res do (SLOT=shared) or don't (SLOT=own) share a place in V8 12's
 // cache of 64 dictionary classes: 1 app in 64 does. Needs --allow-natives-syntax
@@ -478,6 +526,55 @@ const express: Start = async (scenario, port, dir) => {
     app.get('/', (req: Request, res: Response) => {
       res.send('Hello World!')
     })
+  // a webhook, which needs the body's bytes to check its signature
+  if (scenario === 'n-raw')
+    app.post('/hook', createApp.raw(), (req, res) => void res.json({ n: (req.body as Buffer).length }))
+  if (scenario === 'n-text')
+    app.post('/note', createApp.text(), (req, res) => void res.json({ n: (req.body as string).length }))
+  if (scenario === 'n-wild') app.get('/files/*path', (req, res) => void res.send((req.params as any).path.join('/')))
+  if (scenario === 'n-nested') {
+    const users = createApp.Router()
+    const posts = createApp.Router({ mergeParams: true })
+    posts.get('/', (req, res) => void res.json([]))
+    posts.get('/:post', (req, res) => void res.json(req.params))
+    users.get('/', (req, res) => void res.json([]))
+    users.get('/:user', (req, res) => void res.json({}))
+    users.use('/:user/posts', posts)
+    app.use('/users', users)
+  }
+  if (scenario === 'n-subapp') {
+    const admin = createApp()
+    admin.get('/users', (req, res) => void res.json([]))
+    admin.get('/users/:id', (req, res) => void res.json(PAYLOAD))
+    app.use('/admin', admin)
+  }
+  if (scenario === 'n-cookie')
+    app.get('/login', (req, res) => {
+      res.cookie('sid', 'abcdef0123456789', { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 3600000 })
+      res.json({ ok: true })
+    })
+  // who is asking, whether they may, and the order: three async middleware
+  if (scenario === 'n-async') {
+    app.use(async (req: any, res, next) => {
+      req.user = await findUser(req.headers.authorization)
+      next()
+    })
+    app.use(async (req: any, res, next) => {
+      req.role = await findRole(req.user)
+      next()
+    })
+    app.get('/orders/:id', async (req: any, res) => {
+      const order = await findOrder(req.params.id)
+      res.json({ id: order, user: req.user, role: req.role })
+    })
+  }
+  if (scenario === 'n-headers')
+    app.get('/', (req, res) => {
+      res.set('Cache-Control', 'no-store')
+      res.set('X-Request-Id', 'abcdef')
+      res.set('Vary', 'Accept')
+      res.json(PAYLOAD)
+    })
   // app.listen() is what most apps call, and what upstream PR #7555 optimises
   await new Promise<void>((resolve) => {
     const how = process.env.HOW
@@ -620,6 +717,64 @@ const fastify: Start = async (scenario, port) => {
     app.get('/', async () => {
       await pause()
       return 'Hello World!'
+    })
+  if (scenario === 'n-raw') {
+    app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req, body, done) => done(null, body))
+    app.post('/hook', async (req: any) => ({ n: req.body.length }))
+  }
+  if (scenario === 'n-text') app.post('/note', async (req: any) => ({ n: req.body.length }))
+  if (scenario === 'n-wild') app.get('/files/*', async (req: any) => req.params['*'])
+  if (scenario === 'n-nested')
+    app.register(
+      async (users) => {
+        users.get('/', async () => [])
+        users.get('/:user', async () => ({}))
+        users.register(
+          async (posts) => {
+            posts.get('/', async () => [])
+            posts.get('/:post', async (req) => req.params)
+          },
+          { prefix: '/:user/posts' }
+        )
+      },
+      { prefix: '/users' }
+    )
+  if (scenario === 'n-subapp')
+    app.register(
+      async (admin) => {
+        admin.get('/users', async () => [])
+        admin.get('/users/:id', async () => PAYLOAD)
+      },
+      { prefix: '/admin' }
+    )
+  if (scenario === 'n-cookie') {
+    await app.register(fastifyCookie)
+    app.get('/login', async (req, reply) => {
+      const options = { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 3600 } as const
+      reply.setCookie('sid', 'abcdef0123456789', options)
+      return { ok: true }
+    })
+  }
+  if (scenario === 'n-async') {
+    app.decorateRequest('user', null)
+    app.decorateRequest('role', null)
+    app.addHook('onRequest', async (req: any) => {
+      req.user = await findUser(req.headers.authorization)
+    })
+    app.addHook('onRequest', async (req: any) => {
+      req.role = await findRole(req.user)
+    })
+    app.get('/orders/:id', async (req: any) => {
+      const order = await findOrder(req.params.id)
+      return { id: order, user: req.user, role: req.role }
+    })
+  }
+  if (scenario === 'n-headers')
+    app.get('/', async (req, reply) => {
+      reply.header('Cache-Control', 'no-store')
+      reply.header('X-Request-Id', 'abcdef')
+      reply.header('Vary', 'Accept')
+      return PAYLOAD
     })
   if (wantsHello(scenario)) app.get('/', async () => 'Hello World!')
   await app.listen({ port, host: '127.0.0.1' })

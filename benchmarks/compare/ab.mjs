@@ -45,6 +45,15 @@ const ALL = FLAGS
       // with the packages changed by scripts in the workflow
       ...(process.env.PATCHED ? [[`${builds[0][0]}-patched`, B(builds[0][1]), [], { SUFFIX: '-patched' }]] : []),
       ...(process.env.QUIET ? builds.map(([n, d]) => [`${n}-quiet`, B(d), [], { QUIET_HEADERS: '1' }]) : []),
+      // SLOTS=1: the last build with req and res in one place of V8 12's cache, and in two
+      ...(process.env.SLOTS
+        ? ['own', 'shared'].map((s) => [
+            `${builds.at(-1)[0]}-${s}`,
+            B(builds.at(-1)[1]),
+            ['--allow-natives-syntax'],
+            { SLOT: s, HOW: 'function' }
+          ])
+        : []),
       ['fastify', F, []]
     ]
 const SETS = {

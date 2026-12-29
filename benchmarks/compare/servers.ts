@@ -268,9 +268,32 @@ function wantsHello(scenario: Scenario): boolean {
 // Express and Express-compatible trees: the original from npm, or this
 // repository (at the base ref or the branch head) loaded from `dir`.
 const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 1))
+// an app whose req and res do (SLOT=shared) or don't (SLOT=own) share a place in V8 12's
+// cache of 64 dictionary classes: 1 app in 64 does. Needs --allow-natives-syntax
+function appWithSlot(createApp: ExpressModule, dir: string): Express {
+  const same = new Function('a', 'b', 'return %HaveSameMap(a, b)') as (a: object, b: object) => boolean
+  const { changePrototype } = require(`${dir}/lib/server-classes.js`) as { changePrototype(o: object, p: object): void }
+  for (let n = 1; ; n++) {
+    const app = createApp()
+    let last: http.IncomingMessage | undefined
+    let kept = 0
+    for (let i = 0; i < 12; i++) {
+      const req = new http.IncomingMessage(null as never)
+      const res = new http.ServerResponse(req)
+      changePrototype(req, app.request)
+      changePrototype(res, app.response)
+      if (last && i > 7 && same(last, req)) kept++
+      last = req
+    }
+    if (n > 20 && kept === (process.env.SLOT === 'own' ? 4 : 0)) {
+      console.error(`slot ${process.env.SLOT} after ${n} apps`)
+      return app
+    }
+  }
+}
 const express: Start = async (scenario, port, dir) => {
   const createApp: ExpressModule = dir === undefined ? expressOriginal : (require(dir) as ExpressModule)
-  const app: Express = createApp()
+  const app: Express = process.env.SLOT ? appWithSlot(createApp, dir as string) : createApp()
   if (process.env.LEAN_HEADERS) app.disable('etag').disable('x-powered-by')
   if (process.env.QUIET_HEADERS) app.disable('x-powered-by')
   if (process.env.END === 'direct')

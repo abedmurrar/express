@@ -215,6 +215,20 @@ describe('apps mounted in apps (fork)', function () {
     assert.deepStrictEqual(protos, ['plain: outer, outer', 'adds: its own, its own', 'true'])
   })
 
+  it('give req and res the app that they name', async function () {
+    const all = []
+    for (const create of [express, baseline]) {
+      const [outer, app, named] = [create(), create(), create()]
+      named.set('name', 'named')
+      app.request.app = named
+      app.response.app = named
+      app.use((req, res) => void res.json([req.app.get('name'), res.app.get('name'), req.app === app]))
+      outer.use(app)
+      all.push(await ask(outer, '/'))
+    }
+    assert.deepStrictEqual(all[0], all[1])
+  })
+
   it('inherit from the app they were mounted in last', async function () {
     const all = []
     for (const create of [express, baseline]) {
@@ -254,6 +268,15 @@ describe('app.request and app.response (fork)', function () {
       assert.strictEqual(Object.getPrototypeOf(value), express[name])
       assert.deepStrictEqual(Object.keys(app), keys)
     }
+  })
+
+  it('are not made by a request through a mounted app', async function () {
+    const outer = express()
+    const app = express()
+    app.use((req, res) => void res.json([req.app === app, res.app === app]))
+    outer.use('/m', app)
+    await request(outer).get('/m').expect(200, [true, true])
+    for (const name of NAMES) assert.ok(Object.getOwnPropertyDescriptor(app, name)?.get, name)
   })
 
   it('can be replaced before anything reads them', async function () {

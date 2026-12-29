@@ -1,6 +1,15 @@
 Unreleased (fork)
 =================
 
+## 🧪 Tests
+
+* The test of Node.js 22's hidden classes tries more than one app. In about one app of 64, V8 keeps the classes of `req` and `res` in the same place of a cache, and the test failed.
+
+## 📝 Docs
+
+* The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks#the-fork-compared-with-express-530-and-fastify) has the numbers of 5.5.13 and 6.0.0-rc.7, from four machines each. Fastify is 1.08 to 1.55 times faster than 5.x, 404s aside, and 1.02 to 1.26 times with the same headers; with those, 6.x is about as fast as Fastify, except with ten middleware or a mounted router.
+* It also says what [Node.js 22](https://abedmurrar.github.io/express/fork/benchmarks#on-nodejs-22) does in one start of the app in 64, when a function calls the app or the app is mounted in another: the app gains about a third of what it gains otherwise.
+
 5.5.13 / 2026-12-29
 ===================
 

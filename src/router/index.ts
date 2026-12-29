@@ -517,7 +517,7 @@ proto.handle = function handleRequest(req, res, callback) {
       if (keepPattern) setMatchedRoute(req, layer, path, noSlash)
     }
 
-    req.params = self.mergeParams ? mergeParams(layerParams, parentParams) : layerParams
+    req.params = self.mergeParams ? mergeParams(layerParams, parentParams, layerKeys) : layerParams
 
     // Not in router 2.2.0, where processParams() made this check after the
     // callback below was made: a layer with no parameters (every middleware,
@@ -906,22 +906,50 @@ function setMatchedRoute(req: RouterRequest, layer: LayerInstance, path: string,
 }
 
 /**
- * Merge params with parent params
+ * What `Object.assign(target, source)` does. That leaves V8's optimized code for
+ * params: with no prototype, V8 keeps them as a dictionary. Not in router 2.2.0.
  *
  * @private
  */
 
-function mergeParams(params: Params, parent: Params | undefined): Params {
+const isEnumerable = Object.prototype.propertyIsEnumerable
+
+function copyOwn(target: Params, source: Params): Params {
+  const keys = Reflect.ownKeys(source) as string[]
+
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i] as string
+    if (isEnumerable.call(source, key)) target[key] = source[key]
+  }
+
+  return target
+}
+
+/**
+ * Merge params with parent params
+ *
+ * `names` are the names in `params`, which its layer knows. The parent's can be
+ * any object: a handler may have put its own in `req.params`.
+ *
+ * @private
+ */
+
+function mergeParams(params: Params, parent: Params | undefined, names: string[]): Params {
   if (typeof parent !== 'object' || !parent) {
     return params
   }
 
   // make copy of parent for base
-  const obj = Object.assign({}, parent)
+  const obj = copyOwn({}, parent)
 
   // simple non-numeric merging
   if (!(0 in params) || !(0 in parent)) {
-    return Object.assign(obj, params)
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i] as string
+      obj[name] = params[name]
+    }
+
+    return obj
   }
 
   let i = 0

@@ -308,6 +308,8 @@ app.use('/blog', blog)
 
 `req.app`, `res.app` and everything that reads the app's settings (`req.ip`, `req.protocol`, `res.render()` and the rest) give what they did. Compare `req.app` with an app, not prototypes. An `app` property that your own code puts on `req` or `res` is replaced while a mounted app runs, and put back afterwards.
 
+Express 6 makes `app.request` and `app.response` when something first reads them. You can add members to them at any time, as in Express 5.
+
 ## Helpers only for the common methods; `method()` for the rest
 
 Apps, routers and routes have a helper (`app.get()`, `router.post()`, `route.put()`, ...) only for `delete`, `get`, `head`, `options`, `patch`, `post`, `put`, `query` and `trace`. Every other method Node supports goes through `method()`, which takes the method in any letter case:

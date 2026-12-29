@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* An app mounted in another is entered in fewer steps (6.x). For every request, Express looked whether the mounted app had added something to its own `request` or `response`. Now it makes these two objects when something first reads them, so an app that never does has nothing to look at. A small JSON answer from a mounted app: 5.4% more requests per second (median of six GitHub runners, 3.1% to 6.5%). Fastify is 1.26 times faster there, and 1.09 times with the same headers.
+
 ## 📝 Docs
 
 * The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks#the-fork-compared-with-express-530-and-fastify) has the numbers of 5.5.13 and 6.0.0-rc.7, from four machines each. Fastify is 1.08 to 1.55 times faster than 5.x, 404s aside, and 1.02 to 1.26 times with the same headers; with those, 6.x is about as fast as Fastify, except with ten middleware or a mounted router.

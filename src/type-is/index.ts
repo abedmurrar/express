@@ -110,8 +110,9 @@ function typeis(value: unknown, types_?: unknown, ...rest: unknown[]): string | 
     // with parameters). `val` passed media-typer's test, so it is exactly
     // type/subtype without a `*`, which mimeMatch() would also match. Left
     // out of mimeMatch() itself, which is public as `typeis.match()` and
-    // takes any two strings.
-    if (expected === val || mimeMatch(expected, val)) {
+    // takes any two strings. For the same reason, a type without a `*` that
+    // isn't equal doesn't match, as when a form meets express.json().
+    if (expected === val || (expected && expected.includes('*') && mimeMatch(expected, val))) {
       return type[0] === '+' || type.indexOf('*') !== -1 ? val : type
     }
   }

@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* A router with `mergeParams: true` copies its parent's parameters faster. `req.params` has no prototype, and V8 leaves its optimized code to copy such an object with `Object.assign()`. A route behind two routers, `/users/:user/posts/:post`, answers 5.6% more requests per second (median of six GitHub runners, 3.3% to 7.5%). Handlers get the same `req.params` as before.
+
 ## 🧪 Tests
 
 * The test of Node.js 22's hidden classes tries more than one app. In about one app of 64, V8 keeps the classes of `req` and `res` in the same place of a cache, and the test failed.

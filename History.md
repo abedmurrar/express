@@ -9,6 +9,7 @@ Unreleased (fork)
 ## 📝 Docs
 
 * The performance page says how to [let the server make the app's requests](https://abedmurrar.github.io/express/advanced/best-practice-performance#let-the-server-make-the-apps-requests) with Socket.IO or a function that calls the app, 16% on Node.js 24, and that an app mounted in another costs 22%, where a router costs neither.
+* The compatibility page links the security advisory for the versions in which Datadog's protection and Aikido's firewall missed attacks in request bodies, 5.4.0 to 5.5.10 and 6.0.0-rc.0 to rc.5: [GHSA-7j43-f6hg-7x5w](https://github.com/abedmurrar/express/security/advisories/GHSA-7j43-f6hg-7x5w).
 * The examples and guides send JSON with `res.json()`, since `res.send()` with an object is deprecated in the fork.
 * Four outdated comments in the examples are corrected: a wildcard's parameter, `res.locals`, and two that named the wrong user or folder (upstream PR #7666).
 

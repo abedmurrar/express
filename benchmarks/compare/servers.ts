@@ -22,6 +22,8 @@ import cors from 'cors'
 import fastifyHelmet from '@fastify/helmet'
 import fastifyCors from '@fastify/cors'
 import fastifyStatic from '@fastify/static'
+import fastifyView from '@fastify/view'
+import ejs from 'ejs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -69,6 +71,8 @@ export type Scenario =
   | 'k-stream'
   | 'k-proxy'
   | 'k-204'
+  | 'render'
+  | 'render-bare'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -102,7 +106,9 @@ export const SCENARIOS: readonly Scenario[] = [
   'k-buffer',
   'k-stream',
   'k-proxy',
-  'k-204'
+  'k-204',
+  'render',
+  'render-bare'
 ]
 
 export interface Check {
@@ -183,6 +189,8 @@ export const CHECKS: Record<Scenario, Check> = {
     json: { ip: '203.0.113.7', protocol: 'https', host: 'example.com' }
   },
   'k-204': { path: '/users/7', method: 'DELETE', status: 204 },
+  render: { path: '/', method: 'GET', status: 200 },
+  'render-bare': { path: '/', method: 'GET', status: 200, text: '<p>Users</p>' },
   app: {
     path: '/api/users/7',
     method: 'GET',
@@ -249,6 +257,8 @@ function listen(server: http.Server, port: number): Promise<void> {
 }
 
 /** Resources of a small shop: six routers with five routes each. */
+const VIEWS = path.join(import.meta.dirname, 'views')
+const PEOPLE = Array.from({ length: 20 }, (_, i) => ({ id: i, name: `User <${i}>`, email: `user${i}@example.com` }))
 const SHOP = ['auth', 'users', 'products', 'orders', 'carts', 'reviews']
 
 function wantsHello(scenario: Scenario): boolean {
@@ -387,6 +397,14 @@ const express: Start = async (scenario, port, dir) => {
       throw new Error('broken')
     })
   if (scenario === 'k-redirect') app.get('/', (req, res) => res.redirect('/login'))
+  if (scenario === 'render' || scenario === 'render-bare') {
+    app.set('views', VIEWS)
+    const bare = (_file: string, options: { title?: string }, done: (err: null, html: string) => void) =>
+      done(null, `<p>${options.title}</p>`)
+    app.engine('ejs', scenario === 'render' ? ejs.renderFile : (bare as never))
+    app.set('view engine', 'ejs')
+    app.get('/', (req, res) => void res.render('users', { title: 'Users', users: PEOPLE }))
+  }
   if (scenario === 'k-query') app.get('/search', (req, res) => void res.json(req.query))
   if (scenario === 'k-buffer') app.get('/', (req, res) => void res.type('application/octet-stream').send(CHUNK))
   if (scenario === 'k-stream')
@@ -532,6 +550,14 @@ const fastify: Start = async (scenario, port) => {
       throw new Error('broken')
     })
   if (scenario === 'k-redirect') app.get('/', (req, reply) => reply.redirect('/login'))
+  if (scenario === 'render') {
+    await app.register(fastifyView, { engine: { ejs }, root: VIEWS, production: true })
+    app.get('/', (req, reply) =>
+      (reply as unknown as { view(n: string, d: object): unknown }).view('users.ejs', { title: 'Users', users: PEOPLE })
+    )
+  }
+  if (scenario === 'render-bare')
+    app.get('/', (req, reply) => reply.type('text/html; charset=utf-8').send('<p>Users</p>'))
   if (scenario === 'k-query') app.get('/search', async (req) => req.query)
   if (scenario === 'k-buffer') app.get('/', (req, reply) => reply.type('application/octet-stream').send(CHUNK))
   if (scenario === 'k-stream')

@@ -112,6 +112,10 @@ jobs:
             builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
             ONLY=shop@50,api-mounted@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
             LABEL="cors alone" APP=cors ONLY=app@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          elif [ "$SCENARIOS" = render ]; then
+            export NODE_ENV=production
+            builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
+            ONLY=render@50,render-bare@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = hash ]; then
             node benchmarks/compare/hash.mjs
           elif [ "$SCENARIOS" = static ]; then

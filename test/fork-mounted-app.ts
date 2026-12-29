@@ -269,6 +269,21 @@ describe('app.request and app.response (fork)', function () {
     assert.deepStrictEqual(all[0], all[1])
   })
 
+  it('inherit from what replaced those of the app around them, unless read before (MIGRATING-6.md)', function () {
+    for (const name of NAMES) {
+      const outer = express()
+      const [unread, read] = [express(), express()]
+      outer.use(unread)
+      outer.use(read)
+      const old = outer[name]
+      assert.strictEqual(Object.getPrototypeOf(read[name]), old)
+      const replacement = Object.create(express[name])
+      outer[name] = replacement
+      assert.strictEqual(Object.getPrototypeOf(unread[name]), replacement)
+      assert.strictEqual(Object.getPrototypeOf(read[name]), old)
+    }
+  })
+
   it('can be made while a tool that wraps Object.setPrototypeOf reads them', function () {
     const app = express()
     const original = Object.setPrototypeOf

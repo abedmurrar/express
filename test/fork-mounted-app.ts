@@ -1,0 +1,217 @@
+// Not from upstream. In 6.x, a mounted app whose `request` and `response` add nothing
+// but `app` doesn't change the prototypes of req and res: it sets `req.app` and
+// `res.app` (app.handle in src/application.ts). Everything a handler reads through
+// them is what Express 5.3.0 gives.
+
+import assert from 'node:assert'
+import express from '..'
+import request from 'supertest'
+
+type Express = ReturnType<typeof express>
+type Create = typeof express
+
+const baseline = require('express-baseline') as Create
+const symbol = Symbol('mine')
+
+/** An app with settings of its own, so that each getter of req tells whose it reads. */
+function make(create: Create, name: string, proxy: unknown): Express {
+  const app = create()
+  app.set('name', name)
+  app.set('trust proxy', proxy)
+  app.set('subdomain offset', name.length)
+  app.set('query parser', name === 'outer' ? 'extended' : 'simple')
+  app.locals.name = name
+  return app
+}
+
+/** What a handler sees. */
+function look(where: string, req: any, res: any): unknown {
+  return [
+    where,
+    req.app.get('name'),
+    res.app.get('name'),
+    res.app === req.app,
+    req.ip,
+    req.ips,
+    req.protocol,
+    req.hostname,
+    req.subdomains,
+    req.baseUrl,
+    req.url,
+    typeof req.mine === 'function' ? req.mine() : 'none',
+    typeof res.mine === 'function' ? res.mine() : 'none',
+    typeof req[symbol] === 'function' ? req[symbol]() : 'none',
+    'app' in req
+  ]
+}
+
+interface Tree {
+  outer: Express
+  middle: Express
+  inner: Express
+}
+
+/** outer, with middle mounted at /m, with inner mounted at /i, each looking before and after. */
+function tree(create: Create, setUp: (apps: Tree) => void) {
+  const seen: unknown[] = []
+  const see =
+    (where: string) =>
+    (req: any, res: any, next: () => void): void => {
+      seen.push(look(where, req, res))
+      next()
+    }
+  const apps: Tree = {
+    outer: make(create, 'outer', true),
+    middle: make(create, 'middle', false),
+    inner: make(create, 'inner', 'loopback')
+  }
+  const { outer, middle, inner } = apps
+  setUp(apps)
+  inner.use(see('inner'))
+  inner.get('/answer', (req, res) => void res.json(look('answer', req, res)))
+  inner.get('/fail', () => {
+    throw new Error('failed')
+  })
+  middle.use(see('middle before'))
+  middle.use('/i', inner)
+  middle.use(see('middle after'))
+  outer.use(see('outer before'))
+  outer.use('/m', middle)
+  outer.use(see('outer after'))
+  outer.use((err: Error, req: any, res: any, next: (err: Error) => void) => {
+    seen.push(err.message, look('outer error', req, res))
+    next(err)
+  })
+  outer.use((_err: Error, _req: any, res: any, _next: unknown) => void res.status(500).send('error'))
+  outer.use((_req, res) => void res.send('end'))
+  return { apps, seen }
+}
+
+const mine = (name: string) => ({
+  value: () => name,
+  configurable: true,
+  writable: true
+})
+
+const TREES: Record<string, (apps: Tree) => void> = {
+  'apps that add nothing': () => {},
+  'an outer app with a method of its own': ({ outer }) => {
+    Object.defineProperty(outer.request, 'mine', mine('outer'))
+    Object.defineProperty(outer.response, 'mine', mine('outer'))
+  },
+  'a mounted app with a method on its request': ({ middle }) => {
+    Object.defineProperty(middle.request, 'mine', mine('middle'))
+  },
+  'a mounted app with a method on its response': ({ middle }) => {
+    Object.defineProperty(middle.response, 'mine', mine('middle'))
+  },
+  'a method in an app mounted in a mounted app': ({ inner }) => {
+    Object.defineProperty(inner.request, 'mine', mine('inner'))
+  },
+  'a response method in an app mounted in a mounted app': ({ inner }) => {
+    Object.defineProperty(inner.response, 'mine', mine('inner'))
+  },
+  'a symbol on a mounted app': ({ middle }) => {
+    Object.defineProperty(middle.request, symbol, mine('middle'))
+  },
+  // the innermost one: when an app that contains another has no `app` of its own,
+  // 5.3.0 gives it back the wrong prototypes
+  'a request put in the place of a mounted app\u2019s own': ({ inner }) => {
+    inner.request = Object.create(inner.request, { mine: mine('inner') })
+  }
+}
+
+const PATHS = ['/m/i/answer?a[b]=1', '/m/i/nothing', '/m/i/fail', '/m/nothing', '/nothing']
+
+async function ask(app: Express, path: string): Promise<unknown> {
+  const { status, text } = await request(app)
+    .get(path)
+    .set({ 'X-Forwarded-For': '203.0.113.9, 203.0.113.10', 'X-Forwarded-Proto': 'https', Host: 'a.b.example.com' })
+  return [status, text]
+}
+
+describe('apps mounted in apps (fork)', function () {
+  for (const [name, setUp] of Object.entries(TREES)) {
+    it(`read what they do in Express 5.3.0: ${name}`, async function () {
+      const all = []
+      for (const create of [express, baseline]) {
+        const { apps, seen } = tree(create, setUp)
+        const answers = []
+        for (const path of PATHS) answers.push(await ask(apps.outer, path))
+        all.push({ answers, seen })
+      }
+      assert.strictEqual(all[0]?.seen.length, 19)
+      assert.deepStrictEqual(all[0], all[1])
+    })
+  }
+
+  it('read a method that a mounted app gets between two requests', async function () {
+    const all = []
+    for (const create of [express, baseline]) {
+      const { apps, seen } = tree(create, () => {})
+      const answers = [await ask(apps.outer, '/m/i/answer')]
+      Object.defineProperty(apps.middle.request, 'mine', mine('middle'))
+      answers.push(await ask(apps.outer, '/m/i/answer'))
+      Object.defineProperty(apps.inner.response, 'mine', mine('inner'))
+      answers.push(await ask(apps.outer, '/m/i/answer'))
+      all.push({ answers, seen })
+    }
+    assert.deepStrictEqual(all[0], all[1])
+  })
+
+  it('can call another app, or the one around them, without next', async function () {
+    const all = []
+    for (const create of [express, baseline]) {
+      const outer = make(create, 'outer', true)
+      const middle = make(create, 'middle', false)
+      const plain = make(create, 'plain', false)
+      const adds = make(create, 'adds', 'loopback')
+      Object.defineProperty(adds.request, 'mine', mine('adds'))
+      for (const app of [plain, adds]) app.use((req, res) => void res.json(look('called', req, res)))
+      outer.get('/outer', (req, res) => void res.json(look('outer', req, res)))
+      middle.get('/plain', (req, res) => void plain(req, res))
+      middle.get('/adds', (req, res) => void adds(req, res))
+      middle.get('/outer', (req, res) => void outer(req, res))
+      outer.use('/m', middle)
+      const answers = []
+      for (const path of ['/m/plain', '/m/adds', '/m/outer']) answers.push(await ask(outer, path))
+      all.push(answers)
+    }
+    assert.deepStrictEqual(all[0], all[1])
+  })
+
+  it('leave no app on a request that no mounted app has seen', async function () {
+    const outer = express()
+    outer.use('/m', express())
+    outer.use((req, res) => void res.json([Object.hasOwn(req, 'app'), Object.hasOwn(res, 'app')]))
+    await request(outer).get('/').expect(200, [false, false])
+    await request(outer).get('/m').expect(200, [true, true])
+  })
+
+  it('keep the prototypes of the app around them, unless they add something', async function () {
+    const outer = express()
+    const plain = express()
+    const adds = express()
+    Object.defineProperty(adds.request, 'mine', mine('adds'))
+    const protos: string[] = []
+    for (const [name, app] of Object.entries({ plain, adds })) {
+      app.use((req, res, next) => {
+        const whose = (o: object, key: 'request' | 'response') =>
+          Object.getPrototypeOf(o) === app[key]
+            ? 'its own'
+            : Object.getPrototypeOf(o) === outer[key]
+              ? 'outer'
+              : 'other'
+        protos.push(`${name}: ${whose(req, 'request')}, ${whose(res, 'response')}`)
+        next()
+      })
+      outer.use(app)
+    }
+    outer.use((req, res) => {
+      protos.push(String(Object.getPrototypeOf(req) === outer.request && Object.getPrototypeOf(res) === outer.response))
+      res.send('ok')
+    })
+    await request(outer).get('/').expect(200, 'ok')
+    assert.deepStrictEqual(protos, ['plain: outer, outer', 'adds: its own, its own', 'true'])
+  })
+})

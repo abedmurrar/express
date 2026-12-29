@@ -300,7 +300,7 @@ For more information, see [Using Environment Variables In systemd Units](https:/
 `app.listen()` and `http.createServer(app)` make a server that creates each `req` and `res` for the app. Three things take that away, and the app then changes the prototypes of both on every request, as Express 5.3.0 does:
 
 * A function of your own that calls the app, as in `http.createServer((req, res) => app(req, res))`. Pass [`app.serverOptions()`](/api/application#appserveroptions) as the first argument.
-* An app made with `express()` and mounted in another app with `app.use()`. Unless it needs settings of its own, make it with [`express.Router()`](/api/router).
+* An app made with `express()`, mounted in another app with `app.use()`, that adds members to its own `app.request` or `app.response`. Add them to the outer app's instead: the mounted app inherits them. In Express 5, every mounted app does this.
 * An `upgrade` listener on the server, as for WebSockets. There, only `req` is changed.
 
 On Node.js 24 and later that costs a few microseconds per request. On Node.js 20 to 23 it makes a small app [about three to four times slower](/fork/benchmarks#on-nodejs-22).

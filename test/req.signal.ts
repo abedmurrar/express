@@ -376,13 +376,13 @@ describe('req.signal', function () {
       })
       blog.use(function (req, res, next) {
         signals.push(req.signal)
-        assert.strictEqual(Object.getPrototypeOf(req), blog.request)
+        assert.strictEqual(req.app, blog)
         next()
       })
       app.use('/blog', blog)
       app.use(function (req, res) {
         signals.push(req.signal)
-        assert.strictEqual(Object.getPrototypeOf(req), app.request)
+        assert.strictEqual(req.app, app)
         res.send(String(signals.length))
       })
       server = await listen(app, true)

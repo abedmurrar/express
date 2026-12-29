@@ -292,6 +292,22 @@ A sub-app that changed its own routing setting after its router was created, but
 
 Mounting one sub-app under two parents that disagree on a routing setting the sub-app inherits now throws `EXPRESS_ERR_CONFLICTING_ROUTING_SETTING`: its routes can follow only one. Set the setting on the sub-app itself to mount it under both.
 
+## A mounted app sets req.app instead of changing prototypes
+
+Express 5 gives `req` and `res` the prototypes of a mounted app (`blog.request` and `blog.response`) while that app runs, and the outer app's again afterwards. Express 6 does that only when the mounted app has added something to its `request` or `response`. When it hasn't, `req` and `res` keep the outer app's prototypes, which have the same members, and get the mounted app as their own `app` property:
+
+```js
+const blog = express()
+blog.get('/', (req, res) => {
+  req.app === blog                               // true in both
+  Object.getPrototypeOf(req) === blog.request    // Express 5: true. Express 6: false
+  Object.keys(req).includes('app')               // Express 5: false. Express 6: true
+})
+app.use('/blog', blog)
+```
+
+`req.app`, `res.app` and everything that reads the app's settings (`req.ip`, `req.protocol`, `res.render()` and the rest) give what they did. Compare `req.app` with an app, not prototypes. An `app` property that your own code puts on `req` or `res` is replaced while a mounted app runs, and put back afterwards.
+
 ## Helpers only for the common methods; `method()` for the rest
 
 Apps, routers and routes have a helper (`app.get()`, `router.post()`, `route.put()`, ...) only for `delete`, `get`, `head`, `options`, `patch`, `post`, `put`, `query` and `trace`. Every other method Node supports goes through `method()`, which takes the method in any letter case:

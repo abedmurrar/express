@@ -235,9 +235,11 @@ describe('app.listen()', function () {
       })
     })
 
-    it('should swap to a mounted app and back to the parent', function (done) {
+    it('should swap to a mounted app that adds to its request, and back to the parent', function (done) {
       const app = express()
       const blog = express()
+      // 6.x: one that adds nothing keeps the parent's (test/fork-mounted-app.ts)
+      Object.assign(blog.request, { mine: true })
       let seen = []
 
       function record(name, owner) {

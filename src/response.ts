@@ -457,18 +457,10 @@ function isPlain(response: ExpressResponse): boolean {
  */
 
 function sentWhole(res: ExpressResponse, type: string, body: string): boolean {
-  const app = res.app
-  if (
-    app === undefined ||
-    res.req === undefined ||
-    !canSendWhole(res) ||
-    !isPlain(res) ||
-    res.type !== plainType ||
-    res.status !== plainStatus
-  ) {
+  if (!canSendWhole(res) || !isPlain(res) || res.type !== plainType || res.status !== plainStatus) {
     return false
   }
-  let tag = app.get('etag fn') as ETagFunction | undefined
+  let tag = res.app.get('etag fn') as ETagFunction | undefined
   if (tag !== undefined && tag !== weakETag && tag !== strongETag) return false
   const method = res.req.method
   if ((method !== 'GET' && method !== 'QUERY') || res.statusCode >= 300) tag = undefined

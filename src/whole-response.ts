@@ -104,7 +104,6 @@ export function sendWhole(res: ExpressResponse, type: string, body: string, tag:
   }
 
   if (fresh) {
-    res.status(304)
     sent[sentHeaders] = headers.slice(4)
     res.writeHead(304, sent[sentHeaders])
     res.end()

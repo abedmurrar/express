@@ -193,8 +193,13 @@ describe('robustness: slow clients', function () {
       }, 'the server to be held back by the paused client')
       const buffered = res.writableLength
 
-      const ended = new Promise<any>(function (resolve) {
+      // support.connect ignores socket errors, so without the 'close' listener
+      // a connection that is reset would only show up as a test timeout
+      const ended = new Promise<void>(function (resolve, reject) {
         socket.on('end', resolve)
+        socket.on('close', function () {
+          reject(new Error('the connection closed after ' + received + ' bytes, before its end'))
+        })
       })
       socket.resume()
       await ended

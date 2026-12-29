@@ -1,4 +1,4 @@
-// Not from upstream. In 6.x, `express.static()` asks Node for no error when there
+// Not from upstream. `express.static()` asks Node for no error when there
 // is no file, and calls next() itself (`_onMissing` in src/send/index.ts). What a
 // client and the handlers after it see is compared with Express 5.3.0.
 
@@ -126,6 +126,27 @@ describe('express.static() and a missing file (fork)', function () {
     assert.ok(calls > 0)
   })
 
+  it('gives one that was there before Express two arguments too', async function () {
+    const expected = await answers(express)
+    const { stat } = fs
+    const lib = path.join(__dirname, '..', '..', 'lib') + path.sep
+    const loaded = Object.keys(require.cache).filter((file) => file.startsWith(lib))
+    const modules = loaded.map((file) => require.cache[file])
+    for (const file of loaded) delete require.cache[file]
+    let calls = 0
+    fs.stat = function (file: string, callback: () => void) {
+      calls++
+      stat(file, callback)
+    } as typeof fs.stat
+    try {
+      assert.deepStrictEqual(await answers(require('../../lib/express') as Create), expected)
+    } finally {
+      fs.stat = stat
+      loaded.forEach((file, i) => (require.cache[file] = modules[i]))
+    }
+    assert.ok(calls > 0)
+  })
+
   it('makes no error, unless something could read it', async function () {
     const proto = Object.getPrototypeOf(send({}, '/'))
     const { error } = proto
@@ -135,8 +156,9 @@ describe('express.static() and a missing file (fork)', function () {
       return error.apply(this, args)
     }
     // Node.js before 24.15 always gives the error
-    const [major, minor] = process.versions.node.split('.').map(Number) as [number, number]
-    const none = major > 24 || minor >= 15 ? 0 : 1
+    const none = await new Promise<number>((resolve) => {
+      fs.stat(path.join(ROOT, 'none'), { throwIfNoEntry: false } as { bigint?: false }, (err) => resolve(err ? 1 : 0))
+    })
     try {
       for (const [options, expected] of [
         [undefined, none],

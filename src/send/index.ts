@@ -195,11 +195,13 @@ const MAX_MAXAGE = 60 * 60 * 24 * 365 * 1000 // 1 year
 const UP_PATH_REGEXP = /(?:^|[\\/])\.\.(?:[\\/]|$)/
 
 /**
- * Node's own `fs.stat()`, to tell when an app or a test has replaced it.
+ * Node's own `fs.stat()`, to tell when an app or a test has replaced it. It has
+ * one parameter before the optional ones, and a replacement that takes a path
+ * and a callback has two.
  * @private
  */
 
-const nodeStat = fs.stat
+const nodeStat = fs.stat.length === 1 ? fs.stat : null
 
 /**
  * Asks `fs.stat()` for no error when there is no file. `@types/node` has the
@@ -821,7 +823,7 @@ proto.sendFile = function sendFile(path) {
   debug('stat "%s"', path)
   // Not in send: an error for a missing file costs Node more than looking for
   // it. A function that replaced fs.stat gets the two arguments it always got.
-  // Node.js before 24.15 has no such option, and gives the error
+  // Node.js before 24.15 doesn't know the option, and gives the error
   const onMissing = this._onMissing
   if (onMissing !== null && this._extensions.length === 0 && fs.stat === nodeStat) {
     fs.stat(path, NO_ERROR_IF_MISSING, function onstatOrMissing(err, stat: Stats | undefined) {

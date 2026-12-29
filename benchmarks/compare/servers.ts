@@ -544,6 +544,8 @@ const express: Start = async (scenario, port, dir) => {
   }
   if (scenario === 'n-subapp') {
     const admin = createApp()
+    // an app has its own etag setting: the outer app's doesn't reach it
+    if (process.env.LEAN_HEADERS) admin.disable('etag').disable('x-powered-by')
     admin.get('/users', (req, res) => void res.json([]))
     admin.get('/users/:id', (req, res) => void res.json(PAYLOAD))
     app.use('/admin', admin)

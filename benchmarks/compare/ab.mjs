@@ -106,6 +106,7 @@ const load = (s, d, conns = 50) => {
     ...(c.body ? { body: c.body } : {}),
     connections: conns,
     duration: d,
+    ...(c.method === 'HEAD' ? { setupClient: path.join(here, 'head-client.cjs') } : {}),
     // a worker can't be given a Buffer
     ...(process.env.GZIP ? {} : { workers: conns > 1 ? 2 : 1 })
   })

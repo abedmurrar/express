@@ -183,6 +183,9 @@ jobs:
             ONLY=n-form@50,post-form@50,post-json@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = files ]; then
             ONLY=static-304@50,miss@50,static@50,sendfile@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          elif [ "$SCENARIOS" = early ]; then
+            builds=("5.3.0=${builds[0]#*=}/node_modules/express-baseline" "${builds[@]}")
+            ONLY=n-401@50,n-head@50,n-preflight@50,n-spa@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = subapp ]; then
             export LEAN=1
             ONLY=n-subapp@50,n-nested@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"

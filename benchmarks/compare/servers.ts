@@ -83,6 +83,10 @@ export type Scenario =
   | 'n-async'
   | 'n-headers'
   | 'n-form'
+  | 'n-401'
+  | 'n-head'
+  | 'n-preflight'
+  | 'n-spa'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -127,12 +131,16 @@ export const SCENARIOS: readonly Scenario[] = [
   'n-cookie',
   'n-async',
   'n-headers',
-  'n-form'
+  'n-form',
+  'n-401',
+  'n-head',
+  'n-preflight',
+  'n-spa'
 ]
 
 export interface Check {
   path: string
-  method: 'GET' | 'POST' | 'DELETE'
+  method: 'GET' | 'POST' | 'DELETE' | 'HEAD' | 'OPTIONS'
   body?: string
   headers?: Record<string, string>
   status: number
@@ -159,6 +167,8 @@ const POST_BODY = JSON.stringify(ITEMS ? PAYLOAD : { user: 'tobi', tags: ['a', '
 // other frameworks with their own, which give the same object for it.
 const QUERY = 'q=express+router&page=2&sort=desc&limit=20&tag=a&tag=b'
 const QUERY_RESULT = { q: 'express router', page: '2', sort: 'desc', limit: '20', tag: ['a', 'b'] }
+
+const INDEX = '<!doctype html><title>App</title><div id="root"></div><script src="/large.js"></script>'
 
 export const CHECKS: Record<Scenario, Check> = {
   hello: { path: '/', method: 'GET', status: 200, text: 'Hello World!' },
@@ -247,6 +257,23 @@ export const CHECKS: Record<Scenario, Check> = {
     status: 200,
     json: { n: 6 }
   },
+  // no token: the login check answers, and the route isn't reached
+  'n-401': { path: '/api/users/7', method: 'GET', status: 401, json: { error: 'unauthorized' } },
+  // a health check or a crawler
+  'n-head': { path: '/', method: 'HEAD', status: 200 },
+  // what a browser asks before a request to another origin
+  'n-preflight': {
+    path: '/api/users/7',
+    method: 'OPTIONS',
+    headers: {
+      origin: 'https://app.example.com',
+      'access-control-request-method': 'PUT',
+      'access-control-request-headers': 'content-type'
+    },
+    status: 204
+  },
+  // a page of a single-page app: no such file, so index.html
+  'n-spa': { path: '/settings/profile', method: 'GET', status: 200, text: INDEX },
   app: {
     path: '/api/users/7',
     method: 'GET',
@@ -296,6 +323,7 @@ const PUBLIC = path.join(os.tmpdir(), 'bench-public')
 mkdirSync(PUBLIC, { recursive: true })
 function files() {
   writeFileSync(path.join(PUBLIC, 'small.txt'), 'Hello World!')
+  writeFileSync(path.join(PUBLIC, 'index.html'), INDEX)
   writeFileSync(path.join(PUBLIC, 'large.js'), 'const answer = 42 // the answer\n'.repeat(3200))
 }
 
@@ -595,6 +623,24 @@ const express: Start = async (scenario, port, dir) => {
       res.set('Vary', 'Accept')
       res.json(PAYLOAD)
     })
+  if (scenario === 'n-401') {
+    app.use('/api', (req, res, next) => {
+      if (req.headers.authorization === 'Bearer abcdef') return next()
+      res.status(401).json({ error: 'unauthorized' })
+    })
+    app.get('/api/users/:id', (req, res) => void res.json(PAYLOAD))
+  }
+  if (scenario === 'n-head') app.get('/', (req, res) => void res.json(PAYLOAD))
+  if (scenario === 'n-preflight') {
+    app.use(cors())
+    app.put('/api/users/:id', (req, res) => void res.json(PAYLOAD))
+  }
+  if (scenario === 'n-spa') {
+    files()
+    app.use(createApp.static(PUBLIC))
+    app.get('/api/users/:id', (req, res) => void res.json(PAYLOAD))
+    app.get('/*page', (req, res) => res.sendFile('index.html', { root: PUBLIC }))
+  }
   // app.listen() is what most apps call, and what upstream PR #7555 optimises
   await new Promise<void>((resolve) => {
     const how = process.env.HOW
@@ -796,6 +842,27 @@ const fastify: Start = async (scenario, port) => {
       reply.header('Vary', 'Accept')
       return PAYLOAD
     })
+  if (scenario === 'n-401')
+    app.register(
+      async (api) => {
+        api.addHook('onRequest', async (req, reply) => {
+          if (req.headers.authorization !== 'Bearer abcdef') return reply.code(401).send({ error: 'unauthorized' })
+        })
+        api.get('/users/:id', async () => PAYLOAD)
+      },
+      { prefix: '/api' }
+    )
+  if (scenario === 'n-head') app.get('/', async () => PAYLOAD)
+  if (scenario === 'n-preflight') {
+    await app.register(fastifyCors)
+    app.put('/api/users/:id', async () => PAYLOAD)
+  }
+  if (scenario === 'n-spa') {
+    files()
+    app.register(fastifyStatic, { root: PUBLIC })
+    app.get('/api/users/:id', async () => PAYLOAD)
+    app.setNotFoundHandler((_req, reply) => reply.sendFile('index.html'))
+  }
   if (wantsHello(scenario)) app.get('/', async () => 'Hello World!')
   await app.listen({ port, host: '127.0.0.1' })
 }

@@ -28,15 +28,8 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm install --ignore-scripts --include=dev
       - run: npm run build
-      - name: a new file each time, on both versions
+      - name: the same steps on the fork, 5.3.0 and a server without files
         run: |
-          timeout 240 node lab/fresh.cjs . 400 > fork.log 2>&1 &
-          timeout 240 node lab/fresh.cjs node_modules/express-baseline 400 > old.log 2>&1 &
-          wait
-          for f in fork old; do echo "RESULT $f"; tail -8 $f.log; done
-      - name: the test itself, with load
-        run: |
-          timeout 1200 node lab/slow.cjs . 1000000 > /dev/null 2>&1 &
-          timeout 1200 node lab/slow.cjs node_modules/express-baseline 1000000 > /dev/null 2>&1 &
-          end=$(( $(date +%s) + 1140 )); i=0
-          while [ $(date +%s) -lt $end ]; do i=$((i+1)); npx vitest run test/robustness/slow-clients.ts 2>&1 | grep -E "Tests |STUCK|SLOW" | sed "s/^/VITEST $i /"; done || true
+          timeout 900 node lab/slow.cjs . 1000000 > /dev/null 2>&1 &
+          timeout 900 node lab/slow.cjs node_modules/express-baseline 1000000 > /dev/null 2>&1 &
+          timeout 900 node lab/held.cjs 780 fork=. old=node_modules/express-baseline memory=node

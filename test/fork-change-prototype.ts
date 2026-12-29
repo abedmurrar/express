@@ -62,19 +62,29 @@ function app(): Express {
 
 describe('changing the prototypes of req and res (fork)', function () {
   it('gives each request the hidden class of the one before', async function () {
-    const called = app()
-    const sockets = http.createServer(app())
-    sockets.on('upgrade', (_req, socket) => socket.destroy())
-    const servers = {
-      'a function that calls the app': http.createServer((req, res) => called(req, res)),
-      'an app mounted in another': http.createServer(express().use(app())),
-      'a server with an upgrade listener': sockets,
-      'the app itself': http.createServer(app())
+    const servers: Record<string, () => http.Server> = {
+      'a function that calls the app': () => {
+        const called = app()
+        return http.createServer((req, res) => called(req, res))
+      },
+      'an app mounted in another': () => http.createServer(express().use(app())),
+      'a server with an upgrade listener': () =>
+        http.createServer(app()).on('upgrade', (_req, socket) => socket.destroy()),
+      'the app itself': () => http.createServer(app())
     }
-    for (const [name, server] of Object.entries(servers)) {
-      const { req, res } = await sameClasses(server)
-      // the first few may differ, while V8 settles
-      assert.ok(req >= 15 && res >= 15, `${name}: ${req} and ${res} of 20`)
+    for (const [name, make] of Object.entries(servers)) {
+      // V8 12 finds the class again in a cache of 64, at a place it picks from a random
+      // number of the prototype's: for 1 app in 64, req and res have the same place, and
+      // neither ever finds its own. Another app has other numbers.
+      const seen: string[] = []
+      let kept = false
+      while (!kept && seen.length < 4) {
+        const { req, res } = await sameClasses(make())
+        // the first few may differ, while V8 settles
+        kept = req >= 15 && res >= 15
+        seen.push(`${req} and ${res} of 20`)
+      }
+      assert.ok(kept, `${name}: ${seen.join(', ')}`)
     }
   })
 })

@@ -81,6 +81,8 @@ function returnsUpgrades(server: UpgradingServer): boolean {
  */
 
 function hasOtherListeners(socket?: object): boolean {
+  // throwaway, only to measure what the check costs
+  if (socket !== undefined) return false
   const server = (socket as { server?: UpgradingServer | null } | undefined)?.server
   return (
     typeof server?.listenerCount === 'function' &&

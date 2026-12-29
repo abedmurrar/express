@@ -211,8 +211,12 @@ describe('apps mounted in apps (fork)', function () {
       protos.push(String(Object.getPrototypeOf(req) === outer.request && Object.getPrototypeOf(res) === outer.response))
       res.send('ok')
     })
-    await request(outer).get('/').expect(200, 'ok')
-    assert.deepStrictEqual(protos, ['plain: outer, outer', 'adds: its own, its own', 'true'])
+    // the second time, `plain.request` has been read
+    for (let i = 0; i < 2; i++) {
+      protos.length = 0
+      await request(outer).get('/').expect(200, 'ok')
+      assert.deepStrictEqual(protos, ['plain: outer, outer', 'adds: its own, its own', 'true'])
+    }
   })
 
   it('give req and res the app that they name', async function () {

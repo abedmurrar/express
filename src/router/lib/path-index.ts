@@ -61,6 +61,12 @@
  * - The router below sees the rest of the same path: it is all of `req.url` up to
  *   a "?", without a `//`, which can start a host, and the request came without one.
  *
+ * An app that `app.use(path, subApp)` mounts is a router one step further in, and
+ * going into it takes as long as going into ten routers: `app.handle()` changes
+ * the prototypes of `req` and `res`, and then back. It is skipped as a router is,
+ * when `req` and `res` are as it would leave them; `X-Powered-By`, which it sets,
+ * is set here (`passApps()`).
+ *
  * @private
  */
 

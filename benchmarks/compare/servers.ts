@@ -67,6 +67,7 @@ export type Scenario =
   | 'share-first'
   | 'share-3'
   | 'share-guard'
+  | 'share-mw'
   | 'k-error'
   | 'k-async-error'
   | 'k-404'
@@ -141,6 +142,7 @@ export const SCENARIOS: readonly Scenario[] = [
   'share-first',
   'share-3',
   'share-guard',
+  'share-mw',
   'k-error',
   'k-async-error',
   'k-404',
@@ -284,6 +286,12 @@ export const CHECKS: Record<Scenario, Check> = {
   'share-last': { path: '/api/r9/7', method: 'GET', status: 200, json: { id: '7', of: 'r9' } },
   'share-first': { path: '/api/r0/7', method: 'GET', status: 200, json: { id: '7', of: 'r0' } },
   'share-3': { path: '/api/r2/7', method: 'GET', status: 200, json: { id: '7', of: 'r2' } },
+  'share-mw': {
+    path: '/api/resource9/123456',
+    method: 'GET',
+    status: 200,
+    json: { id: '123456', of: 'resource9' }
+  },
   'share-guard': { path: '/api/r9/7', method: 'GET', status: 200, json: { id: '7', of: 'r9' } },
   'k-error': { path: '/', method: 'GET', status: 500, json: { error: 'broken' } },
   'k-async-error': { path: '/', method: 'GET', status: 500, json: { error: 'broken' } },
@@ -765,7 +773,14 @@ const express: Start = async (scenario, port, dir) => {
   if (scenario === 'n-text')
     app.post('/note', createApp.text(), (req, res) => void res.json({ n: (req.body as string).length }))
   if (scenario === 'n-wild') app.get('/files/*path', (req, res) => void res.send((req.params as any).path.join('/')))
-  if (scenario.startsWith('share-')) {
+  if (scenario === 'share-mw') {
+    // what many apps put before their API: a limiter, a check of the user and a log
+    for (let i = 0; i < 3; i++) app.use('/api', (req, res, next) => next())
+    const router = createApp.Router()
+    router.get('/resource9', (req, res) => void res.json([]))
+    router.get('/resource9/:id', (req, res) => void res.json({ id: req.params.id, of: 'resource9' }))
+    app.use('/api', router)
+  } else if (scenario.startsWith('share-')) {
     // a router for each kind of thing, all of them mounted at /api
     for (let i = 0; i < (scenario === 'share-3' ? 3 : 10); i++) {
       const of = 'r' + i
@@ -1066,7 +1081,16 @@ const fastify: Start = async (scenario, port) => {
   }
   if (scenario === 'n-text') app.post('/note', async (req: any) => ({ n: req.body.length }))
   if (scenario === 'n-wild') app.get('/files/*', async (req: any) => req.params['*'])
-  if (scenario.startsWith('share-'))
+  if (scenario === 'share-mw')
+    app.register(
+      async (router) => {
+        for (let i = 0; i < 3; i++) router.addHook('onRequest', async () => {})
+        router.get('/resource9', async () => [])
+        router.get('/resource9/:id', async (req) => ({ id: (req.params as { id: string }).id, of: 'resource9' }))
+      },
+      { prefix: '/api' }
+    )
+  else if (scenario.startsWith('share-'))
     for (let i = 0; i < (scenario === 'share-3' ? 3 : 10); i++) {
       const of = 'r' + i
       app.register(

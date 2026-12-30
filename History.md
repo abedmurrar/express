@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* Requests with a long URL are answered faster: Express looked at every character of it, and once more in each mounted router. It now uses a regular expression and `indexOf()` for a URL of more than 16 characters. A path with three UUIDs, and a URL with a query string of 187 characters: 3.0% more requests per second each (medians of six GitHub runners, 1.2% to 4.0% and 2.4% to 8.7%).
+
 5.5.14 / 2026-12-30
 ===================
 

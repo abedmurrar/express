@@ -142,6 +142,42 @@ function originalurl(req: RequestLike): NodeUrl | undefined {
 const NOT_PLAIN_REGEXP = /[\t\n\f\r #\u00a0\ufeff]/
 
 /**
+ * Where the first "?" of a URL that starts with a slash is: -1 without one, and
+ * -2 when it has one of the characters of NOT_PLAIN_REGEXP.
+ *
+ * 1.3.3 has the loop for every URL. Two built-ins take a tenth of its work for a
+ * long one, and more than it for a short one.
+ * @private
+ */
+
+function queryIndex(str: string): number {
+  if (str.length > 16) {
+    return NOT_PLAIN_REGEXP.test(str) ? -2 : str.indexOf('?')
+  }
+
+  let index = -1
+
+  for (let i = 1; i < str.length; i++) {
+    switch (str.charCodeAt(i)) {
+      case 0x3f /* ?  */:
+        if (index === -1) index = i
+        break
+      case 0x09: /* \t */
+      case 0x0a: /* \n */
+      case 0x0c: /* \f */
+      case 0x0d: /* \r */
+      case 0x20: /*    */
+      case 0x23: /* #  */
+      case 0xa0:
+      case 0xfeff:
+        return -2
+    }
+  }
+
+  return index
+}
+
+/**
  * Parse the `str` url with fast-path short-cut.
  *
  * Anything but a string goes to url.parse(), which returns a `Url` as it
@@ -157,17 +193,15 @@ function fastparse(str: unknown): CachedUrl {
     return parse(str as string)
   }
 
-  // 1.3.3 looked for these characters and the first "?" in a loop. The two
-  // built-ins take less than a tenth of the work for a long query string, and a
-  // mounted router reads the URL again.
-  if (NOT_PLAIN_REGEXP.test(str)) {
+  const mark = queryIndex(str)
+
+  if (mark === -2) {
     return parse(str)
   }
 
   let pathname = str
   let query: string | null = null
   let search: string | null = null
-  const mark = str.indexOf('?')
 
   if (mark !== -1) {
     pathname = str.substring(0, mark)

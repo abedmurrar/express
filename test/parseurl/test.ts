@@ -244,15 +244,23 @@ describe('parseurl(req) beyond the 1.3.3 suite', function () {
   })
 
   it('should keep every ? after the first in the query', function () {
-    const parsed = parseurl(createReq('/a?b?c'))
-    assert.strictEqual(parsed.pathname, '/a')
-    assert.strictEqual(parsed.query, 'b?c')
-    assert.strictEqual(parsed.search, '?b?c')
+    // a short URL and a long one are read in two ways
+    for (const path of ['/a', '/a/path/with/more/text']) {
+      const parsed = parseurl(createReq(path + '?b?c'))
+      assert.strictEqual(parsed.pathname, path)
+      assert.strictEqual(parsed.query, 'b?c')
+      assert.strictEqual(parsed.search, '?b?c')
+    }
   })
 
   it('should hand paths with a hash or whitespace to url.parse()', function () {
     for (const ch of ['\t', '\n', '\f', '\r', ' ', '#', ' ', '﻿']) {
-      for (const str of ['/foo' + ch + 'bar', '/foo?a' + ch + 'b']) {
+      for (const str of [
+        '/foo' + ch + 'bar',
+        '/foo?a' + ch + 'b',
+        '/foo/with/more/text' + ch,
+        '/foo/with/more?a' + ch + 'b'
+      ]) {
         const parsed = parseurl(createReq(str))
         assert.deepStrictEqual({ ...parsed }, { ...url.parse(str), _raw: str })
       }

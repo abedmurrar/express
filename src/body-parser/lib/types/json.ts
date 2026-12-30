@@ -108,6 +108,9 @@ const SUSPECT_CONSTRUCTOR_REGEXP =
  */
 function rejectPrototypeKeys(obj: unknown, text: string): unknown {
   if (obj === null || typeof obj !== 'object') return obj
+  // Both regular expressions need the key as it is, or a "\u" in it. Looking for
+  // that takes a third of their work.
+  if (!text.includes('\\u') && !text.includes('__proto__') && !text.includes('constructor')) return obj
   if (!SUSPECT_PROTO_REGEXP.test(text) && !SUSPECT_CONSTRUCTOR_REGEXP.test(text)) return obj
 
   let next: object[] = [obj]

@@ -9,6 +9,7 @@ Unreleased (fork)
 ## 🧪 Tests
 
 * A new random comparison with Express 5.3.0, of apps whose middleware replaces parts of `req` and `res`, such as `res.end`, `res.setHeader` or `req.headers`. It found no difference, and catches each of 18 planted mistakes, such as a `res.send()` that no longer calls the app's own `setHeader`.
+* Another one for files: `express.static()`, `res.sendFile()` and `res.download()` with random options, paths and conditional headers. It found no difference, and catches each of 16 planted mistakes, such as a range that ignores `If-Range`.
 
 ## 📝 Docs
 

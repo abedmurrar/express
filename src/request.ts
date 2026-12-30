@@ -489,20 +489,23 @@ defineGetter(req, 'query', function query() {
   let known = self[kQuery]
 
   if (known === undefined || known.text !== text || known.parser !== queryparse) {
-    const parsed = simple ? readPairs(text) : (queryparse(text) as QueryValue)
-    if (parsed === undefined) return queryparse(text)
+    const parsed = simple ? readPairs(text) : undefined
+    if (simple && parsed === undefined) return queryparse(text)
     self[kQuery] = known = { text, parser: queryparse, parsed }
+    // copying costs too: a handler that reads it once gets what the parser made
+    if (!simple) return queryparse(text)
   }
 
-  return simple ? objectOfPairs(known.parsed as string[]) : copyQuery(known.parsed)
+  if (simple) return objectOfPairs(known.parsed as string[])
+  return copyQuery((known.parsed ??= queryparse(text) as QueryValue))
 })
 
 /** The query string that `req.query` was last read from, its parser, and what that read. */
 interface RememberedQuery {
   text: string
   parser: unknown
-  /** the keys and values, one after the other, or the object of the "extended" parser */
-  parsed: QueryValue
+  /** the keys and values, one after the other, or the object of the "extended" parser once read twice */
+  parsed: QueryValue | undefined
 }
 
 /** What the "extended" parser makes: strings, in arrays and plain objects. */

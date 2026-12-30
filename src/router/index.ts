@@ -679,7 +679,7 @@ function walk(
       layer.handleError(layerError, req, res, next)
     } else if (guarded !== undefined) {
       const url = layerPath.length === 0 ? req.url : whole
-      const { mount } = guarded
+      const { mount } = guarded.group
       // the next router that is mounted here and only passed through too
       const follow = function (): Guarded | undefined {
         if (++sync > 100 || requestChannel.hasSubscribers) return undefined
@@ -701,9 +701,8 @@ function walk(
  * for every path, as `router.handle()` would, without looking at its other
  * layers. Not in router 2.2.0.
  *
- * A middleware can rewrite `req.url`. Layers can be added while the request waits,
- * or their matchers made again (lib/configure.ts). Then it goes on in the router
- * itself, from the layer it had come to.
+ * A middleware can rewrite `req.url`, and layers can be added while the request
+ * waits: then it goes on in the router itself, from the layer it had come to.
  *
  * `follow` gives the router that comes next, when it is mounted at the same path
  * and the request only passes through it too: it goes there without leaving the
@@ -713,7 +712,7 @@ function walk(
  */
 
 function passThrough(
-  { router, watch, length, matchers, always }: Guarded,
+  { router, watch, length, always }: Guarded,
   req: RouterRequest,
   res: RouterResponse,
   done: NextFunction,
@@ -745,7 +744,7 @@ function passThrough(
     if (idx >= stack.length) return setImmediate(done, layerError)
     if (++sync > 100) return setImmediate(next, err)
 
-    if (req.url !== url || stack.length !== length || stack[0]!.matchers !== matchers || watch.touched) {
+    if (req.url !== url || stack.length !== length || watch.touched) {
       rest = walk(router as Router, req, res, done, parentParams, parentUrl, '', undefined, false, idx)
       if (req.next === next) req.next = rest
       return void rest(err)

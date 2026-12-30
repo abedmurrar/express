@@ -90,6 +90,7 @@ export type Scenario =
   | 'n-spa'
   | 'mix'
   | 'mix-get'
+  | 'mix-long'
   | 'mix-post'
   | 'step-param'
   | 'step-mount'
@@ -147,6 +148,7 @@ export const SCENARIOS: readonly Scenario[] = [
   'n-spa',
   'mix',
   'mix-get',
+  'mix-long',
   'mix-post',
   'step-param',
   'step-mount',
@@ -320,6 +322,13 @@ export const CHECKS: Record<Scenario, Check> = {
   // optimized code for one kind of request is faster than for many
   mix: { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD, requests: MIX },
   'mix-get': { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },
+  // a list with filters, as an issue tracker's: 199 characters
+  'mix-long': {
+    path: '/api/users/7?status=open&assignee=me&sort=created&direction=desc&since=2026-12-01T00%3A00%3A00Z&labels=bug%2Curgent&page=3&per_page=50&q=payment+failed+for+card&fields=id%2Ctitle%2Cstate%2Cuser&full=1',
+    method: 'GET',
+    status: 200,
+    json: PAYLOAD
+  },
   // `json`, and then the parts of `mix-get` one after another
   'step-param': { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },
   'step-mount': { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },

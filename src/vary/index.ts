@@ -171,6 +171,13 @@ function vary(res: ResponseLike | null | undefined, field: unknown): void {
   let val: unknown = res.getHeader('Vary') || ''
   const header = Array.isArray(val) ? val.join(', ') : String(val)
 
+  // Not in 1.1.2: one name and no header yet, the usual call. append() gives that
+  // name back, after splitting the empty header and the name into lists
+  if (header === '' && typeof field === 'string' && FIELD_NAME_REGEXP.test(field)) {
+    res.setHeader('Vary', field)
+    return
+  }
+
   // set new header (`val` is append()'s result here, as in 1.1.2)
   if ((val = append(header, field))) {
     res.setHeader('Vary', val as string)

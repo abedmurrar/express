@@ -312,6 +312,24 @@ The same goes for an app that runs in another without being mounted with `app.us
 
 Express 6 makes `app.request` and `app.response` when something first reads them. You can add members to them at any time, as in Express 5. One thing differs: when you replace the outer app's `request` or `response` with another object after mounting an app, and nothing has read the mounted app's own before, the mounted app inherits from the replacement. In Express 5 it keeps inheriting from the old object.
 
+## app.path() doesn't end with a slash
+
+`app.path()` of an app mounted at `/` is `''`, as `req.baseUrl` is there, and the trailing slash of a mount path such as `/blog/` is left out. So a path can always be put behind it:
+
+```js
+const site = express()
+app.use('/', site)
+
+site.get('/account', (req, res) => {
+  res.redirect(req.app.path() + '/login')
+})
+
+// Express 5   Location: //login, which a browser reads as a host named "login"
+// Express 6   Location: /login
+```
+
+Code that compares `app.path()` with `'/'` has to compare it with `''`.
+
 ## Helpers only for the common methods; `method()` for the rest
 
 Apps, routers and routes have a helper (`app.get()`, `router.post()`, `route.put()`, ...) only for `delete`, `get`, `head`, `options`, `patch`, `post`, `put`, `query` and `trace`. Every other method Node supports goes through `method()`, which takes the method in any letter case:

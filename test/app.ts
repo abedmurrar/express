@@ -67,8 +67,8 @@ describe('app.path()', function () {
     assert.strictEqual(blogAdmin.path(), '/blog/admin')
   })
 
-  // not in 5.3.0: it gave "//admin", another host in a redirect
-  it('should have one slash between two mount paths', function () {
+  // not in 5.3.0: it gave "//admin", another host in a redirect, and "/" for an app at "/"
+  it('should not end with a slash, nor have two between mount paths', function () {
     const nest = (...paths) =>
       paths.reduce(function (parent, path) {
         const app = express()
@@ -76,13 +76,16 @@ describe('app.path()', function () {
         return app
       }, express())
 
-    assert.strictEqual(nest('/').path(), '/')
-    assert.strictEqual(nest('/', '/').path(), '/')
+    assert.strictEqual(nest('/').path(), '')
+    assert.strictEqual(nest('/', '/').path(), '')
+    assert.strictEqual(nest('/blog/').path(), '/blog')
+    assert.strictEqual(nest('//').path(), '')
     assert.strictEqual(nest('/', '/admin').path(), '/admin')
     assert.strictEqual(nest('/', '/', '/admin', '/users').path(), '/admin/users')
     assert.strictEqual(nest('/blog/', '/admin').path(), '/blog/admin')
     assert.strictEqual(nest('/blog', '/', '/admin').path(), '/blog/admin')
-    assert.strictEqual(nest('/', '{*all}').path(), '/{*all}')
+    assert.strictEqual(nest('/', '/{*all}').path(), '/{*all}')
+    assert.strictEqual(nest(['/', '/blog']).path(), '/,/blog')
   })
 })
 

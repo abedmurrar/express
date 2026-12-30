@@ -1276,8 +1276,8 @@ console.log(blogAdmin.path()); // '/blog/admin'
 
 :::
 
-An app mounted at `/` has the path `/`. Between two mount paths there is one slash: an app mounted at `/admin` inside
-an app mounted at `/` has the path `/admin`.
+The path never ends with a slash, so you can put another path behind it, as in `res.redirect(req.app.path() + '/login')`:
+an app mounted at `/` has the path `''`, and an app mounted at `/admin` inside it has the path `/admin`.
 
 The behavior of this method can become very complicated in complex cases of mounted apps:
 it is usually better to use [req.baseUrl](/api/request#reqbaseurl) to get the canonical path of the app.

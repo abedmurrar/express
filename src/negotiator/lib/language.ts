@@ -30,6 +30,9 @@ interface LanguageSpec {
   /** its position in the header */
   i: number
   full: string
+  /** both in lower case, as they are compared */
+  prefixLower: string
+  fullLower: string
 }
 
 /** How well a provided language matches the header: its position, the range's position, quality and specificity. */
@@ -117,7 +120,9 @@ function formatLanguage(parsed: ContentType, i: number): LanguageSpec | null {
     suffix: suffix,
     q: parsed.parameters.q ? parseFloat(parsed.parameters.q) : 1,
     i: i,
-    full: parsed.type
+    full: parsed.type,
+    prefixLower: prefix.toLowerCase(),
+    fullLower: parsed.type.toLowerCase()
   }
 }
 
@@ -129,8 +134,14 @@ function formatLanguage(parsed: ContentType, i: number): LanguageSpec | null {
 function getLanguagePriority(language: string, accepted: readonly LanguageSpec[], index: number): LanguagePriority {
   let priority: LanguagePriority = { o: -1, q: 0, s: 0 }
 
+  if (accepted.length === 0) return priority
+
+  // once, where upstream parses it again for each range of the header
+  const provided = formatLanguage(contentType.parse(language), 0)
+  if (!provided) return priority
+
   for (let i = 0; i < accepted.length; i++) {
-    const spec = specify(language, accepted[i] as LanguageSpec, index)
+    const spec = specify(provided, accepted[i] as LanguageSpec, index)
 
     if (spec && (priority.s - spec.s || priority.q - spec.q || priority.o - spec.o) < 0) {
       priority = spec
@@ -145,15 +156,13 @@ function getLanguagePriority(language: string, accepted: readonly LanguageSpec[]
  * @private
  */
 
-function specify(language: string, spec: LanguageSpec, index: number): LanguagePriority | null {
-  const p = formatLanguage(contentType.parse(language), 0)
-  if (!p) return null
+function specify(p: LanguageSpec, spec: LanguageSpec, index: number): LanguagePriority | null {
   let s = 0
-  if (spec.full.toLowerCase() === p.full.toLowerCase()) {
+  if (spec.fullLower === p.fullLower) {
     s |= 4
-  } else if (spec.prefix.toLowerCase() === p.full.toLowerCase()) {
+  } else if (spec.prefixLower === p.fullLower) {
     s |= 2
-  } else if (spec.full.toLowerCase() === p.prefix.toLowerCase()) {
+  } else if (spec.fullLower === p.prefixLower) {
     s |= 1
   } else if (spec.full !== '*') {
     return null

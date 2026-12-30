@@ -140,6 +140,8 @@ app.use('/api', ordersRouter); // has /orders and /orders/:id
 
 A request for `/api/orders/7` doesn't go into `usersRouter`. It does when that router has middleware for every path, as in `usersRouter.use(checkLogin)`: Express has to run it, and so it runs for the requests of every router that comes after it too. If it's meant for the users only, give it their path: mount the router with `app.use('/api/users', usersRouter)`, and its routes become `/` and `/:id`.
 
+The same goes for whole apps mounted at the same path, `app.use('/api', usersApp)`, where it matters most: going into an app takes much longer than going into a router.
+
 ### Don't use synchronous functions
 
 Synchronous functions and methods tie up the executing process until they return. A single call to a synchronous function might return in a few microseconds or milliseconds, however in high-traffic websites, these calls add up and reduce the performance of the app. Avoid their use in production.

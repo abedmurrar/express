@@ -245,3 +245,20 @@ By line of commit d008c154 (#350). Lines 199, 214, 223, 226 and 248 of the path 
 ### `src/router/lib/stack-watch.ts`
 
 - 42: `sharedMount` true from the start: a router with few layers gets an index too, which only skips layers that can't match.
+
+By line of commit b257fe1f (#351). Line 226 had a mutant that could skip a router mounted at a path with an optional part; #352 has the test.
+
+### `src/router/index.ts`
+
+- 311 and 312: what `whole` and `trimmed` start with: they are read only when a mount path has been removed, which sets both.
+- 336 and 337: the matched pattern kept for every request, as router 2.3.0 does: nothing reads it without a subscriber or a tool.
+- 385: `req.url` always joined from its parts: the same text, only slower to read.
+
+### `src/router/lib/path-index.ts`
+
+- 155: a path indexed when one of its texts starts with a slash, not all: a text without one matches no request, so the tree only tries that layer once more.
+- 163: how many optional groups are looked inside, and that there is a limit: only how large the tree gets.
+- 274: an array without its length to start with: it gets the same entries.
+- 276: as line 243 of #350 above.
+- 412: any URL that starts with the path taken as whole: since the router puts back the URL that it was, going into a router and out again leaves it alone. Kept, as a skipped router is the worse mistake.
+- 459: the look at the next layer's mount path before the tree: only the speed.

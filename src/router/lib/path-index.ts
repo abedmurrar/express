@@ -61,13 +61,20 @@
  * - The router below sees the rest of the same path: it is all of `req.url` up to
  *   a "?", without a `//`, which can start a host, and the request came without one.
  *
+ * An app that `app.use(path, subApp)` mounts is a router one step further in, and
+ * going into it takes as long as going into ten routers: `app.handle()` changes
+ * the prototypes of `req` and `res`, and then back. It is skipped as a router is,
+ * when `req` and `res` are as it would leave them; `X-Powered-By`, which it sets,
+ * is set here (`passApps()`).
+ *
  * @private
  */
 
 import type { MatchFunction, ParamData } from '../../path-to-regexp'
-import type { Layer } from './layer'
+import type { Layer, RouterRequest, RouterResponse } from './layer'
 import type { StackWatch } from './stack-watch'
 
+const { appMethods, hasRouter, mountedApps } = require('./list-routes') as typeof import('./list-routes')
 const { watchOf } = require('./stack-watch') as typeof import('./stack-watch')
 
 /** The string a matcher was built from, and how. */
@@ -92,9 +99,17 @@ interface InnerRouter {
   handle: unknown
 }
 
-/** A router in the tree by its own paths, as it was then. */
+/** An Express app that `app.use(path, subApp)` or `router.use(path, subApp)` mounted. */
+interface InnerApp {
+  handle: unknown
+  router: InnerRouter
+  enabled(setting: string): boolean
+}
+
+/** A router in the tree by its own paths, as it was then, and the app it is the router of. */
 interface Inner {
   position: number
+  app: InnerApp | undefined
   router: InnerRouter
   watch: StackWatch
   length: number
@@ -121,8 +136,9 @@ interface PathIndex {
   /** The path a layer is mounted at, when it has no syntax: often the one before is mounted there too. */
   mounts: Array<string | undefined>
   tree: Branch
-  /** The routers in the tree by their own paths. */
+  /** The routers in the tree by their own paths, and whether apps are among them. */
   inner: Inner[]
+  apps: boolean
   /** `Router.prototype.handle`, when it was made with those. */
   handle: unknown
   /** Whether enough layers can be skipped. */
@@ -227,10 +243,17 @@ function plainMount({ matchers }: IndexedLayer): string | undefined {
   return isPlain(pattern.texts[0]!) ? pattern.texts[0] : undefined
 }
 
-/** The path that `layer` mounts such a router at ("" for "/"), when it has no syntax. */
+/** The app that `layer` mounts, when it has a router and the `handle` that `express()` gave it. */
+
+function appOf(layer: IndexedLayer): InnerApp | undefined {
+  const app = mountedApps.get(layer.handle as object) as InnerApp | undefined
+  return app !== undefined && app.handle === appMethods.handle && hasRouter(app) ? app : undefined
+}
+
+/** The path that `layer` mounts such a router at ("" for "/"), or an app with one, when it has no syntax. */
 
 function mountPath(layer: IndexedLayer, handle: unknown): string | undefined {
-  if (untouchedWatch(layer.handle as InnerRouter, handle) === undefined) return undefined
+  if (untouchedWatch(appOf(layer)?.router ?? (layer.handle as InnerRouter), handle) === undefined) return undefined
   if (layer.slash) return ''
   return plainMount(layer)
 }
@@ -279,12 +302,13 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
   const always = Array.from(layers, function (layer: IndexedLayer | undefined, position) {
     const mount = routers[position]
     if (mount !== undefined && routers.indexOf(mount) !== routers.lastIndexOf(mount)) {
-      const router = layer!.handle as InnerRouter
+      const app = appOf(layer!)
+      const router = app?.router ?? (layer!.handle as InnerRouter)
       const watch = watchOf(router) as StackWatch
       const paths = innerPaths(mount, watch.layers)
       if (paths !== undefined) {
         for (const path of paths) plant(tree, path, position)
-        inner.push({ position, router, watch, length: watch.layers.length })
+        inner.push({ position, app, router, watch, length: watch.layers.length })
         return false
       }
     }
@@ -312,6 +336,7 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
     mounts,
     tree,
     inner,
+    apps: inner.some(({ app }) => app !== undefined),
     handle,
     used: skippable >= MIN_INDEXED || inner.length !== 0
   }
@@ -415,15 +440,50 @@ function isWhole(path: string, url: unknown): boolean {
 /** Whether the routers from `from` to `to` that are in the tree by their own paths are as they were. */
 
 function innerUnchanged({ inner, handle }: PathIndex, from: number, to: number): boolean {
-  for (const { position, router, watch, length } of inner) {
+  for (const { position, app, router, watch, length } of inner) {
     if (
       position >= from &&
       position < to &&
-      (untouchedWatch(router, handle) !== watch || watch.layers.length !== length)
+      (untouchedWatch(router, handle) !== watch ||
+        watch.layers.length !== length ||
+        (app !== undefined && (app.handle !== appMethods.handle || app.router !== router)))
     ) {
       return false
     }
   }
+  return true
+}
+
+/**
+ * Do to `req` and `res` what sending them through the apps from `from` to `to`,
+ * which have no layer for `path`, would leave behind: `X-Powered-By`, which the
+ * app around them can have off. Only for an app whose mount path `path` is
+ * under. False when that takes entering them: they also make `req.res`,
+ * `res.req` and `res.locals`, and setting the header fails once the answer is
+ * sent.
+ */
+
+function passApps(
+  { inner, layers }: PathIndex,
+  from: number,
+  to: number,
+  path: string,
+  req: RouterRequest,
+  res: RouterResponse
+): boolean {
+  if (req.res !== res || res.req !== req || !res.locals) return false
+  if (!res.headersSent && res.getHeader('X-Powered-By') === 'Express') return true
+
+  const named = inner.some(
+    ({ position, app }) =>
+      position >= from &&
+      position < to &&
+      app !== undefined &&
+      app.enabled('x-powered-by') &&
+      layers[position]!.match(path)
+  )
+  if (named && res.headersSent) return false
+  if (named) res.setHeader('X-Powered-By', 'Express')
   return true
 }
 
@@ -448,7 +508,14 @@ class Cursor {
    * request that came with a host in it.
    */
 
-  next(stack: readonly IndexedLayer[], from: number, path: string, url: unknown): number {
+  next(
+    stack: readonly IndexedLayer[],
+    from: number,
+    path: string,
+    url: unknown,
+    req: RouterRequest,
+    res: RouterResponse
+  ): number {
     const { index } = this
     // past the end: a layer added during the request. A path such as "*" matches
     // nothing in the tree, but isn't made of parts
@@ -477,7 +544,7 @@ class Cursor {
       return from
     }
 
-    return to
+    return index.apps && to > from && !passApps(index, from, to, path, req, res) ? from : to
   }
 }
 

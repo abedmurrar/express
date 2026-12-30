@@ -50,6 +50,8 @@ Added on 2026-12-29, by name, since `mutation-baseline.md` is older than this fi
 - 762: the `[` check forced true: a host that passed `req.host` has only digits after its first `:`, so a `]` without `[` comes before it and the offset finds the same `:`.
 - 824: the `''` default replaced: any default other than `xmlhttprequest` gives `false`.
 - `nodeParse` and `nodeUnescape` taken without looking whether something replaced them (added on 2026-12-30): `test/fork-query-reads.ts` catches both, but in a process of its own, where Stryker's change isn't active. Planted by hand in `lib/`, each fails one test.
+- `negotiate()` (added on 2026-12-30): `header.length <= ACCEPT_REMEMBER_LIMIT` forced true or made `<`, `typeof header === 'string'` forced true, and the second `key !== undefined` forced true: they decide which answers are kept, and an answer that isn't kept is worked out again. Each map stays at its 100 entries either way.
+- `req.query` with the `extended` parser (added on 2026-12-30): `queryparse !== parseExtendedQueryString` forced true, so the string is parsed at every read; and `parseFlatExtended()` left out or its result not used, so `qs` reads a flat string too, and gives the same object, slower.
 
 ### `src/response.ts`
 

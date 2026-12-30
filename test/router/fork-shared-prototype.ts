@@ -56,7 +56,7 @@ describe('the prototype of a router', function () {
           return this.get('/', (req, res) => res.end('hello'))
         }
         const router: any = new (Named as any)()
-        assert.ok(router instanceof Named && router instanceof Router)
+        assert.deepStrictEqual([router instanceof Named, router instanceof Router], [true, true])
         assert.deepStrictEqual([router.before, router.after], [1, 2])
         assert.strictEqual(await answer(router.hello()), 'hello')
       })

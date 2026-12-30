@@ -63,6 +63,10 @@ export type Scenario =
   | 'json-304'
   | 'post-count'
   | 'post-form'
+  | 'share-last'
+  | 'share-first'
+  | 'share-3'
+  | 'share-guard'
   | 'k-error'
   | 'k-async-error'
   | 'k-404'
@@ -133,6 +137,10 @@ export const SCENARIOS: readonly Scenario[] = [
   'json-304',
   'post-count',
   'post-form',
+  'share-last',
+  'share-first',
+  'share-3',
+  'share-guard',
   'k-error',
   'k-async-error',
   'k-404',
@@ -273,6 +281,10 @@ export const CHECKS: Record<Scenario, Check> = {
     status: 200,
     text: '{"n":6}'
   },
+  'share-last': { path: '/api/r9/7', method: 'GET', status: 200, json: { id: '7', of: 'r9' } },
+  'share-first': { path: '/api/r0/7', method: 'GET', status: 200, json: { id: '7', of: 'r0' } },
+  'share-3': { path: '/api/r2/7', method: 'GET', status: 200, json: { id: '7', of: 'r2' } },
+  'share-guard': { path: '/api/r9/7', method: 'GET', status: 200, json: { id: '7', of: 'r9' } },
   'k-error': { path: '/', method: 'GET', status: 500, json: { error: 'broken' } },
   'k-async-error': { path: '/', method: 'GET', status: 500, json: { error: 'broken' } },
   'k-404': { path: '/nope', method: 'GET', status: 404, json: { error: 'not found' } },
@@ -753,6 +765,19 @@ const express: Start = async (scenario, port, dir) => {
   if (scenario === 'n-text')
     app.post('/note', createApp.text(), (req, res) => void res.json({ n: (req.body as string).length }))
   if (scenario === 'n-wild') app.get('/files/*path', (req, res) => void res.send((req.params as any).path.join('/')))
+  if (scenario.startsWith('share-')) {
+    // a router for each kind of thing, all of them mounted at /api
+    for (let i = 0; i < (scenario === 'share-3' ? 3 : 10); i++) {
+      const of = 'r' + i
+      const router = createApp.Router()
+      if (scenario === 'share-guard') router.use((req, res, next) => next())
+      router.get('/' + of, (req, res) => void res.json([]))
+      router.post('/' + of, (req, res) => void res.json([]))
+      router.get('/' + of + '/:id', (req, res) => void res.json({ id: req.params.id, of }))
+      router.delete('/' + of + '/:id', (req, res) => void res.sendStatus(204))
+      app.use('/api', router)
+    }
+  }
   if (scenario === 'n-nested') {
     const users = createApp.Router()
     const posts = createApp.Router({ mergeParams: true })
@@ -1041,6 +1066,20 @@ const fastify: Start = async (scenario, port) => {
   }
   if (scenario === 'n-text') app.post('/note', async (req: any) => ({ n: req.body.length }))
   if (scenario === 'n-wild') app.get('/files/*', async (req: any) => req.params['*'])
+  if (scenario.startsWith('share-'))
+    for (let i = 0; i < (scenario === 'share-3' ? 3 : 10); i++) {
+      const of = 'r' + i
+      app.register(
+        async (router) => {
+          if (scenario === 'share-guard') router.addHook('onRequest', async () => {})
+          router.get('/' + of, async () => [])
+          router.post('/' + of, async () => [])
+          router.get('/' + of + '/:id', async (req) => ({ id: (req.params as { id: string }).id, of }))
+          router.delete('/' + of + '/:id', async (req, reply) => reply.code(204).send())
+        },
+        { prefix: '/api' }
+      )
+    }
   if (scenario === 'n-nested')
     app.register(
       async (users) => {

@@ -71,6 +71,9 @@ export type Scenario =
   | 'share-apps-3'
   | 'share-vhost'
   | 'share-inner'
+  | 'leave-mw'
+  | 'leave-four'
+  | 'leave-404'
   | 'share-mw'
   | 'share-opt'
   | 'share-app'
@@ -152,6 +155,9 @@ export const SCENARIOS: readonly Scenario[] = [
   'share-apps-3',
   'share-vhost',
   'share-inner',
+  'leave-mw',
+  'leave-four',
+  'leave-404',
   'share-mw',
   'share-opt',
   'share-app',
@@ -316,6 +322,9 @@ export const CHECKS: Record<Scenario, Check> = {
   'share-apps-3': { path: '/api/r2/7', method: 'GET', status: 200, json: { id: '7', of: 'r2' } },
   'share-vhost': { path: '/things/7', method: 'GET', status: 200, json: { id: '7', of: 'site' } },
   'share-inner': { path: '/api/things/7', method: 'GET', status: 200, json: { id: '7', of: 'site' } },
+  'leave-mw': { path: '/api/things/7', method: 'GET', status: 200, json: { id: '7' } },
+  'leave-four': { path: '/api/r3/7', method: 'GET', status: 200, json: { id: '7', of: 'r3' } },
+  'leave-404': { path: '/nope', method: 'GET', status: 404 },
   'k-error': { path: '/', method: 'GET', status: 500, json: { error: 'broken' } },
   'k-async-error': { path: '/', method: 'GET', status: 500, json: { error: 'broken' } },
   'k-404': { path: '/nope', method: 'GET', status: 404, json: { error: 'not found' } },
@@ -825,6 +834,25 @@ const express: Start = async (scenario, port, dir) => {
       router.use('/api', site)
       app.use(router)
     }
+  } else if (scenario === 'leave-mw') {
+    // the middleware every request needs, kept in a router of its own
+    const common = createApp.Router()
+    for (let i = 0; i < 3; i++) common.use((req, res, next) => next())
+    app.use(common)
+    app.get('/api/things/:id', (req, res) => void res.json({ id: req.params.id }))
+  } else if (scenario === 'leave-four') {
+    // routers with a check before their routes and an error handler after them
+    for (let i = 0; i < 4; i++) {
+      const of = 'r' + i
+      const router = createApp.Router()
+      router.use((req, res, next) => next())
+      router.get('/' + of + '/:id', (req, res) => void res.json({ id: req.params.id, of }))
+      router.use((err: Error, req: unknown, res: unknown, next: (err: Error) => void) => next(err))
+      app.use('/api', router)
+    }
+  } else if (scenario === 'leave-404') {
+    app.get('/things/:id', (req, res) => void res.json({ id: req.params.id }))
+    app.use((err: Error, req: unknown, res: unknown, next: (err: Error) => void) => next(err))
   } else if (scenario === 'share-opt') {
     for (let i = 0; i < 10; i++)
       app.get('/api/r' + i + '{/:id}', (req, res) => void res.json({ id: req.params.id, of: 'r' + i }))
@@ -1168,6 +1196,24 @@ const fastify: Start = async (scenario, port) => {
         },
         scenario === 'share-vhost' ? {} : { prefix: name === 'admin' ? '/admin' : '/api' }
       )
+  } else if (scenario === 'leave-mw') {
+    for (let i = 0; i < 3; i++) app.addHook('onRequest', async () => {})
+    app.get('/api/things/:id', async (req) => ({ id: (req.params as { id: string }).id }))
+  } else if (scenario === 'leave-four') {
+    for (let i = 0; i < 4; i++) {
+      const name = 'r' + i
+      app.register(
+        async (router) => {
+          router.addHook('onRequest', async () => {})
+          router.setErrorHandler((err, req, reply) => void reply.send(err))
+          router.get('/' + name + '/:id', async (req) => ({ id: (req.params as { id: string }).id, of: name }))
+        },
+        { prefix: '/api' }
+      )
+    }
+  } else if (scenario === 'leave-404') {
+    app.get('/things/:id', async (req) => ({ id: (req.params as { id: string }).id }))
+    app.setErrorHandler((err, req, reply) => void reply.send(err))
   } else if (scenario === 'share-opt')
     for (let i = 0; i < 10; i++)
       app.get('/api/r' + i + '/:id?', async (req) => ({ id: (req.params as { id: string }).id, of: 'r' + i }))

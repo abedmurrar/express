@@ -13,7 +13,7 @@ describe('req', function () {
       request(app).post('/').set('Host', 'example.com').expect('example.com', done)
     })
 
-    it('should strip port number', function (done) {
+    it('should include port number', function (done) {
       const app = express()
 
       app.use(function (req, res) {
@@ -127,6 +127,22 @@ describe('req', function () {
           .set('Host', 'localhost')
           .set('X-Forwarded-Host', 'example.com, foobar.com')
           .expect('example.com', done)
+      })
+
+      it('should use the first of several X-Forwarded-Host values with its port, without trailing spaces', function (done) {
+        const app = express()
+
+        app.enable('trust proxy')
+
+        app.use(function (req, res) {
+          res.end(req.host)
+        })
+
+        request(app)
+          .get('/')
+          .set('Host', 'localhost')
+          .set('X-Forwarded-Host', 'example.com:8080 , foobar.com:8888')
+          .expect(200, 'example.com:8080', done)
       })
     })
 

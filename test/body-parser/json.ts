@@ -840,6 +840,15 @@ describe('bodyParser.json()', function () {
       test.expect(200, '{"name":"论"}', done)
     })
 
+    // Not upstream's: body-parser 2.4.0 answers 415 to each body
+    it('should take a defaultCharset in any letter case', async function () {
+      await request(createServer({ defaultCharset: 'UTF-8' }))
+        .post('/')
+        .set('Content-Type', 'application/json')
+        .send('{"name":"论"}')
+        .expect(200, '{"name":"论"}')
+    })
+
     it('should parse utf-16', function (done) {
       const test = request(this.server).post('/')
       test.set('Content-Type', 'application/json; charset=utf-16')

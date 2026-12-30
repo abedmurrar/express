@@ -107,7 +107,7 @@ function createApplication(): Application {
   mixin(app, additions)
 
   // expose the prototypes that will get set on requests and responses
-  definePrototypes(app, req, res)
+  definePrototypes(app)
 
   app.init()
 

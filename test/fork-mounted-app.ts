@@ -359,14 +359,20 @@ describe('app.request and app.response (fork)', function () {
     }
   })
 
-  it('are not made by a request through a mounted app', async function () {
-    const outer = express()
-    const app = express()
-    app.use((req, res) => void res.json([req.app === app, res.app === app]))
-    outer.use('/m', app)
-    await request(outer).get('/m').expect(200, [true, true])
-    for (const name of NAMES) assert.ok(Object.getOwnPropertyDescriptor(app, name)?.get, name)
-  })
+  const MOUNTED: Mount = (parent, path, app) => void parent.use(path, app)
+  for (const [way, mount] of Object.entries({ mounted: MOUNTED, ...UNMOUNTED })) {
+    it(`are not made by a request through an app that is ${way}`, async function () {
+      const outer = express()
+      const [app, inner] = [express(), express()]
+      inner.use((req, res) => void res.json([req.app === inner, res.app === inner]))
+      mount(outer, '/m', app, express)
+      app.use('/i', inner)
+      await request(outer).get('/m/i').expect(200, [true, true])
+      for (const each of [app, inner]) {
+        for (const name of NAMES) assert.ok(Object.getOwnPropertyDescriptor(each, name)?.get, name)
+      }
+    })
+  }
 
   it('can be replaced before anything reads them', async function () {
     const all = []

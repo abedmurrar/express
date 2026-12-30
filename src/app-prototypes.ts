@@ -20,6 +20,8 @@ import type { Application } from './application'
 import type { Request } from './request'
 import type { ExpressResponse } from './response'
 
+// what the prototypes of every app inherit from until it is mounted
+const base = { request: require('./request') as Request, response: require('./response') as ExpressResponse }
 const { requestPrototype, responsePrototype } = require('./server-classes') as typeof import('./server-classes')
 
 const { isPrototypeOf } = Object.prototype
@@ -27,8 +29,8 @@ const { isPrototypeOf } = Object.prototype
 /** The apps whose prototypes nothing has read, each with the app it is mounted in. */
 const unread = new WeakMap<Application, Application | null>()
 
-/** Give `app` its `request` and `response`, which inherit from these until it is mounted. */
-export function definePrototypes(app: Application, request: Request, response: ExpressResponse): void {
+/** Give `app` its `request` and `response`. */
+export function definePrototypes(app: Application): void {
   const own = {} as Pick<Application, 'request' | 'response'>
   unread.set(app, null)
   defineLazy('request')
@@ -55,8 +57,8 @@ export function definePrototypes(app: Application, request: Request, response: E
     const parent = unread.get(app)
     if (parent === undefined) return
     unread.delete(app)
-    own.request = define(requestPrototype(request), 'app', app)
-    own.response = define(responsePrototype(response), 'app', app)
+    own.request = define(requestPrototype(base.request), 'app', app)
+    own.response = define(responsePrototype(base.response), 'app', app)
     define(app, 'request', own.request)
     define(app, 'response', own.response)
     if (parent !== null) inherit(app, parent)
@@ -81,8 +83,14 @@ export function isUnread(app: Application): boolean {
  * routers, or called by a function of it, until something is added to one.
  */
 export function addsNothing(app: Application, reqProto: object | null, resProto: object | null): boolean {
-  let at = app
-  for (let parent = unread.get(at); parent; parent = unread.get(at)) at = parent
+  let at: Pick<Application, 'request' | 'response'> = app
+  let parent = unread.get(app)
+  while (parent) {
+    at = parent
+    parent = unread.get(parent)
+  }
+  // nothing has read it, and it isn't mounted
+  if (parent === null) at = base
   return differInApp(at.request, reqProto) && differInApp(at.response, resProto)
 }
 

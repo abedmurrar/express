@@ -134,6 +134,50 @@ function originalurl(req: RequestLike): NodeUrl | undefined {
 }
 
 /**
+ * The characters that a plain path and query don't have: `url.parse()` reads
+ * such a URL. From https://github.com/joyent/node/pull/7878, whose regular
+ * expression is /^(\/[^?#\s]*)(\?[^#\s]*)?$/.
+ * @private
+ */
+const NOT_PLAIN_REGEXP = /[\t\n\f\r #\u00a0\ufeff]/
+
+/**
+ * Where the first "?" of a URL that starts with a slash is: -1 without one, and
+ * -2 when it has one of the characters of NOT_PLAIN_REGEXP.
+ *
+ * 1.3.3 has the loop for every URL. Two built-ins take a tenth of its work for a
+ * long one, and more than it for a short one.
+ * @private
+ */
+
+function queryIndex(str: string): number {
+  if (str.length > 16) {
+    return NOT_PLAIN_REGEXP.test(str) ? -2 : str.indexOf('?')
+  }
+
+  let index = -1
+
+  for (let i = 1; i < str.length; i++) {
+    switch (str.charCodeAt(i)) {
+      case 0x3f /* ?  */:
+        if (index === -1) index = i
+        break
+      case 0x09: /* \t */
+      case 0x0a: /* \n */
+      case 0x0c: /* \f */
+      case 0x0d: /* \r */
+      case 0x20: /*    */
+      case 0x23: /* #  */
+      case 0xa0:
+      case 0xfeff:
+        return -2
+    }
+  }
+
+  return index
+}
+
+/**
  * Parse the `str` url with fast-path short-cut.
  *
  * Anything but a string goes to url.parse(), which returns a `Url` as it
@@ -149,32 +193,20 @@ function fastparse(str: unknown): CachedUrl {
     return parse(str as string)
   }
 
+  const mark = queryIndex(str)
+
+  if (mark === -2) {
+    return parse(str)
+  }
+
   let pathname = str
   let query: string | null = null
   let search: string | null = null
 
-  // This takes the regexp from https://github.com/joyent/node/pull/7878
-  // Which is /^(\/[^?#\s]*)(\?[^#\s]*)?$/
-  // And unrolls it into a for loop
-  for (let i = 1; i < str.length; i++) {
-    switch (str.charCodeAt(i)) {
-      case 0x3f /* ?  */:
-        if (search === null) {
-          pathname = str.substring(0, i)
-          query = str.substring(i + 1)
-          search = str.substring(i)
-        }
-        break
-      case 0x09: /* \t */
-      case 0x0a: /* \n */
-      case 0x0c: /* \f */
-      case 0x0d: /* \r */
-      case 0x20: /*    */
-      case 0x23: /* #  */
-      case 0xa0:
-      case 0xfeff:
-        return parse(str)
-    }
+  if (mark !== -1) {
+    pathname = str.substring(0, mark)
+    query = str.substring(mark + 1)
+    search = str.substring(mark)
   }
 
   // 1.3.3 made a plain object where there is no `Url`; every Node.js this

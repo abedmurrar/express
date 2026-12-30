@@ -99,7 +99,7 @@ interface InnerRouter {
   handle: unknown
 }
 
-/** An Express app that `app.use(path, subApp)` mounted. */
+/** An Express app that `app.use(path, subApp)` or `router.use(path, subApp)` mounted. */
 interface InnerApp {
   handle: unknown
   router: InnerRouter

@@ -196,6 +196,19 @@ describe('apps mounted at the same path', function () {
       })
     }
 
+    it('with router.use(), which gives req and res back as app.use() does', async function () {
+      const app = create()
+      const router = express.Router()
+      app.use(router)
+      app.use(record('end', app))
+      mount(router)
+      assert.strictEqual((await ask(app, '/api/c')).body, 'c')
+      assert.strictEqual(await entered(app, '/api/c'), 1)
+      const none = await ask(app, '/api/x')
+      assert.strictEqual(none.entered, 0)
+      assert.match(none.trace[0]!, /^end GET \S* \/api\/x {} true true /)
+    })
+
     it('and always at a path with an optional part: they are at two paths', async function () {
       const optional = (app, lib) => void mount(app, '/api{/v1}', lib)
       const [short, long, none] = await same(optional, [['/api/c'], ['/api/v1/c'], ['/api/v2/c']])

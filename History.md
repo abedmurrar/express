@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.15 / 2026-12-30
+===================
+
 ## ⚡ Performance
 
 * Routers mounted at the same path, such as `app.use('/api', usersRouter)` and `app.use('/api', ordersRouter)`, are found by the paths of their own routes. A request went into each of them in turn until one answered; now it goes only into those that have a route or middleware for its path. With ten such routers an app serves 38% more requests per second when the last one answers (34% to 45% on six machines), and with three 5% more (4% to 7%). When the first one answers nothing changes.

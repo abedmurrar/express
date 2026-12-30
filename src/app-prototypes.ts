@@ -22,6 +22,8 @@ import type { ExpressResponse } from './response'
 
 const { requestPrototype, responsePrototype } = require('./server-classes') as typeof import('./server-classes')
 
+const { isPrototypeOf } = Object.prototype
+
 /** The apps whose prototypes nothing has read, each with the app it is mounted in. */
 const unread = new WeakMap<Application, Application | null>()
 
@@ -73,23 +75,31 @@ export function isUnread(app: Application): boolean {
 }
 
 /**
- * Whether the prototypes of `app` inherit from those `req` and `res` have, and
- * each object on the way has `app` alone: nothing added by an app.
+ * Whether `req` and `res` have what the prototypes of `app` would give them, but
+ * for `app` itself: neither those nor the caller's hold anything else that the
+ * other's don't. So it is for an app mounted in the caller, in one of its
+ * routers, or called by a function of it, until something is added to one.
  */
 export function addsNothing(app: Application, reqProto: object | null, resProto: object | null): boolean {
-  let at: Application | null = app
-  for (let parent = unread.get(at); parent !== undefined; parent = unread.get(at)) {
-    if (parent === null) return false
-    at = parent
-  }
-  return addsOnlyApp(at.request, reqProto) && addsOnlyApp(at.response, resProto)
+  let at = app
+  for (let parent = unread.get(at); parent; parent = unread.get(at)) at = parent
+  return differInApp(at.request, reqProto) && differInApp(at.response, resProto)
 }
 
-function addsOnlyApp(proto: object, caller: object | null): boolean {
-  for (let at = proto; at !== caller; at = Object.getPrototypeOf(at)) {
-    if (Reflect.ownKeys(at).length !== 1 || !Object.hasOwn(at, 'app')) return false
+function differInApp(proto: object, caller: object | null): boolean {
+  let shared = proto
+  while (shared !== caller && !isPrototypeOf.call(shared, caller!)) {
+    if (!holdsOnlyApp(shared)) return false
+    shared = Object.getPrototypeOf(shared)
+  }
+  for (let at = caller; at !== shared; at = Object.getPrototypeOf(at)) {
+    if (!holdsOnlyApp(at!)) return false
   }
   return true
+}
+
+function holdsOnlyApp(proto: object): boolean {
+  return Reflect.ownKeys(proto).length === 1 && Object.hasOwn(proto, 'app')
 }
 
 function inherit(app: Application, parent: Application): void {

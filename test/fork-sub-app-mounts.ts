@@ -117,10 +117,12 @@ describe('router.use(subApp)', function () {
       .expect(200, { req: 'parent', res: 'parent', protos: [true, true] }, done)
   })
 
-  it('sets the sub-app prototypes inside the sub-app', function (done) {
+  // 6.x: one that adds nothing keeps the parent's prototypes (test/fork-mounted-app.ts)
+  it('sets the sub-app prototypes inside a sub-app that adds to them', function (done) {
     const app = named('parent')
     const router = express.Router()
     const blog = named('blog')
+    Object.defineProperty(blog.request, 'mine', { value: 'blog' })
     blog.get('/', report)
     router.use('/blog', blog)
     app.use(router)

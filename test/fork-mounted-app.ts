@@ -51,8 +51,14 @@ interface Tree {
   inner: Express
 }
 
+type Mount = (parent: Express, path: string, app: Express, create: Create) => void
+
 /** outer, with middle mounted at /m, with inner mounted at /i, each looking before and after. */
-function tree(create: Create, setUp: (apps: Tree) => void) {
+function tree(
+  create: Create,
+  setUp: (apps: Tree) => void,
+  mount: Mount = (parent, path, app) => void parent.use(path, app)
+) {
   const seen: unknown[] = []
   const see =
     (where: string) =>
@@ -73,10 +79,10 @@ function tree(create: Create, setUp: (apps: Tree) => void) {
     throw new Error('failed')
   })
   middle.use(see('middle before'))
-  middle.use('/i', inner)
+  mount(middle, '/i', inner, create)
   middle.use(see('middle after'))
   outer.use(see('outer before'))
-  outer.use('/m', middle)
+  mount(outer, '/m', middle, create)
   outer.use(see('outer after'))
   outer.use((err: Error, req: any, res: any, next: (err: Error) => void) => {
     seen.push(err.message, look('outer error', req, res))
@@ -128,6 +134,18 @@ async function ask(app: Express, path: string): Promise<unknown> {
     .get(path)
     .set({ 'X-Forwarded-For': '203.0.113.9, 203.0.113.10', 'X-Forwarded-Proto': 'https', Host: 'a.b.example.com' })
   return [status, text]
+}
+
+// ways to run an app in another that don't mount it: its prototypes don't inherit from the other's
+const UNMOUNTED: Record<string, Mount> = {
+  'in a router': (parent, path, app, create) => {
+    const router = create.Router()
+    router.use(path, app)
+    parent.use(router)
+  },
+  'called by a function': (parent, path, app) => {
+    parent.use(path, (req, res, next) => void app(req, res, next))
+  }
 }
 
 describe('apps mounted in apps (fork)', function () {
@@ -251,6 +269,73 @@ describe('apps mounted in apps (fork)', function () {
     }
     assert.deepStrictEqual(all[0], all[1])
   })
+})
+
+describe('apps that run in another without being mounted (fork)', function () {
+  for (const [way, mount] of Object.entries(UNMOUNTED)) {
+    for (const [name, setUp] of Object.entries(TREES)) {
+      it(`read what they do in Express 5.3.0, ${way}: ${name}`, async function () {
+        const all = []
+        for (const create of [express, baseline]) {
+          const { apps, seen } = tree(create, setUp, mount)
+          const inside = []
+          for (const path of PATHS) {
+            seen.length = 0
+            const answer = await ask(apps.outer, path)
+            if (path.endsWith('answer?a[b]=1')) inside.push(answer)
+            const looks = seen.filter((entry): entry is unknown[] => Array.isArray(entry))
+            inside.push(looks.filter(([where]) => /before|inner/.test(String(where))))
+            if (create === baseline) continue
+            // 5.3.0 leaves the outer app with the prototypes of the inner one
+            for (const [where, ...after] of looks) {
+              const before = looks.find(([at]) => at === String(where).replace(/after|error/, 'before'))
+              assert.deepStrictEqual(after, before?.slice(1), `${path}: ${where}`)
+            }
+          }
+          all.push(inside)
+        }
+        assert.strictEqual(all[0]?.flat().length, 12 + 2)
+        assert.deepStrictEqual(all[0], all[1])
+      })
+    }
+
+    it(`keep the prototypes of the app around them, ${way}, unless either adds something`, async function () {
+      const outer = express()
+      const app = express()
+      const seen: unknown[] = []
+      const see = (req: any, res: any, next: () => void) => {
+        for (const [message, key] of [
+          [req, 'request'],
+          [res, 'response']
+        ] as const) {
+          const proto = Object.getPrototypeOf(message)
+          seen.push(proto === outer[key] ? 'outer' : proto === app[key] ? 'its own' : 'other')
+        }
+        next()
+      }
+      app.use(see)
+      mount(outer, '/', app, express)
+      outer.use(see)
+      outer.use((_req, res) => void res.send('ok'))
+      const steps: Array<[() => void, string[]]> = [
+        [() => {}, ['outer', 'outer', 'outer', 'outer']],
+        // the second time, `app.request` has been read
+        [() => {}, ['outer', 'outer', 'outer', 'outer']],
+        [
+          () => void Object.defineProperty(outer.response, 'mine', mine('outer')),
+          ['its own', 'its own', 'outer', 'outer']
+        ],
+        [() => void Reflect.deleteProperty(outer.response, 'mine'), ['outer', 'outer', 'outer', 'outer']],
+        [() => void Object.defineProperty(app.request, 'mine', mine('app')), ['its own', 'its own', 'outer', 'outer']]
+      ]
+      for (const [change, expected] of steps) {
+        change()
+        seen.length = 0
+        await request(outer).get('/').expect(200, 'ok')
+        assert.deepStrictEqual(seen, expected)
+      }
+    })
+  }
 })
 
 // made when something first reads them (src/app-prototypes.ts)

@@ -1,3 +1,4 @@
+import assert from 'node:assert'
 import app from '../../examples/error-pages'
 import request from 'supertest'
 
@@ -26,6 +27,21 @@ describe('error-pages', function () {
     describe('GET /500', function () {
       it('should respond with 500', function (done) {
         request(app).get('/500').expect(500, done)
+      })
+
+      it('should have the error message only with "verbose errors"', async function () {
+        await request(app)
+          .get('/500')
+          .expect(500, /keyboard cat!/)
+        app.disable('verbose errors')
+        try {
+          const { text } = await request(app)
+            .get('/500')
+            .expect(500, /An error occurred!/)
+          assert.doesNotMatch(text, /keyboard cat!/)
+        } finally {
+          app.enable('verbose errors')
+        }
       })
     })
   })

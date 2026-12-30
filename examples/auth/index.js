@@ -59,7 +59,7 @@ hash({ password: 'foobar' }, function (err, pass, salt, hash) {
 // Authenticate using our plain-object database of doom!
 
 function authenticate(name, pass, fn) {
-  if (require.main === module) console.log('authenticating %s:%s', name, pass)
+  if (require.main === module) console.log('authenticating %s', name)
   // query the db for the given username. Own properties only, so that
   // '__proto__' or 'constructor' is not a user
   const user = Object.hasOwn(users, name) ? users[name] : undefined
@@ -120,7 +120,7 @@ app.post('/login', function (req, res, next) {
           user.name +
           ' click to <a href="/logout">logout</a>. ' +
           ' You may now access <a href="/restricted">/restricted</a>.'
-        res.redirect(req.get('Referrer') || '/')
+        res.redirect('/')
       })
     } else {
       req.session.error =

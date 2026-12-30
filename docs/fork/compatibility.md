@@ -40,6 +40,7 @@ Every pull request has to pass all of these before it merges:
 | Mutation testing | Stryker makes small changes to Express's own code (`src/*.ts`, the vendored `router` and `send`), one at a time, and runs the tests on each: a change no test notices is a gap in the tests. Pull requests that change the code or the tests test the changed mutants again, and a weekly run tests all of them. The score must stay at 94 or more; the full run of 2026-12-27 scored 94.27 over 4,505 mutants, and each one that survived has a written reason. |
 | Instruction count | Counts the CPU instructions per request, with valgrind, in thirteen scenarios, on the pull request and on its base branch. A scenario more than 1% above the base fails the pull request (counted three times first). Unlike timings, instruction counts don't depend on the machine's load. |
 | Test matrix | The full test suite on Node.js 22, 24 and 26, on Linux and Windows. |
+| Next Node.js | Every week, the test suite on the newest alpha of Node.js 27, which comes out in April 2027, on Linux and Windows and for both lines. The fork uses Node's HTTP server more directly than Express 5.3.0 does, so this shows a change in Node.js that would break it months before the release. |
 
 Bug fixes are the one intended difference. Each fix comes with a regression test that fails before the change and passes after, and is listed in the changelog.
 

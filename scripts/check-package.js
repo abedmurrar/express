@@ -198,7 +198,10 @@ function run(label, args) {
 }
 
 try {
-  const tarball = JSON.parse(npm(['pack', '--json', '--pack-destination', project], root))[0].filename
+  // npm 11 prints a list, npm 12 an object with the package's name as its key
+  const [{ filename: tarball }] = Object.values(
+    JSON.parse(npm(['pack', '--json', '--pack-destination', project], root))
+  )
 
   // The release-age window applies to what an install gets here too.
   fs.copyFileSync(path.join(root, '.npmrc'), path.join(project, '.npmrc'))

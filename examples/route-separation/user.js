@@ -44,5 +44,5 @@ exports.update = function (req, res) {
   const user = req.body.user
   req.user.name = user.name
   req.user.email = user.email
-  res.redirect(req.get('Referrer') || '/')
+  res.redirect('/users')
 }

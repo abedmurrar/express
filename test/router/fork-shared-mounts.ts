@@ -1218,7 +1218,7 @@ describe('routers mounted at the same path', function () {
         mounted.use((req, res, next) => {
           ran++
           next()
-        }, 20000)
+        })
         mounted.get('/a', record('a'))
         router.use('/api', mounted)
       }
@@ -1232,7 +1232,7 @@ describe('routers mounted at the same path', function () {
       around.use('/api', one)
       around.use('/api', express.Router().get('/b', record('b')))
       assert.deepStrictEqual(await trace(around, '/api/d'), ['done'])
-    })
+    }, 20000)
 
     it('for OPTIONS, which answers with the methods of the routes it comes to', async function () {
       const router = express.Router()

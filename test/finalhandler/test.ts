@@ -682,7 +682,8 @@ const topDescribe = function (type, createServer) {
           })
         })
         .end(function (err) {
-          if (err && err.message !== 'aborted') return done(err)
+          // Node.js 27's HTTP/2 client says itself that the server cut the response
+          if (err && err.message !== 'aborted' && err.code !== 'ERR_HTTP2_STREAM_ABORTED') return done(err)
           assert.strictEqual(this.res.statusCode, 301)
           assert.strictEqual(this.res.text, '0')
           done()

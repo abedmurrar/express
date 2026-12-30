@@ -67,6 +67,8 @@ export type Scenario =
   | 'share-first'
   | 'share-3'
   | 'share-guard'
+  | 'share-guard-1'
+  | 'share-guard-3'
   | 'share-apps'
   | 'share-apps-3'
   | 'share-vhost'
@@ -151,6 +153,8 @@ export const SCENARIOS: readonly Scenario[] = [
   'share-first',
   'share-3',
   'share-guard',
+  'share-guard-1',
+  'share-guard-3',
   'share-apps',
   'share-apps-3',
   'share-vhost',
@@ -318,6 +322,8 @@ export const CHECKS: Record<Scenario, Check> = {
     json: { id: '123456', of: 'resource9' }
   },
   'share-guard': { path: '/api/r9/7', method: 'GET', status: 200, json: { id: '7', of: 'r9' } },
+  'share-guard-1': { path: '/api/r0/7', method: 'GET', status: 200, json: { id: '7', of: 'r0' } },
+  'share-guard-3': { path: '/api/r2/7', method: 'GET', status: 200, json: { id: '7', of: 'r2' } },
   'share-apps': { path: '/api/r9/7', method: 'GET', status: 200, json: { id: '7', of: 'r9' } },
   'share-apps-3': { path: '/api/r2/7', method: 'GET', status: 200, json: { id: '7', of: 'r2' } },
   'share-vhost': { path: '/things/7', method: 'GET', status: 200, json: { id: '7', of: 'site' } },
@@ -868,7 +874,7 @@ const express: Start = async (scenario, port, dir) => {
     for (let i = 0; i < (scenario.endsWith('-3') ? 3 : 10); i++) {
       const of = 'r' + i
       const router = scenario.startsWith('share-apps') ? createApp() : createApp.Router()
-      if (scenario === 'share-guard') router.use((req, res, next) => next())
+      if (scenario.startsWith('share-guard')) router.use((req, res, next) => next())
       router.get('/' + of, (req, res) => void res.json([]))
       router.post('/' + of, (req, res) => void res.json([]))
       router.get('/' + of + '/:id', (req, res) => void res.json({ id: req.params.id, of }))
@@ -1231,7 +1237,7 @@ const fastify: Start = async (scenario, port) => {
       const of = 'r' + i
       app.register(
         async (router) => {
-          if (scenario === 'share-guard') router.addHook('onRequest', async () => {})
+          if (scenario.startsWith('share-guard')) router.addHook('onRequest', async () => {})
           router.get('/' + of, async () => [])
           router.post('/' + of, async () => [])
           router.get('/' + of + '/:id', async (req) => ({ id: (req.params as { id: string }).id, of }))

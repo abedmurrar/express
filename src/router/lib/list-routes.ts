@@ -35,7 +35,8 @@ export type RouteInfo = { path: string | RegExp } & (
 
 /**
  * The app behind each `mounted_app` function that `app.use(path, subApp)`
- * adds to the router, so nothing is set on the function itself.
+ * adds to the router, so nothing is set on the function itself. Each app that
+ * `express()` made is here too, for `router.use(path, subApp)`.
  */
 export const mountedApps = new WeakMap<object, MountedRouter>()
 

@@ -28,7 +28,7 @@ const proto = require('./application') as Application
 const Router = require('./router') as RouterConstructor
 const req = require('./request') as Request
 const res = require('./response') as ExpressResponse
-const { hasRouter } = require('./router/lib/list-routes') as typeof import('./router/lib/list-routes')
+const { hasRouter, mountedApps } = require('./router/lib/list-routes') as typeof import('./router/lib/list-routes')
 const { originalRoute } = require('./router/lib/original-route') as typeof import('./router/lib/original-route')
 const dc = require('node:diagnostics_channel') as typeof import('node:diagnostics_channel')
 const { serverClasses } = require('./server-classes') as typeof import('./server-classes')
@@ -110,6 +110,9 @@ function createApplication(): Application {
   definePrototypes(app, req, res)
 
   app.init()
+
+  // Not in 5.3.0: for `router.use(path, app)`, see src/router/lib/path-index.ts
+  mountedApps.set(app, app)
 
   if (initializationChannel.hasSubscribers) {
     initializationChannel.publish({ app })

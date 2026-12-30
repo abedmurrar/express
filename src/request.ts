@@ -41,7 +41,7 @@ const proxyaddr = require('./proxy-addr') as typeof import('./proxy-addr')
 const { withCode } = require('./error-code') as typeof import('./error-code')
 const querystring = require('node:querystring') as typeof import('node:querystring')
 const { readPairs, objectOfPairs } = require('./flat-query') as typeof import('./flat-query')
-const remember = (require('./utils') as typeof import('./utils')).remember
+const { parseExtendedQueryString, remember } = require('./utils') as typeof import('./utils')
 const deprecate = (require('depd') as typeof import('depd'))('express')
 
 /**
@@ -480,26 +480,45 @@ defineGetter(req, 'query', function query() {
   // (#5878). Counting needs at least 1,000 characters, so most requests skip it.
   if (text !== null && text.length >= 1000) warnQueryLimit(this, text)
 
-  if (queryparse !== nodeParse || querystring.unescape !== nodeUnescape || text === null) return queryparse(text)
+  const simple = queryparse === nodeParse && querystring.unescape === nodeUnescape
+  if (text === null || (!simple && queryparse !== parseExtendedQueryString)) return queryparse(text)
 
   // Not in Express 5.3.0, which parses the string at every read of `req.query`:
   // each read gives a new object, since a change to one doesn't show in the next
   const self = this as Request & { [kQuery]?: RememberedQuery }
   let known = self[kQuery]
 
-  if (known === undefined || known.text !== text) {
-    const pairs = readPairs(text)
-    if (pairs === undefined) return queryparse(text)
-    self[kQuery] = known = { text, pairs }
+  if (known === undefined || known.text !== text || known.parser !== queryparse) {
+    const parsed = simple ? readPairs(text) : (queryparse(text) as QueryValue)
+    if (parsed === undefined) return queryparse(text)
+    self[kQuery] = known = { text, parser: queryparse, parsed }
   }
 
-  return objectOfPairs(known.pairs)
+  return simple ? objectOfPairs(known.parsed as string[]) : copyQuery(known.parsed)
 })
 
-/** The query string that `req.query` was last read from, and its keys and values. */
+/** The query string that `req.query` was last read from, its parser, and what that read. */
 interface RememberedQuery {
   text: string
-  pairs: string[]
+  parser: unknown
+  /** the keys and values, one after the other, or the object of the "extended" parser */
+  parsed: QueryValue
+}
+
+/** What the "extended" parser makes: strings, in arrays and plain objects. */
+type QueryValue = string | QueryValue[] | { [key: string]: QueryValue }
+
+/** The parser gives no `__proto__` key, and nests a few levels at most. */
+function copyQuery(value: QueryValue): QueryValue {
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) return value.map(copyQuery)
+
+  const copy = { ...value }
+  for (const key of Object.keys(copy)) {
+    const item = copy[key] as QueryValue
+    if (typeof item !== 'string') copy[key] = copyQuery(item)
+  }
+  return copy
 }
 
 const kQuery: unique symbol = Symbol('express.query')

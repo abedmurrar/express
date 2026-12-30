@@ -24,7 +24,11 @@ const URLS = [
   '/?2=b&1=a&x=c&0=d',
   '/?a=%e2&b=%zz&a=1',
   '/?a[b]=1&a[b]=2',
-  '/?a==b&c=d=e'
+  '/?a==b&c=d=e',
+  '/?a[b]=1&a[c]=2&d[e][f]=3&d[e][g]=4',
+  '/?a[]=1&a[]=2&d[0][e]=3&d[1][e]=4&d[x]=5',
+  '/?a[b][c][d][e][f][g][h]=1&a[__proto__][x]=2&a[constructor]=3',
+  '/?' + 'a=1&'.repeat(25) + 'b%5Bc%5D=2'
 ]
 
 // each handler reads `req.query` more than once, and answers with what it saw
@@ -46,9 +50,21 @@ const HANDLERS: Record<string, (req: any) => unknown> = {
     if (Array.isArray(query.a)) query.a.push('added')
     return [query, req.query, req.query]
   },
+  'changes what is inside a parameter': (req) => {
+    const query = req.query
+    for (const value of Object.values<any>(query)) {
+      if (typeof value !== 'object') continue
+      for (const key of Object.keys(value)) {
+        if (typeof value[key] === 'object') value[key].added = 'inside'
+        else value[key] = 'changed'
+      }
+      value.extra = 'new'
+    }
+    return [query, req.query, req.query]
+  },
   'changes the URL between two reads': (req) => {
     const seen = [req.query]
-    for (const url of ['/?a=9', '/other', '/?', '/?a=9&a=8']) {
+    for (const url of ['/?a=9', '/other', '/?', '/?a=9&a=8', '/?a[b]=9']) {
       req.url = url
       seen.push(req.query, req.query)
     }
@@ -62,7 +78,7 @@ const HANDLERS: Record<string, (req: any) => unknown> = {
   },
   'changes the setting between two reads': (req) => {
     const seen = [req.query]
-    for (const parser of ['extended', (text: string) => ({ text }), false, 'simple']) {
+    for (const parser of ['simple', 'extended', (text: string) => ({ text }), false, 'extended', 'simple']) {
       req.app.set('query parser', parser)
       seen.push(req.query, req.query)
     }
@@ -71,20 +87,23 @@ const HANDLERS: Record<string, (req: any) => unknown> = {
 }
 
 describe('fork: reading req.query more than once', function () {
-  for (const [name, handler] of Object.entries(HANDLERS)) {
-    it('answers as Express 5.3.0 for a handler that ' + name, async function () {
-      for (const url of URLS) {
-        const answers = await Promise.all(
-          [express, baseline].map(async (create: any) => {
-            const app = create()
-            app.get('/', (req, res) => void res.json(handler(req)))
-            const client = await listen(app)
-            return (await client.request({ path: url })).body.toString()
-          })
-        )
-        assert.strictEqual(answers[0], answers[1], url)
-      }
-    })
+  for (const parser of ['simple', 'extended']) {
+    for (const [name, handler] of Object.entries(HANDLERS)) {
+      it(`answers as Express 5.3.0 with the ${parser} parser for a handler that ${name}`, async function () {
+        for (const url of URLS) {
+          const answers = await Promise.all(
+            [express, baseline].map(async (create: any) => {
+              const app = create()
+              app.set('query parser', parser)
+              app.get('/', (req, res) => void res.json(handler(req)))
+              const client = await listen(app)
+              return (await client.request({ path: url })).body.toString()
+            })
+          )
+          assert.strictEqual(answers[0], answers[1], url)
+        }
+      })
+    }
   }
 
   it('answers as Express 5.3.0 in a mounted app with another parser', async function () {

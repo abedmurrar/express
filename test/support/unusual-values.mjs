@@ -370,7 +370,8 @@ const HEADERS = {
 // what depends on the time or on the connection
 const LEFT_OUT = new Set(['date', 'connection', 'keep-alive'])
 
-function answer({ method = 'GET', url = '/', headers, body }) {
+function answer(request) {
+  const { method = 'GET', url = '/', headers, body } = request
   return new Promise((resolve) => {
     const options = {
       // the address the server listens on, not "localhost", http.request's default:
@@ -392,7 +393,17 @@ function answer({ method = 'GET', url = '/', headers, body }) {
         done(`${res.statusCode} ${res.statusMessage} ${JSON.stringify(fields.sort())} ${text}`)
       })
     })
-    req.on('error', (err) => done('socket ' + err.code))
+    req.on('error', (err) => {
+      // Windows keeps a port for a while after its connection ends, and has 16,384 of
+      // them. After thousands of connections, one may get a port that is still kept:
+      // nothing was sent, so ask again
+      if (err.code === 'EADDRINUSE') {
+        clearInterval(poll)
+        setTimeout(() => resolve(answer(request)), 100)
+      } else {
+        done('socket ' + err.code)
+      }
+    })
     req.end(body)
     // nothing more comes after an error that nothing caught, but what was sent
     const started = performance.now()

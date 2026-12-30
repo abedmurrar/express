@@ -229,18 +229,18 @@ function noLeakedFds(file, sockets?) {
   )
 }
 
-// A large temporary file, made sparse (truncate), so it costs no disk and is
-// quick to create. It holds zeros, apart from a short marker at the start, in
-// the middle and at the end, so ranges can be checked.
+// A large temporary file. It holds zeros, apart from a short marker at the
+// start, in the middle and at the end, so ranges can be checked. Written
+// whole: Windows sometimes takes seconds to read a part of a new file that was
+// never written (made with ftruncate), with Express 5.3.0 too.
 function bigFile(name, size) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'express-robustness-'))
   const file = path.join(fs.realpathSync(dir), name)
-  const fd = fs.openSync(file, 'w')
-  fs.ftruncateSync(fd, size)
-  fs.writeSync(fd, 'START', 0)
-  fs.writeSync(fd, 'MIDDLE', size / 2)
-  fs.writeSync(fd, 'END', size - 3)
-  fs.closeSync(fd)
+  const data = Buffer.alloc(size)
+  data.write('START')
+  data.write('MIDDLE', size / 2)
+  data.write('END', size - 3)
+  fs.writeFileSync(file, data)
   return {
     dir: path.dirname(file),
     path: file,

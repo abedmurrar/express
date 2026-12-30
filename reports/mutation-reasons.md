@@ -64,6 +64,8 @@ Added on 2026-12-29, by name, since `mutation-baseline.md` is older than this fi
 - 1245: a valid status set early (the condition forced true, and 100 or 999 counted as bad): `res.status` accepts it, and it's set again below.
 - 1432: `if (done) return` before `setImmediate`: the function it schedules checks `done` twice itself.
 - 1441: `done` left false after the last callback: the response has finished with no body stream, so nothing calls back again.
+- `formatTypes` (added on 2026-12-30): its writes, its bound, and whether it is read: without it the same `Content-Type` is put together again each time.
+- `redirectBody('html', …)` with another word (added on 2026-12-30): it makes HTML for anything but `'text'`.
 
 ### `src/router/index.ts`
 

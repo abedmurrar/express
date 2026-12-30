@@ -474,7 +474,7 @@ Where Express uses it:
 
 ### parseurl
 
-The source is our fork's `1.x` at `ff755290` (see above), copied unchanged. It needs only `node:url`. `src/parseurl/LICENSE` is upstream's `LICENSE` (MIT), copied into `lib/parseurl/` by `scripts/build.js`. Compared with upstream's 1.3.3 `index.js`, the fork is strict TypeScript with `export = parseurl` and the `Parseurl` type in a `declare namespace parseurl`, so `import` lists the names 1.3.3 has (`default`, `module.exports` and `original`; see `etag` above), and it drops the fallbacks for a Node.js without `url.Url`.
+The source is our fork's `1.x` at `ff755290` (see above), with one change of this repository: in a URL of more than 16 characters, `queryIndex()` looks for the characters that need `url.parse()` with a regular expression, and for the first `?` with `indexOf()`, where 1.3.3 has a loop over every character. A shorter URL keeps the loop. It needs only `node:url`. `src/parseurl/LICENSE` is upstream's `LICENSE` (MIT), copied into `lib/parseurl/` by `scripts/build.js`. Compared with upstream's 1.3.3 `index.js`, the fork is strict TypeScript with `export = parseurl` and the `Parseurl` type in a `declare namespace parseurl`, so `import` lists the names 1.3.3 has (`default`, `module.exports` and `original`; see `etag` above), and it drops the fallbacks for a Node.js without `url.Url`.
 
 Where Express uses it:
 

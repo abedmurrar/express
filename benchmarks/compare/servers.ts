@@ -69,6 +69,8 @@ export type Scenario =
   | 'share-guard'
   | 'share-apps'
   | 'share-apps-3'
+  | 'share-vhost'
+  | 'share-inner'
   | 'share-mw'
   | 'share-opt'
   | 'share-app'
@@ -148,6 +150,8 @@ export const SCENARIOS: readonly Scenario[] = [
   'share-guard',
   'share-apps',
   'share-apps-3',
+  'share-vhost',
+  'share-inner',
   'share-mw',
   'share-opt',
   'share-app',
@@ -310,6 +314,8 @@ export const CHECKS: Record<Scenario, Check> = {
   'share-guard': { path: '/api/r9/7', method: 'GET', status: 200, json: { id: '7', of: 'r9' } },
   'share-apps': { path: '/api/r9/7', method: 'GET', status: 200, json: { id: '7', of: 'r9' } },
   'share-apps-3': { path: '/api/r2/7', method: 'GET', status: 200, json: { id: '7', of: 'r2' } },
+  'share-vhost': { path: '/things/7', method: 'GET', status: 200, json: { id: '7', of: 'site' } },
+  'share-inner': { path: '/api/things/7', method: 'GET', status: 200, json: { id: '7', of: 'site' } },
   'k-error': { path: '/', method: 'GET', status: 500, json: { error: 'broken' } },
   'k-async-error': { path: '/', method: 'GET', status: 500, json: { error: 'broken' } },
   'k-404': { path: '/nope', method: 'GET', status: 404, json: { error: 'not found' } },
@@ -803,6 +809,22 @@ const express: Start = async (scenario, port, dir) => {
       router.delete('/:id', (req, res) => void res.sendStatus(204))
       app.use('/api/' + of, router)
     }
+  } else if (scenario === 'share-vhost' || scenario === 'share-inner') {
+    // an app that isn't mounted: called by a function that looks at the host, or in a router
+    const [admin, site] = ['admin', 'site'].map((of) => {
+      const inner = createApp()
+      inner.use((req, res, next) => next())
+      inner.get('/things/:id', (req, res) => void res.json({ id: req.params.id, of }))
+      return inner
+    })
+    if (scenario === 'share-vhost') {
+      app.use((req, res, next) => (req.hostname === 'admin.example.com' ? admin : site)(req, res, next))
+    } else {
+      const router = createApp.Router()
+      router.use('/admin', admin)
+      router.use('/api', site)
+      app.use(router)
+    }
   } else if (scenario === 'share-opt') {
     for (let i = 0; i < 10; i++)
       app.get('/api/r' + i + '{/:id}', (req, res) => void res.json({ id: req.params.id, of: 'r' + i }))
@@ -1132,6 +1154,20 @@ const fastify: Start = async (scenario, port) => {
       },
       { prefix: '/api' }
     )
+  } else if (scenario === 'share-vhost' || scenario === 'share-inner') {
+    for (const name of ['admin', 'site'])
+      app.register(
+        async (inner) => {
+          inner.addHook('onRequest', async () => {})
+          inner.get(
+            '/things/:id',
+            // the host as a constraint is Fastify's own way to do what a vhost does
+            scenario === 'share-vhost' && name === 'admin' ? { constraints: { host: 'admin.example.com' } } : {},
+            async (req) => ({ id: (req.params as { id: string }).id, of: name })
+          )
+        },
+        scenario === 'share-vhost' ? {} : { prefix: name === 'admin' ? '/admin' : '/api' }
+      )
   } else if (scenario === 'share-opt')
     for (let i = 0; i < 10; i++)
       app.get('/api/r' + i + '/:id?', async (req) => ({ id: (req.params as { id: string }).id, of: 'r' + i }))

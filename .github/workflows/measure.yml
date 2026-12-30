@@ -194,6 +194,8 @@ jobs:
             ONLY=k-error@50,k-async-error@50,k-404@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = apps ]; then
             ONLY=share-apps@50,share-apps-3@50,share-last@50,api-mounted@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          elif [ "$SCENARIOS" = inner-apps ]; then
+            ONLY=share-vhost@50,share-inner@50,share-apps@50,api-mounted@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = one-router ]; then
             ONLY=api-mounted@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = mounts ]; then

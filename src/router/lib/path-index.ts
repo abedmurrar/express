@@ -229,22 +229,21 @@ function plainMount({ matchers }: IndexedLayer): string | undefined {
 
 /** The path that `layer` mounts such a router at ("" for "/"), when it has no syntax. */
 
-function mountPath(layer: IndexedLayer | undefined, handle: unknown): string | undefined {
-  if (layer === undefined || untouchedWatch(layer.handle as InnerRouter, handle) === undefined) return undefined
+function mountPath(layer: IndexedLayer, handle: unknown): string | undefined {
+  if (untouchedWatch(layer.handle as InnerRouter, handle) === undefined) return undefined
   if (layer.slash) return ''
   return plainMount(layer)
 }
 
 /**
- * What `layers`, those of the router that `layer` mounts at `mount`, require of a
- * request's path, or undefined when it can't be skipped by them.
+ * What `layers`, those of a router mounted at `mount`, require of a request's
+ * path, or undefined when it can't be skipped by them.
  */
 
-function innerPaths(layer: IndexedLayer, mount: string, layers: readonly Layer[]): Pattern[] | undefined {
+function innerPaths(mount: string, layers: readonly Layer[]): Pattern[] | undefined {
   // an empty router lets the request wait for the next turn of the event loop
   if (layers.length === 0) return undefined
 
-  const mountSensitive = mount === '' || patterns.get(layer.matchers[0]!)!.sensitive
   const paths: Pattern[] = []
 
   for (const inner of layers) {
@@ -254,8 +253,8 @@ function innerPaths(layer: IndexedLayer, mount: string, layers: readonly Layer[]
       if (pattern === undefined) return undefined
       const texts = pattern.texts.map((text) => mount + text)
       // the mount path itself is "/" to the router below
-      if (mount !== '' && pattern.texts.includes('/')) texts.push(mount)
-      paths.push({ texts, end: pattern.end, sensitive: mountSensitive && pattern.sensitive })
+      if (pattern.texts.includes('/')) texts.push(mount)
+      paths.push({ texts, end: pattern.end, sensitive: false })
     }
   }
 
@@ -273,15 +272,16 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
   const tree = new Branch()
   const inner: Inner[] = []
   const mounts = new Array<string | undefined>(layers.length).fill(undefined)
+  // with a `handle`, nothing outside has had the layers in hand, so there are no holes
   const routers = handle === undefined ? [] : layers.map((layer) => mountPath(layer, handle))
   let skippable = 0
 
   const always = Array.from(layers, function (layer: IndexedLayer | undefined, position) {
     const mount = routers[position]
-    if (layer !== undefined && mount !== undefined && routers.indexOf(mount) !== routers.lastIndexOf(mount)) {
-      const router = layer.handle as InnerRouter
+    if (mount !== undefined && routers.indexOf(mount) !== routers.lastIndexOf(mount)) {
+      const router = layer!.handle as InnerRouter
       const watch = watchOf(router) as StackWatch
-      const paths = innerPaths(layer, mount, watch.layers)
+      const paths = innerPaths(mount, watch.layers)
       if (paths !== undefined) {
         for (const path of paths) plant(tree, path, position)
         inner.push({ position, router, watch, length: watch.layers.length })

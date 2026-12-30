@@ -1,6 +1,14 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* Routers that start with middleware of their own, as in `router.use(requireLogin)`, are faster when several are mounted at the same path, such as `/api`. A request goes through the middleware of each of them until it comes to the router with its route. It now runs only that middleware, without looking at the other layers of those routers, and goes from one to the next without leaving `/api`. PERFNUMBERS
+
+## 🐞 Bug fixes
+
+* A middleware that changes `req.baseUrl` in front of several routers or apps mounted at the same path: as on Express 5.3.0, a request that went past those routers has the original `req.baseUrl` again. Since 5.5.15 it kept the changed one.
+
 5.5.15 / 2026-12-30
 ===================
 

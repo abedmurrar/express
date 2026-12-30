@@ -378,7 +378,7 @@ function walk(
   const lookInside = watch !== undefined && watch.sharedMount && !watch.touched && !debugging
   const cursor: Cursor | undefined =
     lookInside || stack.length >= pathIndex.MIN_INDEXED
-      ? pathIndex.cursorFor(stack, layerMatch, watch, lookInside ? routerHandle : undefined)
+      ? pathIndex.cursorFor(stack, layerMatch, watch, lookInside ? routerHandle : undefined, parentUrl)
       : undefined
 
   // for options requests, respond with a default if nothing else responds
@@ -478,7 +478,7 @@ function walk(
 
     while (!match && idx < stack.length) {
       if (cursor !== undefined) {
-        idx = cursor.next(stack, idx, path, protohost === '' ? req.url : undefined, req, res)
+        idx = cursor.next(stack, idx, path, protohost === '' ? req.url : undefined, req.baseUrl, req, res)
         if (idx === stack.length) break
       }
 
@@ -579,7 +579,7 @@ function walk(
         layer.handleRequest(req, res, next)
       } else {
         const guarded =
-          cursor !== undefined && lookInside && !layerError && methods === undefined
+          cursor !== undefined && lookInside && methods === undefined && !requestChannel.hasSubscribers
             ? cursor.guarded(idx - 1, path, protohost === '' ? req.url : undefined)
             : undefined
         trimPrefix(layer, layerError, layerPath, path, guarded)
@@ -684,7 +684,8 @@ function walk(
       const { mount } = guarded
       // the next router that is mounted here and only passed through too
       const follow = function (): Guarded | undefined {
-        const position = ++sync > 100 ? -1 : cursor!.following(stack, idx, mount, path, url, req, res)
+        if (++sync > 100 || requestChannel.hasSubscribers) return undefined
+        const position = cursor!.following(stack, idx, mount, path, url, req, res)
         if (position === -1) return undefined
         idx = position + 1
         return cursor!.index!.guarded[position]
@@ -729,7 +730,7 @@ function passThrough(
   let rest: NextFunction | undefined
 
   req.next = next
-  req.originalUrl = req.originalUrl || url
+  if (!req.originalUrl) req.originalUrl = url
 
   next()
 
@@ -745,7 +746,7 @@ function passThrough(
     if (idx >= stack.length) return setImmediate(done, layerError)
     if (++sync > 100) return setImmediate(next, err)
 
-    if (req.url !== url || stack.length !== length || watch.touched || requestChannel.hasSubscribers) {
+    if (req.url !== url || stack.length !== length || watch.touched) {
       rest = walk(router as Router, req, res, done, parentParams, parentUrl, '', undefined, false, idx)
       if (req.next === next) req.next = rest
       return void rest(err)
@@ -754,9 +755,9 @@ function passThrough(
     // no more middleware
     if (at === always.length) {
       idx = length
+      req.baseUrl = parentUrl
       const following = layerError ? undefined : follow?.()
       if (following === undefined) return void done(layerError)
-      req.baseUrl = parentUrl
       return passThrough(following, req, res, done, parentParams, follow)
     }
 

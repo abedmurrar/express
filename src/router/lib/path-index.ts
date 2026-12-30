@@ -53,13 +53,21 @@
  * own layers below the mount path, `/api/users/:id`. A router is only skipped so
  * when nobody can tell:
  *
- * - None of its layers can match, middleware included. A router with
- *   middleware for every path is in the tree by its mount path, as others are.
+ * - None of its layers can match, middleware included.
  * - No tool looks: nothing outside has had the layers of either router in hand,
  *   no handler or `handle` is wrapped, and there is no tracing or debug output.
  * - The mount path has no parameters, whose callbacks would run.
  * - The router below sees the rest of the same path: it is all of `req.url` up to
  *   a "?", without a `//`, which can start a host, and the request came without one.
+ * - `req.baseUrl` is what the router set: going into a router and out again
+ *   puts it back when a middleware changed it.
+ *
+ * A router with middleware for every path, such as an auth check of its own
+ * (`router.use(auth)`), is always gone into, but often only for that: none of its
+ * routes match. Its other layers are in a second tree, `routes`, so that this is
+ * known on the way in, under the same rules. Then only the middleware runs, and the
+ * request goes straight to the next such router at the same path, without putting
+ * `req.url` back and cutting it again (`passThrough()` in index.ts).
  *
  * An app that `app.use(path, subApp)` mounts is a router one step further in, and
  * going into it takes as long as going into ten routers: `app.handle()` changes
@@ -419,21 +427,23 @@ const indexes = new WeakMap<readonly IndexedLayer[], PathIndex>()
  * The index is made again when the stack has another length; a change that
  * keeps the length is found when a request would skip a changed layer. `match`
  * is `Layer.prototype.match`, `watch` the watch over the stack, if it is a
- * router's own, and `handle` as for build().
+ * router's own, `handle` as for build(), and `baseUrl` what the router sets
+ * `req.baseUrl` to after a mounted one.
  */
 
 function cursorFor(
   stack: readonly IndexedLayer[],
   match: IndexedLayer['match'],
   watch: StackWatch | undefined,
-  handle: unknown
+  handle: unknown,
+  baseUrl: string
 ): Cursor | undefined {
   let index = indexes.get(stack)
   if (index === undefined || index.layers.length !== stack.length || index.handle !== handle) {
     index = build(stack, match, handle)
     indexes.set(stack, index)
   }
-  return index.used ? new Cursor(index, match, watch) : undefined
+  return index.used ? new Cursor(index, match, watch, baseUrl) : undefined
 }
 
 /**
@@ -521,14 +531,16 @@ class Cursor {
   index: PathIndex | undefined
   match: IndexedLayer['match']
   watch: StackWatch | undefined
-  /** The first position whose router has a layer of its own for `path`, for guarded(). */
-  path: string | undefined = undefined
+  baseUrl: string
+  /** The first position whose router has a layer of its own for `url`, for guarded(). */
+  url: unknown = undefined
   routed = 0
 
-  constructor(index: PathIndex, match: IndexedLayer['match'], watch: StackWatch | undefined) {
+  constructor(index: PathIndex, match: IndexedLayer['match'], watch: StackWatch | undefined, baseUrl: string) {
     this.index = index
     this.match = match
     this.watch = watch
+    this.baseUrl = baseUrl
   }
 
   /**
@@ -536,7 +548,7 @@ class Cursor {
    * the indexed stack when there is none. `from` itself when the
    * index can't say, or when a skipped layer changed since the index was
    * built (then the index is dropped). `url` is `req.url`, or undefined for a
-   * request that came with a host in it.
+   * request that came with a host in it, and `baseUrl` is `req.baseUrl`.
    */
 
   next(
@@ -544,6 +556,7 @@ class Cursor {
     from: number,
     path: string,
     url: unknown,
+    baseUrl: string | undefined,
     req: RouterRequest,
     res: RouterResponse
   ): number {
@@ -561,7 +574,8 @@ class Cursor {
     let same = true
 
     if (index.inner.length !== 0 && to > from) {
-      if (!isWhole(path, url) || path.includes('//')) return from
+      // a middleware's own `req.baseUrl` is gone after a router at the path
+      if (!isWhole(path, url) || path.includes('//') || baseUrl !== this.baseUrl) return from
       same = untouched && innerUnchanged(index, from, to)
     }
 
@@ -585,17 +599,18 @@ class Cursor {
 
   guarded(position: number, path: string, url: unknown): Guarded | undefined {
     const { index } = this
-    const router = index?.guarded[position]
-    if (router === undefined || this.watch?.touched !== false) return undefined
+    const guarded = index?.guarded[position]
+    if (guarded === undefined || this.watch?.touched !== false) return undefined
 
-    if (this.path !== path || this.routed < position) {
-      const { routes, layers } = index as PathIndex
-      this.path = path
+    if (this.url !== url || this.routed < position) {
+      const { routes, layers } = index!
+      this.url = url
       this.routed =
         isWhole(path, url) && !path.includes('//') ? firstMatch(routes, path, 0, position, layers.length) : position
     }
 
-    return position < this.routed && isUnchanged(router, (index as PathIndex).handle) ? router : undefined
+    const { router, watch } = guarded
+    return position < this.routed && untouchedWatch(router, index!.handle) === watch ? guarded : undefined
   }
 
   /**
@@ -612,16 +627,13 @@ class Cursor {
     req: RouterRequest,
     res: RouterResponse
   ): number {
-    if (this.index?.guarded[from] === undefined) from = this.next(stack, from, path, url, req, res)
+    if (this.index?.guarded[from] === undefined) {
+      const baseUrl = mount === '' ? req.baseUrl : this.baseUrl
+      from = this.next(stack, from, path, url, baseUrl, req, res)
+    }
     const router = this.guarded(from, path, url)
     return router !== undefined && router.mount === mount ? from : -1
   }
-}
-
-/** Whether `guarded` has the layers that it was indexed with. */
-
-function isUnchanged({ router, watch, length }: Guarded, handle: unknown): boolean {
-  return untouchedWatch(router, handle) === watch && watch.layers.length === length
 }
 
 export type { Cursor, Guarded }

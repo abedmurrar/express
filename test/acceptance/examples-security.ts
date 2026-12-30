@@ -139,6 +139,25 @@ describe('examples: errors', function () {
         done(err)
       })
   })
+
+  it('view-constructor should not render the answer for a missing template', async function () {
+    const https = require('node:https')
+    const { PassThrough } = require('node:stream')
+    const original = https.request
+    https.request = function (_options, onResponse) {
+      const res = Object.assign(new PassThrough(), { statusCode: 404 })
+      process.nextTick(onResponse, res)
+      res.end('404: Not Found')
+      return { on() {}, end() {} }
+    }
+    try {
+      await request(load('view-constructor'))
+        .get('/')
+        .expect(500, /Failed to fetch \/abedmurrar\/express\/master\/examples\/markdown\/views\/index\.md: 404/)
+    } finally {
+      https.request = original
+    }
+  })
 })
 
 describe('examples: templates', function () {

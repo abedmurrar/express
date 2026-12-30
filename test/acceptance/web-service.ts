@@ -5,7 +5,7 @@ describe('web-service', function () {
   describe('GET /api/users', function () {
     describe('without an api key', function () {
       it('should respond with 400 bad request', function (done) {
-        request(app).get('/api/users').expect(400, done)
+        request(app).get('/api/users').expect(400, { error: 'api key required' }, done)
       })
     })
 
@@ -76,6 +76,21 @@ describe('web-service', function () {
       it('should 404 with unknown user', function (done) {
         request(app).get('/api/user/bob/repos?api-key=foo').expect(404, done)
       })
+    })
+  })
+
+  describe('when something unexpected fails', function () {
+    it('should not send the message', async function () {
+      const stringify = app.get('json replacer')
+      app.set('json replacer', function (key, value) {
+        if (Array.isArray(value)) throw new Error('password=secret')
+        return value
+      })
+      try {
+        await request(app).get('/api/users?api-key=foo').expect(500, { error: 'Internal Server Error' })
+      } finally {
+        app.set('json replacer', stringify)
+      }
     })
   })
 

@@ -256,11 +256,6 @@
       "item": "`req.get('referer')` prefers `Referer`",
       "note": "req.get checks Referrer before Referer."
     },
-    "4059": {
-      "decision": "roadmap",
-      "item": "A `req.url` rewrite in a mounted router loses a slash",
-      "note": "Rewriting req.url in a mounted router loses a slash; reproduced."
-    },
     "4099": {
       "decision": "duplicate",
       "of": 2216,
@@ -485,11 +480,6 @@
       "item": "Remove the `res.set` Content-Type magic",
       "note": "Remove the Content-Type magic from res.set."
     },
-    "7231": {
-      "decision": "roadmap",
-      "item": "Ship TypeScript types in the repo, from `@types/express`",
-      "note": "Docs for using Express with TypeScript."
-    },
     "7334": {
       "decision": "wont-do",
       "reason": "SSE is a few lines with res.write; a helper belongs in a separate package.",
@@ -526,13 +516,6 @@
       "item": "`res.send` corrupts ArrayBuffer, DataView and typed-array bodies",
       "note": "res.send(DataView) drops the bytes; reproduced."
     },
-    "7525": {
-      "decision": "new-item",
-      "proposed_item": "Fix JSDoc and README errors",
-      "line": "master",
-      "milestone": "Docs",
-      "note": "req.query getter JSDoc has the wrong return type."
-    },
     "7532": {
       "decision": "roadmap",
       "item": "`req.subdomains` splits IPv6 literals",
@@ -543,11 +526,6 @@
       "item": "`res.send` corrupts ArrayBuffer, DataView and typed-array bodies",
       "note": "Non-Uint8Array typed arrays corrupt or 500; reproduced."
     },
-    "7547": {
-      "decision": "roadmap",
-      "item": "Update mocha and supertest",
-      "note": "Update to mocha 12."
-    },
     "7560": {
       "decision": "roadmap",
       "item": "`res.render` after a send crashes the process",
@@ -557,20 +535,6 @@
       "decision": "already-fixed",
       "evidence": "Express 4 only: 4.x pins body-parser ~1.20.9 via merged #7565; our master uses body-parser ^2.4.0.",
       "note": "Express 4 body-parser security minimum."
-    },
-    "7588": {
-      "decision": "new-item",
-      "proposed_item": "Fix JSDoc and README errors",
-      "line": "master",
-      "milestone": "Docs",
-      "note": "Outdated res.send() syntax in a JSDoc example."
-    },
-    "7592": {
-      "decision": "new-item",
-      "proposed_item": "Fix JSDoc and README errors",
-      "line": "master",
-      "milestone": "Docs",
-      "note": "README quick start uses a non-portable directory."
     },
     "7606": {
       "decision": "wont-do",
@@ -607,11 +571,6 @@
       "evidence": "Not reproduced on master: an invalid options.headers value in res.sendFile reaches the error handler as a 500 with ERR_INVALID_CHAR, with no uncaught exception.",
       "note": "res.sendFile options.headers with an invalid value crashes the process."
     },
-    "7672": {
-      "decision": "wont-do",
-      "reason": "An empty entry in \"trust proxy\" usually is a variable that wasn't set (\"loopback, ${PROXY}\"), and stopping at startup shows it. `false` trusts no proxy.",
-      "note": "Asks compileTrust to skip empty entries in the string. 5.3.0, 5.5.2 and 6.0.0-rc.0 all throw \"invalid IP address: \"."
-    },
     "7673": {
       "decision": "wont-do",
       "reason": "`View` is internal: app.render always passes it the engines and the views folder, and only code that calls the constructor by hand can leave them out.",
@@ -643,16 +602,6 @@
       "decision": "wont-do",
       "reason": "A custom View class via app.set('view') already bypasses the file system.",
       "note": "Engine options and filesystem bypass on the dead 5.0 base."
-    },
-    "3427": {
-      "decision": "wont-do",
-      "reason": "Cosmetic syntax rewrite with no behaviour or speed gain (Won't do table).",
-      "note": "Rewrites examples in ES6 syntax."
-    },
-    "3538": {
-      "decision": "wont-do",
-      "reason": "Cosmetic syntax rewrite with no behaviour or speed gain (Won't do table).",
-      "note": "Rewrites an example in ES6 syntax."
     },
     "3569": {
       "decision": "new-item",
@@ -691,26 +640,6 @@
       "reason": "Renaming or reshaping the settings API breaks every app for no user gain; app.set and app.get stay.",
       "note": "Lets app.set accept an object of settings."
     },
-    "4680": {
-      "decision": "wont-do",
-      "reason": "A new example app on a dead base branch; our docs pages cover these topics instead.",
-      "note": "Adds an SSL example app."
-    },
-    "4794": {
-      "decision": "wont-do",
-      "reason": "A new example app on a dead base branch; our docs pages cover these topics instead.",
-      "note": "Adds an ESM example on the 5.0 base."
-    },
-    "4942": {
-      "decision": "wont-do",
-      "reason": "A new example app on a dead base branch; our docs pages cover these topics instead.",
-      "note": "Adds a TypeScript example on the 5.0 base."
-    },
-    "4946": {
-      "decision": "wont-do",
-      "reason": "A new example app on a dead base branch; our docs pages cover these topics instead.",
-      "note": "Adds a clean-architecture example."
-    },
     "4958": {
       "decision": "wont-do",
       "reason": "It is one line from req.protocol, req.host and req.originalUrl; not worth new API.",
@@ -720,13 +649,6 @@
       "decision": "wont-do",
       "reason": "A global mergeParams setting is more config; pass mergeParams to each router.",
       "note": "Adds an app-level 'merge params' setting."
-    },
-    "5225": {
-      "decision": "new-item",
-      "proposed_item": "Examples: fix security bugs and outdated dependencies",
-      "line": "master",
-      "milestone": "Docs",
-      "note": "Updates the redis example for modern node-redis."
     },
     "5311": {
       "decision": "upstream-process",
@@ -769,75 +691,9 @@
       "reason": "Express targets node:http objects; foreign req/res implementations must extend Node's classes.",
       "note": "Keep non-Node req/res methods during prototype setup."
     },
-    "6086": {
-      "decision": "wont-do",
-      "reason": "Rewrites a working method with no bug to fix; accepts already handles these inputs.",
-      "note": "Reworks req.acceptsEncodings argument handling."
-    },
-    "6101": {
-      "decision": "wont-do",
-      "reason": "Cosmetic syntax rewrite with no behaviour or speed gain (Won't do table).",
-      "note": "Refactors req.is argument handling."
-    },
     "6110": {
       "decision": "upstream-process",
       "note": "Upstream pull request template."
-    },
-    "6113": {
-      "decision": "roadmap",
-      "item": "`cookie@1`",
-      "note": "Bundled upgrade of cookie, cookie-parser and cookie-session."
-    },
-    "6118": {
-      "decision": "new-item",
-      "proposed_item": "ESLint 9 and a pre-commit lint hook",
-      "line": "master",
-      "milestone": "Foundation",
-      "note": "Upgrades ESLint."
-    },
-    "6126": {
-      "decision": "wont-do",
-      "reason": "Cosmetic syntax rewrite with no behaviour or speed gain (Won't do table).",
-      "note": "Arrow-function refactor of method assignment in app."
-    },
-    "6133": {
-      "decision": "new-item",
-      "proposed_item": "Fix JSDoc and README errors",
-      "line": "master",
-      "milestone": "Docs",
-      "note": "JSDoc fix for the req.host getter."
-    },
-    "6136": {
-      "decision": "wont-do",
-      "reason": "Cosmetic syntax rewrite with no behaviour or speed gain (Won't do table).",
-      "note": "Refactors query parsing code and JSDoc."
-    },
-    "6138": {
-      "decision": "wont-do",
-      "reason": "Cosmetic syntax rewrite with no behaviour or speed gain (Won't do table).",
-      "note": "Spread syntax in req.acceptsCharsets."
-    },
-    "6139": {
-      "decision": "wont-do",
-      "reason": "Cosmetic syntax rewrite with no behaviour or speed gain (Won't do table).",
-      "note": "Spread syntax in req.acceptsEncodings."
-    },
-    "6140": {
-      "decision": "wont-do",
-      "reason": "Cosmetic syntax rewrite with no behaviour or speed gain (Won't do table).",
-      "note": "Rest parameters in req.accepts."
-    },
-    "6145": {
-      "decision": "wont-do",
-      "reason": "A version-specific comment in an example; the path-syntax migration page covers it.",
-      "note": "Adds an Express 5 wildcard remark to an example."
-    },
-    "6153": {
-      "decision": "new-item",
-      "proposed_item": "Examples: fix security bugs and outdated dependencies",
-      "line": "master",
-      "milestone": "Docs",
-      "note": "Updates obsolete code in the online example."
     },
     "6286": {
       "decision": "new-item",
@@ -845,11 +701,6 @@
       "line": "master",
       "milestone": "Docs",
       "note": "Online example for Redis v4+ without outdated deps."
-    },
-    "6306": {
-      "decision": "wont-do",
-      "reason": "Its assertions are self-fulfilling per maintainer review, so they prove nothing.",
-      "note": "Tests for View.prototype.render."
     },
     "6382": {
       "decision": "cherry-pick",
@@ -872,13 +723,6 @@
       "milestone": "Foundation",
       "note": "Adds an ESLint pre-commit hook."
     },
-    "6689": {
-      "decision": "new-item",
-      "proposed_item": "Examples: fix security bugs and outdated dependencies",
-      "line": "master",
-      "milestone": "Docs",
-      "note": "Fixes ReDoS-prone regexes in examples."
-    },
     "6703": {
       "decision": "already-fixed",
       "evidence": "Every test it adds (15) is already in test/req.is.js on master (18 tests); checked 2026-11-21",
@@ -894,20 +738,6 @@
       "reason": "BigInt status codes are invalid input and should fail, not be supported (Won't do table).",
       "note": "Correct error message for BigInt in res.status."
     },
-    "6786": {
-      "decision": "upstream-process",
-      "note": "Rewrites upstream changelog entries about send."
-    },
-    "6800": {
-      "decision": "wont-do",
-      "reason": "Cosmetic syntax rewrite with no behaviour or speed gain (Won't do table).",
-      "note": "Modernises View#lookup syntax."
-    },
-    "6856": {
-      "decision": "duplicate",
-      "of": 7600,
-      "note": "Fixes static tests for supertest 7; superseded by 7600."
-    },
     "6865": {
       "decision": "wont-do",
       "reason": "We keep the extended parser; dropping qs breaks every app that uses nested query objects.",
@@ -922,32 +752,6 @@
       "decision": "wont-do",
       "reason": "Not Express's job: set Vary: Origin; ETags shouldn't depend on CORS headers.",
       "note": "Includes Access-Control-Allow-Origin in the ETag."
-    },
-    "6892": {
-      "decision": "new-item",
-      "proposed_item": "Port upstream test-coverage PRs",
-      "line": "master",
-      "milestone": "Foundation",
-      "note": "Test for comma-separated X-Forwarded-Host with trust proxy."
-    },
-    "6893": {
-      "decision": "new-item",
-      "proposed_item": "Port upstream test-coverage PRs",
-      "line": "master",
-      "milestone": "Foundation",
-      "note": "Test ignoring X-Forwarded-Host when trust proxy is off."
-    },
-    "6912": {
-      "decision": "new-item",
-      "proposed_item": "ESLint 9 and a pre-commit lint hook",
-      "line": "master",
-      "milestone": "Foundation",
-      "note": "Moves to ESLint 9."
-    },
-    "6959": {
-      "decision": "cherry-pick",
-      "item": "`diagnostics_channel` events",
-      "note": "diagnostics_channel events for request lifecycle and routing."
     },
     "6970": {
       "decision": "upstream-process",
@@ -980,13 +784,6 @@
       "item": "`res.set` sends `Content-Type: false` for unknown types. `res.send` then keeps that value too (it has no `/`, so no charset), where 5.3.0 swapped in its default type",
       "note": "Stops Content-Type being set to 'false'."
     },
-    "7038": {
-      "decision": "new-item",
-      "proposed_item": "Port upstream test-coverage PRs",
-      "line": "master",
-      "milestone": "Foundation",
-      "note": "Unit tests for compileQueryParser, compileTrust, normalizeTypes."
-    },
     "7041": {
       "decision": "roadmap",
       "item": "`diagnostics_channel` events",
@@ -1011,27 +808,6 @@
       "milestone": "Bug fixes on the compatible line",
       "note": "Case-insensitive view engine extension matching."
     },
-    "7059": {
-      "decision": "new-item",
-      "proposed_item": "Examples: fix security bugs and outdated dependencies",
-      "line": "master",
-      "milestone": "Docs",
-      "note": "Bumps connect-redis to v9 in examples."
-    },
-    "7061": {
-      "decision": "new-item",
-      "proposed_item": "Examples: fix security bugs and outdated dependencies",
-      "line": "master",
-      "milestone": "Docs",
-      "note": "Bumps express-session to 1.19 in examples."
-    },
-    "7092": {
-      "decision": "new-item",
-      "proposed_item": "Examples: fix security bugs and outdated dependencies",
-      "line": "master",
-      "milestone": "Docs",
-      "note": "Replaces deprecated module.parent in examples."
-    },
     "7113": {
       "decision": "wont-do",
       "reason": "Cookie encryption belongs in cookie-session or a dedicated package, not res.cookie.",
@@ -1041,10 +817,6 @@
       "decision": "roadmap",
       "item": "Too many query parameters gives a 400 instead of dropping them",
       "note": "Configurable query parameter limit for truncation."
-    },
-    "7119": {
-      "decision": "upstream-process",
-      "note": "README note about upstream's express-generator still being 4.x."
     },
     "7130": {
       "decision": "duplicate",
@@ -1120,13 +892,6 @@
       "reason": "SSE is a few lines with res.write; a helper belongs in a separate package.",
       "note": "Adds res.sse() for Server-Sent Events."
     },
-    "7339": {
-      "decision": "new-item",
-      "proposed_item": "Port upstream test-coverage PRs",
-      "line": "master",
-      "milestone": "Foundation",
-      "note": "Tests for res.contentType alias and res.type params."
-    },
     "7351": {
       "decision": "cherry-pick",
       "item": "A view name ending in `.` throws synchronously",
@@ -1137,22 +902,10 @@
       "item": "`res.send` corrupts ArrayBuffer, DataView and typed-array bodies",
       "note": "res.send treats a raw ArrayBuffer as binary."
     },
-    "7369": {
-      "decision": "wont-do",
-      "reason": "It points users to third-party starters; our types item brings its own docs.",
-      "note": "README note on TypeScript generator options."
-    },
     "7387": {
       "decision": "cherry-pick",
       "item": "Numeric `trust proxy` throws at startup; X-Forwarded-Host/Proto use the trusted hop",
       "note": "Tests for function-based trust proxy hop behaviour."
-    },
-    "7388": {
-      "decision": "new-item",
-      "proposed_item": "Fix JSDoc and README errors",
-      "line": "master",
-      "milestone": "Docs",
-      "note": "Fixes JSDoc typos; approved upstream."
     },
     "7395": {
       "decision": "wont-do",
@@ -1181,13 +934,6 @@
       "of": 7363,
       "note": "Raw ArrayBuffer in res.send; conflicting, same as 7363."
     },
-    "7423": {
-      "decision": "new-item",
-      "proposed_item": "Port upstream test-coverage PRs",
-      "line": "master",
-      "milestone": "Foundation",
-      "note": "sendStatus tests for null, string and NaN codes."
-    },
     "7452": {
       "decision": "new-item",
       "proposed_item": "Fix JSDoc and README errors",
@@ -1200,13 +946,6 @@
       "item": "`sendFile` ignores a per-call `etag: false` (it also wrote the app setting onto the caller's options object)",
       "note": "Treats the app etag setting as a sendFile default."
     },
-    "7470": {
-      "decision": "new-item",
-      "proposed_item": "Fix JSDoc and README errors",
-      "line": "master",
-      "milestone": "Docs",
-      "note": "Fixes a parameter name in req.acceptsLanguages JSDoc."
-    },
     "7479": {
       "decision": "cherry-pick",
       "item": "Quoted `;` in `acceptParams`: `text/plain; foo=\"a;q=0\"` cut `foo` at the quoted `;` and read the quoted `q=0` as the quality",
@@ -1216,25 +955,6 @@
       "decision": "cherry-pick",
       "item": "Memoise content-type lookups: `mime.contentType` in `res.set` and `res.type`, and `setCharset` in `res.send`, in maps capped at 100 entries (emptied when full)",
       "note": "Memoises Content-Type resolution in res.set, type, setCharset."
-    },
-    "7485": {
-      "decision": "already-fixed",
-      "evidence": "4.x backport; master already has the fix as 18e5985b (#4893), see lib/response.js line 182.",
-      "note": "Content-Length only without Transfer-Encoding, for 4.x."
-    },
-    "7495": {
-      "decision": "new-item",
-      "proposed_item": "Examples: fix security bugs and outdated dependencies",
-      "line": "master",
-      "milestone": "Docs",
-      "note": "Fixes stored XSS in the online example."
-    },
-    "7496": {
-      "decision": "new-item",
-      "proposed_item": "Examples: fix security bugs and outdated dependencies",
-      "line": "master",
-      "milestone": "Docs",
-      "note": "Fixes prototype pollution via __proto__ in an example."
     },
     "7501": {
       "decision": "cherry-pick",
@@ -1271,13 +991,6 @@
       "item": "Trust-proxy cost: remember each address's trust decision for a trust list (`'loopback, 10.0.0.0/8'` and the like), in a map of at most 1,000 entries per compiled setting, instead of caching each getter per request (which only helps apps that read `req.ip` twice). proxy-addr's compiled function parses the address and matches every subnet on each call, and its result depends only on the address",
       "note": "Caches trust proxy lookups in req.ip, protocol and host. Our row remembers each address's trust decision instead of caching the getters, so its code is not taken."
     },
-    "7526": {
-      "decision": "new-item",
-      "proposed_item": "Fix JSDoc and README errors",
-      "line": "master",
-      "milestone": "Docs",
-      "note": "Fixes the req.query JSDoc return type."
-    },
     "7531": {
       "decision": "cherry-pick",
       "item": "`app.listRoutes()`",
@@ -1288,13 +1001,6 @@
       "item": "`req.subdomains` splits IPv6 literals",
       "note": "req.subdomains doesn't split IPv6 hosts."
     },
-    "7534": {
-      "decision": "new-item",
-      "proposed_item": "Fix JSDoc and README errors",
-      "line": "master",
-      "milestone": "Docs",
-      "note": "sendFile JSDoc example uses res.status()."
-    },
     "7541": {
       "decision": "cherry-pick",
       "item": "`res.render` mutates the caller's options",
@@ -1304,18 +1010,6 @@
       "decision": "duplicate",
       "of": 7574,
       "note": "Raw bytes for typed arrays; 7574 covers all views."
-    },
-    "7546": {
-      "decision": "new-item",
-      "proposed_item": "Port upstream test-coverage PRs",
-      "line": "master",
-      "milestone": "Foundation",
-      "note": "Test for zero maxAge cookie expiry."
-    },
-    "7548": {
-      "decision": "duplicate",
-      "of": 7557,
-      "note": "Mocha 12 update; same as 7557."
     },
     "7549": {
       "decision": "cherry-pick",
@@ -1352,11 +1046,6 @@
       "item": "Skip the per-request prototype swap when `app.listen()` made the server",
       "note": "Skips the req/res prototype switch for app.listen()."
     },
-    "7557": {
-      "decision": "cherry-pick",
-      "item": "Update mocha and supertest",
-      "note": "Bumps mocha to 12."
-    },
     "7559": {
       "decision": "cherry-pick",
       "item": "`res.render` after a send crashes the process",
@@ -1367,17 +1056,6 @@
       "item": "Decide and build sub-app settings inheritance",
       "note": "Tests for sub-app routing settings inheritance."
     },
-    "7572": {
-      "decision": "new-item",
-      "proposed_item": "Port upstream test-coverage PRs",
-      "line": "master",
-      "milestone": "Foundation",
-      "note": "Tests for unsatisfiable and invalid ranges in req.range."
-    },
-    "7573": {
-      "decision": "upstream-process",
-      "note": "Upstream CI matrix tweak adding Node 27."
-    },
     "7574": {
       "decision": "cherry-pick",
       "item": "`res.send` corrupts ArrayBuffer, DataView and typed-array bodies",
@@ -1387,18 +1065,6 @@
       "decision": "cherry-pick",
       "item": "`res.links` with empty values: `res.links({})` sent an empty `Link` header, and a relation given an empty array (or a later call that added nothing) left a trailing `, `",
       "note": "res.links ignores an empty object."
-    },
-    "7593": {
-      "decision": "new-item",
-      "proposed_item": "Fix JSDoc and README errors",
-      "line": "master",
-      "milestone": "Docs",
-      "note": "Cross-platform directory in the README quick start."
-    },
-    "7600": {
-      "decision": "cherry-pick",
-      "item": "Update mocha and supertest",
-      "note": "Bumps supertest to 7.3.2."
     },
     "7603": {
       "decision": "roadmap",
@@ -1417,10 +1083,6 @@
       "milestone": "Bug fixes on the compatible line",
       "note": "res.links skips null and undefined URLs. Reproduced on the fork: <undefined> and <null> links in the header."
     },
-    "7612": {
-      "decision": "upstream-process",
-      "note": "Dependabot bump of upstream's CodeQL and Scorecard action pins (4.39.1 to 4.39.5, 2.5.0 to 2.6.0). The fork has the same pins and its own Dependabot config for them (.github/dependabot.yml)."
-    },
     "7626": {
       "decision": "roadmap",
       "item": "With `view cache` on, a cached view keeps its old engine after `app.engine()` replaces it, and its old file after `views` changes",
@@ -1436,13 +1098,6 @@
       "item": "`res.send` corrupts ArrayBuffer, DataView and typed-array bodies",
       "note": "Raw bytes for typed arrays and DataView, as PR #7574. Already on the fork: a Uint16Array sends 4 bytes, a DataView 3 (5.3.0: 2 and 0)."
     },
-    "7638": {
-      "decision": "new-item",
-      "proposed_item": "`res.format` drops the parameters of the type it picked, such as a multipart `boundary`",
-      "line": "master",
-      "milestone": "Bug fixes on the compatible line",
-      "note": "Keeps the selected type's parameters in Content-Type. Reproduced on the fork: multipart/mixed loses its boundary."
-    },
     "7639": {
       "decision": "new-item",
       "proposed_item": "`res.clearCookie` with `signed: true` signs the cleared cookie, or throws without a cookie secret",
@@ -1456,21 +1111,6 @@
       "line": "master",
       "milestone": "Bug fixes on the compatible line",
       "note": "No generated ETag on 204, 205 and 304. Reproduced on the fork: a conditional GET with the generated tag turns 204 and 205 into 304."
-    },
-    "7641": {
-      "decision": "roadmap",
-      "item": "Re-sync the vendored router to 2.3.0 once it is 7 days old (from 2026-11-24)",
-      "note": "router ^2.3.0 for router#206 (#4059). The fork vendors router 2.3.0 already."
-    },
-    "7642": {
-      "decision": "roadmap",
-      "item": "A `req.url` rewrite in a mounted router loses a slash",
-      "note": "4.x backport of router#206. On the fork GET /app, /app?a=1 and /app/ rewritten to /index.html give /app/index.html (5.3.0: /appindex.html), and query-only rewrites stay as they were."
-    },
-    "7644": {
-      "decision": "wont-do",
-      "reason": "The fallback is the same hard-coded secret, so nothing changes unless SESSION_SECRET is set; the examples are demos, and every session example has a literal secret.",
-      "note": "AI-generated change to examples/auth."
     },
     "7645": {
       "decision": "new-item",
@@ -1486,45 +1126,10 @@
       "milestone": "Bug fixes on the compatible line",
       "note": "Guards an empty path and null options in res.download. Reproduced on the fork: an empty path falls through to the next handler, null as the third argument answers 500."
     },
-    "7648": {
-      "decision": "already-fixed",
-      "evidence": "qs is vendored from our fork at 6.17.1 (src/qs), past the 6.16.1 minimum.",
-      "note": "Raise the qs minimum to 6.16.1."
-    },
     "7649": {
       "decision": "already-fixed",
       "evidence": "qs is vendored from our fork at 6.17.1 (src/qs), past 6.16.1.",
       "note": "Pin qs to ~6.16.1."
-    },
-    "7650": {
-      "decision": "cherry-pick",
-      "item": "Upstream's test and example fixes of 2026-12-22 to 25",
-      "note": "Calls toUTCString() in the If-Modified-Since tests, and adds the stale-date test."
-    },
-    "7653": {
-      "decision": "cherry-pick",
-      "item": "Upstream's test and example fixes of 2026-12-22 to 25",
-      "note": "assert.throws given a pattern instead of a message."
-    },
-    "7654": {
-      "decision": "cherry-pick",
-      "item": "Upstream's test and example fixes of 2026-12-22 to 25",
-      "note": "Removes an unused .set() argument in a req.ip test."
-    },
-    "7655": {
-      "decision": "already-fixed",
-      "evidence": "examples/web-service already looks the user up with Object.hasOwn.",
-      "note": "Own-property check in the web-service example."
-    },
-    "7656": {
-      "decision": "already-fixed",
-      "evidence": "examples/resource already accepts digits only as a user id.",
-      "note": "Numeric id check in the resource example."
-    },
-    "7657": {
-      "decision": "cherry-pick",
-      "item": "Upstream's test and example fixes of 2026-12-22 to 25",
-      "note": "The view-constructor example passes request errors to the render callback."
     },
     "7659": {
       "decision": "cherry-pick",
@@ -1546,40 +1151,30 @@
       "evidence": "Issue 7664 does not reproduce on master: the invalid header reaches next(err) as a 500.",
       "note": "Validates options.headers in res.sendFile."
     },
-    "7666": {
-      "decision": "already-fixed",
-      "evidence": "res.sendFile's comment already uses res.status(403).send() (the JSDoc row under Docs).",
-      "note": "res.sendFile comment example uses res.status()."
-    },
-    "7667": {
-      "decision": "wont-do",
-      "reason": "The route is in a commented-out block, and ours already has Express 5 syntax there ('/api/*splat').",
-      "note": "Express 5 wildcard in the view-locals example."
-    },
-    "7668": {
-      "decision": "cherry-pick",
-      "item": "Upstream's test and example fixes of 2026-12-22 to 25",
-      "note": "Clearer res.render comment about who sends the response."
-    },
-    "7669": {
-      "decision": "already-fixed",
-      "evidence": "examples/search has no /client.js route; its client script is served from public/.",
-      "note": "Removes the /client.js route from the search example."
-    },
-    "7670": {
-      "decision": "already-fixed",
-      "evidence": "examples/session has no Redis setup lines.",
-      "note": "Removes the Redis instructions from the session example."
-    },
-    "7674": {
-      "decision": "wont-do",
-      "reason": "Skips empty entries in \"trust proxy\" (issue 7672): an empty entry is a mistake in a security setting, and the error at startup shows it.",
-      "note": "Adds .filter(Boolean) to compileTrust."
-    },
     "7675": {
       "decision": "wont-do",
       "reason": "Defaults for `View` called by hand without its options (issue 7673); app.render always passes them.",
       "note": "Defaults engines to {} and skips a missing root."
+    },
+    "7679": {
+      "decision": "wont-do",
+      "reason": "`res.jsonp()` stays on both lines while upstream has not merged its removal: it costs an app that does not call it nothing, and removing it only breaks apps.",
+      "note": "Removes res.jsonp() and the `jsonp callback name` setting from Express 6."
+    },
+    "7680": {
+      "decision": "wont-do",
+      "reason": "A new warning in apps that work is no fix, and `res.jsonp()` is not going away here (PR 7679).",
+      "note": "Deprecation warning for res.jsonp() in Express 5."
+    },
+    "7681": {
+      "decision": "cherry-pick",
+      "item": "Upstream's example and test changes of 2026-12-29",
+      "note": "Renames a req.host test, adds one for several X-Forwarded-Host values, and regroups the signed cookie tests."
+    },
+    "7683": {
+      "decision": "roadmap",
+      "item": "`app.path()` has one slash between two mount paths",
+      "note": "Gives '' for an app mounted at /, and /admin for one mounted at /admin inside it."
     }
   }
 }

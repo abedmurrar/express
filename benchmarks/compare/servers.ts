@@ -102,6 +102,7 @@ export type Scenario =
   | 'ext-list-1'
   | 'ext-list-4'
   | 'ext-filter-1'
+  | 'ext-filter-2'
   | 'ext-filter-4'
   | 'step-param'
   | 'step-mount'
@@ -171,6 +172,7 @@ export const SCENARIOS: readonly Scenario[] = [
   'ext-list-1',
   'ext-list-4',
   'ext-filter-1',
+  'ext-filter-2',
   'ext-filter-4',
   'step-param',
   'step-mount',
@@ -380,6 +382,7 @@ export const CHECKS: Record<Scenario, Check> = {
   'ext-list-1': { path: '/orders' + LIST, method: 'GET', status: 200, json: LISTED },
   'ext-list-4': { path: '/orders' + LIST, method: 'GET', status: 200, json: LISTED },
   'ext-filter-1': { path: '/orders' + FILTER, method: 'GET', status: 200, json: FILTERED },
+  'ext-filter-2': { path: '/orders' + FILTER, method: 'GET', status: 200, json: FILTERED },
   'ext-filter-4': { path: '/orders' + FILTER, method: 'GET', status: 200, json: FILTERED },
   'list-long': {
     path:
@@ -699,6 +702,12 @@ const express: Start = async (scenario, port, dir) => {
       const { filter, page } = req.query
       res.json({ status: filter.status, owner: filter.owner, size: page.size, number: page.number })
     })
+  if (scenario === 'ext-filter-2')
+    app.get('/orders', (req: any, res: any) => {
+      const { status, owner } = req.query.filter
+      const { size, number } = req.query.page
+      res.json({ status, owner, size, number })
+    })
   if (scenario === 'ext-filter-4')
     app.get('/orders', (req: any, res: any) => {
       res.json({
@@ -984,7 +993,7 @@ const fastify: Start = async (scenario, port) => {
     const languages = scenario === 'lang-2' ? ['en', 'de'] : LANGUAGES
     app.get('/', async (req) => ({ language: accepts(req.raw).languages(languages) }))
   }
-  if (scenario === 'ext-filter-1' || scenario === 'ext-filter-4')
+  if (scenario === 'ext-filter-1' || scenario === 'ext-filter-2' || scenario === 'ext-filter-4')
     app.get('/orders', async (req: any) => {
       const { filter, page } = req.query
       return { status: filter.status, owner: filter.owner, size: page.size, number: page.number }

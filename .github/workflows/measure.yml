@@ -195,7 +195,7 @@ jobs:
           elif [ "$SCENARIOS" = languages ]; then
             ONLY=lang-2@50,lang-10@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = extended ]; then
-            ONLY=ext-list-1@50,ext-list-4@50,ext-filter-1@50,ext-filter-4@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+            ONLY=ext-list-1@50,ext-list-4@50,ext-filter-1@50,ext-filter-2@50,ext-filter-4@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = urls ]; then
             ONLY=mix-uuids@50,mix-long@50,mix-get@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = redirect ]; then

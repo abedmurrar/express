@@ -127,6 +127,17 @@ class Branch {
   open: number[] = []
 }
 
+/** A router with middleware for every path, which a request that none of its other layers can match only passes through. */
+interface Guarded {
+  router: InnerRouter
+  watch: StackWatch
+  length: number
+  /** The path it is mounted at, "" for "/". */
+  mount: string
+  /** Where in its stack that middleware is. */
+  always: number[]
+}
+
 interface PathIndex {
   /** The layers as they were indexed, and their matchers. */
   layers: IndexedLayer[]
@@ -139,6 +150,9 @@ interface PathIndex {
   /** The routers in the tree by their own paths, and whether apps are among them. */
   inner: Inner[]
   apps: boolean
+  /** The routers with middleware for every path, by position, and a tree of their other layers' paths. */
+  guarded: Array<Guarded | undefined>
+  routes: Branch
   /** `Router.prototype.handle`, when it was made with those. */
   handle: unknown
   /** Whether enough layers can be skipped. */
@@ -260,17 +274,22 @@ function mountPath(layer: IndexedLayer, handle: unknown): string | undefined {
 
 /**
  * What `layers`, those of a router mounted at `mount`, require of a request's
- * path, or undefined when it can't be skipped by them.
+ * path, but for the ones that take any path, whose positions are in `always`.
+ * Undefined when they don't say.
  */
 
-function innerPaths(mount: string, layers: readonly Layer[]): Pattern[] | undefined {
+function innerPaths(mount: string, layers: readonly Layer[]): { paths: Pattern[]; always: number[] } | undefined {
   // an empty router lets the request wait for the next turn of the event loop
   if (layers.length === 0) return undefined
 
   const paths: Pattern[] = []
+  const always: number[] = []
 
-  for (const inner of layers) {
-    if (inner.slash) return undefined
+  for (const [position, inner] of layers.entries()) {
+    if (inner.slash) {
+      always.push(position)
+      continue
+    }
     for (const matcher of inner.matchers) {
       const pattern = patterns.get(matcher)
       if (pattern === undefined) return undefined
@@ -281,7 +300,7 @@ function innerPaths(mount: string, layers: readonly Layer[]): Pattern[] | undefi
     }
   }
 
-  return paths
+  return { paths, always }
 }
 
 /**
@@ -294,6 +313,8 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
   const layers = stack.slice()
   const tree = new Branch()
   const inner: Inner[] = []
+  const guarded = new Array<Guarded | undefined>(layers.length).fill(undefined)
+  const routes = new Branch()
   const mounts = new Array<string | undefined>(layers.length).fill(undefined)
   // with a `handle`, nothing outside has had the layers in hand, so there are no holes
   const routers = handle === undefined ? [] : layers.map((layer) => mountPath(layer, handle))
@@ -305,11 +326,16 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
       const app = appOf(layer!)
       const router = app?.router ?? (layer!.handle as InnerRouter)
       const watch = watchOf(router) as StackWatch
-      const paths = innerPaths(mount, watch.layers)
-      if (paths !== undefined) {
-        for (const path of paths) plant(tree, path, position)
-        inner.push({ position, app, router, watch, length: watch.layers.length })
+      const { length } = watch.layers
+      const own = innerPaths(mount, watch.layers)
+      if (own !== undefined && own.always.length === 0) {
+        for (const path of own.paths) plant(tree, path, position)
+        inner.push({ position, app, router, watch, length })
         return false
+      }
+      if (own !== undefined && app === undefined) {
+        for (const path of own.paths) plant(routes, path, position)
+        guarded[position] = { router, watch, length, mount, always: own.always }
       }
     }
 
@@ -337,8 +363,10 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
     tree,
     inner,
     apps: inner.some(({ app }) => app !== undefined),
+    guarded,
+    routes,
     handle,
-    used: skippable >= MIN_INDEXED || inner.length !== 0
+    used: skippable >= MIN_INDEXED || inner.length !== 0 || guarded.some((router) => router !== undefined)
   }
 }
 
@@ -493,6 +521,9 @@ class Cursor {
   index: PathIndex | undefined
   match: IndexedLayer['match']
   watch: StackWatch | undefined
+  /** The first position whose router has a layer of its own for `path`, for guarded(). */
+  path: string | undefined = undefined
+  routed = 0
 
   constructor(index: PathIndex, match: IndexedLayer['match'], watch: StackWatch | undefined) {
     this.index = index
@@ -546,7 +577,52 @@ class Cursor {
 
     return index.apps && to > from && !passApps(index, from, to, path, req, res) ? from : to
   }
+
+  /**
+   * The router at `position`, mounted where `path` is under, when all it has for
+   * `path` is middleware for every path. `url` as for next().
+   */
+
+  guarded(position: number, path: string, url: unknown): Guarded | undefined {
+    const { index } = this
+    const router = index?.guarded[position]
+    if (router === undefined || this.watch?.touched !== false) return undefined
+
+    if (this.path !== path || this.routed < position) {
+      const { routes, layers } = index as PathIndex
+      this.path = path
+      this.routed =
+        isWhole(path, url) && !path.includes('//') ? firstMatch(routes, path, 0, position, layers.length) : position
+    }
+
+    return position < this.routed && isUnchanged(router, (index as PathIndex).handle) ? router : undefined
+  }
+
+  /**
+   * The position from `from` that a request for `path` goes to next, when that is
+   * another such router at the same `mount`, or -1.
+   */
+
+  following(
+    stack: readonly IndexedLayer[],
+    from: number,
+    mount: string,
+    path: string,
+    url: unknown,
+    req: RouterRequest,
+    res: RouterResponse
+  ): number {
+    if (this.index?.guarded[from] === undefined) from = this.next(stack, from, path, url, req, res)
+    const router = this.guarded(from, path, url)
+    return router !== undefined && router.mount === mount ? from : -1
+  }
 }
 
-export type { Cursor }
+/** Whether `guarded` has the layers that it was indexed with. */
+
+function isUnchanged({ router, watch, length }: Guarded, handle: unknown): boolean {
+  return untouchedWatch(router, handle) === watch && watch.layers.length === length
+}
+
+export type { Cursor, Guarded }
 export { cursorFor, describe, MIN_INDEXED }

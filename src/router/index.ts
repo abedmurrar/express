@@ -416,16 +416,13 @@ proto.handle = function handleRequest(req, res, callback) {
       removed = ''
     }
 
-    // signal to exit router
-    if (layerError && layerError === 'router') {
-      setImmediate(done, null)
-      return
-    }
-
-    // no more matching layers
-    if (idx >= stack.length) {
-      setImmediate(done, layerError)
-      return
+    // signal to exit router, or no more matching layers. Not in router 2.3.0,
+    // which always waits a turn of the event loop here: only when many layers
+    // are on the stack, as each router can add its own to it
+    const exit = layerError && layerError === 'router'
+    if (exit || idx >= stack.length) {
+      if (exit) layerError = null
+      return sync < 10 ? done(layerError) : setImmediate(done, layerError)
     }
 
     // max sync stack

@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🧪 Tests
+
+* The test suite runs on the alpha releases of Node.js 27 every week, for `master` and `6.x`, so a change in Node.js that breaks the fork is known before its release in April 2027.
+
 5.5.15 / 2026-12-30
 ===================
 

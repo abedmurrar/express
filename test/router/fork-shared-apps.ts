@@ -243,6 +243,17 @@ describe('apps mounted at the same path', function () {
       assert.strictEqual(none!.headers['x-powered-by'], undefined)
     })
 
+    it('without an X-Powered-By that was taken away after others', async function () {
+      const taken = function (app, lib) {
+        mount(app, '/api', lib)
+        app.use((req, res, next) => (res.removeHeader('X-Powered-By'), next()))
+        for (const each of mount(app, '/api', lib)) each.disable('x-powered-by')
+      }
+      const [none] = await same(taken, [['/api/x']])
+      assert.strictEqual(none!.entered, 0)
+      assert.strictEqual(none!.headers['x-powered-by'], undefined)
+    })
+
     it('with another X-Powered-By, which they replace', async function () {
       const other = function (app, lib) {
         app.use((req, res, next) => (res.setHeader('X-Powered-By', 'me'), next()))

@@ -68,7 +68,9 @@ export type Scenario =
   | 'share-3'
   | 'share-guard'
   | 'share-guard-1'
+  | 'share-guard-2'
   | 'share-guard-3'
+  | 'share-guard-5'
   | 'share-apps'
   | 'share-apps-3'
   | 'share-vhost'
@@ -154,7 +156,9 @@ export const SCENARIOS: readonly Scenario[] = [
   'share-3',
   'share-guard',
   'share-guard-1',
+  'share-guard-2',
   'share-guard-3',
+  'share-guard-5',
   'share-apps',
   'share-apps-3',
   'share-vhost',
@@ -323,7 +327,9 @@ export const CHECKS: Record<Scenario, Check> = {
   },
   'share-guard': { path: '/api/r9/7', method: 'GET', status: 200, json: { id: '7', of: 'r9' } },
   'share-guard-1': { path: '/api/r0/7', method: 'GET', status: 200, json: { id: '7', of: 'r0' } },
+  'share-guard-2': { path: '/api/r1/7', method: 'GET', status: 200, json: { id: '7', of: 'r1' } },
   'share-guard-3': { path: '/api/r2/7', method: 'GET', status: 200, json: { id: '7', of: 'r2' } },
+  'share-guard-5': { path: '/api/r4/7', method: 'GET', status: 200, json: { id: '7', of: 'r4' } },
   'share-apps': { path: '/api/r9/7', method: 'GET', status: 200, json: { id: '7', of: 'r9' } },
   'share-apps-3': { path: '/api/r2/7', method: 'GET', status: 200, json: { id: '7', of: 'r2' } },
   'share-vhost': { path: '/things/7', method: 'GET', status: 200, json: { id: '7', of: 'site' } },
@@ -871,7 +877,7 @@ const express: Start = async (scenario, port, dir) => {
     app.use('/api', router)
   } else if (scenario.startsWith('share-')) {
     // a router, or a whole app, for each kind of thing, all of them mounted at /api
-    for (let i = 0; i < (scenario.endsWith('-3') ? 3 : 10); i++) {
+    for (let i = 0; i < (scenario.endsWith('-3') ? 3 : scenario.endsWith('-5') ? 5 : 10); i++) {
       const of = 'r' + i
       const router = scenario.startsWith('share-apps') ? createApp() : createApp.Router()
       if (scenario.startsWith('share-guard')) router.use((req, res, next) => next())
@@ -1233,7 +1239,7 @@ const fastify: Start = async (scenario, port) => {
       { prefix: '/api' }
     )
   else if (scenario.startsWith('share-'))
-    for (let i = 0; i < (scenario.endsWith('-3') ? 3 : 10); i++) {
+    for (let i = 0; i < (scenario.endsWith('-3') ? 3 : scenario.endsWith('-5') ? 5 : 10); i++) {
       const of = 'r' + i
       app.register(
         async (router) => {

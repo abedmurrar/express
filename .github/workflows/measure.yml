@@ -203,7 +203,7 @@ jobs:
           elif [ "$SCENARIOS" = mounts ]; then
             ONLY=share-app@50,share-guard@50,share-mw@50,share-opt@50,shop@50,api-mounted@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = guards ]; then
-            ONLY=share-guard@50,share-guard-1@50,share-guard-3@50,share-last@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+            ONLY=share-guard@50,share-guard-1@50,share-guard-2@50,share-guard-3@50,share-guard-5@50,share-last@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = shared ]; then
             ONLY=share-last@50,share-first@50,share-3@50,share-guard@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = languages ]; then

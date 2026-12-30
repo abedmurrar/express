@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+## 🧪 Tests
+
+* The test suite runs on the alpha releases of Node.js 27 every week, for `master` and `6.x`, so a change in Node.js that breaks the fork is known before its release in April 2027.
 ## 🐞 Bug fixes
 
 * `app.path()` has one slash between two mount paths. For an app mounted at `/admin` inside an app mounted at `/`, it gave `//admin`, so `res.redirect(req.app.path() + '/login')` sent the browser to a host named `admin`. It now gives `/admin`. Express 5.3.0 has this bug too (upstream PR 7683).

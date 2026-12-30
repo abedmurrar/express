@@ -78,7 +78,8 @@ jobs:
         run: |
           npm pack --dry-run --json > pack.json
           node -e "
-            const files = require('./pack.json')[0].files.map((f) => f.path)
+            // npm 11 prints a list, npm 12 an object with the package's name as its key
+            const files = Object.values(require('./pack.json'))[0].files.map((f) => f.path)
             for (const need of ['index.js', 'index.mjs', 'lib/express.js', 'lib/find-packages.js', 'lib/router/index.js', 'lib/node_modules/router/index.js', 'lib/node_modules/router/package.json', 'lib/node_modules/body-parser/lib/read.js', 'lib/node_modules/finalhandler/index.js', 'lib/node_modules/etag/index.js', 'lib/node_modules/express/index.js', 'lib/node_modules/express/lib/application.js', 'lib/qs/index.js', 'lib/send/index.js', 'lib/serve-static/index.js', 'typings/index.d.ts', 'typings/index.d.mts', 'typings/core.d.ts']) {
               if (!files.includes(need)) { console.error('missing from the package: ' + need); process.exit(1) }
             }

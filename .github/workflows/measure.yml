@@ -186,7 +186,7 @@ jobs:
           elif [ "$SCENARIOS" = steps ]; then
             ONLY=json@50,step-param@50,step-mount@50,step-parser@50,step-routes@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = urls ]; then
-            ONLY=mix-long@50,mix-get@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+            ONLY=mix-uuids@50,mix-long@50,mix-get@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = redirect ]; then
             ONLY=k-redirect@50,k-status@50,mix-get@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = mix ]; then

@@ -91,6 +91,7 @@ export type Scenario =
   | 'mix'
   | 'mix-get'
   | 'mix-long'
+  | 'mix-uuids'
   | 'mix-post'
   | 'step-param'
   | 'step-mount'
@@ -149,6 +150,7 @@ export const SCENARIOS: readonly Scenario[] = [
   'mix',
   'mix-get',
   'mix-long',
+  'mix-uuids',
   'mix-post',
   'step-param',
   'step-mount',
@@ -322,6 +324,13 @@ export const CHECKS: Record<Scenario, Check> = {
   // optimized code for one kind of request is faster than for many
   mix: { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD, requests: MIX },
   'mix-get': { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },
+  // three UUIDs in the path
+  'mix-uuids': {
+    path: '/api/shops/3f2b8c1e-9d47-4a6b-8f10-2c5e7d9a1b34/orders/3f2b8c1e-9d47-4a6b-8f10-2c5e7d9a1b34/items/3f2b8c1e-9d47-4a6b-8f10-2c5e7d9a1b34',
+    method: 'GET',
+    status: 200,
+    json: PAYLOAD
+  },
   // a list with filters, as an issue tracker's: 199 characters
   'mix-long': {
     path: '/api/users/7?status=open&assignee=me&sort=created&direction=desc&since=2026-12-01T00%3A00%3A00Z&labels=bug%2Curgent&page=3&per_page=50&q=payment+failed+for+card&fields=id%2Ctitle%2Cstate%2Cuser&full=1',
@@ -724,6 +733,7 @@ const express: Start = async (scenario, port, dir) => {
     api.get('/users', (req, res) => void res.json([PAYLOAD, PAYLOAD]))
     api.get('/users/:id', (req, res) => void res.json(PAYLOAD))
     api.post('/users', (req, res) => void res.status(201).json(req.body))
+    api.get('/shops/:shop/orders/:order/items/:item', (req, res) => void res.json(PAYLOAD))
     api.put('/users/:id', (req, res) => void res.json({ id: req.params.id, ...req.body }))
     api.delete('/users/:id', (req, res) => void res.status(204).end())
     api.get('/orders/:id', async (req, res) => {
@@ -993,6 +1003,7 @@ const fastify: Start = async (scenario, port) => {
         api.get('/users', async () => [PAYLOAD, PAYLOAD])
         api.get('/users/:id', async () => PAYLOAD)
         api.post('/users', async (req, reply) => reply.code(201).send(req.body))
+        api.get('/shops/:shop/orders/:order/items/:item', async () => PAYLOAD)
         api.put('/users/:id', async (req: any) => ({ id: req.params.id, ...req.body }))
         api.delete('/users/:id', async (req, reply) => reply.code(204).send())
         api.get('/orders/:id', async (req: any) => ({ id: await findOrder(req.params.id), full: req.query.full }))

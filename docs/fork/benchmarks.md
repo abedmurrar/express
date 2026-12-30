@@ -23,29 +23,33 @@ The tables below are copied from [`benchmarks/results`](https://github.com/abedm
 | `post-json` | `POST /echo` | Parse a JSON body and send it back |
 | `not-found` | `GET /nope` | No matching route: 404 |
 | `query` | `GET /search?q=express+router&page=2&…` | Parse a query string with a repeated key and send it back as JSON |
+| `mixed` | twelve kinds in turn | One API as real servers have it: lists, a JSON `POST` and `PUT`, a `DELETE`, an `async` handler with a query, a login check that fails and one that passes, a redirect, a 404 and an error |
 
 ## The fork compared with Express 5.3.0 and Fastify
 
-`@abedmurrar/express` 5.5.13, measured on 2026-12-29 on four of GitHub's runners: two with an EPYC 9V45 and two with an EPYC 7763. How much faster the fork is depends on the CPU, and so does Fastify's lead over it, which is larger on the slower 7763.
+`@abedmurrar/express` 5.5.14, measured on 2026-12-30 on four of GitHub's runners: one with an EPYC 9V45, one with an EPYC 9V74 and two with an EPYC 7763. How much faster the fork is depends on the CPU, and so does Fastify's lead over it, which is largest on the 7763, the slowest of the three.
 
 "Change" is the fork's requests per second against Express 5.3.0's on the same machine. "Fastify is" says how many times the fork's requests per second Fastify serves there. Express answers with an `ETag` and an `X-Powered-By` header, and Fastify with neither: the last column is the fork with [both turned off](/advanced/best-practice-performance), from the lowest to the highest of the four machines.
 
-| Scenario | EPYC 9V45: change | Fastify is | EPYC 7763: change | Fastify is | With the same headers, Fastify is |
-|---|---|---|---|---|---|
-| hello | +35% and +35% | 1.08× and 1.13× | +65% and +69% | 1.40× and 1.36× | 1.02 to 1.10 |
-| json | +40% and +45% | 1.11× and 1.10× | +70% and +76% | 1.34× and 1.25× | 1.02 to 1.08 |
-| params | +30% and +32% | 1.15× and 1.12× | +66% and +69% | 1.30× and 1.41× | 1.04 to 1.18 |
-| mw10 | +41% and +41% | 1.19× and 1.20× | +64% and +66% | 1.47× and 1.44× | 1.11 to 1.23 |
-| routes100 | +79% and +71% | 1.15× and 1.21× | +125% and +119% | 1.40× and 1.43× | 1.10 to 1.12 |
-| api100 | +73% and +77% | 1.16× and 1.12× | +113% and +113% | 1.42× and 1.42× | 1.05 to 1.13 |
-| mounted | +38% and +44% | 1.16× and 1.16× | +58% and +57% | 1.52× and 1.55× | 1.08 to 1.26 |
-| post-json | +54% and +46% | 1.10× and 1.13× | +56% and +57% | 1.22× and 1.23× | 1.05 to 1.06 |
-| not-found | +28% and +24% | 1.10× and 1.08× | +38% and +36% | 0.75× and 0.77× | 0.72 to 1.04 |
-| query | +60% and +69% | 1.15× and 1.10× | +110% and +112% | 1.28× and 1.28× | 1.06 to 1.08 |
+| Scenario | EPYC 9V45: change | Fastify is | EPYC 9V74: change | Fastify is | EPYC 7763: change | Fastify is | With the same headers, Fastify is |
+|---|---|---|---|---|---|---|---|
+| hello | +38% | 1.13× | +60% | 1.23× | +63% and +65% | 1.36× and 1.41× | 1.05 to 1.14 |
+| json | +37% | 1.10× | +77% | 1.21× | +70% and +76% | 1.35× and 1.35× | 1.03 to 1.12 |
+| params | +33% | 1.13× | +59% | 1.26× | +64% and +71% | 1.39× and 1.32× | 1.07 to 1.17 |
+| mw10 | +42% | 1.18× | +67% | 1.28× | +67% and +67% | 1.41× and 1.43× | 1.09 to 1.17 |
+| routes100 | +75% | 1.14× | +155% | 1.23× | +122% and +119% | 1.37× and 1.45× | 1.06 to 1.14 |
+| api100 | +68% | 1.18× | +160% | 1.22× | +107% and +121% | 1.43× and 1.36× | 1.07 to 1.12 |
+| mounted | +33% | 1.19× | +70% | 1.32× | +54% and +59% | 1.59× and 1.50× | 1.12 to 1.28 |
+| post-json | +49% | 1.10× | +84% | 1.31× | +57% and +54% | 1.20× and 1.21× | 1.00 to 1.06 |
+| not-found | +28% | 1.07× | +31% | 1.06× | +38% and +40% | 0.77× and 0.78× | 0.72 to 1.03 |
+| query | +59% | 1.16× | +158% | 1.23× | +116% and +111% | 1.23× and 1.25× | 1.04 to 1.06 |
+| mixed | +40% | 1.20× | +68% | 1.37× | +51% and +51% | 1.32× and 1.30× | 1.11 to 1.16 |
 
-Node v24.24.0 · 4 CPUs on CI · median of 3 rounds of 5 s, 50 connections. The files of the four runs start with [`5.5.13`](https://github.com/abedmurrar/express/tree/master/benchmarks/results).
+Node v24.24.0 · 4 CPUs on CI · median of 3 rounds of 5 s, 50 connections. The files of the four runs start with [`5.5.14`](https://github.com/abedmurrar/express/tree/master/benchmarks/results).
 
-Over the four machines, the fork serves 30% to 125% more requests per second than Express 5.3.0, and 24% to 38% more 404s, with every response unchanged. The largest gains are with 100 routes and on query strings. Fastify is still 1.08 to 1.55 times faster, most of all with a mounted router and with ten middleware. With the same headers it's 1.02 to 1.26 times faster. On 404s it's 1.08 and 1.10 times faster on the 9V45, and slower than the fork on the 7763. Closing the rest of the gap is on the [roadmap](./roadmap).
+Over the four machines, the fork serves 33% to 160% more requests per second than Express 5.3.0, and 28% to 40% more 404s, with every response unchanged. The largest gains are with 100 routes and on query strings. Fastify is still 1.10 to 1.59 times faster, most of all with a mounted router and with ten middleware. With the same headers it's 1.00 to 1.28 times faster. On 404s it's 1.06 and 1.07 times faster on the 9V45 and the 9V74, and slower than the fork on the 7763.
+
+`mixed` is the closest to a real API, and new since 5.5.14. V8, the JavaScript engine of Node.js, fits its fastest code to the requests a server has had, so a server that gets one kind of request all day could look faster than yours. It doesn't here: on six runners, Fastify's lead over the fork was no larger for the twelve kinds in turn (1.25 times, 1.20 to 1.32) than for the API's small JSON `GET` alone (1.31 times, 1.17 to 1.46). Two headers that Fastify doesn't send are more than half of that lead. On six runners, Fastify was 1.26 to 1.52 times faster for that `GET`, and 1.10 to 1.21 times [with `ETag` and `X-Powered-By` turned off](/advanced/best-practice-performance#turn-off-the-headers-you-dont-use). Closing the rest of the gap is on the [roadmap](./roadmap).
 
 ### The `6.x` line
 

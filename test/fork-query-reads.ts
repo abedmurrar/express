@@ -3,6 +3,8 @@
 // sees what it sees on 5.3.0. `express-baseline` is Express 5.3.0.
 
 import assert from 'node:assert'
+import { execFileSync } from 'node:child_process'
+import path from 'node:path'
 import querystring from 'node:querystring'
 import fc from 'fast-check'
 import express from '../'
@@ -137,6 +139,20 @@ describe('fork: reading req.query more than once', function () {
     const res = await client.request({ path: '/?a=1' })
     assert.strictEqual(res.body.toString(), '[{"text":"a=1","calls":1},{"text":"a=1","calls":2}]')
   })
+
+  for (const name of ['parse', 'unescape']) {
+    for (const when of ['before', 'after']) {
+      it(`calls a wrapper put around querystring.${name} ${when} Express is loaded, at every read`, function () {
+        const fixture = path.join(__dirname, 'fixtures', 'query-parser-wrapped.js')
+        const [fork, original] = [path.join(__dirname, '..'), require.resolve('express-baseline')].map((dir) =>
+          JSON.parse(execFileSync(process.execPath, [fixture, dir, name, when], { encoding: 'utf8' }))
+        )
+        assert.deepStrictEqual(fork, original)
+        assert.deepStrictEqual(fork.body, Array(2).fill({ a: 'A', b: '2' }))
+        assert.ok(fork.calls >= 2, 'the wrapper ran ' + fork.calls + ' times')
+      })
+    }
+  }
 
   it('uses a decoder that the app gave Node.js', async function () {
     const decoder = querystring.unescape

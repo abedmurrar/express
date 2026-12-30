@@ -506,11 +506,13 @@ const kQuery: unique symbol = Symbol('express.query')
 
 /**
  * Node's parser, the default "query parser", and its decoder, which an app can
- * replace. With another decoder the parser runs at every read.
+ * replace. With another decoder the parser runs at every read. So does a parser
+ * that was already replaced when Express was loaded, by a tool that wraps it to
+ * see the queries: Node.js has its own under two names, `parse` and `decode`.
  * @private
  */
 
-const nodeParse = querystring.parse
+const nodeParse = querystring.parse === querystring.decode ? querystring.parse : undefined
 const nodeUnescape = querystring.unescape.name === 'qsUnescape' ? querystring.unescape : undefined
 
 /**

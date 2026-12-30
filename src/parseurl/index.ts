@@ -134,6 +134,14 @@ function originalurl(req: RequestLike): NodeUrl | undefined {
 }
 
 /**
+ * The characters that a plain path and query don't have: `url.parse()` reads
+ * such a URL. From https://github.com/joyent/node/pull/7878, whose regular
+ * expression is /^(\/[^?#\s]*)(\?[^#\s]*)?$/.
+ * @private
+ */
+const NOT_PLAIN_REGEXP = /[\t\n\f\r #\u00a0\ufeff]/
+
+/**
  * Parse the `str` url with fast-path short-cut.
  *
  * Anything but a string goes to url.parse(), which returns a `Url` as it
@@ -149,32 +157,22 @@ function fastparse(str: unknown): CachedUrl {
     return parse(str as string)
   }
 
+  // 1.3.3 looked for these characters and the first "?" in a loop. The two
+  // built-ins take less than a tenth of the work for a long query string, and a
+  // mounted router reads the URL again.
+  if (NOT_PLAIN_REGEXP.test(str)) {
+    return parse(str)
+  }
+
   let pathname = str
   let query: string | null = null
   let search: string | null = null
+  const mark = str.indexOf('?')
 
-  // This takes the regexp from https://github.com/joyent/node/pull/7878
-  // Which is /^(\/[^?#\s]*)(\?[^#\s]*)?$/
-  // And unrolls it into a for loop
-  for (let i = 1; i < str.length; i++) {
-    switch (str.charCodeAt(i)) {
-      case 0x3f /* ?  */:
-        if (search === null) {
-          pathname = str.substring(0, i)
-          query = str.substring(i + 1)
-          search = str.substring(i)
-        }
-        break
-      case 0x09: /* \t */
-      case 0x0a: /* \n */
-      case 0x0c: /* \f */
-      case 0x0d: /* \r */
-      case 0x20: /*    */
-      case 0x23: /* #  */
-      case 0xa0:
-      case 0xfeff:
-        return parse(str)
-    }
+  if (mark !== -1) {
+    pathname = str.substring(0, mark)
+    query = str.substring(mark + 1)
+    search = str.substring(mark)
   }
 
   // 1.3.3 made a plain object where there is no `Url`; every Node.js this

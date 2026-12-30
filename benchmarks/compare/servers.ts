@@ -68,6 +68,7 @@ export type Scenario =
   | 'share-3'
   | 'share-guard'
   | 'share-mw'
+  | 'share-opt'
   | 'k-error'
   | 'k-async-error'
   | 'k-404'
@@ -143,6 +144,7 @@ export const SCENARIOS: readonly Scenario[] = [
   'share-3',
   'share-guard',
   'share-mw',
+  'share-opt',
   'k-error',
   'k-async-error',
   'k-404',
@@ -286,6 +288,7 @@ export const CHECKS: Record<Scenario, Check> = {
   'share-last': { path: '/api/r9/7', method: 'GET', status: 200, json: { id: '7', of: 'r9' } },
   'share-first': { path: '/api/r0/7', method: 'GET', status: 200, json: { id: '7', of: 'r0' } },
   'share-3': { path: '/api/r2/7', method: 'GET', status: 200, json: { id: '7', of: 'r2' } },
+  'share-opt': { path: '/api/r9/7', method: 'GET', status: 200, json: { id: '7', of: 'r9' } },
   'share-mw': {
     path: '/api/resource9/123456',
     method: 'GET',
@@ -773,7 +776,10 @@ const express: Start = async (scenario, port, dir) => {
   if (scenario === 'n-text')
     app.post('/note', createApp.text(), (req, res) => void res.json({ n: (req.body as string).length }))
   if (scenario === 'n-wild') app.get('/files/*path', (req, res) => void res.send((req.params as any).path.join('/')))
-  if (scenario === 'share-mw') {
+  if (scenario === 'share-opt') {
+    for (let i = 0; i < 10; i++)
+      app.get('/api/r' + i + '{/:id}', (req, res) => void res.json({ id: req.params.id, of: 'r' + i }))
+  } else if (scenario === 'share-mw') {
     // what many apps put before their API: a limiter, a check of the user and a log
     for (let i = 0; i < 3; i++) app.use('/api', (req, res, next) => next())
     const router = createApp.Router()
@@ -1081,7 +1087,10 @@ const fastify: Start = async (scenario, port) => {
   }
   if (scenario === 'n-text') app.post('/note', async (req: any) => ({ n: req.body.length }))
   if (scenario === 'n-wild') app.get('/files/*', async (req: any) => req.params['*'])
-  if (scenario === 'share-mw')
+  if (scenario === 'share-opt')
+    for (let i = 0; i < 10; i++)
+      app.get('/api/r' + i + '/:id?', async (req) => ({ id: (req.params as { id: string }).id, of: 'r' + i }))
+  else if (scenario === 'share-mw')
     app.register(
       async (router) => {
         for (let i = 0; i < 3; i++) router.addHook('onRequest', async () => {})

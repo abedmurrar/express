@@ -39,6 +39,8 @@ const parseRange = require('./range-parser') as typeof import('./range-parser')
 const parse = require('./parseurl') as typeof import('./parseurl')
 const proxyaddr = require('./proxy-addr') as typeof import('./proxy-addr')
 const { withCode } = require('./error-code') as typeof import('./error-code')
+const querystring = require('node:querystring') as typeof import('node:querystring')
+const { readPairs, objectOfPairs } = require('./flat-query') as typeof import('./flat-query')
 const remember = (require('./utils') as typeof import('./utils')).remember
 const deprecate = (require('depd') as typeof import('depd'))('express')
 
@@ -472,14 +474,44 @@ defineGetter(req, 'query', function query() {
 
   // parseurl leaves the query unparsed: a string, or null when there is none,
   // which the query parsers accept
-  const querystring = parse(this)!.query as string
+  const text = parse(this)!.query as string
 
   // Not in Express 5.3.0: a deprecation for more than 1,000 parameters
   // (#5878). Counting needs at least 1,000 characters, so most requests skip it.
-  if (querystring !== null && querystring.length >= 1000) warnQueryLimit(this, querystring)
+  if (text !== null && text.length >= 1000) warnQueryLimit(this, text)
 
-  return queryparse(querystring)
+  if (queryparse !== nodeParse || querystring.unescape !== nodeUnescape || text === null) return queryparse(text)
+
+  // Not in Express 5.3.0, which parses the string at every read of `req.query`:
+  // each read gives a new object, since a change to one doesn't show in the next
+  const self = this as Request & { [kQuery]?: RememberedQuery }
+  let known = self[kQuery]
+
+  if (known === undefined || known.text !== text) {
+    const pairs = readPairs(text)
+    if (pairs === undefined) return queryparse(text)
+    self[kQuery] = known = { text, pairs }
+  }
+
+  return objectOfPairs(known.pairs)
 })
+
+/** The query string that `req.query` was last read from, and its keys and values. */
+interface RememberedQuery {
+  text: string
+  pairs: string[]
+}
+
+const kQuery: unique symbol = Symbol('express.query')
+
+/**
+ * Node's parser, the default "query parser", and its decoder, which an app can
+ * replace. With another decoder the parser runs at every read.
+ * @private
+ */
+
+const nodeParse = querystring.parse
+const nodeUnescape = querystring.unescape.name === 'qsUnescape' ? querystring.unescape : undefined
 
 /**
  * Not in Express 5.3.0: `req.get('referer')` returns the Referrer header,

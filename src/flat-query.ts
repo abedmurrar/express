@@ -103,12 +103,105 @@ export function parseFlatQuery(
  */
 
 function decode(str: string, escapes: boolean, pluses: boolean): string {
-  const spaced = pluses && str.indexOf('+') !== -1 ? str.replace(/\+/g, ' ') : str
-  if (!escapes || spaced.indexOf('%') === -1) return spaced
+  try {
+    return decodePart(str, escapes, pluses)
+  } catch {
+    return withSpaces(str, pluses)
+  }
+}
+
+/**
+ * The keys and values that Node's `querystring.parse(str)` reads from a string,
+ * decoded, one after the other: [key, value, key, value, ...]. Undefined for a
+ * malformed escape, which `querystring` decodes in a way of its own.
+ *
+ * As in Node.js: the first 1,000 "&"-separated parts count, an empty part has no
+ * key and no value, a part splits at its first "=", one without "=" has the value
+ * "", and "+" is a space.
+ *
+ * @param {String} str
+ * @return {Array|undefined}
+ * @private
+ */
+
+export function readPairs(str: string): string[] | undefined {
+  const pairs: string[] = []
+  const length = str.length
+  const escapes = str.indexOf('%') !== -1
+  const pluses = str.indexOf('+') !== -1
+  let start = 0
+  // as in parseFlatQuery: found again only once a part has gone past it
+  let eq = str.indexOf('=')
 
   try {
-    return decodeURIComponent(spaced)
+    for (let parts = 0; parts < 1000; parts++) {
+      let end = str.indexOf('&', start)
+      if (end === -1) end = length
+
+      if (end !== start) {
+        if (eq !== -1 && eq < start) eq = str.indexOf('=', start)
+        const pair = eq !== -1 && eq < end
+        pairs.push(
+          decodePart(str.slice(start, pair ? eq : end), escapes, pluses),
+          pair ? decodePart(str.slice(eq + 1, end), escapes, pluses) : ''
+        )
+      }
+
+      if (end === length) break
+      start = end + 1
+    }
   } catch {
-    return spaced
+    return undefined
   }
+
+  return pairs
+}
+
+/**
+ * A new object of `readPairs()`'s keys and values, as `querystring.parse()` makes
+ * it: without a prototype, and with an array for a repeated key.
+ *
+ * @param {Array} pairs
+ * @return {Object}
+ * @private
+ */
+
+export function objectOfPairs(pairs: string[]): Record<string, string | string[]> {
+  const result = Object.create(null) as Record<string, string | string[]>
+
+  for (let i = 0; i < pairs.length; i += 2) {
+    const key = pairs[i] as string
+    const value = pairs[i + 1] as string
+    const existing = result[key]
+
+    if (existing === undefined) {
+      result[key] = value
+    } else if (typeof existing === 'string') {
+      result[key] = [existing, value]
+    } else {
+      existing.push(value)
+    }
+  }
+
+  return result
+}
+
+/**
+ * Decode a key or value, or throw a URIError for a malformed escape.
+ *
+ * @param {String} str
+ * @param {Boolean} escapes whether the whole string has a "%"
+ * @param {Boolean} pluses whether the whole string has a "+"
+ * @return {String}
+ * @private
+ */
+
+function decodePart(str: string, escapes: boolean, pluses: boolean): string {
+  const spaced = withSpaces(str, pluses)
+  return escapes && spaced.indexOf('%') !== -1 ? decodeURIComponent(spaced) : spaced
+}
+
+/** A key or value with a space for each "+". */
+function withSpaces(str: string, pluses: boolean): string {
+  return pluses && str.indexOf('+') !== -1 ? str.replace(/\+/g, ' ') : str
 }

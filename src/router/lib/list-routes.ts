@@ -39,6 +39,9 @@ export type RouteInfo = { path: string | RegExp } & (
  */
 export const mountedApps = new WeakMap<object, MountedRouter>()
 
+/** `app.handle` as src/application.ts defines it, which sets it here: a tool can put its own on an app. */
+export const appMethods: { handle?: unknown } = {}
+
 /** The `router` getters of the apps whose router has not been created yet. */
 export const unusedRouterGetters = new WeakSet<object>()
 

@@ -79,7 +79,7 @@ const { adoptServer, changePrototype, serverClasses } = require('./server-classe
 const resolve = (require('node:path') as typeof import('node:path')).resolve
 const Router = require('./router') as RouterConstructor
 const { withCode } = require('./error-code') as typeof import('./error-code')
-const { mountedApps, unusedRouterGetters } =
+const { appMethods, mountedApps, unusedRouterGetters } =
   require('./router/lib/list-routes') as typeof import('./router/lib/list-routes')
 
 /**
@@ -357,6 +357,8 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
 
   this.router.handle(req, res, done)
 }
+
+appMethods.handle = app.handle
 
 /**
  * Proxy `Router#use()` to add middleware to the app router.

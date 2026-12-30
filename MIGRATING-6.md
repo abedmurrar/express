@@ -306,6 +306,8 @@ blog.get('/', (req, res) => {
 app.use('/blog', blog)
 ```
 
+The same goes for an app that runs in another without being mounted with `app.use()`: one in a router (`router.use('/blog', blog)`), or one that a function calls with `next`, as [vhost](https://www.npmjs.com/package/vhost) does. Such an app doesn't inherit what the outer app adds to its own `request` and `response`, so there Express 6 changes the prototypes when either of the two has added something.
+
 `req.app`, `res.app` and everything that reads the app's settings (`req.ip`, `req.protocol`, `res.render()` and the rest) give what they did. Compare `req.app` with an app, not prototypes. An `app` property that your own code puts on `req` or `res` is replaced while a mounted app runs, and put back afterwards.
 
 Express 6 makes `app.request` and `app.response` when something first reads them. You can add members to them at any time, as in Express 5. One thing differs: when you replace the outer app's `request` or `response` with another object after mounting an app, and nothing has read the mounted app's own before, the mounted app inherits from the replacement. In Express 5 it keeps inheriting from the old object.

@@ -23,7 +23,7 @@ const http = require('node:http') as typeof import('node:http')
 
 const { end, getHeader, getHeaderNames, getHeaders, hasHeader, setHeader, writeHead } = http.ServerResponse.prototype
 
-/** The headers of a response sent with sendWhole(): a name, its value, the next name. */
+/** The headers of a response sent in one call: a name, its value, the next name. */
 const sentHeaders = Symbol('sentHeaders')
 
 // @types/node has getRawHeaderNames on requests only
@@ -41,12 +41,13 @@ const nodesOwn =
   )
 
 /**
- * Whether `res` can be sent with sendWhole(): a body goes with it, and nobody has
- * set a header or a status message, or has replaced a method that would see them.
+ * Whether `res` can be sent with sendWhole() or sendRedirect(), with `status`: a
+ * body goes with it, and nobody has set a header or a status message, or has
+ * replaced a method that would see them.
  *
  * What rules out most responses comes first, so that they lose little time here.
  */
-export function canSendWhole(res: ExpressResponse): boolean {
+export function canSendWhole(res: ExpressResponse, status: number = res.statusCode): boolean {
   if (
     !nodesOwn ||
     // compared before one is called: a stand-in for a response may have its own
@@ -61,7 +62,6 @@ export function canSendWhole(res: ExpressResponse): boolean {
   ) {
     return false
   }
-  const status = res.statusCode
   return (
     status >= 200 &&
     status <= 999 &&
@@ -83,14 +83,7 @@ export function sendWhole(res: ExpressResponse, type: string, body: string, tag:
   const headers = ['Content-Type', type, 'Content-Length', String(length)]
   if (tag !== undefined) headers.push('ETag', tag(body, undefined, length))
 
-  // Node has no record of these headers, and req.fresh and loggers ask for them
-  const sent = res as unknown as SentResponse
-  sent[sentHeaders] = headers
-  sent.getHeader = sentHeader
-  sent.getHeaders = allSentHeaders
-  sent.getHeaderNames = sentHeaderNames
-  sent.getRawHeaderNames = sentRawHeaderNames
-  sent.hasHeader = hasSentHeader
+  const sent = remember(res, headers)
 
   let fresh: boolean
   try {
@@ -110,9 +103,38 @@ export function sendWhole(res: ExpressResponse, type: string, body: string, tag:
     return
   }
 
+  write(res, headers, body, length)
+}
+
+/**
+ * Send a redirect to `address`, an encoded URL, with `body`, for a response that
+ * canSendWhole(). `type` is undefined for a client that takes none of the bodies.
+ */
+export function sendRedirect(res: ExpressResponse, address: string, type: string | undefined, body: string): void {
+  const length = Buffer.byteLength(body)
+  const headers = ['Location', address, 'Vary', 'Accept']
+  if (type !== undefined) headers.push('Content-Type', type)
+  headers.push('Content-Length', String(length))
+  remember(res, headers)
+  write(res, headers, body, length)
+}
+
+function write(res: ExpressResponse, headers: string[], body: string, length: number): void {
   res.writeHead(res.statusCode, headers)
   // as many bytes as characters means ASCII, which is the same in latin1
   res.end(body, length === body.length ? 'latin1' : 'utf8')
+}
+
+/** Node has no record of headers given to writeHead(), and req.fresh and loggers ask for them. */
+function remember(res: ExpressResponse, headers: string[]): SentResponse {
+  const sent = res as unknown as SentResponse
+  sent[sentHeaders] = headers
+  sent.getHeader = sentHeader
+  sent.getHeaders = allSentHeaders
+  sent.getHeaderNames = sentHeaderNames
+  sent.getRawHeaderNames = sentRawHeaderNames
+  sent.hasHeader = hasSentHeader
+  return sent
 }
 
 function sentHeader(this: SentResponse, name: string): string | undefined {

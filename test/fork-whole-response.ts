@@ -1,5 +1,6 @@
-// Not from upstream. A response that has no header yet when res.send() or
-// res.json() gets its text leaves in one writeHead() call (src/whole-response.ts).
+// Not from upstream. A response that has no header yet when res.send(), res.json(),
+// res.sendStatus() or res.redirect() answers leaves in one writeHead() call
+// (src/whole-response.ts).
 // The bytes, and what a logger reads from the response afterwards, are the ones
 // of the usual way. Anything that would see the difference gets the usual way.
 
@@ -109,6 +110,19 @@ const wrap = (name: string, before: (res: Res) => void = () => {}) =>
     res.send('Hello')
   })
 
+/** Answers with a method of the app's responses replaced by one that leaves a header and calls it. */
+const replaced =
+  (name: string, answer: (res: Res) => void): Prepare =>
+  (app) => {
+    const response = app.response as Res
+    const method = response[name]
+    response[name] = function (this: Res, ...args: unknown[]) {
+      if (!this.headersSent) this.setHeader('X-Called', name)
+      return method.apply(this, args)
+    }
+    all((_req, res) => answer(res))(app)
+  }
+
 describe('a response in one writeHead() call (fork)', () => {
   describe('is the response of the usual way', () => {
     const responses: Record<string, Handler> = {
@@ -125,6 +139,20 @@ describe('a response in one writeHead() call (fork)', () => {
       'a 206': (_req, res) => res.status(206).send('part'),
       'a 404': (_req, res) => res.status(404).json({ error: 'no' }),
       'a status without a message': (_req, res) => res.status(999).send('x'),
+      'res.sendStatus()': (_req, res) => res.sendStatus(200),
+      'res.sendStatus() of an error': (_req, res) => res.sendStatus(404),
+      'res.sendStatus() without a message': (_req, res) => res.sendStatus(599),
+      'a redirect': (_req, res) => res.redirect('/login'),
+      'a redirect with a status': (_req, res) => res.redirect(301, 'https://example.com/a?b=1&c=%20'),
+      'a redirect after a status': (_req, res) => res.status(201).redirect('back'),
+      'a redirect without a message': (_req, res) => res.redirect(399, '/'),
+      'a redirect outside ASCII': (_req, res) => res.redirect('/caf\u00e9/\u20ac?q=<b>"\'&\r\nX-Evil: 1'),
+      'a redirect with a message outside ASCII': (_req, res) => {
+        const found = http.STATUS_CODES[302]
+        http.STATUS_CODES[302] = 'Trouv\u00e9'
+        res.redirect('/')
+        http.STATUS_CODES[302] = found
+      },
       'a header set and removed': (_req, res) => {
         res.set('X-Gone', '1')
         res.removeHeader('X-Gone')
@@ -153,6 +181,24 @@ describe('a response in one writeHead() call (fork)', () => {
           same((app) => all(handler)(app.disable('etag')), true, GET + header + '\r\n')
         )
       }
+    }
+
+    for (const [accept, type] of [
+      ['text/html,application/xhtml+xml,*/*;q=0.8', 'text/html; charset=utf-8'],
+      ['text/plain', 'text/plain; charset=utf-8'],
+      ['text/plain;q=0.5, text/html', 'text/html; charset=utf-8'],
+      ['*/*', 'text/plain; charset=utf-8'],
+      ['', 'text/plain; charset=utf-8'],
+      ['application/json', undefined]
+    ] as const) {
+      it(`a redirect for Accept: ${accept}`, async () => {
+        const redirect = all((_req, res) => res.redirect('/a?b=<i>&c="\'\u00e9'))
+        const request = GET + `Accept: ${accept}\r\n`
+        await same(redirect, true, request)
+        const { answer } = await run(redirect, request)
+        assert.strictEqual(answer.logged[0]?.type, type)
+        assert.strictEqual(answer.bytes.includes('<i>'), false)
+      })
     }
 
     it('with an ETag for a GET or a QUERY below 300 only', async () => {
@@ -283,6 +329,30 @@ describe('a response in one writeHead() call (fork)', () => {
         } as typeof set
         all((_req, res) => res.json(1))(app)
       },
+      'for res.sendStatus() with a header set before': all((_req, res) => res.set('X-Name', 'a').sendStatus(200)),
+      'for res.sendStatus() when res.type is replaced': replaced('type', (res) => res.sendStatus(200)),
+      'for a redirect with a header set before': all((_req, res) => res.set('X-Name', 'a').redirect('/')),
+      'for a redirect with a 204': all((_req, res) => res.redirect(204, '/')),
+      'for a redirect with a 304': all((_req, res) => res.redirect(304, '/')),
+      'for a redirect once the headers are sent': all((_req, res) => {
+        res.writeHead(202)
+        assert.throws(() => res.redirect('/'), { code: 'ERR_HTTP_HEADERS_SENT' })
+        assert.strictEqual(res.statusCode, 202)
+        res.end()
+      }),
+      'for a redirect when req.accepts is replaced': (app) => {
+        app.request.accepts = function (this: express.Request) {
+          this.res!.set('X-Accepts', '1')
+          return 'html'
+        } as never
+        all((_req, res) => res.redirect('/'))(app)
+      },
+      ...Object.fromEntries(
+        ['format', 'get', 'location', 'send', 'set', 'status', 'vary'].map((name) => [
+          `for a redirect when res.${name} is replaced`,
+          replaced(name, (res) => res.redirect('/'))
+        ])
+      ),
       'when res.end is replaced': wrap('end', (res) => res.setHeader('X-Names', res.getHeaderNames())),
       'when res.writeHead is replaced': wrap('writeHead', (res) => res.setHeader('X-Names', res.getHeaderNames())),
       'when res.setHeader is replaced': wrap('setHeader'),
@@ -311,6 +381,12 @@ describe('a response in one writeHead() call (fork)', () => {
 
     const text = all((_req, res) => res.send('Hello'))
     it('for a HEAD request', () => same(text, false, 'HEAD / HTTP/1.1\r\n'))
+    it('for a redirect of a HEAD request', () =>
+      same(
+        all((_req, res) => res.redirect('/')),
+        false,
+        'HEAD / HTTP/1.1\r\n'
+      ))
     it('when res.status is replaced, which a 304 calls', () =>
       same(
         (app) => {

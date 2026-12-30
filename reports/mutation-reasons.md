@@ -262,3 +262,16 @@ By line of commit b257fe1f (#351). Line 226 had a mutant that could skip a route
 - 276: as line 243 of #350 above.
 - 412: any URL that starts with the path taken as whole: since the router puts back the URL that it was, going into a router and out again leaves it alone. Kept, as a skipped router is the worse mistake.
 - 459: the look at the next layer's mount path before the tree: only the speed.
+
+By line of commit aba3b2e5 (#352). Line 479 had a mutant that could set `X-Powered-By` again for an app the request had already passed; `test/router/fork-shared-apps.ts` has the test since.
+
+### `src/router/index.ts`
+
+- 734: `sharedMount` true for middleware too: as line 711 of #350 above, the index only skips layers that can't match.
+
+### `src/router/lib/path-index.ts`
+
+- 250: an app with a `handle` of its own put in the tree: `innerUnchanged` looks at `handle` before any app is skipped, so the index is made again for each request, which goes into the app.
+- 475: the way out for a response that has the header already: without it the header is set to the value it has.
+- 480: the app at `to` counted as skipped: the request goes into it next, and it sets the same header.
+- 547: `passApps` asked when no app is skipped: `from` and `to` are the same position.

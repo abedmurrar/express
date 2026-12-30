@@ -53,13 +53,21 @@
  * own layers below the mount path, `/api/users/:id`. A router is only skipped so
  * when nobody can tell:
  *
- * - None of its layers can match, middleware included. A router with
- *   middleware for every path is in the tree by its mount path, as others are.
+ * - None of its layers can match, middleware included.
  * - No tool looks: nothing outside has had the layers of either router in hand,
  *   no handler or `handle` is wrapped, and there is no tracing or debug output.
  * - The mount path has no parameters, whose callbacks would run.
  * - The router below sees the rest of the same path: it is all of `req.url` up to
  *   a "?", without a `//`, which can start a host, and the request came without one.
+ * - `req.baseUrl` is what the router set: going into a router and out again
+ *   puts it back when a middleware changed it.
+ *
+ * A router with middleware for every path, such as an auth check of its own
+ * (`router.use(auth)`), is always gone into, but often only for that: none of its
+ * routes match. Its other layers are in a second tree, `routes`, so that this is
+ * known on the way in, under the same rules. Then only the middleware runs, and the
+ * request goes straight to the next such router at the same path, without putting
+ * `req.url` back and cutting it again (`passThrough()` in index.ts).
  *
  * An app that `app.use(path, subApp)` mounts is a router one step further in, and
  * going into it takes longer still. It is skipped as a router is, when `req` and
@@ -126,6 +134,19 @@ class Branch {
   open: number[] = []
 }
 
+/** A router with middleware for every path, which a request that none of its other layers can match only passes through. */
+interface Guarded {
+  router: InnerRouter
+  watch: StackWatch
+  length: number
+  /** As for Inner. */
+  matchers: unknown
+  /** The path it is mounted at, "" for "/". */
+  mount: string
+  /** Where in its stack that middleware is. */
+  always: number[]
+}
+
 interface PathIndex {
   /** The layers as they were indexed, and their matchers. */
   layers: IndexedLayer[]
@@ -138,6 +159,9 @@ interface PathIndex {
   /** The routers in the tree by their own paths, and whether apps are among them. */
   inner: Inner[]
   apps: boolean
+  /** The routers with middleware for every path, by position, and a tree of their other layers' paths. */
+  guarded: Array<Guarded | undefined>
+  routes: Branch
   /** `Router.prototype.handle`, when it was made with those. */
   handle: unknown
   /** Whether enough layers can be skipped. */
@@ -259,17 +283,22 @@ function mountPath(layer: IndexedLayer, handle: unknown): string | undefined {
 
 /**
  * What `layers`, those of a router mounted at `mount`, require of a request's
- * path, or undefined when it can't be skipped by them.
+ * path, but for the ones that take any path, whose positions are in `always`.
+ * Undefined when they don't say.
  */
 
-function innerPaths(mount: string, layers: readonly Layer[]): Pattern[] | undefined {
+function innerPaths(mount: string, layers: readonly Layer[]): { paths: Pattern[]; always: number[] } | undefined {
   // an empty router lets the request wait for the next turn of the event loop
   if (layers.length === 0) return undefined
 
   const paths: Pattern[] = []
+  const always: number[] = []
 
-  for (const inner of layers) {
-    if (inner.slash) return undefined
+  for (const [position, inner] of layers.entries()) {
+    if (inner.slash) {
+      always.push(position)
+      continue
+    }
     for (const matcher of inner.matchers) {
       const pattern = patterns.get(matcher)
       if (pattern === undefined) return undefined
@@ -280,7 +309,7 @@ function innerPaths(mount: string, layers: readonly Layer[]): Pattern[] | undefi
     }
   }
 
-  return paths
+  return { paths, always }
 }
 
 /**
@@ -293,6 +322,8 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
   const layers = stack.slice()
   const tree = new Branch()
   const inner: Inner[] = []
+  const guarded = new Array<Guarded | undefined>(layers.length).fill(undefined)
+  const routes = new Branch()
   const mounts = new Array<string | undefined>(layers.length).fill(undefined)
   // with a `handle`, nothing outside has had the layers in hand, so there are no holes
   const routers = handle === undefined ? [] : layers.map((layer) => mountPath(layer, handle))
@@ -304,11 +335,19 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
       const app = appOf(layer!)
       const router = app?.router ?? (layer!.handle as InnerRouter)
       const watch = watchOf(router) as StackWatch
-      const paths = innerPaths(mount, watch.layers)
-      if (paths !== undefined) {
-        for (const path of paths) plant(tree, path, position)
-        inner.push({ position, app, router, watch, length: watch.layers.length, matchers: watch.layers[0]!.matchers })
-        return false
+      const { length } = watch.layers
+      const own = innerPaths(mount, watch.layers)
+      if (own !== undefined) {
+        const { matchers } = watch.layers[0]!
+        if (own.always.length === 0) {
+          for (const path of own.paths) plant(tree, path, position)
+          inner.push({ position, app, router, watch, length, matchers })
+          return false
+        }
+        if (app === undefined) {
+          for (const path of own.paths) plant(routes, path, position)
+          guarded[position] = { router, watch, length, matchers, mount, always: own.always }
+        }
       }
     }
 
@@ -336,8 +375,10 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
     tree,
     inner,
     apps: inner.some(({ app }) => app !== undefined),
+    guarded,
+    routes,
     handle,
-    used: skippable >= MIN_INDEXED || inner.length !== 0
+    used: skippable >= MIN_INDEXED || inner.length !== 0 || guarded.some((router) => router !== undefined)
   }
 }
 
@@ -390,21 +431,23 @@ const indexes = new WeakMap<readonly IndexedLayer[], PathIndex>()
  * The index is made again when the stack has another length; a change that
  * keeps the length is found when a request would skip a changed layer. `match`
  * is `Layer.prototype.match`, `watch` the watch over the stack, if it is a
- * router's own, and `handle` as for build().
+ * router's own, `handle` as for build(), and `baseUrl` what the router sets
+ * `req.baseUrl` to after a mounted one.
  */
 
 function cursorFor(
   stack: readonly IndexedLayer[],
   match: IndexedLayer['match'],
   watch: StackWatch | undefined,
-  handle: unknown
+  handle: unknown,
+  baseUrl: string
 ): Cursor | undefined {
   let index = indexes.get(stack)
   if (index === undefined || index.layers.length !== stack.length || index.handle !== handle) {
     index = build(stack, match, handle)
     indexes.set(stack, index)
   }
-  return index.used ? new Cursor(index, match, watch) : undefined
+  return index.used ? new Cursor(index, match, watch, baseUrl) : undefined
 }
 
 /**
@@ -466,11 +509,16 @@ class Cursor {
   index: PathIndex | undefined
   match: IndexedLayer['match']
   watch: StackWatch | undefined
+  baseUrl: string
+  /** The first position whose router has a layer of its own for `url`, for guarded(). */
+  url: unknown = undefined
+  routed = 0
 
-  constructor(index: PathIndex, match: IndexedLayer['match'], watch: StackWatch | undefined) {
+  constructor(index: PathIndex, match: IndexedLayer['match'], watch: StackWatch | undefined, baseUrl: string) {
     this.index = index
     this.match = match
     this.watch = watch
+    this.baseUrl = baseUrl
   }
 
   /**
@@ -478,7 +526,7 @@ class Cursor {
    * the indexed stack when there is none. `from` itself when the
    * index can't say, or when a skipped layer changed since the index was
    * built (then the index is dropped). `url` is `req.url`, or undefined for a
-   * request that came with a host in it.
+   * request that came with a host in it, and `baseUrl` is `req.baseUrl`.
    */
 
   next(
@@ -486,6 +534,7 @@ class Cursor {
     from: number,
     path: string,
     url: unknown,
+    baseUrl: string | undefined,
     req: RouterRequest,
     res: RouterResponse
   ): number {
@@ -503,7 +552,8 @@ class Cursor {
     let same = true
 
     if (index.inner.length !== 0 && to > from) {
-      if (!isWhole(path, url) || path.includes('//')) return from
+      // a middleware's own `req.baseUrl` is gone after a router at the path
+      if (!isWhole(path, url) || path.includes('//') || baseUrl !== this.baseUrl) return from
       same = untouched && innerUnchanged(index, from, to)
     }
 
@@ -519,7 +569,50 @@ class Cursor {
 
     return index.apps && to > from && !appsLeave(req, res) ? from : to
   }
+
+  /**
+   * The router at `position`, mounted where `path` is under, when all it has for
+   * `path` is middleware for every path. `url` as for next().
+   */
+
+  guarded(position: number, path: string, url: unknown): Guarded | undefined {
+    const { index } = this
+    const guarded = index?.guarded[position]
+    if (guarded === undefined || this.watch?.touched !== false) return undefined
+
+    if (this.url !== url || this.routed < position) {
+      const { routes, layers } = index!
+      this.url = url
+      this.routed =
+        isWhole(path, url) && !path.includes('//') ? firstMatch(routes, path, 0, position, layers.length) : position
+    }
+
+    const { router, watch } = guarded
+    return position < this.routed && untouchedWatch(router, index!.handle) === watch ? guarded : undefined
+  }
+
+  /**
+   * The position from `from` that a request for `path` goes to next, when that is
+   * another such router at the same `mount`, or -1.
+   */
+
+  following(
+    stack: readonly IndexedLayer[],
+    from: number,
+    mount: string,
+    path: string,
+    url: unknown,
+    req: RouterRequest,
+    res: RouterResponse
+  ): number {
+    if (this.index?.guarded[from] === undefined) {
+      const baseUrl = mount === '' ? req.baseUrl : this.baseUrl
+      from = this.next(stack, from, path, url, baseUrl, req, res)
+    }
+    const router = this.guarded(from, path, url)
+    return router !== undefined && router.mount === mount ? from : -1
+  }
 }
 
-export type { Cursor }
+export type { Cursor, Guarded }
 export { cursorFor, describe, MIN_INDEXED }

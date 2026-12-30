@@ -513,11 +513,8 @@ function copyQuery(value: QueryValue): QueryValue {
   if (typeof value === 'string') return value
   if (Array.isArray(value)) return value.map(copyQuery)
 
-  const copy = { ...value }
-  for (const key of Object.keys(copy)) {
-    const item = copy[key] as QueryValue
-    if (typeof item !== 'string') copy[key] = copyQuery(item)
-  }
+  const copy: { [key: string]: QueryValue } = {}
+  for (const key of Object.keys(value)) copy[key] = copyQuery(value[key] as QueryValue)
   return copy
 }
 

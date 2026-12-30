@@ -67,6 +67,8 @@ export type Scenario =
   | 'share-first'
   | 'share-3'
   | 'share-guard'
+  | 'share-apps'
+  | 'share-apps-3'
   | 'share-mw'
   | 'share-opt'
   | 'share-app'
@@ -144,6 +146,8 @@ export const SCENARIOS: readonly Scenario[] = [
   'share-first',
   'share-3',
   'share-guard',
+  'share-apps',
+  'share-apps-3',
   'share-mw',
   'share-opt',
   'share-app',
@@ -304,6 +308,8 @@ export const CHECKS: Record<Scenario, Check> = {
     json: { id: '123456', of: 'resource9' }
   },
   'share-guard': { path: '/api/r9/7', method: 'GET', status: 200, json: { id: '7', of: 'r9' } },
+  'share-apps': { path: '/api/r9/7', method: 'GET', status: 200, json: { id: '7', of: 'r9' } },
+  'share-apps-3': { path: '/api/r2/7', method: 'GET', status: 200, json: { id: '7', of: 'r2' } },
   'k-error': { path: '/', method: 'GET', status: 500, json: { error: 'broken' } },
   'k-async-error': { path: '/', method: 'GET', status: 500, json: { error: 'broken' } },
   'k-404': { path: '/nope', method: 'GET', status: 404, json: { error: 'not found' } },
@@ -808,10 +814,10 @@ const express: Start = async (scenario, port, dir) => {
     router.get('/resource9/:id', (req, res) => void res.json({ id: req.params.id, of: 'resource9' }))
     app.use('/api', router)
   } else if (scenario.startsWith('share-')) {
-    // a router for each kind of thing, all of them mounted at /api
-    for (let i = 0; i < (scenario === 'share-3' ? 3 : 10); i++) {
+    // a router, or a whole app, for each kind of thing, all of them mounted at /api
+    for (let i = 0; i < (scenario.endsWith('-3') ? 3 : 10); i++) {
       const of = 'r' + i
-      const router = createApp.Router()
+      const router = scenario.startsWith('share-apps') ? createApp() : createApp.Router()
       if (scenario === 'share-guard') router.use((req, res, next) => next())
       router.get('/' + of, (req, res) => void res.json([]))
       router.post('/' + of, (req, res) => void res.json([]))
@@ -1139,7 +1145,7 @@ const fastify: Start = async (scenario, port) => {
       { prefix: '/api' }
     )
   else if (scenario.startsWith('share-'))
-    for (let i = 0; i < (scenario === 'share-3' ? 3 : 10); i++) {
+    for (let i = 0; i < (scenario.endsWith('-3') ? 3 : 10); i++) {
       const of = 'r' + i
       app.register(
         async (router) => {

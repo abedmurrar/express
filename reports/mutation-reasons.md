@@ -248,6 +248,12 @@ By line of commit d008c154 (#350). Lines 199, 214, 223, 226 and 248 of the path 
 
 By line of commit b257fe1f (#351). Line 226 had a mutant that could skip a router mounted at a path with an optional part; #352 has the test.
 
+### `src/router/index.ts`
+
+- 311 and 312: what `whole` and `trimmed` start with: they are read only when a mount path has been removed, which sets both.
+- 336 and 337: the matched pattern kept for every request, as router 2.3.0 does: nothing reads it without a subscriber or a tool.
+- 385: `req.url` always joined from its parts: the same text, only slower to read.
+
 ### `src/router/lib/path-index.ts`
 
 - 155: a path indexed when one of its texts starts with a slash, not all: a text without one matches no request, so the tree only tries that layer once more.

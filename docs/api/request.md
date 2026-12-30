@@ -626,6 +626,15 @@ console.dir(req.protocol);
 This property is an object containing a property for each query string parameter in the route.
 When [query parser](/api/application#application-settings) is set to disabled, it is an empty object `{}`, otherwise it is the result of the configured query parser.
 
+Every read gives a new object, so a change to it is lost. Keep the object in a variable to change it:
+
+```js
+const query = req.query;
+query.page ??= '1';
+```
+
+With the default parser, `simple`, the fork reads the query string once per request, however often a handler reads `req.query`. The `extended` parser and a function of your own run at every read, as on Express 5.3.0.
+
 ::: warning
 
 As `req.query`'s shape is based on user-controlled input, all properties and values in this object
@@ -637,7 +646,7 @@ may not be a function and instead a string or other user-input.
 
 The built-in parsers (`simple` and `extended`) read only the first 1,000 `&`-separated parts of the query string and drop the rest. In the fork, that prints a deprecation warning once per process, because its 6.x answers such a request with `400 Bad Request` ([#5878](https://github.com/expressjs/express/issues/5878)). See [Deprecations](/fork/differences#deprecations).
 
-The value of this property can be configured with the [query parser application setting](/api/application#application-settings) to work how your application needs it. A very popular query string parser is the [`qs` module](https://www.npmjs.com/package/qs), and this is used by default. The `qs` module is very configurable with many settings, and it may be desirable to use different settings than the default to populate `req.query`:
+The value of this property can be configured with the [query parser application setting](/api/application#application-settings) to work how your application needs it. The default, `simple`, reads it as Node's `querystring` does. `extended` uses the [`qs` module](https://www.npmjs.com/package/qs), a very popular query string parser with many settings, and it may be desirable to use different ones to populate `req.query`:
 
 ::: code-group
 

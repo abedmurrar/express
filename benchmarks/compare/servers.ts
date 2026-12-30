@@ -94,6 +94,9 @@ export type Scenario =
   | 'mix-uuids'
   | 'mix-post'
   | 'post-10k'
+  | 'list-1'
+  | 'list-4'
+  | 'list-long'
   | 'step-param'
   | 'step-mount'
   | 'step-parser'
@@ -154,11 +157,17 @@ export const SCENARIOS: readonly Scenario[] = [
   'mix-uuids',
   'mix-post',
   'post-10k',
+  'list-1',
+  'list-4',
+  'list-long',
   'step-param',
   'step-mount',
   'step-parser',
   'step-routes'
 ]
+
+const LIST = '?page=2&limit=20&status=open&sort=-created'
+const LISTED = { page: '2', limit: '20', status: 'open', sort: '-created' }
 
 export interface Check {
   path: string
@@ -345,6 +354,18 @@ export const CHECKS: Record<Scenario, Check> = {
   'step-mount': { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },
   'step-parser': { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },
   'step-routes': { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },
+  // a list whose handler reads req.query once, and once per parameter
+  'list-1': { path: '/orders' + LIST, method: 'GET', status: 200, json: LISTED },
+  'list-4': { path: '/orders' + LIST, method: 'GET', status: 200, json: LISTED },
+  'list-long': {
+    path:
+      '/orders' +
+      LIST +
+      '&since=2026-12-01T00%3A00%3A00Z&labels=bug%2Curgent&per_page=50&q=payment+failed+for+card&fields=id%2Ctitle%2Cstate%2Cuser&full=1',
+    method: 'GET',
+    status: 200,
+    json: LISTED
+  },
   // a JSON array of sixty items, 10 KB, and a short answer
   'post-10k': {
     path: '/count',
@@ -644,6 +665,15 @@ const express: Start = async (scenario, port, dir) => {
     app.post('/form', createApp.urlencoded({ extended: true }), (req: Request, res: Response) => {
       res.json({ n: Object.keys(req.body).length })
     })
+  if (scenario === 'list-1')
+    app.get('/orders', (req: any, res: any) => {
+      const { page, limit, status, sort } = req.query
+      res.json({ page, limit, status, sort })
+    })
+  if (scenario === 'list-4' || scenario === 'list-long')
+    app.get('/orders', (req: any, res: any) => {
+      res.json({ page: req.query.page, limit: req.query.limit, status: req.query.status, sort: req.query.sort })
+    })
   if (scenario === 'post-10k')
     app.post('/count', createApp.json(), (req: any, res: any) => void res.json({ count: req.body.length }))
   if (scenario === 'post-json')
@@ -899,6 +929,18 @@ const fastify: Start = async (scenario, port) => {
   // written by hand: Fastify has no ETag of its own
   if (scenario === 'json-304') app.get('/', async (req, reply) => reply.code(304).send())
   if (scenario === 'post-json') app.post('/echo', async (req) => req.body)
+  if (scenario === 'list-1')
+    app.get('/orders', async (req) => {
+      const { page, limit, status, sort } = req.query as Record<string, string>
+      return { page, limit, status, sort }
+    })
+  if (scenario === 'list-4' || scenario === 'list-long')
+    app.get('/orders', async (req: any) => ({
+      page: req.query.page,
+      limit: req.query.limit,
+      status: req.query.status,
+      sort: req.query.sort
+    }))
   if (scenario === 'post-10k') app.post('/count', async (req) => ({ count: (req.body as unknown[]).length }))
   if (scenario === 'post-count') {
     // as Fastify's docs show it: it has no decompression of its own

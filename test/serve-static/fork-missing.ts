@@ -126,25 +126,50 @@ describe('express.static() and a missing file (fork)', function () {
     assert.ok(calls > 0)
   })
 
-  it('gives one that was there before Express two arguments too', async function () {
-    const expected = await answers(express)
-    const { stat } = fs
+  /** What an Express answers that was loaded while `stat` was in the place of `fs.stat`. */
+  async function answersLoadedWith(stat: unknown): Promise<string[]> {
+    const own = fs.stat
     const lib = path.join(__dirname, '..', '..', 'lib') + path.sep
     const loaded = Object.keys(require.cache).filter((file) => file.startsWith(lib))
     const modules = loaded.map((file) => require.cache[file])
     for (const file of loaded) delete require.cache[file]
-    let calls = 0
-    fs.stat = function (file: string, callback: () => void) {
-      calls++
-      stat(file, callback)
-    } as typeof fs.stat
+    fs.stat = stat as typeof fs.stat
     try {
-      assert.deepStrictEqual(await answers(require('../../lib/express') as Create), expected)
+      return await answers(require('../../lib/express') as Create)
     } finally {
-      fs.stat = stat
+      fs.stat = own
       loaded.forEach((file, i) => (require.cache[file] = modules[i]))
     }
+  }
+
+  it('gives one that was there before Express two arguments too', async function () {
+    const expected = await answers(express)
+    const { stat } = fs
+    let calls = 0
+    const all = await answersLoadedWith(function (file: string, callback: () => void) {
+      calls++
+      stat(file, callback)
+    })
+    assert.deepStrictEqual(all, expected)
     assert.ok(calls > 0)
+  })
+
+  // Node.js 22 doesn't have the option: this does there what Node.js 24.15 and later do
+  it('answers the same when Node gives no error', async function () {
+    const expected = await answers(baseline as unknown as Create)
+    const { stat } = fs
+    let missing = 0
+    const all = await answersLoadedWith(function (file: string, ...rest: unknown[]) {
+      const callback = rest.pop() as (err: unknown, stats?: unknown) => void
+      const [options] = rest as [{ throwIfNoEntry?: boolean } | undefined]
+      stat(file, (err, stats) => {
+        if (err?.code !== 'ENOENT' || options?.throwIfNoEntry !== false) return callback(err, stats)
+        missing++
+        callback(null, undefined)
+      })
+    })
+    assert.deepStrictEqual(all, expected)
+    assert.ok(missing > 0)
   })
 
   it('makes no error, unless something could read it', async function () {

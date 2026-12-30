@@ -225,3 +225,23 @@ By line of commit 7d442432 (#324).
 ### `src/send/index.ts`
 
 - 981 and 982: when the remembered dates and types are emptied, and remembering them at all: the same text is worked out again.
+
+By line of commit d008c154 (#350). Lines 199, 214, 223, 226 and 248 of the path index had checks that couldn't matter, and are simpler since #351.
+
+### `src/router/index.ts`
+
+- 338: `!watch.touched`, or all but `!debugging`, left out of `lookInside`: once a tool has had the layers in hand, the cursor skips no router, and only drops the index at each request.
+- 340: as line 321 above.
+- 711: `sharedMount` true for a router mounted at a path of its own: the index only skips layers that can't match.
+
+### `src/router/lib/path-index.ts`
+
+- 243: the mount paths looked for without a `handle`: no router has `undefined` as its `handle`, so there are none; and a list with one other text in it has no path twice.
+- 281: whether a table with few layers to skip is indexed: only the speed, as on line 177 above.
+- 385 and 386: routers checked that the request doesn't skip: the index is made again for a change that this request needn't know of.
+- 426: the look at the URL when no layer is skipped: the answer is `from` either way.
+- 433: every skipped layer checked, or the next one too: the same answer, slower.
+
+### `src/router/lib/stack-watch.ts`
+
+- 42: `sharedMount` true from the start: a router with few layers gets an index too, which only skips layers that can't match.

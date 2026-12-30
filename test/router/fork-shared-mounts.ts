@@ -672,6 +672,23 @@ describe('routers mounted at the same path', function () {
       assert.match((await trace(outer, '/api/x'))[0]!, /^x GET/)
     })
 
+    it('when the app put an array of its own in router.stack', async function () {
+      for (const Router of [baseline.Router, express.Router] as any[]) {
+        const { router } = siblings(Router)
+        await trace(router, '/api/c')
+        router.stack = []
+        for (const name of ['d', 'e']) router.use('/api', Router().get('/' + name, record(name)))
+        router.use('/api', record('last'))
+        assert.deepStrictEqual(await trace(router, '/api/c'), ['last GET /api /c /api/c {}', 'done'])
+        assert.deepStrictEqual(await trace(router, '/api/e'), [
+          'e GET /api /e /api/e {}',
+          'last GET /api /e /api/e {}',
+          'done'
+        ])
+        assert.strictEqual(await entered(router, '/api/e'), 2)
+      }
+    })
+
     it('when a third router is mounted there', async function () {
       const { router } = siblings()
       assert.strictEqual(await entered(router, '/api/x'), 0)

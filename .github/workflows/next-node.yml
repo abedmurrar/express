@@ -60,6 +60,8 @@ jobs:
       - name: Run tests
         run: npm test
 
+      # Also after a failed test, to see everything an alpha breaks at once
       - name: Check the published package
+        if: ${{ !cancelled() }}
         shell: bash
         run: npm run test:package

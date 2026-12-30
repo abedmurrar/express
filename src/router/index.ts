@@ -377,10 +377,14 @@ proto.handle = function handleRequest(req, res, callback) {
 
     // Not in router 2.2.0, which always joins `removed` and the rest: when the
     // layer left req.url alone, put back the string that it was. V8 would copy a
-    // joined one, and compare it with this one, to parse it for the next layer
+    // joined one, and compare it with this one, to parse it for the next layer.
+    // Joined for a URL that url.parse() reads in another way than it is written
     if (removed.length !== 0 && req.url === trimmed) {
       req.baseUrl = parentUrl
-      req.url = whole
+      req.url =
+        protohost.length === 0 && whole.startsWith(removed)
+          ? whole
+          : protohost + removed + whole.slice(protohost.length + removed.length)
       removed = ''
       slashAdded = false
     }
@@ -595,11 +599,8 @@ proto.handle = function handleRequest(req, res, callback) {
     // middleware (.use stuff) needs to have the path stripped
     if (debugging) debug('trim prefix (%s) from url %s', layerPath, req.url)
     removed = layerPath
-    const { url } = req
-    const rest = url.slice(protohost.length + removed.length)
-    // joined for a URL that url.parse() reads in another way than it is written
-    whole = protohost.length === 0 && url.startsWith(removed) ? url : protohost + removed + rest
-    req.url = protohost + rest
+    whole = req.url
+    req.url = protohost + whole.slice(protohost.length + removed.length)
 
     // Ensure leading slash
     if (!protohost && req.url[0] !== '/') {

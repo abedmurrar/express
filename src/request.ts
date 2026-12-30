@@ -41,7 +41,8 @@ const proxyaddr = require('./proxy-addr') as typeof import('./proxy-addr')
 const { withCode } = require('./error-code') as typeof import('./error-code')
 const querystring = require('node:querystring') as typeof import('node:querystring')
 const { readPairs, objectOfPairs } = require('./flat-query') as typeof import('./flat-query')
-const { parseExtendedQueryString, remember } = require('./utils') as typeof import('./utils')
+const { parseExtendedQueryString, parseFlatExtended, parseNested, remember } =
+  require('./utils') as typeof import('./utils')
 const deprecate = (require('depd') as typeof import('depd'))('express')
 
 /**
@@ -483,29 +484,32 @@ defineGetter(req, 'query', function query() {
   const simple = queryparse === nodeParse && querystring.unescape === nodeUnescape
   if (text === null || (!simple && queryparse !== parseExtendedQueryString)) return queryparse(text)
 
+  // parsing a flat string again costs no more than copying what it gave
+  if (!simple) {
+    const flat = parseFlatExtended(text)
+    if (flat !== undefined) return flat
+  }
+
   // Not in Express 5.3.0, which parses the string at every read of `req.query`:
   // each read gives a new object, since a change to one doesn't show in the next
   const self = this as Request & { [kQuery]?: RememberedQuery }
   let known = self[kQuery]
 
   if (known === undefined || known.text !== text || known.parser !== queryparse) {
-    const parsed = simple ? readPairs(text) : undefined
-    if (simple && parsed === undefined) return queryparse(text)
+    const parsed = simple ? readPairs(text) : (parseNested(text) as QueryValue)
+    if (parsed === undefined) return queryparse(text)
     self[kQuery] = known = { text, parser: queryparse, parsed }
-    // copying costs too: a handler that reads it once gets what the parser made
-    if (!simple) return queryparse(text)
   }
 
-  if (simple) return objectOfPairs(known.parsed as string[])
-  return copyQuery((known.parsed ??= queryparse(text) as QueryValue))
+  return simple ? objectOfPairs(known.parsed as string[]) : copyQuery(known.parsed)
 })
 
 /** The query string that `req.query` was last read from, its parser, and what that read. */
 interface RememberedQuery {
   text: string
   parser: unknown
-  /** the keys and values, one after the other, or the object of the "extended" parser once read twice */
-  parsed: QueryValue | undefined
+  /** the keys and values, one after the other, or the object of the "extended" parser */
+  parsed: QueryValue
 }
 
 /** What the "extended" parser makes: strings, in arrays and plain objects. */

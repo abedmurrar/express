@@ -461,13 +461,16 @@ export function parseExtendedQueryString(str: string | null | undefined): object
     return {}
   }
 
-  if (typeof str === 'string') {
-    // qs's default `parameterLimit` and `arrayLimit`
-    const flat = parseFlatQuery(str, 1000, 20)
-    if (flat !== undefined) return flat
-  }
+  return (typeof str === 'string' ? parseFlatExtended(str) : undefined) ?? parseNested(str)
+}
 
-  return qs.parse(str, {
-    allowPrototypes: true
-  })
+/** The flat half of `parseExtendedQueryString`: undefined for a string that isn't flat. */
+export function parseFlatExtended(str: string): object | undefined {
+  // qs's default `parameterLimit` and `arrayLimit`
+  return parseFlatQuery(str, 1000, 20)
+}
+
+/** Its other half. */
+export function parseNested(str: string): object {
+  return qs.parse(str, { allowPrototypes: true })
 }

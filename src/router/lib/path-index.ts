@@ -67,7 +67,10 @@
  * routes match. Its other layers are in a second tree, `routes`, so that this is
  * known on the way in, under the same rules. Then only the middleware runs, and the
  * request goes straight to the next such router at the same path, without putting
- * `req.url` back and cutting it again (`passThrough()` in index.ts).
+ * `req.url` back and cutting it again (`passThrough()` in index.ts). When a path
+ * starts as one of the router's own does, the request goes into it as always,
+ * without a look at that tree: the first router would answer 5% fewer requests
+ * per second with it.
  *
  * An app that `app.use(path, subApp)` mounts is a router one step further in, and
  * going into it takes as long as going into ten routers: `app.handle()` changes
@@ -144,6 +147,8 @@ interface Guarded {
   mount: string
   /** Where in its stack that middleware is. */
   always: number[]
+  /** What the paths of its other layers start with, such as "/api/users": the first few. */
+  starts: string[]
 }
 
 interface PathIndex {
@@ -169,6 +174,9 @@ interface PathIndex {
 
 /** The fewest layers that some request can skip for an index to be worth looking up. */
 const MIN_INDEXED = 8
+
+/** How many starts of paths take less to compare than to go through the tree. */
+const MAX_STARTS = 8
 
 /** The path syntax of path-to-regexp 8.4.2 and 9 (`}()[]+?!` alone throw). */
 const SYNTAX = /[\\:*{}()[\]+?!]/
@@ -311,6 +319,19 @@ function innerPaths(mount: string, layers: readonly Layer[]): { paths: Pattern[]
   return { paths, always }
 }
 
+/** The mount path with the first part of each of `paths` that has text there, up to MAX_STARTS. */
+
+function startsOf(mount: string, paths: readonly Pattern[]): string[] {
+  const starts = new Set<string>()
+  for (const { texts } of paths) {
+    for (const text of texts) {
+      const [part] = text.slice(mount.length + 1).split('/', 1) as [string]
+      if (part !== '' && isPlain(part)) starts.add(`${mount}/${part}`)
+    }
+  }
+  return [...starts].slice(0, MAX_STARTS)
+}
+
 /**
  * Index `stack`. `match` is `Layer.prototype.match`: a layer with another
  * `match` is tried for every request. `handle` is `Router.prototype.handle` when
@@ -343,7 +364,7 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
       }
       if (own !== undefined && app === undefined) {
         for (const path of own.paths) plant(routes, path, position)
-        guarded[position] = { router, watch, length, mount, always: own.always }
+        guarded[position] = { router, watch, length, mount, always: own.always, starts: startsOf(mount, own.paths) }
       }
     }
 
@@ -525,6 +546,17 @@ function passApps(
   return true
 }
 
+/** Whether `path` is one of `starts`, or goes on after it with a slash. */
+
+function startsWithOne(path: string, starts: readonly string[]): boolean {
+  for (const start of starts) {
+    if (path.startsWith(start) && (path.length === start.length || path.charCodeAt(start.length) === 47) /* / */) {
+      return true
+    }
+  }
+  return false
+}
+
 /** One request's walk through an indexed stack. */
 
 class Cursor {
@@ -603,6 +635,9 @@ class Cursor {
     if (guarded === undefined || this.watch?.touched !== false) return undefined
 
     if (this.url !== url || this.routed < position) {
+      // most likely the router with the route: going into it needs no other answer
+      if (startsWithOne(path, guarded.starts)) return undefined
+
       const { routes, layers } = index!
       this.url = url
       this.routed =

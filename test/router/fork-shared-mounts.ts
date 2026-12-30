@@ -715,6 +715,27 @@ describe('routers mounted at the same path', function () {
       assert.strictEqual(names(await passed(guard, 0, { url: '/api' })), 'a b c done')
     })
 
+    it('but goes into the first one when a route of its own starts like the path', async function () {
+      // no route matches any of these
+      assert.strictEqual(names(await passed(guard, 1, { url: '/api/a/7/8' })), 'a b c done')
+      assert.strictEqual(names(await passed(guard, 1, { path: '/', url: '/a/7/8' })), 'a b c done')
+      const long = ({ inner }) => inner[0].get('/long/:id', record('long'))
+      assert.strictEqual(names(await passed(guard, 1, { url: '/api/long', change: long })), 'a b c done')
+      assert.strictEqual(names(await passed(guard, 0, { url: '/api/ab/7/8' })), 'a b c done')
+      assert.strictEqual(names(await passed(guard, 0, { url: '/api/A/7/8' })), 'a b c done')
+      // b is only looked at after a, and by then it is known that there is no route
+      assert.strictEqual(names(await passed(guard, 0, { url: '/api/b/7/8' })), 'a b c done')
+
+      // only what the first eight start with
+      const change = ({ inner }) => {
+        for (const path of ['/', '/{:optional}', '/:any/y/z']) inner[0].get(path, record('other'))
+        for (let i = 1; i < 9; i++) inner[0].get('/x' + i + '/:id', record('x' + i))
+      }
+      assert.strictEqual(names(await passed(guard, 1, { url: '/api/x7/7/8', change })), 'a b c done')
+      assert.strictEqual(names(await passed(guard, 0, { url: '/api/x8/7/8', change })), 'a b c done')
+      assert.strictEqual(names(await passed(guard, 1, { url: '/api/x8/7', change })), 'a x8 b c done')
+    })
+
     it('at "/", and at a path in another case', async function () {
       assert.strictEqual(names(await passed(guard, 1, { path: '/', url: '/c' })), 'a b c c done')
       assert.strictEqual(names(await passed(guard, 1, { url: '/API/c' })), 'a b c c done')

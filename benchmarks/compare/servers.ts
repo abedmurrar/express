@@ -97,6 +97,10 @@ export type Scenario =
   | 'list-1'
   | 'list-4'
   | 'list-long'
+  | 'ext-list-1'
+  | 'ext-list-4'
+  | 'ext-filter-1'
+  | 'ext-filter-4'
   | 'step-param'
   | 'step-mount'
   | 'step-parser'
@@ -160,6 +164,10 @@ export const SCENARIOS: readonly Scenario[] = [
   'list-1',
   'list-4',
   'list-long',
+  'ext-list-1',
+  'ext-list-4',
+  'ext-filter-1',
+  'ext-filter-4',
   'step-param',
   'step-mount',
   'step-parser',
@@ -167,6 +175,8 @@ export const SCENARIOS: readonly Scenario[] = [
 ]
 
 const LIST = '?page=2&limit=20&status=open&sort=-created'
+const FILTER = '?filter[status]=open&filter[owner]=7&page[size]=20&page[number]=2'
+const FILTERED = { status: 'open', owner: '7', size: '20', number: '2' }
 const LISTED = { page: '2', limit: '20', status: 'open', sort: '-created' }
 
 export interface Check {
@@ -357,6 +367,11 @@ export const CHECKS: Record<Scenario, Check> = {
   // a list whose handler reads req.query once, and once per parameter
   'list-1': { path: '/orders' + LIST, method: 'GET', status: 200, json: LISTED },
   'list-4': { path: '/orders' + LIST, method: 'GET', status: 200, json: LISTED },
+  // the same with the "extended" query parser, and nested parameters
+  'ext-list-1': { path: '/orders' + LIST, method: 'GET', status: 200, json: LISTED },
+  'ext-list-4': { path: '/orders' + LIST, method: 'GET', status: 200, json: LISTED },
+  'ext-filter-1': { path: '/orders' + FILTER, method: 'GET', status: 200, json: FILTERED },
+  'ext-filter-4': { path: '/orders' + FILTER, method: 'GET', status: 200, json: FILTERED },
   'list-long': {
     path:
       '/orders' +
@@ -665,12 +680,27 @@ const express: Start = async (scenario, port, dir) => {
     app.post('/form', createApp.urlencoded({ extended: true }), (req: Request, res: Response) => {
       res.json({ n: Object.keys(req.body).length })
     })
-  if (scenario === 'list-1')
+  if (scenario.startsWith('ext-')) app.set('query parser', 'extended')
+  if (scenario === 'ext-filter-1')
+    app.get('/orders', (req: any, res: any) => {
+      const { filter, page } = req.query
+      res.json({ status: filter.status, owner: filter.owner, size: page.size, number: page.number })
+    })
+  if (scenario === 'ext-filter-4')
+    app.get('/orders', (req: any, res: any) => {
+      res.json({
+        status: req.query.filter.status,
+        owner: req.query.filter.owner,
+        size: req.query.page.size,
+        number: req.query.page.number
+      })
+    })
+  if (scenario === 'list-1' || scenario === 'ext-list-1')
     app.get('/orders', (req: any, res: any) => {
       const { page, limit, status, sort } = req.query
       res.json({ page, limit, status, sort })
     })
-  if (scenario === 'list-4' || scenario === 'list-long')
+  if (scenario === 'list-4' || scenario === 'list-long' || scenario === 'ext-list-4')
     app.get('/orders', (req: any, res: any) => {
       res.json({ page: req.query.page, limit: req.query.limit, status: req.query.status, sort: req.query.sort })
     })
@@ -829,7 +859,13 @@ const express: Start = async (scenario, port, dir) => {
 }
 
 const fastify: Start = async (scenario, port) => {
-  const app = Fastify(scenario === 'k-proxy' ? { trustProxy: 'loopback' } : {})
+  const app = Fastify(
+    scenario === 'k-proxy'
+      ? { trustProxy: 'loopback' }
+      : scenario.startsWith('ext-')
+        ? { querystringParser: (text: string) => require('qs').parse(text) }
+        : {}
+  )
   if (scenario === 'mw10') {
     app.decorateRequest('hits', 0)
     for (let i = 0; i < MIDDLEWARE; i++)
@@ -929,12 +965,17 @@ const fastify: Start = async (scenario, port) => {
   // written by hand: Fastify has no ETag of its own
   if (scenario === 'json-304') app.get('/', async (req, reply) => reply.code(304).send())
   if (scenario === 'post-json') app.post('/echo', async (req) => req.body)
-  if (scenario === 'list-1')
+  if (scenario === 'ext-filter-1' || scenario === 'ext-filter-4')
+    app.get('/orders', async (req: any) => {
+      const { filter, page } = req.query
+      return { status: filter.status, owner: filter.owner, size: page.size, number: page.number }
+    })
+  if (scenario === 'list-1' || scenario === 'ext-list-1')
     app.get('/orders', async (req) => {
       const { page, limit, status, sort } = req.query as Record<string, string>
       return { page, limit, status, sort }
     })
-  if (scenario === 'list-4' || scenario === 'list-long')
+  if (scenario === 'list-4' || scenario === 'list-long' || scenario === 'ext-list-4')
     app.get('/orders', async (req: any) => ({
       page: req.query.page,
       limit: req.query.limit,

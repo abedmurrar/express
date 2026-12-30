@@ -290,6 +290,15 @@ describe('router path index (fork)', function () {
           'a{/b}',
           '{:p}',
           'a{/:p}',
+          'a{/b{/:p}}',
+          'a{b}{/:p}',
+          '{a/}b',
+          'a{:p/}',
+          '{a}{b}{/a}{/b}{/k}',
+          'a{/"b"}',
+          'a\\{b\\}',
+          'a{\\}}',
+          ':"p}"',
           ':"p/q"',
           ':"p"',
           'a\\/b',
@@ -299,11 +308,15 @@ describe('router path index (fork)', function () {
         )
       }
     )
+    const start = fc.oneof(
+      { weight: 9, arbitrary: fc.constant('/') },
+      { weight: 1, arbitrary: fc.constantFrom('{/:p}/', '{/a}/', '{/a}{/b}/') }
+    )
     const sharedPath = fc
-      .array(part, { minLength: 1, maxLength: 4 })
-      .map(function (parts) {
+      .tuple(start, fc.array(part, { minLength: 1, maxLength: 4 }))
+      .map(function ([start, parts]) {
         let n = 0
-        return '/' + parts.join('/').replace(/([:*]"?)p/g, (all, start) => start + 'p' + n++)
+        return (start + parts.join('/')).replace(/([:*]"?)p/g, (all, start) => start + 'p' + n++)
       })
       // path-to-regexp refuses some, such as a parameter right after a wildcard
       .filter(function (path) {
@@ -321,10 +334,16 @@ describe('router path index (fork)', function () {
       strict: fc.boolean()
     })
     const url = fc
-      .array(fc.oneof(text, fc.constantFrom('v1', 'x.b', 'x-y', 'B', 'ς', '\u212A', ':p', '*', 'a"b', 'a%2Fb', '%')), {
-        minLength: 1,
-        maxLength: 5
-      })
+      .array(
+        fc.oneof(
+          text,
+          fc.constantFrom('v1', 'x.b', 'x-y', 'a{b}', 'a}', 'B', 'ς', '\u212A', ':p', '*', 'a"b', 'a%2Fb', '%')
+        ),
+        {
+          minLength: 1,
+          maxLength: 5
+        }
+      )
       .map((parts) => '/' + parts.join('/'))
 
     function router(layers) {
@@ -393,6 +412,24 @@ describe('router path index (fork)', function () {
       const { trace, execs } = await run(outer, '/repos/o/r/höoks/7')
       assert.deepStrictEqual(trace, ['höoks/:id /repos /o/r/höoks/7 {"owner":"o","repo":"r","id":"7"}'])
       assert.strictEqual(execs, 1)
+    })
+
+    it('when a part of them is optional', async function () {
+      const router = countedRouter()
+      for (const thing of things) router.route('/api/' + thing + '{/:id{/events}}').all(record(thing))
+      for (const thing of things) router.route('{/:lang}/' + thing).all(record('page of ' + thing))
+      for (const [url, name, params] of [
+        ['/api/kéys', 'kéys', '{}'],
+        ['/api/kéys/7', 'kéys', '{"id":"7"}'],
+        ['/api/kéys/7/events', 'kéys', '{"id":"7"}'],
+        ['/kéys', 'page of kéys', '{}'],
+        ['/en/kéys', 'page of kéys', '{"lang":"en"}']
+      ]) {
+        const { trace, execs } = await run(router, url)
+        assert.deepStrictEqual(trace[0], name + '  ' + url + ' ' + params)
+        // "/api/kéys" is a page of kéys in the language "api" too
+        assert.strictEqual(execs, url === '/api/kéys' ? 2 : 1, url)
+      }
     })
 
     it('between middleware, RegExps and wildcards, which it tries every time', async function () {

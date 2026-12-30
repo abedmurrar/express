@@ -126,10 +126,10 @@ The catch: such a request never emits `data` or `end`. Code that waits for `end`
 The router tries your routes in the order you added them, and skips the ones whose path can't match without running their regular expressions, however many there are: in our [benchmark](/fork/benchmarks#apps-with-many-routes), an app with 500 routes serves as many requests per second as one with 100. It can only do that for a path that is a string. These are tried for every request that gets to them:
 
 - a RegExp, such as `app.get(/^\/users\/(\d+)$/, handler)`
-- a path that starts with a wildcard or an optional part, such as `/*path` or `{/:lang}/about`
+- a path that starts with a wildcard, such as `/*path`
 - middleware without a path, such as `app.use(handler)`, which has to run
 
-Any other string can be skipped, with parameters too: `/repos/:owner/:repo/issues/:id` is only tried for a path with that `repos` and that `issues` in it.
+Any other string can be skipped, with parameters too: `/repos/:owner/:repo/issues/:id` is only tried for a path with that `repos` and that `issues` in it. Since 5.5.15 that also goes for a path with an optional part, such as `/orders{/:id}` or `{/:lang}/about`.
 
 Routers that you mount at the same path are skipped by the paths of their own routes, since 5.5.15:
 

@@ -173,8 +173,12 @@ function Router(this: Router, options?: RouterOptions): Router {
     ;(router as Router).handle(req, res, next)
   }
 
-  // inherit from the correct prototype
-  Object.setPrototypeOf(router, this)
+  // Inherit from the correct prototype. Router 2.2.0 always puts `this` between
+  // the two, an empty object for each router. V8 then has a hidden class for each
+  // router, and no fast way to read their properties in an app with more than
+  // four. Only an old-style subclass, `Router.call(this)`, can have put something
+  // in it.
+  Object.setPrototypeOf(router, new.target === undefined ? this : Object.getPrototypeOf(this))
 
   router.caseSensitive = opts.caseSensitive
   router.mergeParams = opts.mergeParams
@@ -303,6 +307,9 @@ proto.handle = function handleRequest(req, res, callback) {
   let methods: string[] | undefined
   const protohost = getProtohost(req.url) || ''
   let removed = ''
+  // req.url before `removed` was cut from it, and after (see trimMountPath)
+  let whole = ''
+  let trimmed = ''
   const self = this
   let slashAdded = false
   let slashMarked = false
@@ -367,6 +374,20 @@ proto.handle = function handleRequest(req, res, callback) {
     // enclosing routers cannot claim it. Not in 2.3.0: only while the channel
     // has subscribers, so an untraced request gets nothing new.
     if (err && requestChannel.hasSubscribers) recordError(req, err)
+
+    // Not in router 2.2.0, which always joins `removed` and the rest: when the
+    // layer left req.url alone, put back the string that it was. V8 would copy a
+    // joined one, and compare it with this one, to parse it for the next layer.
+    // Joined for a URL that url.parse() reads in another way than it is written
+    if (removed.length !== 0 && req.url === trimmed) {
+      req.baseUrl = parentUrl
+      req.url =
+        protohost.length === 0 && whole.startsWith(removed)
+          ? whole
+          : protohost + removed + whole.slice(protohost.length + removed.length)
+      removed = ''
+      slashAdded = false
+    }
 
     // remove added slash, unless the layer rewrote the path under a mount
     // path that has no trailing slash
@@ -578,7 +599,8 @@ proto.handle = function handleRequest(req, res, callback) {
     // middleware (.use stuff) needs to have the path stripped
     if (debugging) debug('trim prefix (%s) from url %s', layerPath, req.url)
     removed = layerPath
-    req.url = protohost + req.url.slice(protohost.length + removed.length)
+    whole = req.url
+    req.url = protohost + whole.slice(protohost.length + removed.length)
 
     // Ensure leading slash
     if (!protohost && req.url[0] !== '/') {
@@ -591,6 +613,8 @@ proto.handle = function handleRequest(req, res, callback) {
         slashMarked = true
       }
     }
+
+    trimmed = req.url
 
     // Setup base URL (no trailing slash)
     req.baseUrl = parentUrl + (removed[removed.length - 1] === '/' ? removed.substring(0, removed.length - 1) : removed)

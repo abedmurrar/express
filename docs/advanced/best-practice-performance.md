@@ -95,7 +95,7 @@ A handler that waits for a database takes milliseconds, and then these microseco
 
 ### Look for files last
 
-`express.static()` looks on the disk for every `GET` and `HEAD` request that gets to it, to see if there's a file with that name. Before the routes, it does so for each request to your API too. A small JSON answer then takes 2.1 times the CPU time of the same answer with the files after the route (1.9 to 2.2 times, on six of GitHub's runners with Node.js 24.24.0). Put it after the routes, or give the files a path of their own:
+`express.static()` looks on the disk for every `GET` and `HEAD` request that gets to it, to see if there's a file with that name. Before the routes, it does so for each request to your API too. A small JSON answer then takes twice the CPU time of the same answer with the files after the route (1.6 to 2.6 times, on six of GitHub's runners with Node.js 24.24.0 on 2026-12-30). Put it after the routes, or give the files a path of their own:
 
 ```js
 app.use('/static', express.static('public')); // only looks for requests to /static
@@ -126,10 +126,21 @@ The catch: such a request never emits `data` or `end`. Code that waits for `end`
 The router tries your routes in the order you added them, and skips the ones whose path can't match without running their regular expressions, however many there are: in our [benchmark](/fork/benchmarks#apps-with-many-routes), an app with 500 routes serves as many requests per second as one with 100. It can only do that for a path that is a string. These are tried for every request that gets to them:
 
 - a RegExp, such as `app.get(/^\/users\/(\d+)$/, handler)`
-- a path that starts with a wildcard or an optional part, such as `/*path` or `{/:lang}/about`
+- a path that starts with a wildcard, such as `/*path`
 - middleware without a path, such as `app.use(handler)`, which has to run
 
-Any other string can be skipped, with parameters too: `/repos/:owner/:repo/issues/:id` is only tried for a path with that `repos` and that `issues` in it.
+Any other string can be skipped, with parameters too: `/repos/:owner/:repo/issues/:id` is only tried for a path with that `repos` and that `issues` in it. Since 5.5.15 that also goes for a path with an optional part, such as `/orders{/:id}` or `{/:lang}/about`.
+
+Routers that you mount at the same path are skipped by the paths of their own routes, since 5.5.15:
+
+```js
+app.use('/api', usersRouter); // has /users and /users/:id
+app.use('/api', ordersRouter); // has /orders and /orders/:id
+```
+
+A request for `/api/orders/7` doesn't go into `usersRouter`. It does when that router has middleware for every path, as in `usersRouter.use(checkLogin)`: Express has to run it, and so it runs for the requests of every router that comes after it too. If it's meant for the users only, give it their path: mount the router with `app.use('/api/users', usersRouter)`, and its routes become `/` and `/:id`.
+
+The same goes for whole apps mounted at the same path, `app.use('/api', usersApp)`.
 
 ### Don't use synchronous functions
 

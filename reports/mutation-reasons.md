@@ -49,6 +49,7 @@ Added on 2026-12-29, by name, since `mutation-baseline.md` is older than this fi
 - 734: `at !== -1` forced true: with no "@", `substring(0)` is the whole host.
 - 762: the `[` check forced true: a host that passed `req.host` has only digits after its first `:`, so a `]` without `[` comes before it and the offset finds the same `:`.
 - 824: the `''` default replaced: any default other than `xmlhttprequest` gives `false`.
+- `negotiate()` (added on 2026-12-30): `header.length <= ACCEPT_REMEMBER_LIMIT` forced true or made `<`, `typeof header === 'string'` forced true, and the second `key !== undefined` forced true: they decide which answers are kept, and an answer that isn't kept is worked out again. Each map stays at its 100 entries either way.
 
 ### `src/response.ts`
 
@@ -64,6 +65,8 @@ Added on 2026-12-29, by name, since `mutation-baseline.md` is older than this fi
 - 1245: a valid status set early (the condition forced true, and 100 or 999 counted as bad): `res.status` accepts it, and it's set again below.
 - 1432: `if (done) return` before `setImmediate`: the function it schedules checks `done` twice itself.
 - 1441: `done` left false after the last callback: the response has finished with no body stream, so nothing calls back again.
+- `formatTypes` (added on 2026-12-30): its writes, its bound, and whether it is read: without it the same `Content-Type` is put together again each time.
+- `redirectBody('html', …)` with another word (added on 2026-12-30): it makes HTML for anything but `'text'`.
 
 ### `src/router/index.ts`
 
@@ -222,3 +225,40 @@ By line of commit 7d442432 (#324).
 ### `src/send/index.ts`
 
 - 981 and 982: when the remembered dates and types are emptied, and remembering them at all: the same text is worked out again.
+
+By line of commit d008c154 (#350). Lines 199, 214, 223, 226 and 248 of the path index had checks that couldn't matter, and are simpler since #351.
+
+### `src/router/index.ts`
+
+- 338: `!watch.touched`, or all but `!debugging`, left out of `lookInside`: once a tool has had the layers in hand, the cursor skips no router, and only drops the index at each request.
+- 340: as line 321 above.
+- 711: `sharedMount` true for a router mounted at a path of its own: the index only skips layers that can't match.
+
+### `src/router/lib/path-index.ts`
+
+- 243: the mount paths looked for without a `handle`: no router has `undefined` as its `handle`, so there are none; and a list with one other text in it has no path twice.
+- 281: whether a table with few layers to skip is indexed: only the speed, as on line 177 above.
+- 385 and 386: routers checked that the request doesn't skip: the index is made again for a change that this request needn't know of.
+- 426: the look at the URL when no layer is skipped: the answer is `from` either way.
+- 433: every skipped layer checked, or the next one too: the same answer, slower.
+
+### `src/router/lib/stack-watch.ts`
+
+- 42: `sharedMount` true from the start: a router with few layers gets an index too, which only skips layers that can't match.
+
+By line of commit b257fe1f (#351). Line 226 had a mutant that could skip a router mounted at a path with an optional part; #352 has the test.
+
+### `src/router/index.ts`
+
+- 311 and 312: what `whole` and `trimmed` start with: they are read only when a mount path has been removed, which sets both.
+- 336 and 337: the matched pattern kept for every request, as router 2.3.0 does: nothing reads it without a subscriber or a tool.
+- 385: `req.url` always joined from its parts: the same text, only slower to read.
+
+### `src/router/lib/path-index.ts`
+
+- 155: a path indexed when one of its texts starts with a slash, not all: a text without one matches no request, so the tree only tries that layer once more.
+- 163: how many optional groups are looked inside, and that there is a limit: only how large the tree gets.
+- 274: an array without its length to start with: it gets the same entries.
+- 276: as line 243 of #350 above.
+- 412: any URL that starts with the path taken as whole: since the router puts back the URL that it was, going into a router and out again leaves it alone. Kept, as a skipped router is the worse mistake.
+- 459: the look at the next layer's mount path before the tree: only the speed.

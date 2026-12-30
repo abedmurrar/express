@@ -16,8 +16,10 @@
  * - A part without path syntax (`\`, `:`, `*`, `{`) requires that text. A part
  *   with a parameter (`:id`, `v:major.:minor`) takes any text: a parameter
  *   never matches a slash, so it is still one part.
- * - From the first part with a wildcard, an optional group or a quoted name,
- *   which can have slashes in them, anything goes.
+ * - From the first part with a wildcard or a quoted name, which can have slashes
+ *   in them, anything goes.
+ * - A path with optional groups is as many paths, with and without each of them:
+ *   `/users{/:id}` is `/users` and `/users/:id`.
  * - A route needs as many parts as its path has, with or without one trailing
  *   slash; after the parts of a `use()` path anything can follow.
  *
@@ -44,15 +46,39 @@
  * matchers rebuilt, `Layer.prototype.match` replaced)
  * drops the index, and the request goes on layer by layer.
  *
+ * Routers mounted at the same path, as in `app.use('/api', users)` and
+ * `app.use('/api', posts)`: the mount path says nothing about which one has the
+ * route, and going into a router and out again takes as long as some twenty
+ * layers that don't match. So such a router is in the tree by the paths of its
+ * own layers below the mount path, `/api/users/:id`. A router is only skipped so
+ * when nobody can tell:
+ *
+ * - None of its layers can match, middleware included. A router with
+ *   middleware for every path is in the tree by its mount path, as others are.
+ * - No tool looks: nothing outside has had the layers of either router in hand,
+ *   no handler or `handle` is wrapped, and there is no tracing or debug output.
+ * - The mount path has no parameters, whose callbacks would run.
+ * - The router below sees the rest of the same path: it is all of `req.url` up to
+ *   a "?", without a `//`, which can start a host, and the request came without one.
+ *
+ * An app that `app.use(path, subApp)` mounts is a router one step further in, and
+ * going into it takes longer still. It is skipped as a router is, when `req` and
+ * `res` are as it would leave them (`appsLeave()`).
+ *
  * @private
  */
 
 import type { MatchFunction, ParamData } from '../../path-to-regexp'
+import type { Layer, RouterRequest, RouterResponse } from './layer'
 import type { StackWatch } from './stack-watch'
+
+const { appMethods, hasRouter, mountedApps } = require('./list-routes') as typeof import('./list-routes')
+const { watchOf } = require('./stack-watch') as typeof import('./stack-watch')
 
 /** The string a matcher was built from, and how. */
 interface Pattern {
-  text: string
+  /** The path, or each of the paths that it stands for with its optional groups. */
+  texts: string[]
   end: boolean
   sensitive: boolean
 }
@@ -62,6 +88,30 @@ interface IndexedLayer {
   matchers: Array<MatchFunction<ParamData>>
   match: (path: string) => boolean
   slash: boolean
+  handle: unknown
+}
+
+/** The parts of a router the index reads. */
+interface InnerRouter {
+  stack: Layer[]
+  handle: unknown
+}
+
+/** An Express app that `app.use(path, subApp)` or `router.use(path, subApp)` mounted. */
+interface InnerApp {
+  handle: unknown
+  router: InnerRouter
+}
+
+/** A router in the tree by its own paths, as it was then, and the app it is the router of. */
+interface Inner {
+  position: number
+  app: InnerApp | undefined
+  router: InnerRouter
+  watch: StackWatch
+  length: number
+  /** Those of its first layer: lib/configure.ts makes new ones for every layer. */
+  matchers: unknown
 }
 
 /** A place in the tree: the parts of a path up to a slash or its end. */
@@ -82,7 +132,14 @@ interface PathIndex {
   matchers: Array<IndexedLayer['matchers'] | undefined>
   /** Whether each layer is tried for every request. */
   always: boolean[]
+  /** The path a layer is mounted at, when it has no syntax: often the one before is mounted there too. */
+  mounts: Array<string | undefined>
   tree: Branch
+  /** The routers in the tree by their own paths, and whether apps are among them. */
+  inner: Inner[]
+  apps: boolean
+  /** `Router.prototype.handle`, when it was made with those. */
+  handle: unknown
   /** Whether enough layers can be skipped. */
   used: boolean
 }
@@ -98,6 +155,9 @@ const OPEN = /[*{]|:"/
 
 const NOT_ASCII = /[^\x00-\x7f]/
 
+/** The most optional groups of a path to look inside: each makes twice as many paths. */
+const MAX_GROUPS = 4
+
 const patterns = new WeakMap<MatchFunction<ParamData>, Pattern>()
 
 /**
@@ -106,7 +166,22 @@ const patterns = new WeakMap<MatchFunction<ParamData>, Pattern>()
  */
 
 function describe(matcher: MatchFunction<ParamData>, text: string, end: boolean, sensitive: boolean): void {
-  if (text.charCodeAt(0) === 47 /* / */) patterns.set(matcher, { text, end, sensitive })
+  const texts = expand(text)
+  if (texts.every((text) => text.charCodeAt(0) === 47 /* / */)) patterns.set(matcher, { texts, end, sensitive })
+}
+
+/** The paths that `text` stands for, without and with each of its optional groups. */
+
+function expand(text: string): string[] {
+  const close = text.indexOf('}')
+  // a brace after a backslash or in a quoted name isn't a group
+  if (close === -1 || /[\\"]/.test(text) || text.split('{').length > MAX_GROUPS + 1) return [text]
+
+  // the first one that ends has no other in it
+  const open = text.lastIndexOf('{', close)
+  const before = text.slice(0, open)
+  const after = text.slice(close + 1)
+  return expand(before + after).concat(expand(before + text.slice(open + 1, close) + after))
 }
 
 /**
@@ -117,16 +192,19 @@ function isPlain(text: string): boolean {
   return !SYNTAX.test(text)
 }
 
-/** Put the layer at `position` in the tree, for one of its paths. */
+/** Put the layer at `position` in the tree, for one of its patterns. */
 
-function plant(tree: Branch, { text, end, sensitive }: Pattern, position: number): void {
+function plant(tree: Branch, { texts, end, sensitive }: Pattern, position: number): void {
+  for (const text of texts) placeOf(tree, text, end, sensitive).push(position)
+}
+
+/** Where in the tree the positions of the layers with the path `text` are. */
+
+function placeOf(tree: Branch, text: string, end: boolean, sensitive: boolean): number[] {
   let branch = tree
 
   for (const part of text.slice(1).split('/')) {
-    if (OPEN.test(part)) {
-      branch.open.push(position)
-      return
-    }
+    if (OPEN.test(part)) return branch.open
 
     if (!isPlain(part) || (!sensitive && NOT_ASCII.test(part))) {
       branch = branch.any ??= new Branch()
@@ -140,26 +218,107 @@ function plant(tree: Branch, { text, end, sensitive }: Pattern, position: number
     branch = next
   }
 
-  ;(end ? branch.ends : branch.open).push(position)
+  return end ? branch.ends : branch.open
+}
+
+/**
+ * The watch over the layers of `router`, when it is a router as it was made:
+ * not a tool's wrapper with its properties, with `handle` for its `handle`, and
+ * with layers that nothing outside has had in hand.
+ */
+
+function untouchedWatch(router: InnerRouter, handle: unknown): StackWatch | undefined {
+  const watch = watchOf(router)
+  return watch !== undefined && watch.router === router && !watch.touched && router.handle === handle
+    ? watch
+    : undefined
+}
+
+/** The path that `layer` is mounted at, when it has only one, without syntax. */
+
+function plainMount({ matchers }: IndexedLayer): string | undefined {
+  const pattern = matchers.length === 1 ? patterns.get(matchers[0]!) : undefined
+  if (pattern === undefined || pattern.end || pattern.texts.length !== 1) return undefined
+  return isPlain(pattern.texts[0]!) ? pattern.texts[0] : undefined
+}
+
+/** The app that `layer` mounts, when it has a router and the `handle` that `express()` gave it. */
+
+function appOf(layer: IndexedLayer): InnerApp | undefined {
+  const app = mountedApps.get(layer.handle as object) as InnerApp | undefined
+  return app !== undefined && app.handle === appMethods.handle && hasRouter(app) ? app : undefined
+}
+
+/** The path that `layer` mounts such a router at ("" for "/"), or an app with one, when it has no syntax. */
+
+function mountPath(layer: IndexedLayer, handle: unknown): string | undefined {
+  if (untouchedWatch(appOf(layer)?.router ?? (layer.handle as InnerRouter), handle) === undefined) return undefined
+  if (layer.slash) return ''
+  return plainMount(layer)
+}
+
+/**
+ * What `layers`, those of a router mounted at `mount`, require of a request's
+ * path, or undefined when it can't be skipped by them.
+ */
+
+function innerPaths(mount: string, layers: readonly Layer[]): Pattern[] | undefined {
+  // an empty router lets the request wait for the next turn of the event loop
+  if (layers.length === 0) return undefined
+
+  const paths: Pattern[] = []
+
+  for (const inner of layers) {
+    if (inner.slash) return undefined
+    for (const matcher of inner.matchers) {
+      const pattern = patterns.get(matcher)
+      if (pattern === undefined) return undefined
+      const texts = pattern.texts.map((text) => mount + text)
+      // the mount path itself is "/" to the router below
+      if (pattern.texts.includes('/')) texts.push(mount)
+      paths.push({ texts, end: pattern.end, sensitive: false })
+    }
+  }
+
+  return paths
 }
 
 /**
  * Index `stack`. `match` is `Layer.prototype.match`: a layer with another
- * `match` is tried for every request.
+ * `match` is tried for every request. `handle` is `Router.prototype.handle` when
+ * routers mounted at the same path may be in the tree by their own paths.
  */
 
-function build(stack: readonly IndexedLayer[], match: IndexedLayer['match']): PathIndex {
+function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], handle: unknown): PathIndex {
   const layers = stack.slice()
   const tree = new Branch()
+  const inner: Inner[] = []
+  const mounts = new Array<string | undefined>(layers.length).fill(undefined)
+  // with a `handle`, nothing outside has had the layers in hand, so there are no holes
+  const routers = handle === undefined ? [] : layers.map((layer) => mountPath(layer, handle))
   let skippable = 0
 
   const always = Array.from(layers, function (layer: IndexedLayer | undefined, position) {
+    const mount = routers[position]
+    if (mount !== undefined && routers.indexOf(mount) !== routers.lastIndexOf(mount)) {
+      const app = appOf(layer!)
+      const router = app?.router ?? (layer!.handle as InnerRouter)
+      const watch = watchOf(router) as StackWatch
+      const paths = innerPaths(mount, watch.layers)
+      if (paths !== undefined) {
+        for (const path of paths) plant(tree, path, position)
+        inner.push({ position, app, router, watch, length: watch.layers.length, matchers: watch.layers[0]!.matchers })
+        return false
+      }
+    }
+
     // undefined: a hole, after `delete router.stack[i]`. Only a request that
     // gets there fails, as in Express 5.3.0
     if (layer !== undefined && !layer.slash && layer.match === match) {
       const paths = layer.matchers.map((matcher) => patterns.get(matcher))
       if (!paths.includes(undefined)) {
         for (const path of paths) plant(tree, path as Pattern, position)
+        mounts[position] = plainMount(layer)
         skippable++
         return false
       }
@@ -173,8 +332,12 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match']): Pa
     layers,
     matchers: Array.from(layers, (layer: IndexedLayer | undefined) => layer?.matchers),
     always,
+    mounts,
     tree,
-    used: skippable >= MIN_INDEXED
+    inner,
+    apps: inner.some(({ app }) => app !== undefined),
+    handle,
+    used: skippable >= MIN_INDEXED || inner.length !== 0
   }
 }
 
@@ -226,18 +389,19 @@ const indexes = new WeakMap<readonly IndexedLayer[], PathIndex>()
  * A cursor over the index of `stack`, or undefined when it isn't worth using.
  * The index is made again when the stack has another length; a change that
  * keeps the length is found when a request would skip a changed layer. `match`
- * is `Layer.prototype.match`, and `watch` the watch over the stack, if it is a
- * router's own.
+ * is `Layer.prototype.match`, `watch` the watch over the stack, if it is a
+ * router's own, and `handle` as for build().
  */
 
 function cursorFor(
   stack: readonly IndexedLayer[],
   match: IndexedLayer['match'],
-  watch: StackWatch | undefined
+  watch: StackWatch | undefined,
+  handle: unknown
 ): Cursor | undefined {
   let index = indexes.get(stack)
-  if (index === undefined || index.layers.length !== stack.length) {
-    index = build(stack, match)
+  if (index === undefined || index.layers.length !== stack.length || index.handle !== handle) {
+    index = build(stack, match, handle)
     indexes.set(stack, index)
   }
   return index.used ? new Cursor(index, match, watch) : undefined
@@ -265,6 +429,37 @@ function unchanged(
   return true
 }
 
+/** Whether `path` is all of `url` up to a "?". */
+
+function isWhole(path: string, url: unknown): boolean {
+  if (typeof url !== 'string' || !url.startsWith(path)) return false
+  return url.length === path.length || url.charCodeAt(path.length) === 63 /* ? */
+}
+
+/** Whether the routers from `from` to `to` that are in the tree by their own paths are as they were. */
+
+function innerUnchanged({ inner, handle }: PathIndex, from: number, to: number): boolean {
+  for (const { position, app, router, watch, length, matchers } of inner) {
+    if (
+      position >= from &&
+      position < to &&
+      (untouchedWatch(router, handle) !== watch ||
+        watch.layers.length !== length ||
+        watch.layers[0]!.matchers !== matchers ||
+        (app !== undefined && (app.handle !== appMethods.handle || app.router !== router)))
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
+/** Whether `req` and `res` are as each app makes them, so that they are the same without going into one. */
+
+function appsLeave(req: RouterRequest, res: RouterResponse): boolean {
+  return req.res === res && res.req === req && Boolean(res.locals)
+}
+
 /** One request's walk through an indexed stack. */
 
 class Cursor {
@@ -282,28 +477,47 @@ class Cursor {
    * The next position from `from` whose layer can match `path`, or the end of
    * the indexed stack when there is none. `from` itself when the
    * index can't say, or when a skipped layer changed since the index was
-   * built (then the index is dropped).
+   * built (then the index is dropped). `url` is `req.url`, or undefined for a
+   * request that came with a host in it.
    */
 
-  next(stack: readonly IndexedLayer[], from: number, path: string): number {
+  next(
+    stack: readonly IndexedLayer[],
+    from: number,
+    path: string,
+    url: unknown,
+    req: RouterRequest,
+    res: RouterResponse
+  ): number {
     const { index } = this
     // past the end: a layer added during the request. A path such as "*" matches
     // nothing in the tree, but isn't made of parts
     if (index === undefined || index.always[from] !== false || path.charCodeAt(0) !== 47 /* / */) return from
 
+    // to look at one path takes less than to go through the tree
+    const mount = index.mounts[from]
+    if (mount !== undefined && path.startsWith(mount)) return from
+
     const to = firstMatch(index.tree, path, 0, from, index.layers.length)
+    const untouched = this.watch !== undefined && !this.watch.touched
+    let same = true
+
+    if (index.inner.length !== 0 && to > from) {
+      if (!isWhole(path, url) || path.includes('//')) return from
+      same = untouched && innerUnchanged(index, from, to)
+    }
 
     // While nothing outside the router has had a layer, the first one skipped
     // answers for all of them: their one `match` is on the prototype.
-    const checked = to > from && this.watch !== undefined && !this.watch.touched ? from + 1 : to
+    const checked = to > from && untouched ? from + 1 : to
 
-    if (!unchanged(stack, from, checked, index, this.match)) {
+    if (!same || !unchanged(stack, from, checked, index, this.match)) {
       indexes.delete(stack)
       this.index = undefined
       return from
     }
 
-    return to
+    return index.apps && to > from && !appsLeave(req, res) ? from : to
   }
 }
 

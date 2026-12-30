@@ -71,7 +71,7 @@ const { adoptServer, serverClasses } = require('./server-classes') as typeof imp
 const resolve = (require('node:path') as typeof import('node:path')).resolve
 const Router = require('./router') as RouterConstructor
 const { withCode } = require('./error-code') as typeof import('./error-code')
-const { mountedApps, unusedRouterGetters } =
+const { appMethods, mountedApps, unusedRouterGetters } =
   require('./router/lib/list-routes') as typeof import('./router/lib/list-routes')
 const { configureRouter } = require('./router/lib/configure') as typeof import('./router/lib/configure')
 const { layersOf } = require('./router/lib/stack-watch') as typeof import('./router/lib/stack-watch')
@@ -386,6 +386,8 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
 
   this.router.handle(req, res, done)
 }
+
+appMethods.handle = app.handle
 
 /**
  * Proxy `Router#use()` to add middleware to the app router.

@@ -515,7 +515,7 @@ function createETagGenerator(options: { weak: boolean }): OwnETagFunction {
  * @private
  */
 
-function parseExtendedQueryString(str: string | null | undefined): object {
+export function parseExtendedQueryString(str: string | null | undefined): object {
   if (str === null || str === undefined) {
     // parseurl gives null for a URL with no "?"; qs returns a new {} for it
     return {}

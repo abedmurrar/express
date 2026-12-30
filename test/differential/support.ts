@@ -258,7 +258,13 @@ function request(server, req, normalise?) {
         })
       }
     )
-    r.on('error', function (err) {
+    r.on('error', function (err: NodeJS.ErrnoException) {
+      // After thousands of connections, Windows may have no port or buffer left for
+      // the next one until it lets go of old ones: nothing was sent, so ask again
+      if (err.syscall === 'connect' && (err.code === 'ENOBUFS' || err.code === 'EADDRINUSE')) {
+        setTimeout(() => resolve(request(server, req, normalise)), 100)
+        return
+      }
       resolve({ error: err.code || err.message })
     })
     if (body) r.write(body)

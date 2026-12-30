@@ -66,6 +66,24 @@ describe('app.path()', function () {
     assert.strictEqual(blog.path(), '/blog')
     assert.strictEqual(blogAdmin.path(), '/blog/admin')
   })
+
+  // not in 5.3.0: it gave "//admin", another host in a redirect
+  it('should have one slash between two mount paths', function () {
+    const nest = (...paths) =>
+      paths.reduce(function (parent, path) {
+        const app = express()
+        parent.use(path, app)
+        return app
+      }, express())
+
+    assert.strictEqual(nest('/').path(), '/')
+    assert.strictEqual(nest('/', '/').path(), '/')
+    assert.strictEqual(nest('/', '/admin').path(), '/admin')
+    assert.strictEqual(nest('/', '/', '/admin', '/users').path(), '/admin/users')
+    assert.strictEqual(nest('/blog/', '/admin').path(), '/blog/admin')
+    assert.strictEqual(nest('/blog', '/', '/admin').path(), '/blog/admin')
+    assert.strictEqual(nest('/', '{*all}').path(), '/{*all}')
+  })
 })
 
 describe('in development', function () {

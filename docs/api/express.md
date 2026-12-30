@@ -43,7 +43,7 @@ The Express object has the following methods that can be used to create middlewa
   - **`defaultCharset`** · `String` · default: `"utf-8"`
 
     Specify the default character set for the JSON content if the charset is not specified in
-    the `Content-Type` header of the request.
+    the `Content-Type` header of the request. It can be in any letter case.
 
   - **`inflate`** · `Boolean` · default: `true`
 
@@ -571,7 +571,7 @@ app.use(express.static('public', options));
   - **`defaultCharset`** · `String` · default: `"utf-8"`
 
     Specify the default character set for the text content if the charset is not specified in
-    the `Content-Type` header of the request.
+    the `Content-Type` header of the request. It can be in any letter case.
 
   - **`inflate`** · `Boolean` · default: `true`
 
@@ -731,7 +731,7 @@ app.post('/', (req: Request, res: Response) => {
   - **`defaultCharset`** · `String` · default: `"utf-8"`
 
     The default charset to parse as, if not specified in content-type. Must be either `utf-8`
-    or `iso-8859-1`.
+    or `iso-8859-1`. It can be in any letter case.
 
   - **`charsetSentinel`** · `Boolean` · default: `false`
 

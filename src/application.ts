@@ -727,7 +727,12 @@ function compileTrustSetting(val: unknown): ReturnType<typeof compileTrust> {
  */
 
 app.path = function path(this: Application): string {
-  return this.parent ? this.parent.path() + this.mountpath : ''
+  if (!this.parent) return ''
+  // Not in 5.3.0, which gave "//admin" in an app mounted at "/": a redirect to
+  // that goes to a host named "admin"
+  const parent = this.parent.path()
+  const own = String(this.mountpath)
+  return parent.endsWith('/') && own.startsWith('/') ? parent + own.slice(1) : parent + own
 }
 
 /**

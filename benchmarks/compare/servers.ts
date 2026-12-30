@@ -67,6 +67,7 @@ export type Scenario =
   | 'k-async-error'
   | 'k-404'
   | 'k-redirect'
+  | 'k-status'
   | 'k-query'
   | 'k-buffer'
   | 'k-stream'
@@ -123,6 +124,7 @@ export const SCENARIOS: readonly Scenario[] = [
   'k-async-error',
   'k-404',
   'k-redirect',
+  'k-status',
   'k-query',
   'k-buffer',
   'k-stream',
@@ -242,6 +244,7 @@ export const CHECKS: Record<Scenario, Check> = {
   'k-async-error': { path: '/', method: 'GET', status: 500, json: { error: 'broken' } },
   'k-404': { path: '/nope', method: 'GET', status: 404, json: { error: 'not found' } },
   'k-redirect': { path: '/', method: 'GET', status: 302 },
+  'k-status': { path: '/', method: 'GET', status: 200, text: 'OK' },
   'k-query': { path: `/search?${QUERY}`, method: 'GET', status: 200, json: QUERY_RESULT },
   'k-buffer': { path: '/', method: 'GET', status: 200 },
   'k-stream': { path: '/', method: 'GET', status: 200, text: 'one two three' },
@@ -556,6 +559,7 @@ const express: Start = async (scenario, port, dir) => {
       throw new Error('broken')
     })
   if (scenario === 'k-redirect') app.get('/', (req, res) => res.redirect('/login'))
+  if (scenario === 'k-status') app.get('/', (req, res) => void res.sendStatus(200))
   if (scenario === 'render' || scenario === 'render-bare') {
     app.set('views', VIEWS).enable('view cache')
     const bare = (_file: string, options: { title?: string }, done: (err: null, html: string) => void) =>
@@ -829,6 +833,7 @@ const fastify: Start = async (scenario, port) => {
       throw new Error('broken')
     })
   if (scenario === 'k-redirect') app.get('/', (req, reply) => reply.redirect('/login'))
+  if (scenario === 'k-status') app.get('/', async () => 'OK')
   if (scenario === 'render') {
     await app.register(fastifyView, { engine: { ejs }, root: VIEWS, production: true })
     app.get('/', (req, reply) =>

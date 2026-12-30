@@ -3,11 +3,8 @@ Unreleased (fork)
 
 ## ⚡ Performance
 
+* Everything in 5.5.14 (its section is further down): `express.static()` passes a request without a file on faster, and `express.json()` a form. An API behind `express.static()` answers 11.5% more requests per second on 6.x (median of six GitHub runners, 8.1% to 17.1%). The faster `mergeParams` isn't in 6.x, whose own way takes fewer steps.
 * An app mounted in another is entered in fewer steps (6.x). For every request, Express looked whether the mounted app had added something to its own `request` or `response`. Now it makes these two objects when something first reads them, so an app that never does has nothing to look at. A small JSON answer from a mounted app: 5.4% more requests per second (median of six GitHub runners, 3.1% to 6.5%). Fastify is 1.26 times faster there, and 1.09 times with the same headers.
-
-## 📝 Docs
-
-* The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks#the-fork-compared-with-express-530-and-fastify) has the numbers of 5.5.13 and 6.0.0-rc.7, from four machines each. Fastify is 1.08 to 1.55 times faster than 5.x, 404s aside, and 1.02 to 1.26 times with the same headers; with those, 6.x is about as fast as Fastify, except with ten middleware or a mounted router.
 
 6.0.0-rc.7 / 2026-12-29
 =======================
@@ -157,6 +154,29 @@ See MIGRATING-6.md for what to change in an app.
 * A `json serializer` setting (6.x; #2422): a function, called as `serializer(value, res)`, that `res.json()`, `res.jsonp()` and `res.send(object)` use in place of `JSON.stringify`, such as a schema-compiled fast-json-stringify function, or one that reads `res.req` or `res.locals`. `json escape` still applies to what it returns; `json replacer` and `json spaces` are not used. Sub-apps inherit it.
 * Express apps run on Node's HTTP/2 compatibility API (6.x; #5462, discussions#407): `http2.createServer(app)` and `http2.createSecureServer({ allowHTTP1: true, ... }, app)`. An HTTP/2 request and response get prototypes made from `app.request` and `app.response` that keep `Http2ServerRequest`'s and `Http2ServerResponse`'s own members, where Express 5.3.0 replaced them and lost the request's URL (upstream PR #3730 by sogaani gave the app separate HTTP/2 objects instead). `req.host` reads the `:authority` pseudo-header, and the body parsers read a body sent without `Content-Length` (`hasBody` checks `Http2Stream#endAfterHeaders`, from jshttp/type-is#36 by sogaani). The types accept the app as an HTTP/2 request listener. The default error page leaves out the HTTP/1 connection headers HTTP/2 forbids (`Keep-Alive`, `Transfer-Encoding`, `Upgrade` and the like), so an app that set one gets the page instead of a second `ERR_HTTP2_INVALID_CONNECTION_HEADERS`, thrown where nothing caught it, ending the process.
 * Status messages come from Node's `http.STATUS_CODES` (6.x; [#169](https://github.com/abedmurrar/express/pull/169)): `res.sendStatus()`, the `res.redirect()` bodies, the default error page and its status message, and the static-file error pages, where Express 5 used the `statuses` package. The text is the same: the two tables match for all 63 codes on Node 22.23.4, 24.17.0 and 26.15.1, and Node already writes this text in the status line. `statuses` is no longer a dependency of Express; `http-errors` still installs it.
+5.5.14 / 2026-12-30
+===================
+
+## ⚡ Performance
+
+* A router with `mergeParams: true` copies its parent's parameters faster. `req.params` has no prototype, and V8 leaves its optimized code to copy such an object with `Object.assign()`. A route behind two routers, `/users/:user/posts/:post`, answers 5.6% more requests per second (median of six GitHub runners, 3.3% to 7.5%). Handlers get the same `req.params` as before.
+
+* An API behind `express.static()`, as in many apps, answers 11.9% more requests per second on Node.js 24.15 and later (median of six GitHub runners, 5.7% to 17.2%). Node made an error for each request without a file, which nothing read; `express.static()` now asks it for none. Without a file, a request goes on to the next handler as before, and any other error still ends in a 500. A function that an app or a test put in the place of `fs.stat` is called as before.
+* A request that `express.static()` finds no file for is passed on faster. An API behind it, as in many apps, answers 3.5% more requests per second (median of six GitHub runners, 2.1% to 4.9%). `express.static()` and `res.sendFile()` no longer split a path into its parts to look for a hidden file, and decode only a path that has a `%`.
+* A form in an app that takes JSON too answers 3.3% more requests per second (0.1% to 4.9%): `express.json()` no longer splits two content types that can't match. The same holds for `req.is()`.
+
+## 🧪 Tests
+
+* The test of Node.js 22's hidden classes tries more than one app. In about one app of 64, V8 keeps the classes of `req` and `res` in the same place of a cache, and the test failed.
+* The robustness tests write their 32 MB file whole. It was made without writing its contents, and Windows sometimes takes seconds to read such a file the first time, so a test of slow clients could time out. That happens with Express 5.3.0 too: 8 of 1,508 downloads took more than 1.5 seconds, and 10 of 1,508 with the fork; with a file written whole, none of 1,816 with either.
+* The comparison of unusual values with Express 5.3.0 asks again when Windows has no port for a request. It makes about 8,000 connections to each version, and Windows keeps a port for a while after a connection ends.
+
+## 📝 Docs
+
+* The [differences page](https://abedmurrar.github.io/express/fork/differences) says which charset names of a request body `iconv-lite` took and Node.js doesn't, such as `utf_8`, `win1252` and `cesu-8`: `express.text()` answers those with a 415 since 5.4.0.
+* The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks#the-fork-compared-with-express-530-and-fastify) has the numbers of 5.5.13 and 6.0.0-rc.7, from four machines each. Fastify is 1.08 to 1.55 times faster than 5.x, 404s aside, and 1.02 to 1.26 times with the same headers; with those, 6.x is about as fast as Fastify, except with ten middleware or a mounted router.
+* It also says what [Node.js 22](https://abedmurrar.github.io/express/fork/benchmarks#on-nodejs-22) does in one start of the app in 64, when a function calls the app or the app is mounted in another: the app gains about a third of what it gains otherwise.
+
 5.5.13 / 2026-12-29
 ===================
 

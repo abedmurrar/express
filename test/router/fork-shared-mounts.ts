@@ -677,17 +677,29 @@ describe('routers mounted at the same path', function () {
   })
 
   describe('with only middleware for the path', function () {
+    /** Mount `count` routers at `path`: with fewer than four to pass through, a request goes into each. */
+    function quiet(Router: any, router, { path = '/api' as unknown, options = {} as object, count = 4 } = {}) {
+      for (let i = 0; i < count; i++) {
+        const mounted = Router(options)
+        mounted.use((req, res, next) => next())
+        mounted.get('/quiet' + i, record('quiet'))
+        router.use(path, mounted)
+      }
+    }
+
     /**
-     * Routers `a`, `b` and `c`, each with `middleware(name)` before its routes: the same handlers
-     * run as on 5.3.0, and `url` goes into `count` routers, once `change` has been made to them.
+     * Routers `a`, `b` and `c`, behind some quiet ones, each with `middleware(name)` before its
+     * routes: the same handlers run as on 5.3.0, and `url` goes into `count` routers, once `change`
+     * has been made to them.
      */
     async function passed(
       middleware: (name: string, router) => unknown,
       count: number,
-      { url = '/api/c', path = '/api' as unknown, options = {} as object, change = (_siblings) => {} } = {}
+      { url = '/api/c', path = '/api' as unknown, options = {} as object, change = (_siblings) => {}, front = 4 } = {}
     ) {
       const [ours, theirs] = [express.Router, baseline.Router].map(function (Router: any) {
         const router = Router()
+        quiet(Router, router, { path, options, count: front })
         const inner = ['a', 'b', 'c'].map(function (name) {
           const mounted = Router(options)
           mounted.use(middleware(name, mounted))
@@ -710,30 +722,63 @@ describe('routers mounted at the same path', function () {
 
     it('run that and nothing else', async function () {
       assert.strictEqual(names(await passed(guard, 1)), 'a b c c done')
-      assert.strictEqual(names(await passed(guard, 1, { url: '/api/a/7' })), 'a a b c done')
       assert.strictEqual(names(await passed(guard, 0, { url: '/api/d?x=/a' })), 'a b c done')
-      assert.strictEqual(names(await passed(guard, 0, { url: '/api' })), 'a b c done')
+      assert.strictEqual(names(await passed(guard, 1, { url: '/api/c/7/8' })), 'a b c done')
     })
 
-    it('but goes into the first one when a route of its own starts like the path', async function () {
-      // no route matches any of these
-      assert.strictEqual(names(await passed(guard, 1, { url: '/api/a/7/8' })), 'a b c done')
-      assert.strictEqual(names(await passed(guard, 1, { path: '/', url: '/a/7/8' })), 'a b c done')
-      const long = ({ inner }) => inner[0].get('/long/:id', record('long'))
-      assert.strictEqual(names(await passed(guard, 1, { url: '/api/long', change: long })), 'a b c done')
-      assert.strictEqual(names(await passed(guard, 0, { url: '/api/ab/7/8' })), 'a b c done')
-      assert.strictEqual(names(await passed(guard, 0, { url: '/api/A/7/8' })), 'a b c done')
-      // b is only looked at after a, and by then it is known that there is no route
-      assert.strictEqual(names(await passed(guard, 0, { url: '/api/b/7/8' })), 'a b c done')
-
-      // only what the first eight start with
-      const change = ({ inner }) => {
-        for (const path of ['/', '/{:optional}', '/:any/y/z']) inner[0].get(path, record('other'))
-        for (let i = 1; i < 9; i++) inner[0].get('/x' + i + '/:id', record('x' + i))
+    it('when there are at least four to pass through', async function () {
+      assert.strictEqual(names(await passed(guard, 0, { url: '/api/d', front: 1 })), 'a b c done')
+      assert.strictEqual(names(await passed(guard, 3, { url: '/api/d', front: 0 })), 'a b c done')
+      assert.strictEqual(names(await passed(guard, 1, { front: 2 })), 'a b c c done')
+      assert.strictEqual(names(await passed(guard, 4, { front: 1 })), 'a b c c done')
+      // and not after the first one with a route that starts like the path
+      assert.strictEqual(names(await passed(guard, 3, { url: '/api/a/7' })), 'a a b c done')
+      // the mount path itself
+      for (const url of ['/api', '/api/']) {
+        const change = ({ inner }) => inner[1].get('/', record('root'))
+        assert.strictEqual(names(await passed(guard, 7, { url, change })), 'a b root c done')
       }
-      assert.strictEqual(names(await passed(guard, 1, { url: '/api/x7/7/8', change })), 'a b c done')
-      assert.strictEqual(names(await passed(guard, 0, { url: '/api/x8/7/8', change })), 'a b c done')
-      assert.strictEqual(names(await passed(guard, 1, { url: '/api/x8/7', change })), 'a x8 b c done')
+      assert.strictEqual(names(await passed(guard, 7, { path: '/', url: '/' })), 'a b c done')
+    })
+
+    it('up to one whose route starts like the path, or with anything', async function () {
+      const route = (path) => ({
+        url: '/api/x/7',
+        change: ({ inner }) => inner[2].get(path, record('route'))
+      })
+      for (const path of ['/x/:id', '/X/:id', '/x{/:id}', '/x/*rest', ['/y', '/x/7']]) {
+        assert.strictEqual(names(await passed(guard, 1, route(path))), 'a b c route done', String(path))
+      }
+      for (const path of ['/:any/:id', '/*any', '/{:any/}7', '/x:id', '/ü', '/\\x/y']) {
+        await passed(guard, 1, route(path))
+      }
+      assert.strictEqual(names(await passed(guard, 0, route('/y/:id'))), 'a b c done')
+      assert.strictEqual(names(await passed(guard, 0, route('/xy/:id'))), 'a b c done')
+      assert.strictEqual(names(await passed(guard, 0, route('/'))), 'a b c done')
+    })
+
+    it('on the way to another path, after a middleware between them changed it', async function () {
+      const ran = await Promise.all(
+        [express.Router, baseline.Router].map(function (Router: any) {
+          const router = Router()
+          for (const name of ['a', 'b']) {
+            const mounted = Router()
+            mounted.use(record(name))
+            mounted.get('/x', record(name + ' /x'))
+            router.use('/api', mounted)
+            if (name === 'b') continue
+            router.use(function (req, res, next) {
+              req.url = '/api/x'
+              next()
+            })
+            quiet(Router, router)
+          }
+          return run(router, '/api/d')
+        })
+      )
+      assert.deepStrictEqual(ran[0]!.trace, ran[1]!.trace)
+      assert.strictEqual(names(ran[0]!.trace), 'a b b done')
+      assert.deepStrictEqual([ran[0]!.entered, ran[1]!.entered], [1, 6])
     })
 
     it('at "/", and at a path in another case', async function () {
@@ -743,6 +788,7 @@ describe('routers mounted at the same path', function () {
 
     it('one after another without leaving the path they are mounted at', async function () {
       const router = express.Router()
+      quiet(express.Router, router)
       for (const name of ['a', 'b', 'none', 'c']) {
         const mounted = express.Router()
         if (name !== 'none') mounted.use(record(name))
@@ -769,7 +815,8 @@ describe('routers mounted at the same path', function () {
       const ran = await Promise.all(
         [express.Router, baseline.Router].map(function (Router: any) {
           const router = Router()
-          for (const [i, path] of ['/api', '/api/c', '/api', '/api', '/api/c', '/api'].entries()) {
+          const four = (path) => [path, path, path, path]
+          for (const [i, path] of [...four('/api'), ...four('/api/c')].entries()) {
             const mounted = Router()
             mounted.use(record('use' + i))
             mounted.get('/x', record('x'))
@@ -780,8 +827,11 @@ describe('routers mounted at the same path', function () {
         })
       )
       assert.deepStrictEqual(ran[0]!.trace, ran[1]!.trace)
-      assert.strictEqual(names(ran[0]!.trace), 'use0 use1 between use2 use3 between use4 use5 between done')
-      assert.deepStrictEqual([ran[0]!.entered, ran[1]!.entered], [0, 6])
+      assert.strictEqual(
+        names(ran[0]!.trace),
+        'use0 use1 between use2 use3 between use4 use5 between use6 use7 between done'
+      )
+      assert.deepStrictEqual([ran[0]!.entered, ran[1]!.entered], [0, 8])
     })
 
     it('that runs more than one, some of them later', async function () {
@@ -835,6 +885,7 @@ describe('routers mounted at the same path', function () {
           [express.Router, baseline.Router].map(function (Router: any) {
             const outer = Router()
             const router = Router({ mergeParams: true })
+            quiet(Router, router)
             for (const name of ['a', 'b', 'c']) {
               const mounted = Router({ mergeParams })
               mounted.use(params(name))
@@ -863,7 +914,8 @@ describe('routers mounted at the same path', function () {
         })
         return record(name)
       }
-      const ran = await passed(rewrite, 0)
+      // and then goes into c, one router behind it being too few to pass through
+      const ran = await passed(rewrite, 1)
       assert.strictEqual(names(ran), 'a b b c done')
       assert.match(ran[2]!, /^b id GET \/api\/en \/b\/7 .*{"id":"7"}$/)
     })
@@ -874,6 +926,7 @@ describe('routers mounted at the same path', function () {
         const ran = await Promise.all(
           [express.Router, baseline.Router].map(function (Router: any) {
             const router = Router()
+            quiet(Router, router)
             for (const name of ['a', 'b', 'c']) {
               const mounted = Router()
               mounted.use(record(name))
@@ -904,6 +957,7 @@ describe('routers mounted at the same path', function () {
         const ran = await Promise.all(
           [express.Router, baseline.Router].map(async function (Router: any) {
             const router = Router()
+            quiet(Router, router)
             for (const name of ['a', 'b', 'c']) {
               const mounted = Router()
               mounted.use(twice(url)(name))
@@ -957,9 +1011,10 @@ describe('routers mounted at the same path', function () {
           const router = Router()
           router.use(function (req, res, next) {
             req.outer = { stack: { 1: {} } }
-            Object.defineProperty(req.outer, 'stack', { get: () => router.stack.slice(1) })
+            Object.defineProperty(req.outer, 'stack', { get: () => router.stack.slice(5) })
             next()
           })
+          quiet(Router, router)
           for (const name of ['a', 'b', 'c']) {
             const mounted = Router()
             mounted.use(reads(name))
@@ -979,6 +1034,7 @@ describe('routers mounted at the same path', function () {
         const router = express.Router()
         let traced = 0
         const onStart = () => void traced++
+        quiet(express.Router, router)
         for (const name of ['a', 'b', 'c', 'd']) {
           const mounted = express.Router()
           mounted.use(function (req, res, next) {
@@ -1023,6 +1079,7 @@ describe('routers mounted at the same path', function () {
             const inner: any = { spare: Router() }
             inner.spare.use(record('spare'))
             inner.spare.get('/d', record('spare'))
+            quiet(Router, router)
             for (const name of ['a', 'b', 'c', 'd']) {
               const mounted = (inner[name] = Router())
               mounted.use(function (req, res, next) {
@@ -1062,6 +1119,7 @@ describe('routers mounted at the same path', function () {
             mounted.get('/' + name, note(name))
             router.use(path, mounted)
           }
+          quiet(Router, router, { path: '/' })
           mount(
             '/',
             'root 1',
@@ -1072,6 +1130,7 @@ describe('routers mounted at the same path', function () {
           mount('/api', 'plain 1')
           mount('/api', 'plain 2')
           mount('/', 'root 3', note('root 3'))
+          quiet(Router, router)
           mount('/api', 'a', note('a 1'), note('a 2'))
           mount(
             '/api',
@@ -1100,6 +1159,7 @@ describe('routers mounted at the same path', function () {
             next()
             next()
           })
+          quiet(Router, router)
           for (const name of ['a', 'b']) {
             const mounted = Router()
             if (name === 'a') {
@@ -1128,6 +1188,7 @@ describe('routers mounted at the same path', function () {
           const seen: string[] = []
           for (const leave of [undefined, 'router']) {
             const router = Router()
+            quiet(Router, router)
             for (const name of ['a', 'b']) {
               const mounted = Router()
               if (leave) mounted.use(record(name, leave))
@@ -1175,13 +1236,14 @@ describe('routers mounted at the same path', function () {
 
     it('for OPTIONS, which answers with the methods of the routes it comes to', async function () {
       const router = express.Router()
+      quiet(express.Router, router)
       for (const name of ['a', 'b']) {
         const mounted = express.Router()
         mounted.use(record(name))
         mounted.get('/' + name, record(name))
         router.use('/api', mounted)
       }
-      assert.strictEqual(await entered(router, '/api/d', 'OPTIONS'), 2)
+      assert.strictEqual(await entered(router, '/api/d', 'OPTIONS'), 6)
       assert.strictEqual(await entered(router, '/api/d'), 0)
     })
 
@@ -1189,6 +1251,7 @@ describe('routers mounted at the same path', function () {
       const ran = await Promise.all(
         [express.Router, baseline.Router].map(function (Router: any) {
           const router = Router()
+          quiet(Router, router)
           for (const name of ['a', 'b', 'c']) {
             const mounted = Router()
             mounted.use(record(name))
@@ -1211,6 +1274,7 @@ describe('routers mounted at the same path', function () {
             req.url = '/api/d'
             next()
           })
+          quiet(Router, router)
           for (const name of ['a', 'b', 'c']) {
             const mounted = Router()
             mounted.use(record(name))
@@ -1227,6 +1291,7 @@ describe('routers mounted at the same path', function () {
     it('with a host in the URL, or a URL that is not as its path', async function () {
       for (const url of ['http://h/api/d', '/api//d', '/api/d#x']) {
         const router = express.Router()
+        quiet(express.Router, router)
         for (const name of ['a', 'b']) {
           const mounted = express.Router()
           mounted.use(record(name))
@@ -1236,7 +1301,7 @@ describe('routers mounted at the same path', function () {
         const { trace: ran, entered: count } = await run(router, url)
         assert.strictEqual(names(ran), 'a b done')
         // our router drops a fragment as it starts
-        assert.strictEqual(count, url.endsWith('#x') ? 0 : 2, url)
+        assert.strictEqual(count, url.endsWith('#x') ? 0 : 6, url)
       }
     })
   })

@@ -681,7 +681,7 @@ function walk(
       layer.handleError(layerError, req, res, next)
     } else if (guarded !== undefined) {
       const url = layerPath.length === 0 ? req.url : whole
-      const { mount } = guarded
+      const { mount } = guarded.group
       // the next router that is mounted here and only passed through too
       const follow = function (): Guarded | undefined {
         if (++sync > 100 || requestChannel.hasSubscribers) return undefined

@@ -64,13 +64,11 @@
  *
  * A router with middleware for every path, such as an auth check of its own
  * (`router.use(auth)`), is always gone into, but often only for that: none of its
- * routes match. Its other layers are in a second tree, `routes`, so that this is
- * known on the way in, under the same rules. Then only the middleware runs, and the
- * request goes straight to the next such router at the same path, without putting
- * `req.url` back and cutting it again (`passThrough()` in index.ts). When a path
- * starts as one of the router's own does, the request goes into it as always,
- * without a look at that tree: the first router would answer 5% fewer requests
- * per second with it.
+ * routes match. Which routers have a route that starts like the path is known on the
+ * way in, under the same rules. Then only the middleware runs, and the request goes
+ * straight to the next such router at the same path, without putting `req.url` back and
+ * cutting it again (`passThrough()` in index.ts). Only for four routers or more in a
+ * row: with fewer, the time it takes to read this code too is longer than what it saves.
  *
  * An app that `app.use(path, subApp)` mounts is a router one step further in, and
  * going into it takes as long as going into ten routers: `app.handle()` changes
@@ -138,17 +136,25 @@ class Branch {
   open: number[] = []
 }
 
+/** The routers at one path that have middleware for every path. */
+interface Group {
+  /** The path, "" for "/". */
+  mount: string
+  size: number
+  /** Which of them have a route that starts with a path, such as "/api/users", in lower case. */
+  starts: Map<string, number[]>
+}
+
 /** A router with middleware for every path, which a request that none of its other layers can match only passes through. */
 interface Guarded {
   router: InnerRouter
   watch: StackWatch
   length: number
-  /** The path it is mounted at, "" for "/". */
-  mount: string
   /** Where in its stack that middleware is. */
   always: number[]
-  /** What the paths of its other layers start with, such as "/api/users": the first few. */
-  starts: string[]
+  group: Group
+  /** How many of the group are in front of it. */
+  nth: number
 }
 
 interface PathIndex {
@@ -163,9 +169,8 @@ interface PathIndex {
   /** The routers in the tree by their own paths, and whether apps are among them. */
   inner: Inner[]
   apps: boolean
-  /** The routers with middleware for every path, by position, and a tree of their other layers' paths. */
+  /** The routers with middleware for every path, by position, where enough share a path. */
   guarded: Array<Guarded | undefined>
-  routes: Branch
   /** `Router.prototype.handle`, when it was made with those. */
   handle: unknown
   /** Whether enough layers can be skipped. */
@@ -175,8 +180,8 @@ interface PathIndex {
 /** The fewest layers that some request can skip for an index to be worth looking up. */
 const MIN_INDEXED = 8
 
-/** How many starts of paths take less to compare than to go through the tree. */
-const MAX_STARTS = 8
+/** The fewest routers to pass through at once: the code for it has to be read into the processor's cache too. */
+const MIN_PASSED = 4
 
 /** The path syntax of path-to-regexp 8.4.2 and 9 (`}()[]+?!` alone throw). */
 const SYNTAX = /[\\:*{}()[\]+?!]/
@@ -319,17 +324,19 @@ function innerPaths(mount: string, layers: readonly Layer[]): { paths: Pattern[]
   return { paths, always }
 }
 
-/** The mount path with the first part of each of `paths` that has text there, up to MAX_STARTS. */
+/**
+ * The mount path with the first part of each of `paths`, in lower case, but for
+ * the mount path itself. Undefined when one of them can start with anything.
+ */
 
-function startsOf(mount: string, paths: readonly Pattern[]): string[] {
+function startsOf(mount: string, paths: readonly Pattern[]): Set<string> | undefined {
   const starts = new Set<string>()
-  for (const { texts } of paths) {
-    for (const text of texts) {
-      const [part] = text.slice(mount.length + 1).split('/', 1) as [string]
-      if (part !== '' && isPlain(part)) starts.add(`${mount}/${part}`)
-    }
+  for (const text of paths.flatMap(({ texts }) => texts)) {
+    const [part] = text.slice(mount.length + 1).split('/', 1) as [string]
+    if (!isPlain(part) || NOT_ASCII.test(part)) return undefined
+    if (part !== '') starts.add(`${mount}/${part}`.toLowerCase())
   }
-  return [...starts].slice(0, MAX_STARTS)
+  return starts
 }
 
 /**
@@ -343,7 +350,7 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
   const tree = new Branch()
   const inner: Inner[] = []
   const guarded = new Array<Guarded | undefined>(layers.length).fill(undefined)
-  const routes = new Branch()
+  const groups = new Map<string, Group>()
   const mounts = new Array<string | undefined>(layers.length).fill(undefined)
   // with a `handle`, nothing outside has had the layers in hand, so there are no holes
   const routers = handle === undefined ? [] : layers.map((layer) => mountPath(layer, handle))
@@ -362,9 +369,13 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
         inner.push({ position, app, router, watch, length })
         return false
       }
-      if (own !== undefined && app === undefined) {
-        for (const path of own.paths) plant(routes, path, position)
-        guarded[position] = { router, watch, length, mount, always: own.always, starts: startsOf(mount, own.paths) }
+      const starts = own !== undefined && app === undefined ? startsOf(mount, own.paths) : undefined
+      if (starts !== undefined) {
+        const group = groups.get(mount) ?? { mount, size: 0, starts: new Map<string, number[]>() }
+        groups.set(mount, group)
+        const nth = group.size++
+        for (const start of starts) group.starts.set(start, [...(group.starts.get(start) ?? []), nth])
+        guarded[position] = { router, watch, length, always: own!.always, group, nth }
       }
     }
 
@@ -384,6 +395,10 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
     return true
   })
 
+  for (const [position, router] of guarded.entries()) {
+    if (router !== undefined && router.group.size < MIN_PASSED) guarded[position] = undefined
+  }
+
   return {
     layers,
     matchers: Array.from(layers, (layer: IndexedLayer | undefined) => layer?.matchers),
@@ -393,7 +408,6 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
     inner,
     apps: inner.some(({ app }) => app !== undefined),
     guarded,
-    routes,
     handle,
     used: skippable >= MIN_INDEXED || inner.length !== 0 || guarded.some((router) => router !== undefined)
   }
@@ -546,15 +560,22 @@ function passApps(
   return true
 }
 
-/** Whether `path` is one of `starts`, or goes on after it with a slash. */
+/**
+ * How far in `group` a request for `path` passes through every router, from the
+ * `nth` on, or 0 when that is only a few. `url` as for Cursor#next().
+ */
 
-function startsWithOne(path: string, starts: readonly string[]): boolean {
-  for (const start of starts) {
-    if (path.startsWith(start) && (path.length === start.length || path.charCodeAt(start.length) === 47) /* / */) {
-      return true
-    }
-  }
-  return false
+function passedUntil({ mount, size, starts }: Group, nth: number, path: string, url: unknown): number {
+  const at = mount.length + 1
+  // the mount path itself
+  if (path.length <= at) return 0
+
+  const slash = path.indexOf('/', at)
+  const start = slash === -1 ? path : path.slice(0, slash)
+  // most requests are in lower case, and changing the case takes longer than looking
+  const routers = starts.get(start) ?? starts.get(start.toLowerCase())
+  const until = routers === undefined ? size : first(routers, nth, size)
+  return until - nth >= MIN_PASSED && isWhole(path, url) && !path.includes('//') ? until : 0
 }
 
 /** One request's walk through an indexed stack. */
@@ -564,9 +585,10 @@ class Cursor {
   match: IndexedLayer['match']
   watch: StackWatch | undefined
   baseUrl: string
-  /** The first position whose router has a layer of its own for `url`, for guarded(). */
+  /** How many of `group` a request for `url` passes through, for guarded(). */
+  group: Group | undefined = undefined
   url: unknown = undefined
-  routed = 0
+  until = 0
 
   constructor(index: PathIndex, match: IndexedLayer['match'], watch: StackWatch | undefined, baseUrl: string) {
     this.index = index
@@ -634,18 +656,13 @@ class Cursor {
     const guarded = index?.guarded[position]
     if (guarded === undefined || this.watch?.touched !== false) return undefined
 
-    if (this.url !== url || this.routed < position) {
-      // most likely the router with the route: going into it needs no other answer
-      if (startsWithOne(path, guarded.starts)) return undefined
-
-      const { routes, layers } = index!
+    const { group, nth, router, watch } = guarded
+    if (this.group !== group || this.url !== url) {
+      this.group = group
       this.url = url
-      this.routed =
-        isWhole(path, url) && !path.includes('//') ? firstMatch(routes, path, 0, position, layers.length) : position
+      this.until = passedUntil(group, nth, path, url)
     }
-
-    const { router, watch } = guarded
-    return position < this.routed && untouchedWatch(router, index!.handle) === watch ? guarded : undefined
+    return nth < this.until && untouchedWatch(router, index!.handle) === watch ? guarded : undefined
   }
 
   /**
@@ -667,7 +684,7 @@ class Cursor {
       from = this.next(stack, from, path, url, baseUrl, req, res)
     }
     const router = this.guarded(from, path, url)
-    return router !== undefined && router.mount === mount ? from : -1
+    return router !== undefined && router.group.mount === mount ? from : -1
   }
 }
 

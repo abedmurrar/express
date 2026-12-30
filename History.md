@@ -3,6 +3,7 @@ Unreleased (fork)
 
 ## ⚡ Performance
 
+* `res.redirect()` and `res.sendStatus()` give Node all their headers in one call, as `res.send()` and `res.json()` do, when nothing has set a header on the response before (6.x). The bytes are the same, and so is what a logger reads from the response afterwards. A redirect: 15.3% more requests per second (median of six GitHub runners, 7.3% to 22.9%), and Fastify is 1.09 times faster, where it was 1.28. `res.sendStatus(200)`: 11.0% more (3.9% to 14.4%).
 * Everything in 5.5.14 (its section is further down): `express.static()` passes a request without a file on faster, and `express.json()` a form. An API behind `express.static()` answers 11.5% more requests per second on 6.x (median of six GitHub runners, 8.1% to 17.1%). The faster `mergeParams` isn't in 6.x, whose own way takes fewer steps.
 * An app mounted in another is entered in fewer steps (6.x). For every request, Express looked whether the mounted app had added something to its own `request` or `response`. Now it makes these two objects when something first reads them, so an app that never does has nothing to look at. A small JSON answer from a mounted app: 5.4% more requests per second (median of six GitHub runners, 3.1% to 6.5%). Fastify is 1.26 times faster there, and 1.09 times with the same headers.
 

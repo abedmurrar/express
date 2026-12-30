@@ -50,7 +50,7 @@ const extname = path.extname
 const resolve = path.resolve
 const basename = path.basename
 const vary = require('./vary') as typeof import('./vary')
-const { canSendWhole, sendWhole } = require('./whole-response') as typeof import('./whole-response')
+const { canSendWhole, sendRedirect, sendWhole } = require('./whole-response') as typeof import('./whole-response')
 
 /**
  * Not in Express 5.3.0: whether the res.send(object) deprecation has
@@ -758,6 +758,7 @@ res.sendStatus = function sendStatus(this: ExpressResponse, statusCode: number) 
     const body = http.STATUS_CODES[statusCode] || String(statusCode)
 
     this.status(statusCode)
+    if (sentWhole(this, 'text/plain; charset=utf-8', body)) return this
     this.type('txt')
 
     return this.send(body)
@@ -1330,6 +1331,56 @@ res.location = function location(this: ExpressResponse, url: string | URL) {
 }
 
 /**
+ * The body of a redirect to `address`, an encoded URL.
+ * @private
+ */
+
+function redirectBody(type: 'text' | 'html', message: string, address: string): string {
+  const text = message + '. Redirecting to '
+  if (type === 'text') return text + address
+  return (
+    '<!DOCTYPE html><head><title>' +
+    message +
+    '</title></head>' +
+    '<body><p>' +
+    text +
+    escapeHtml(address) +
+    '</p></body>'
+  )
+}
+
+/**
+ * Redirect with every header at once, if this response allows it (see
+ * whole-response.ts and sentWhole), and return whether it did. Nothing that
+ * res.redirect calls otherwise may be replaced.
+ * @private
+ */
+
+function redirectedWhole(res: ExpressResponse, status: number, url: string, message: string): boolean {
+  if (
+    !canSendWhole(res, status) ||
+    !isPlain(res) ||
+    res.status !== plainStatus ||
+    res.location !== plainLocation ||
+    res.format !== plainFormat ||
+    res.vary !== plainVary ||
+    res.req.accepts !== plainAccepts
+  ) {
+    return false
+  }
+  const address = encodeUrl(url)
+  const type = res.req.accepts(['text', 'html']) as 'text' | 'html' | false
+  res.status(status)
+  sendRedirect(
+    res,
+    address,
+    type === false ? undefined : type === 'text' ? 'text/plain; charset=utf-8' : 'text/html; charset=utf-8',
+    type === false ? '' : redirectBody(type, message, address)
+  )
+  return true
+}
+
+/**
  * Redirect to the given `url` with optional response `status`
  * defaulting to 302.
  *
@@ -1375,29 +1426,23 @@ res.redirect = function redirect(this: ExpressResponse, url: unknown) {
     // it first, with the same error, and nothing is set
     if (!isInteger(status) || status < 100 || status > 999) this.status(status)
 
+    // A status without a standard message is named by its number, as in
+    // res.sendStatus
+    const message = http.STATUS_CODES[status as number] || String(status)
+
+    if (redirectedWhole(this, status as number, address, message)) return
+
     // Set location header
     address = this.location(address).get('Location')
 
-    // Support text/{plain,html} by default. A status without a standard
-    // message is named by its number, as in res.sendStatus
-    const message = http.STATUS_CODES[status as number] || String(status)
+    // Support text/{plain,html} by default
     this.format({
       text: function () {
-        body = message + '. Redirecting to ' + address
+        body = redirectBody('text', message, address as string)
       },
 
       html: function () {
-        // location() stored a string
-        const u = escapeHtml(address as string)
-        body =
-          '<!DOCTYPE html><head><title>' +
-          message +
-          '</title></head>' +
-          '<body><p>' +
-          message +
-          '. Redirecting to ' +
-          u +
-          '</p></body>'
+        body = redirectBody('html', message, address as string)
       },
 
       default: function () {
@@ -1659,4 +1704,14 @@ function isInteger(value: unknown): value is number {
 }
 
 /** This file's own methods: see isPlain. @private */
-const { get: plainGet, send: plainSend, set: plainSet, status: plainStatus, type: plainType } = res
+const {
+  format: plainFormat,
+  get: plainGet,
+  location: plainLocation,
+  send: plainSend,
+  set: plainSet,
+  status: plainStatus,
+  type: plainType,
+  vary: plainVary
+} = res
+const { accepts: plainAccepts } = require('./request') as Request

@@ -249,39 +249,47 @@ function header(this: Request, name: string): string | string[] | undefined {
  */
 
 req.accepts = function (this: Request, ...types: string[]) {
-  const header = this.headers.accept
-  // the list as Accepts#types reads it: an array first, or the arguments
-  const list: unknown[] = Array.isArray(types[0]) ? types[0] : types
-  let key: string | undefined
+  return negotiate(this, 'types', this.headers.accept, types)
+} as Request['accepts']
+
+/**
+ * What the `accepts` method answers for a list and the request's header, from
+ * the answers of earlier requests when it is there.
+ * @private
+ */
+
+function negotiate(req: Request, method: keyof typeof answers, header: string | undefined, args: string[]) {
+  // the list as Accepts reads it: an array first, or the arguments
+  const list: unknown[] = Array.isArray(args[0]) ? args[0] : args
+  const key = typeof header === 'string' && header.length <= ACCEPT_REMEMBER_LIMIT ? listKey(list) : undefined
+  const byHeader = answers[method]
   let byList: Map<string, string | false> | undefined
 
-  if (typeof header === 'string' && header.length <= ACCEPT_REMEMBER_LIMIT) {
-    key = listKey(list)
-    if (key !== undefined) {
-      byList = acceptsByHeader.get(header)
-      const known = byList?.get(key)
-      if (known !== undefined) return known
-    }
+  if (key !== undefined) {
+    byList = byHeader.get(header as string)
+    const known = byList?.get(key)
+    if (known !== undefined) return known
   }
 
-  const accept = accepts(this)
-  const result = accept.types.apply(accept, types)
+  const accept = accepts(req)
+  const result = accept[method].apply(accept, args)
 
   if (key !== undefined) {
     // a non-empty list of strings gives one of them, or false
-    byList ??= remember(acceptsByHeader, header as string, new Map<string, string | false>())
+    byList ??= remember(byHeader, header as string, new Map<string, string | false>())
     remember(byList, key, result as string | false)
   }
 
   return result
-} as Request['accepts']
+}
 
 /**
- * req.accepts() answers for a list of types, remembered by the Accept header
- * and then by the list. Not in Express 5.3.0, which negotiates on every call:
+ * The answers of req.accepts() and the three methods like it, remembered by the
+ * header and then by the list. Not in Express 5.3.0, which negotiates on every call:
  * a browser sends the same Accept header with every request, and negotiating
  * it against res.format()'s types was about a quarter of such a request
- * (2026-12-26, Node.js 24.17). One map of lists per header, as setCharset
+ * (2026-12-26, Node.js 24.17), and ten languages against a browser's five took
+ * nearly as long as the rest of it (2026-12-30). One map of lists per header, as setCharset
  * keeps one map per charset, so a header and a list can't be mistaken for
  * another pair; each map holds at most utils' CACHE_LIMIT entries (see
  * remember), and a header longer than ACCEPT_REMEMBER_LIMIT isn't kept, so
@@ -292,10 +300,15 @@ req.accepts = function (this: Request, ...types: string[]) {
  */
 
 const ACCEPT_REMEMBER_LIMIT = 1024
-const acceptsByHeader = new Map<string, Map<string, string | false>>()
+const answers = {
+  types: new Map<string, Map<string, string | false>>(),
+  encodings: new Map<string, Map<string, string | false>>(),
+  charsets: new Map<string, Map<string, string | false>>(),
+  languages: new Map<string, Map<string, string | false>>()
+}
 
 /**
- * The list's key: its types joined by NUL, or undefined when the answer
+ * The list's key: its entries joined by NUL, or undefined when the answer
  * isn't kept. An empty list gives every accepted type, in an array the
  * caller may change, and so does an empty string as the first argument; a type
  * that isn't a string primitive (a String object joins as its text but is
@@ -352,8 +365,7 @@ function listKey(list: unknown[]): string | undefined {
  */
 
 req.acceptsEncodings = function (this: Request, ...encodings: string[]) {
-  const accept = accepts(this)
-  return accept.encodings.apply(accept, encodings)
+  return negotiate(this, 'encodings', this.headers['accept-encoding'] as string | undefined, encodings)
 } as Request['acceptsEncodings']
 
 /**
@@ -386,8 +398,7 @@ req.acceptsEncodings = function (this: Request, ...encodings: string[]) {
  */
 
 req.acceptsCharsets = function (this: Request, ...charsets: string[]) {
-  const accept = accepts(this)
-  return accept.charsets(...charsets)
+  return negotiate(this, 'charsets', this.headers['accept-charset'] as string | undefined, charsets)
 } as Request['acceptsCharsets']
 
 /**
@@ -421,7 +432,7 @@ req.acceptsCharsets = function (this: Request, ...charsets: string[]) {
  */
 
 req.acceptsLanguages = function (this: Request, ...languages: string[]) {
-  return accepts(this).languages(...languages)
+  return negotiate(this, 'languages', this.headers['accept-language'], languages)
 } as Request['acceptsLanguages']
 
 /**

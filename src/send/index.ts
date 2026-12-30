@@ -378,11 +378,10 @@ proto.hasTrailingSlash = function hasTrailingSlash() {
  */
 
 proto.isConditionalGET = function isConditionalGET() {
+  // once: Node's getter, which V8 finds slowly after requests of many kinds
+  const { headers } = this.req
   return (
-    this.req.headers['if-match'] ||
-    this.req.headers['if-unmodified-since'] ||
-    this.req.headers['if-none-match'] ||
-    this.req.headers['if-modified-since']
+    headers['if-match'] || headers['if-unmodified-since'] || headers['if-none-match'] || headers['if-modified-since']
   )
 }
 
@@ -394,11 +393,11 @@ proto.isConditionalGET = function isConditionalGET() {
  */
 
 proto.isPreconditionFailure = function isPreconditionFailure() {
-  const req = this.req
+  const { headers } = this.req
   const res = this.res
 
   // if-match
-  const match = req.headers['if-match']
+  const match = headers['if-match']
   if (match) {
     // "*" matches any current representation, with or without an ETag. Not
     // in send 1.2.1, which failed it without one: pillarjs/send 4d246b34
@@ -417,7 +416,7 @@ proto.isPreconditionFailure = function isPreconditionFailure() {
   }
 
   // if-unmodified-since
-  const unmodifiedSince = parseHttpDate(req.headers['if-unmodified-since'])
+  const unmodifiedSince = parseHttpDate(headers['if-unmodified-since'])
   if (!isNaN(unmodifiedSince)) {
     const lastModified = parseHttpDate(res.getHeader('Last-Modified'))
     return isNaN(lastModified) || lastModified > unmodifiedSince

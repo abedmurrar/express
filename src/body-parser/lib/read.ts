@@ -21,7 +21,6 @@ const { readStream, wrap } = require('../../raw-body/read-stream') as typeof imp
 const charset = require('../../charset') as typeof import('../../charset')
 const onFinished = require('../../on-finished') as OnFinished
 const zlib = require('node:zlib') as typeof import('node:zlib')
-const hasBody = (require('../../type-is') as typeof import('../../type-is')).hasBody
 const contentType = require('../../content-type') as { parse: Parse }
 const { readLength } = require('./utils') as Utils
 
@@ -104,11 +103,18 @@ function read(
     req.body = undefined
   }
 
-  const lengthHeader = req.headers['content-length']
+  // Not in body-parser 2.4.0, which asks for req.headers each time: it's a
+  // getter, which V8 finds slowly once a server has had requests of many kinds
+  let { headers } = req
+  const lengthHeader = headers['content-length']
   const contentLength = readLength(lengthHeader)
 
-  // skip requests without bodies
-  if (typeof contentLength !== 'number' && !hasBody(req)) {
+  // skip requests without bodies, as type-is's hasBody() tells them
+  if (
+    typeof contentLength !== 'number' &&
+    headers['transfer-encoding'] === undefined &&
+    isNaN(contentLength as unknown as number)
+  ) {
     debug('skip empty body')
     next()
     return
@@ -116,7 +122,7 @@ function read(
 
   // Not in body-parser 2.4.0: the debug calls every request makes are
   // behind debug.enabled, so their arguments aren't built with DEBUG off
-  if (debug.enabled) debug('content-type %j', req.headers['content-type'])
+  if (debug.enabled) debug('content-type %j', headers['content-type'])
 
   // determine if request should be parsed
   if (!options.shouldParse(req)) {
@@ -125,9 +131,12 @@ function read(
     return
   }
 
+  // again: an app's own `type` function may have changed them
+  headers = req.headers
+
   let encoding: string | null = null
   if (options?.skipCharset !== true) {
-    encoding = getCharset(req) || options.defaultCharset
+    encoding = getCharset(headers['content-type']) || options.defaultCharset
 
     // validate charset
     if (!!options?.isValidCharset && !options.isValidCharset(encoding)) {
@@ -159,7 +168,7 @@ function read(
   }
 
   try {
-    const contentEncoding = (req.headers['content-encoding'] || 'identity').toLowerCase()
+    const contentEncoding = (headers['content-encoding'] || 'identity').toLowerCase()
 
     if (debug.enabled) debug('content-encoding "%s"', contentEncoding)
 
@@ -172,8 +181,7 @@ function read(
 
     // get the content stream
     if (contentEncoding === 'identity') {
-      // the header again: an app's own `type` function may have changed it
-      length = req.headers['content-length']
+      length = headers['content-length']
       if (length === lengthHeader) length = contentLength
       stream = req
     } else {
@@ -346,12 +354,11 @@ function dump(req: IncomingMessage, callback: (err: Error | null) => void): void
 /**
  * Get the charset of a request.
  *
- * @param {Object} req
+ * @param {string} [header] its Content-Type
  * @returns {string | undefined}
  * @private
  */
-function getCharset(req: IncomingMessage): string | undefined {
-  const header = req.headers['content-type']
+function getCharset(header: string | undefined): string | undefined {
   if (!header) return undefined
   // Not in body-parser 2.4.0: without a ";" there are no parameters to parse
   if (typeof header === 'string' && !header.includes(';')) return undefined

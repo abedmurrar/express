@@ -192,6 +192,7 @@ describe('differential fuzzing of the response methods against Express 5.3.0', f
   useFixedClock()
 
   const runs = { seed: FUZZ.seed, numRuns: FUZZ.numRuns * 2 }
+  this.timeout(timeout(runs.numRuns, 25))
 
   function setup(set, requests, log: string[]) {
     return function (app) {
@@ -253,7 +254,6 @@ describe('differential fuzzing of the response methods against Express 5.3.0', f
   }
 
   it(`give the same answers as on Express 5.3.0, for ${runs.numRuns} random apps`, async function () {
-    this.timeout(timeout(runs.numRuns, 25))
     await fc.assert(
       fc.asyncProperty(settings, fc.array(sent, { minLength: 5, maxLength: 5 }), async function (set, requests) {
         const [expected, actual] = await Promise.all([run(baseline, set, requests), run(ours, set, requests)])

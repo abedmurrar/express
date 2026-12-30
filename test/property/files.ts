@@ -225,6 +225,7 @@ const sent = fc.record({
 
 describe('differential fuzzing of files against Express 5.3.0', function () {
   const runs = { seed: FUZZ.seed, numRuns: FUZZ.numRuns }
+  this.timeout(timeout(runs.numRuns, 25))
   let dir: string
 
   before(function () {
@@ -309,7 +310,6 @@ describe('differential fuzzing of files against Express 5.3.0', function () {
   }
 
   it(`give the same answers as on Express 5.3.0, for ${runs.numRuns} random ways to send`, async function () {
-    this.timeout(timeout(runs.numRuns, 25))
     await fc.assert(
       fc.asyncProperty(app, fc.array(sent, { minLength: 6, maxLength: 6 }), async function (c, requests) {
         const [expected, actual] = await Promise.all([run(baseline, c, requests), run(ours, c, requests)])

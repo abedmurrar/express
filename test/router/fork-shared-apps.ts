@@ -196,6 +196,12 @@ describe('apps mounted at the same path', function () {
       })
     }
 
+    it('and always at a path with an optional part: they are at two paths', async function () {
+      const optional = (app, lib) => void mount(app, '/api{/v1}', lib)
+      const [short, long, none] = await same(optional, [['/api/c'], ['/api/v1/c'], ['/api/v2/c']])
+      assert.deepStrictEqual([short!.body, long!.body, none!.status], ['c', 'c', 404])
+    })
+
     it('next to routers', async function () {
       const app = create()
       app.use(

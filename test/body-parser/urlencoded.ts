@@ -49,6 +49,15 @@ describe('bodyParser.urlencoded()', function () {
       .expect(200, '{}', done)
   })
 
+  // Not upstream's: body-parser 2.4.0 throws
+  it('should take a defaultCharset in any letter case', async function () {
+    await request(createServer({ defaultCharset: 'ISO-8859-1' }))
+      .post('/')
+      .set('Content-Type', 'application/x-www-form-urlencoded')
+      .send('name=%A2')
+      .expect(200, '{"name":"¢"}')
+  })
+
   it('should throw on invalid defaultCharset', function () {
     assert.throws(
       createServer.bind(null, { defaultCharset: 'utf-16' }),

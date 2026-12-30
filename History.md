@@ -1,6 +1,15 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* `app.path()` has one slash between two mount paths. For an app mounted at `/admin` inside an app mounted at `/`, it gave `//admin`, so `res.redirect(req.app.path() + '/login')` sent the browser to a host named `admin`. It now gives `/admin`. Express 5.3.0 has this bug too (upstream PR 7683).
+* `defaultCharset` works in any letter case. With `express.json({ defaultCharset: 'UTF-8' })`, each body without a charset got a 415, and `express.urlencoded({ defaultCharset: 'UTF-8' })` threw. Express 5.3.0 has this bug too (body-parser PR 764).
+
+## 📝 Docs
+
+* The examples are safer to copy, as upstream made its own on 2026-12-29: `auth`, `cookies` and `route-separation` redirect to a path of the app instead of the `Referrer` header, `auth` hides the password as you type it and doesn't log it, the cookie in `cookies` is `HttpOnly` and `SameSite=Lax`, `error-pages` and `web-service` show the message of an unexpected error only where you ask for it, and `view-constructor` no longer renders GitHub's "404: Not Found" as a template.
+
 5.5.15 / 2026-12-30
 ===================
 

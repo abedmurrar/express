@@ -815,11 +815,12 @@ describe('routers mounted at the same path', function () {
       const ran = await Promise.all(
         [express.Router, baseline.Router].map(function (Router: any) {
           const router = Router()
-          const four = (path) => [path, path, path, path]
-          for (const [i, path] of [...four('/api'), ...four('/api/c')].entries()) {
+          const five = (path) => [path, path, path, path, path]
+          for (const [i, path] of [...five('/api'), ...five('/api/c')].entries()) {
             const mounted = Router()
             mounted.use(record('use' + i))
-            mounted.get('/x', record('x'))
+            // the last one has the route
+            mounted.get(i === 9 ? '/d' : '/x', record('route'))
             router.use(path, mounted)
             if (i % 2) router.use(record('between'))
           }
@@ -829,9 +830,9 @@ describe('routers mounted at the same path', function () {
       assert.deepStrictEqual(ran[0]!.trace, ran[1]!.trace)
       assert.strictEqual(
         names(ran[0]!.trace),
-        'use0 use1 between use2 use3 between use4 use5 between use6 use7 between done'
+        'use0 use1 between use2 use3 between use4 use5 between use6 use7 between use8 use9 route between done'
       )
-      assert.deepStrictEqual([ran[0]!.entered, ran[1]!.entered], [0, 8])
+      assert.deepStrictEqual([ran[0]!.entered, ran[1]!.entered], [1, 10])
     })
 
     it('that runs more than one, some of them later', async function () {

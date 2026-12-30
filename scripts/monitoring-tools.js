@@ -120,7 +120,10 @@ try {
   fs.cpSync(path.join(root, 'test', 'monitoring'), project, { recursive: true })
   // OpenTelemetry's SDK allows an older @opentelemetry/api than its instrumentations need
   npm(['install', '--ignore-scripts', '--no-audit', '--no-fund', '--legacy-peer-deps'], project)
-  const tarball = JSON.parse(npm(['pack', '--json', '--pack-destination', project], root))[0].filename
+  // npm 11 prints a list, npm 12 an object with the package's name as its key
+  const [{ filename: tarball }] = Object.values(
+    JSON.parse(npm(['pack', '--json', '--pack-destination', project], root))
+  )
   install(path.join(project, 'original'), '5.3.0')
   install(path.join(project, 'fork'), 'file:../' + tarball)
 

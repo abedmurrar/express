@@ -162,6 +162,9 @@ See MIGRATING-6.md for what to change in an app.
 * Status messages come from Node's `http.STATUS_CODES` (6.x; [#169](https://github.com/abedmurrar/express/pull/169)): `res.sendStatus()`, the `res.redirect()` bodies, the default error page and its status message, and the static-file error pages, where Express 5 used the `statuses` package. The text is the same: the two tables match for all 63 codes on Node 22.23.4, 24.17.0 and 26.15.1, and Node already writes this text in the status line. `statuses` is no longer a dependency of Express; `http-errors` still installs it.
 * Routers that start with middleware of their own, as in `router.use(requireLogin)`, are faster when several are mounted at the same path, such as `/api`. A request goes through the middleware of each of them until it comes to the router with its route. It now runs only that middleware, without looking at the other layers of those routers, and goes from one to the next without leaving `/api`. PERFNUMBERS
 * Routers that start with middleware of their own, as in `router.use(requireLogin)`, are faster when many are mounted at the same path, such as `/api`. A request goes through the middleware of each of them until it comes to the router with its route. When there are at least four in front of that one, it now runs only their middleware, without looking at their other layers, and goes from one to the next without leaving `/api`. PERFNUMBERS
+## ⚡ Performance
+
+* Routers that start with middleware of their own, as in `router.use(requireLogin)`, are faster when many are mounted at the same path, such as `/api`. A request goes through the middleware of each of them until it comes to the router with its route. When there are at least four in front of that one, it now runs only their middleware, without looking at their other layers, and goes from one to the next without leaving `/api`. Over HTTP on six machines, with ten such routers a request that the last one answers is 25% faster (11% to 34%), and with five 7% (1% to 14%). One that the first or second of ten answers is 1% to 3% slower, for the look at which routers it can be for. Nothing changes for apps with fewer.
 
 ## 🐞 Bug fixes
 
@@ -170,6 +173,13 @@ See MIGRATING-6.md for what to change in an app.
 
 * `app.path()` has one slash between two mount paths. For an app mounted at `/admin` inside an app mounted at `/`, it gave `//admin`, so `res.redirect(req.app.path() + '/login')` sent the browser to a host named `admin`. It now gives `/admin`. Express 5.3.0 has this bug too (upstream PR 7683).
 * `defaultCharset` works in any letter case. With `express.json({ defaultCharset: 'UTF-8' })`, each body without a charset got a 415, and `express.urlencoded({ defaultCharset: 'UTF-8' })` threw. Express 5.3.0 has this bug too (body-parser PR 764).
+
+* `app.path()` has one slash between two mount paths. For an app mounted at `/admin` inside an app mounted at `/`, it gave `//admin`, so `res.redirect(req.app.path() + '/login')` sent the browser to a host named `admin`. It now gives `/admin`. Express 5.3.0 has this bug too (upstream PR 7683).
+* `defaultCharset` works in any letter case. With `express.json({ defaultCharset: 'UTF-8' })`, each body without a charset got a 415, and `express.urlencoded({ defaultCharset: 'UTF-8' })` threw. Express 5.3.0 has this bug too (body-parser PR 764).
+
+## 🧪 Tests
+
+* The test suite runs on the alpha releases of Node.js 27 every week, for `master` and `6.x`, so a change in Node.js that breaks the fork is known before its release in April 2027.
 
 ## 📝 Docs
 

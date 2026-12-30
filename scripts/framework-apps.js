@@ -104,7 +104,9 @@ async function main() {
   const fork = path.join(project, 'fork')
   try {
     const packed = await node([npmCli, 'pack', '--json', '--pack-destination', project], root)
-    await Promise.all([install(original, '5.3.0'), install(fork, 'file:../' + JSON.parse(packed)[0].filename)])
+    // npm 11 prints a list, npm 12 an object with the package's name as its key
+    const [{ filename }] = Object.values(JSON.parse(packed))
+    await Promise.all([install(original, '5.3.0'), install(fork, 'file:../' + filename)])
     for (const app of [...APPS, ...Object.keys(RUNTIMES)]) {
       const start = RUNTIMES[app] ?? ((folder) => node(['run.cjs', app], folder))
       const [expected, actual] = await Promise.all(

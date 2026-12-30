@@ -1240,7 +1240,6 @@ describe('routers mounted at the same path', function () {
     })
 
     it('in more than a stack takes', async function () {
-      this.timeout(20000)
       const router = express.Router()
       let ran = 0
       for (let i = 0; i < 3000; i++) {
@@ -1262,7 +1261,7 @@ describe('routers mounted at the same path', function () {
       around.use('/api', one)
       around.use('/api', express.Router().get('/b', record('b')))
       assert.deepStrictEqual(await trace(around, '/api/d'), ['done'])
-    })
+    }, 20000)
 
     it('for OPTIONS, which answers with the methods of the routes it comes to', async function () {
       const router = express.Router()

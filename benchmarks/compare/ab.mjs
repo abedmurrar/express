@@ -104,6 +104,7 @@ const load = (s, d, conns = 50) => {
     method: c.method,
     headers: { ...extra, ...(c.body ? { 'content-type': 'application/json' } : {}), ...c.headers },
     ...(c.body ? { body: c.body } : {}),
+    ...(c.requests ? { requests: c.requests.map(({ status, ...request }) => request) } : {}),
     connections: conns,
     duration: d,
     ...(c.method === 'HEAD' ? { setupClient: path.join(here, 'head-client.cjs') } : {}),

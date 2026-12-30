@@ -87,6 +87,9 @@ export type Scenario =
   | 'n-head'
   | 'n-preflight'
   | 'n-spa'
+  | 'mix'
+  | 'mix-get'
+  | 'mix-post'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -135,18 +138,29 @@ export const SCENARIOS: readonly Scenario[] = [
   'n-401',
   'n-head',
   'n-preflight',
-  'n-spa'
+  'n-spa',
+  'mix',
+  'mix-get',
+  'mix-post'
 ]
 
 export interface Check {
   path: string
-  method: 'GET' | 'POST' | 'DELETE' | 'HEAD' | 'OPTIONS'
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'HEAD' | 'OPTIONS'
   body?: string
   headers?: Record<string, string>
   status: number
   // exact text, or a JSON value compared after parsing
   text?: string
   json?: unknown
+  // sent in turn, in place of the one above
+  requests?: {
+    path: string
+    method: Check['method']
+    body?: string
+    headers?: Record<string, string>
+    status: number
+  }[]
 }
 
 // ITEMS=n: a list of n users of about 100 bytes each, to answer with and to post
@@ -167,6 +181,23 @@ const POST_BODY = JSON.stringify(ITEMS ? PAYLOAD : { user: 'tobi', tags: ['a', '
 // other frameworks with their own, which give the same object for it.
 const QUERY = 'q=express+router&page=2&sort=desc&limit=20&tag=a&tag=b'
 const QUERY_RESULT = { q: 'express router', page: '2', sort: 'desc', limit: '20', tag: ['a', 'b'] }
+
+const JSON_TYPE = { 'content-type': 'application/json' }
+const MIX: Check['requests'] = [
+  { method: 'GET', path: '/api/users/7', status: 200 },
+  { method: 'GET', path: '/api/users', status: 200 },
+  { method: 'POST', path: '/api/users', body: POST_BODY, headers: JSON_TYPE, status: 201 },
+  { method: 'PUT', path: '/api/users/7', body: POST_BODY, headers: JSON_TYPE, status: 200 },
+  { method: 'DELETE', path: '/api/users/7', status: 204 },
+  { method: 'GET', path: '/api/orders/7?full=1&lang=en', status: 200 },
+  { method: 'GET', path: '/admin/stats', status: 401 },
+  { method: 'GET', path: '/admin/stats', headers: { authorization: 'Bearer abcdef' }, status: 200 },
+  { method: 'GET', path: '/health', status: 200 },
+  { method: 'GET', path: '/old', status: 302 },
+  { method: 'GET', path: '/nope', status: 404 },
+  { method: 'GET', path: '/broken', status: 500 }
+]
+const BROKEN = new Error('broken')
 
 const INDEX = '<!doctype html><title>App</title><div id="root"></div><script src="/large.js"></script>'
 
@@ -274,6 +305,11 @@ export const CHECKS: Record<Scenario, Check> = {
   },
   // a page of a single-page app: no such file, so index.html
   'n-spa': { path: '/settings/profile', method: 'GET', status: 200, text: INDEX },
+  // an API with all kinds of requests at once, and the same app with one kind: V8's
+  // optimized code for one kind of request is faster than for many
+  mix: { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD, requests: MIX },
+  'mix-get': { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },
+  'mix-post': { path: '/api/users', method: 'POST', body: POST_BODY, status: 201, json: JSON.parse(POST_BODY) },
   app: {
     path: '/api/users/7',
     method: 'GET',
@@ -641,6 +677,35 @@ const express: Start = async (scenario, port, dir) => {
     app.get('/api/users/:id', (req, res) => void res.json(PAYLOAD))
     app.get('/*page', (req, res) => res.sendFile('index.html', { root: PUBLIC }))
   }
+  if (scenario.startsWith('mix')) {
+    app.use(createApp.json())
+    const api = createApp.Router()
+    api.get('/users', (req, res) => void res.json([PAYLOAD, PAYLOAD]))
+    api.get('/users/:id', (req, res) => void res.json(PAYLOAD))
+    api.post('/users', (req, res) => void res.status(201).json(req.body))
+    api.put('/users/:id', (req, res) => void res.json({ id: req.params.id, ...req.body }))
+    api.delete('/users/:id', (req, res) => void res.status(204).end())
+    api.get('/orders/:id', async (req, res) => {
+      res.json({ id: await findOrder(req.params.id), full: req.query.full })
+    })
+    const admin = createApp.Router()
+    admin.use((req, res, next) => {
+      if (req.headers.authorization === 'Bearer abcdef') return next()
+      res.status(401).json({ error: 'unauthorized' })
+    })
+    admin.get('/stats', (req, res) => void res.json({ users: 3 }))
+    app.use('/api', api)
+    app.use('/admin', admin)
+    app.get('/health', (req, res) => void res.send('ok'))
+    app.get('/old', (req, res) => res.redirect('/health'))
+    app.get('/broken', () => {
+      throw BROKEN
+    })
+    app.use((req, res) => void res.status(404).json({ error: 'not found' }))
+    app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
+      res.status(500).json({ error: err.message })
+    })
+  }
   // app.listen() is what most apps call, and what upstream PR #7555 optimises
   await new Promise<void>((resolve) => {
     const how = process.env.HOW
@@ -862,6 +927,35 @@ const fastify: Start = async (scenario, port) => {
     app.register(fastifyStatic, { root: PUBLIC })
     app.get('/api/users/:id', async () => PAYLOAD)
     app.setNotFoundHandler((_req, reply) => reply.sendFile('index.html'))
+  }
+  if (scenario.startsWith('mix')) {
+    app.register(
+      async (api) => {
+        api.get('/users', async () => [PAYLOAD, PAYLOAD])
+        api.get('/users/:id', async () => PAYLOAD)
+        api.post('/users', async (req, reply) => reply.code(201).send(req.body))
+        api.put('/users/:id', async (req: any) => ({ id: req.params.id, ...req.body }))
+        api.delete('/users/:id', async (req, reply) => reply.code(204).send())
+        api.get('/orders/:id', async (req: any) => ({ id: await findOrder(req.params.id), full: req.query.full }))
+      },
+      { prefix: '/api' }
+    )
+    app.register(
+      async (admin) => {
+        admin.addHook('onRequest', async (req, reply) => {
+          if (req.headers.authorization !== 'Bearer abcdef') return reply.code(401).send({ error: 'unauthorized' })
+        })
+        admin.get('/stats', async () => ({ users: 3 }))
+      },
+      { prefix: '/admin' }
+    )
+    app.get('/health', async () => 'ok')
+    app.get('/old', async (req, reply) => reply.redirect('/health'))
+    app.get('/broken', async () => {
+      throw BROKEN
+    })
+    app.setNotFoundHandler((req, reply) => reply.code(404).send({ error: 'not found' }))
+    app.setErrorHandler((err: Error, req, reply) => reply.code(500).send({ error: err.message }))
   }
   if (wantsHello(scenario)) app.get('/', async () => 'Hello World!')
   await app.listen({ port, host: '127.0.0.1' })

@@ -27,6 +27,7 @@ It compares, under the same load and on the same machine:
 | `post-json` | `POST /echo` | Parse a JSON body and send it back |
 | `not-found` | `GET /nope` | No matching route: 404 |
 | `query` | `GET /search?q=express+router&page=2&sort=desc&limit=20&tag=a&tag=b` | Read a flat query string (Express with the extended parser) and send it as JSON |
+| `mixed` | twelve in turn | One API as a real server has it, in `mixed.ts`: lists, a JSON `POST` and `PUT`, a `DELETE`, an async handler with a query, a login check with and without a token, a redirect, a 404 and an error |
 
 Before measuring each target and scenario, the harness checks the response (status and body). A framework that answers differently is reported as "check failed" and not measured, so every number compares the same work.
 

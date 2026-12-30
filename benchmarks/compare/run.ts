@@ -181,15 +181,21 @@ function stopServer(proc: ChildProcess): Promise<void> {
 
 // Make sure every framework does the same work before measuring it.
 async function check(scenario: Scenario): Promise<string | undefined> {
-  const c = CHECKS[scenario]
-  const res = await fetch(`http://127.0.0.1:${PORT}${c.path}`, {
-    method: c.method,
-    ...(c.body === undefined ? {} : { body: c.body, headers: { 'content-type': 'application/json' } })
-  })
-  const text = await res.text()
-  if (res.status !== c.status) return `status ${res.status}, expected ${c.status}`
-  if (c.text !== undefined && text !== c.text) return `body ${JSON.stringify(text)}, expected ${JSON.stringify(c.text)}`
-  if (c.json !== undefined && JSON.stringify(JSON.parse(text)) !== JSON.stringify(c.json)) return `json ${text}`
+  for (const c of CHECKS[scenario].requests ?? [CHECKS[scenario]]) {
+    const res = await fetch(`http://127.0.0.1:${PORT}${c.path}`, {
+      method: c.method,
+      redirect: 'manual',
+      ...(c.body === undefined ? {} : { body: c.body, headers: { 'content-type': 'application/json' } }),
+      ...('headers' in c && c.headers !== undefined ? { headers: c.headers } : {})
+    })
+    const text = await res.text()
+    const what = `${c.method} ${c.path}:`
+    if (res.status !== c.status) return `${what} status ${res.status}, expected ${c.status}`
+    if (c.text !== undefined && text !== c.text)
+      return `${what} body ${JSON.stringify(text)}, expected ${JSON.stringify(c.text)}`
+    if (c.json !== undefined && JSON.stringify(JSON.parse(text)) !== JSON.stringify(c.json))
+      return `${what} json ${text}`
+  }
   return undefined
 }
 
@@ -199,11 +205,17 @@ async function load(scenario: Scenario, seconds: number): Promise<Sample> {
     url: `http://127.0.0.1:${PORT}${c.path}`,
     method: c.method,
     ...(c.body === undefined ? {} : { body: c.body, headers: { 'content-type': 'application/json' } }),
+    ...(c.requests === undefined ? {} : { requests: c.requests.map(({ status, text, json, ...request }) => request) }),
     connections,
     duration: seconds,
     workers: 2
   })
-  const expected = c.status === 404 ? result.non2xx : result['2xx']
+  let expected = c.status === 404 ? result.non2xx : result['2xx']
+  if (c.requests !== undefined) {
+    expected = 0
+    for (const status of new Set(c.requests.map((request) => request.status)))
+      expected += result.statusCodeStats?.[`${status}`]?.count ?? 0
+  }
   return {
     rps: result.requests.average,
     p50: result.latency.p50,

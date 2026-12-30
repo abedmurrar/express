@@ -95,7 +95,7 @@ A handler that waits for a database takes milliseconds, and then these microseco
 
 ### Look for files last
 
-`express.static()` looks on the disk for every `GET` and `HEAD` request that gets to it, to see if there's a file with that name. Before the routes, it does so for each request to your API too. A small JSON answer then takes 2.1 times the CPU time of the same answer with the files after the route (1.9 to 2.2 times, on six of GitHub's runners with Node.js 24.24.0). Put it after the routes, or give the files a path of their own:
+`express.static()` looks on the disk for every `GET` and `HEAD` request that gets to it, to see if there's a file with that name. Before the routes, it does so for each request to your API too. A small JSON answer then takes twice the CPU time of the same answer with the files after the route (1.6 to 2.6 times, on six of GitHub's runners with Node.js 24.24.0 on 2026-12-30). Put it after the routes, or give the files a path of their own:
 
 ```js
 app.use('/static', express.static('public')); // only looks for requests to /static

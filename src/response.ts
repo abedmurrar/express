@@ -41,6 +41,7 @@ const normalizeType = (require('./utils') as typeof import('./utils')).normalize
 const normalizeTypes = (require('./utils') as typeof import('./utils')).normalizeTypes
 const setCharset = (require('./utils') as typeof import('./utils')).setCharset
 const mimeContentType = (require('./utils') as typeof import('./utils')).mimeContentType
+const remember = (require('./utils') as typeof import('./utils')).remember
 const { etag: strongETag, wetag: weakETag } = require('./utils') as typeof import('./utils')
 const cookie = require('./cookie') as typeof import('./cookie')
 const send = require('./send') as SendFunction
@@ -247,13 +248,17 @@ function headersSent(err: unknown, method: string): unknown {
  */
 
 function formatType(key: string): string {
+  const known = formatTypes.get(key)
+  if (known !== undefined) return known
   const type = normalizeType(key)
   let contentType = type.value
   for (const name of Object.keys(type.params)) {
     contentType += '; ' + name + '=' + type.params[name]
   }
-  return contentType
+  return remember(formatTypes, key, contentType)
 }
+
+const formatTypes = new Map<string, string>()
 
 /**
  * Pass `promise`'s rejection to `next`, as the router does for a handler's

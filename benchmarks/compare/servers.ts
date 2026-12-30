@@ -18,6 +18,8 @@ import { bodyParser } from '@koa/bodyparser'
 import { Hono } from 'hono'
 import { serve } from '@hono/node-server'
 import polkaFactory from 'polka'
+import { MIXED, mixedExpress, mixedFastify, mixedHono, mixedKoa, mixedNodeHttp, mixedPolka } from './mixed.ts'
+import type { MixedRequest } from './mixed.ts'
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -36,6 +38,7 @@ export type Scenario =
   | 'post-json'
   | 'not-found'
   | 'query'
+  | 'mixed'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -47,7 +50,8 @@ export const SCENARIOS: readonly Scenario[] = [
   'mounted',
   'post-json',
   'not-found',
-  'query'
+  'query',
+  'mixed'
 ]
 
 export interface Check {
@@ -58,6 +62,8 @@ export interface Check {
   // exact text, or a JSON value compared after parsing
   text?: string
   json?: unknown
+  // sent in turn, instead of the request above
+  requests?: readonly MixedRequest[]
 }
 
 export const PAYLOAD = { hello: 'world', n: 42, list: [1, 2, 3], nested: { a: true, b: 'x' } }
@@ -77,7 +83,8 @@ export const CHECKS: Record<Scenario, Check> = {
   mounted: { path: '/users/7/friends/42', method: 'GET', status: 200, text: '42' },
   'post-json': { path: '/echo', method: 'POST', body: POST_BODY, status: 200, json: JSON.parse(POST_BODY) },
   'not-found': { path: '/nope', method: 'GET', status: 404 },
-  query: { path: `/search?${QUERY}`, method: 'GET', status: 200, json: QUERY_RESULT }
+  query: { path: `/search?${QUERY}`, method: 'GET', status: 200, json: QUERY_RESULT },
+  mixed: { path: '/health', method: 'GET', status: 200, text: 'ok', requests: MIXED }
 }
 
 type ExpressModule = typeof expressOriginal
@@ -204,6 +211,7 @@ async function startExpress(scenario: Scenario, port: number, dir: string | unde
     app.get('/', (req: Request, res: Response) => {
       res.send('Hello World!')
     })
+  if (scenario === 'mixed') mixedExpress(app, createApp)
   // app.listen() is what most apps call, and what upstream PR #7555 optimises
   await new Promise<void>((resolve) => {
     app.listen(port, '127.0.0.1', () => resolve())
@@ -242,6 +250,7 @@ const fastify: Start = async (scenario, port) => {
   if (scenario === 'json') app.get('/', async () => PAYLOAD)
   if (scenario === 'post-json') app.post('/echo', async (req) => req.body)
   if (scenario === 'query') app.get('/search', async (req) => req.query)
+  if (scenario === 'mixed') mixedFastify(app)
   if (wantsHello(scenario)) app.get('/', async () => 'Hello World!')
   await app.listen({ port, host: '127.0.0.1' })
 }
@@ -305,6 +314,7 @@ const koa: Start = async (scenario, port) => {
     router.get('/', (ctx) => {
       ctx.body = 'Hello World!'
     })
+  if (scenario === 'mixed') mixedKoa(app, router)
   app.use(router.routes())
   await listen(http.createServer(app.callback()), port)
 }
@@ -346,6 +356,7 @@ const hono: Start = async (scenario, port) => {
       return c.json(query)
     })
   }
+  if (scenario === 'mixed') mixedHono(app)
   if (wantsHello(scenario)) app.get('/', (c) => c.text('Hello World!'))
   await new Promise<void>((resolve) => {
     serve({ fetch: app.fetch, port, hostname: '127.0.0.1' }, () => resolve())
@@ -357,7 +368,9 @@ interface PolkaState {
 }
 
 const polka: Start = async (scenario, port) => {
-  const app = polkaFactory()
+  // polka has no body parser of its own; it is built to take Express middleware
+  const json = expressOriginal.json() as unknown as polkaFactory.Middleware
+  const app = scenario === 'mixed' ? mixedPolka(json) : polkaFactory()
   const send = (res: http.ServerResponse, text: string, type = 'text/plain'): void => {
     res.setHeader('Content-Type', type)
     res.end(text)
@@ -390,12 +403,10 @@ const polka: Start = async (scenario, port) => {
   }
   if (scenario === 'params') app.get('/user/:id', (req, res) => send(res, String(req.params.id)))
   if (scenario === 'json') app.get('/', (req, res) => send(res, JSON.stringify(PAYLOAD), 'application/json'))
-  if (scenario === 'post-json') {
-    // polka has no body parser of its own; it is built to take Express middleware
-    app.post('/echo', expressOriginal.json() as unknown as polkaFactory.Middleware, (req, res) => {
+  if (scenario === 'post-json')
+    app.post('/echo', json, (req, res) => {
       send(res, JSON.stringify((req as unknown as { body: unknown }).body), 'application/json')
     })
-  }
   if (scenario === 'query') app.get('/search', (req, res) => send(res, JSON.stringify(req.query), 'application/json'))
   if (wantsHello(scenario)) app.get('/', (req, res) => send(res, 'Hello World!'))
   await new Promise<void>((resolve) => {
@@ -417,6 +428,7 @@ const nodeHttp: Start = async (scenario, port) => {
     res.end(body)
   }
   const server = http.createServer((req, res) => {
+    if (scenario === 'mixed') return mixedNodeHttp(req, res)
     const url = req.url ?? '/'
     const state: PolkaState = {}
     for (let i = 0; i < middleware; i++) state.hits = (state.hits ?? 0) + 1

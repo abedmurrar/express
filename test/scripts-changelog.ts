@@ -36,7 +36,9 @@ describe('scripts/changelog.js link', () => {
     assert.strictEqual(changelog.link(history('5.4.0 / 2026-12-22'), '5.4', 'o/r', 't'), null)
   })
 
-  it('prints the link for a released version of the real History.md', () => {
+  it('prints the link for a released version of the real History.md', function () {
+    // Windows runners can take more than 10 seconds to start Node.js
+    this.timeout(60000)
     const out = execFileSync(process.execPath, [SCRIPT, 'link', '5.4.0', 'abedmurrar/express', 'v5.4.0'], {
       encoding: 'utf8'
     })
@@ -46,7 +48,9 @@ describe('scripts/changelog.js link', () => {
     )
   })
 
-  it('exits with an error for an unknown version or missing arguments', () => {
+  it('exits with an error for an unknown version or missing arguments', function () {
+    // Windows runners can take more than 10 seconds to start Node.js
+    this.timeout(60000)
     assert.throws(() => execFileSync(process.execPath, [SCRIPT, 'link', '9.9.9', 'o/r', 't'], { stdio: 'pipe' }))
     assert.throws(() => execFileSync(process.execPath, [SCRIPT, 'link', '5.4.0'], { stdio: 'pipe' }))
   })

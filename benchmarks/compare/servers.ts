@@ -69,6 +69,7 @@ export type Scenario =
   | 'share-guard'
   | 'share-mw'
   | 'share-opt'
+  | 'share-app'
   | 'k-error'
   | 'k-async-error'
   | 'k-404'
@@ -145,6 +146,7 @@ export const SCENARIOS: readonly Scenario[] = [
   'share-guard',
   'share-mw',
   'share-opt',
+  'share-app',
   'k-error',
   'k-async-error',
   'k-404',
@@ -288,6 +290,12 @@ export const CHECKS: Record<Scenario, Check> = {
   'share-last': { path: '/api/r9/7', method: 'GET', status: 200, json: { id: '7', of: 'r9' } },
   'share-first': { path: '/api/r0/7', method: 'GET', status: 200, json: { id: '7', of: 'r0' } },
   'share-3': { path: '/api/r2/7', method: 'GET', status: 200, json: { id: '7', of: 'r2' } },
+  'share-app': {
+    path: '/api/orders/123456',
+    method: 'GET',
+    status: 200,
+    json: { id: '123456', of: 'orders' }
+  },
   'share-opt': { path: '/api/r9/7', method: 'GET', status: 200, json: { id: '7', of: 'r9' } },
   'share-mw': {
     path: '/api/resource9/123456',
@@ -504,6 +512,7 @@ function listen(server: http.Server, port: number): Promise<void> {
 /** Resources of a small shop: six routers with five routes each. */
 const VIEWS = path.join(import.meta.dirname, 'views')
 const PEOPLE = Array.from({ length: 20 }, (_, i) => ({ id: i, name: `User <${i}>`, email: `user${i}@example.com` }))
+const RESOURCES = ['users', 'products', 'carts', 'reviews', 'tags', 'orders']
 const SHOP = ['auth', 'users', 'products', 'orders', 'carts', 'reviews']
 
 function wantsHello(scenario: Scenario): boolean {
@@ -776,7 +785,19 @@ const express: Start = async (scenario, port, dir) => {
   if (scenario === 'n-text')
     app.post('/note', createApp.text(), (req, res) => void res.json({ n: (req.body as string).length }))
   if (scenario === 'n-wild') app.get('/files/*path', (req, res) => void res.send((req.params as any).path.join('/')))
-  if (scenario === 'share-opt') {
+  if (scenario === 'share-app') {
+    // a typical app: middleware for every request, two more for its API, and a router for each resource
+    for (let i = 0; i < 6; i++) app.use((req, res, next) => next())
+    for (let i = 0; i < 2; i++) app.use('/api', (req, res, next) => next())
+    for (const of of RESOURCES) {
+      const router = createApp.Router()
+      router.get('/', (req, res) => void res.json([]))
+      router.post('/', (req, res) => void res.json([]))
+      router.get('/:id', (req, res) => void res.json({ id: req.params.id, of }))
+      router.delete('/:id', (req, res) => void res.sendStatus(204))
+      app.use('/api/' + of, router)
+    }
+  } else if (scenario === 'share-opt') {
     for (let i = 0; i < 10; i++)
       app.get('/api/r' + i + '{/:id}', (req, res) => void res.json({ id: req.params.id, of: 'r' + i }))
   } else if (scenario === 'share-mw') {
@@ -1087,7 +1108,25 @@ const fastify: Start = async (scenario, port) => {
   }
   if (scenario === 'n-text') app.post('/note', async (req: any) => ({ n: req.body.length }))
   if (scenario === 'n-wild') app.get('/files/*', async (req: any) => req.params['*'])
-  if (scenario === 'share-opt')
+  if (scenario === 'share-app') {
+    for (let i = 0; i < 6; i++) app.addHook('onRequest', async () => {})
+    app.register(
+      async (api) => {
+        for (let i = 0; i < 2; i++) api.addHook('onRequest', async () => {})
+        for (const of of RESOURCES)
+          api.register(
+            async (router) => {
+              router.get('/', async () => [])
+              router.post('/', async () => [])
+              router.get('/:id', async (req) => ({ id: (req.params as { id: string }).id, of }))
+              router.delete('/:id', async (req, reply) => reply.code(204).send())
+            },
+            { prefix: '/' + of }
+          )
+      },
+      { prefix: '/api' }
+    )
+  } else if (scenario === 'share-opt')
     for (let i = 0; i < 10; i++)
       app.get('/api/r' + i + '/:id?', async (req) => ({ id: (req.params as { id: string }).id, of: 'r' + i }))
   else if (scenario === 'share-mw')

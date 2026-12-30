@@ -189,6 +189,8 @@ jobs:
             ONLY=post-10k@50,mix-post@50,post-json@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = lists ]; then
             ONLY=list-1@50,list-4@50,list-long@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          elif [ "$SCENARIOS" = languages ]; then
+            ONLY=lang-2@50,lang-10@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = extended ]; then
             ONLY=ext-list-1@50,ext-list-4@50,ext-filter-1@50,ext-filter-4@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = urls ]; then

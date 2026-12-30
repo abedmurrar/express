@@ -97,6 +97,8 @@ export type Scenario =
   | 'list-1'
   | 'list-4'
   | 'list-long'
+  | 'lang-2'
+  | 'lang-10'
   | 'ext-list-1'
   | 'ext-list-4'
   | 'ext-filter-1'
@@ -164,6 +166,8 @@ export const SCENARIOS: readonly Scenario[] = [
   'list-1',
   'list-4',
   'list-long',
+  'lang-2',
+  'lang-10',
   'ext-list-1',
   'ext-list-4',
   'ext-filter-1',
@@ -175,6 +179,8 @@ export const SCENARIOS: readonly Scenario[] = [
 ]
 
 const LIST = '?page=2&limit=20&status=open&sort=-created'
+const LANGUAGES = ['en', 'ar', 'fr', 'de', 'es', 'it', 'pt-BR', 'ja', 'zh-CN', 'tr']
+const BROWSER_LANGUAGES = { 'Accept-Language': 'de-CH,de;q=0.9,en-US;q=0.8,en;q=0.7,fr;q=0.6' }
 const FILTER = '?filter[status]=open&filter[owner]=7&page[size]=20&page[number]=2'
 const FILTERED = { status: 'open', owner: '7', size: '20', number: '2' }
 const LISTED = { page: '2', limit: '20', status: 'open', sort: '-created' }
@@ -367,6 +373,9 @@ export const CHECKS: Record<Scenario, Check> = {
   // a list whose handler reads req.query once, and once per parameter
   'list-1': { path: '/orders' + LIST, method: 'GET', status: 200, json: LISTED },
   'list-4': { path: '/orders' + LIST, method: 'GET', status: 200, json: LISTED },
+  // the language of the answer, from a browser's five, for an app with two and with ten
+  'lang-2': { path: '/', method: 'GET', headers: BROWSER_LANGUAGES, status: 200, json: { language: 'de' } },
+  'lang-10': { path: '/', method: 'GET', headers: BROWSER_LANGUAGES, status: 200, json: { language: 'de' } },
   // the same with the "extended" query parser, and nested parameters
   'ext-list-1': { path: '/orders' + LIST, method: 'GET', status: 200, json: LISTED },
   'ext-list-4': { path: '/orders' + LIST, method: 'GET', status: 200, json: LISTED },
@@ -680,6 +689,10 @@ const express: Start = async (scenario, port, dir) => {
     app.post('/form', createApp.urlencoded({ extended: true }), (req: Request, res: Response) => {
       res.json({ n: Object.keys(req.body).length })
     })
+  if (scenario === 'lang-2')
+    app.get('/', (req: any, res: any) => void res.json({ language: req.acceptsLanguages(['en', 'de']) }))
+  if (scenario === 'lang-10')
+    app.get('/', (req: any, res: any) => void res.json({ language: req.acceptsLanguages(LANGUAGES) }))
   if (scenario.startsWith('ext-')) app.set('query parser', 'extended')
   if (scenario === 'ext-filter-1')
     app.get('/orders', (req: any, res: any) => {
@@ -965,6 +978,12 @@ const fastify: Start = async (scenario, port) => {
   // written by hand: Fastify has no ETag of its own
   if (scenario === 'json-304') app.get('/', async (req, reply) => reply.code(304).send())
   if (scenario === 'post-json') app.post('/echo', async (req) => req.body)
+  // Fastify has nothing of its own for this
+  if (scenario === 'lang-2' || scenario === 'lang-10') {
+    const accepts = require('accepts')
+    const languages = scenario === 'lang-2' ? ['en', 'de'] : LANGUAGES
+    app.get('/', async (req) => ({ language: accepts(req.raw).languages(languages) }))
+  }
   if (scenario === 'ext-filter-1' || scenario === 'ext-filter-4')
     app.get('/orders', async (req: any) => {
       const { filter, page } = req.query

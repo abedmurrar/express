@@ -95,6 +95,8 @@ interface Inner {
   router: InnerRouter
   watch: StackWatch
   length: number
+  /** Those of its first layer: lib/configure.ts makes new ones for every layer. */
+  matchers: unknown
 }
 
 /** A place in the tree: the parts of a path up to a slash or its end. */
@@ -251,7 +253,7 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
       const paths = innerPaths(layer, mount, watch.layers)
       if (paths !== undefined) {
         for (const path of paths) plant(tree, path, position)
-        inner.push({ position, router, watch, length: watch.layers.length })
+        inner.push({ position, router, watch, length: watch.layers.length, matchers: watch.layers[0]!.matchers })
         return false
       }
     }
@@ -380,11 +382,13 @@ function isWhole(path: string, url: unknown): boolean {
 /** Whether the routers from `from` to `to` that are in the tree by their own paths are as they were. */
 
 function innerUnchanged({ inner, handle }: PathIndex, from: number, to: number): boolean {
-  for (const { position, router, watch, length } of inner) {
+  for (const { position, router, watch, length, matchers } of inner) {
     if (
       position >= from &&
       position < to &&
-      (untouchedWatch(router, handle) !== watch || watch.layers.length !== length)
+      (untouchedWatch(router, handle) !== watch ||
+        watch.layers.length !== length ||
+        watch.layers[0]!.matchers !== matchers)
     ) {
       return false
     }

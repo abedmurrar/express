@@ -33,6 +33,8 @@ const mountMatch: typeof symbols.mountMatch = symbols.mountMatch
 const routeMatch: typeof symbols.routeMatch = symbols.routeMatch
 const matchedRoute: typeof symbols.matchedRoute = symbols.matchedRoute
 const debug = (require('node:util') as typeof import('node:util')).debuglog('router')
+// Node reads NODE_DEBUG once, when the process starts
+const debugging = debug.enabled
 
 import type {
   Layer as LayerInstance,

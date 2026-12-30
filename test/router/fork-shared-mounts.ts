@@ -12,12 +12,13 @@ import { parse } from 'node:url'
 import { format } from 'node:util'
 import fc from 'fast-check'
 import baseline from 'express-baseline'
-import createDebug from 'debug'
 import express from '../..'
 import Layer from '../../lib/router/lib/layer'
 import { requestChannel } from '../../lib/router/lib/tracing'
 import { check, timeout } from '../property/support'
+import { freshExpress } from '../support/deprecations'
 
+const util = require('node:util') // to replace its debuglog, below
 const { PROPERTY_RUNS } = process.env
 const RUNS = PROPERTY_RUNS ? Number(PROPERTY_RUNS) : 300
 
@@ -586,21 +587,21 @@ describe('routers mounted at the same path', function () {
     })
 
     it('for debug output', async function () {
-      const { router } = siblings()
-      // enough for an index of its own while it is on
-      for (let i = 0; i < 12; i++) router.get('/r' + i, record('r' + i))
-      const { log } = createDebug
+      // Node reads NODE_DEBUG once, so a copy of Express gets a stand-in for debuglog
+      const { debuglog } = util
       const lines: string[] = []
-      createDebug.log = (...line) => lines.push(format(...line))
-      assert.strictEqual(await entered(router, '/api/c'), 1)
-      createDebug.enable('router')
+      const log = Object.assign((...line) => lines.push(format(...line)), { enabled: true })
+      util.debuglog = (section) => (section === 'router' ? log : debuglog(section))
+      let copy
       try {
-        assert.strictEqual(await entered(router, '/api/c'), 3)
+        copy = freshExpress()
       } finally {
-        createDebug.disable()
-        createDebug.log = log
+        util.debuglog = debuglog
       }
-      assert.strictEqual(await entered(router, '/api/c'), 1)
+      const { router } = siblings(copy.Router)
+      // enough for an index of its own
+      for (let i = 0; i < 12; i++) router.get('/r' + i, record('r' + i))
+      assert.strictEqual(await entered(router, '/api/c'), 3)
       assert.strictEqual(lines.filter((line) => line.includes('dispatching GET /c')).length, 3)
     })
 
@@ -637,6 +638,18 @@ describe('routers mounted at the same path', function () {
   })
 
   describe('are looked at again', function () {
+    it('when one follows other routing settings, as the router of an app that is mounted', async function () {
+      const app = express()
+      app.enable('strict routing')
+      app.get('/users/', record('users'))
+      const { router } = siblings()
+      router.use('/api', app.router)
+      assert.deepStrictEqual(await trace(router, '/api/users'), ['done'])
+      app.disable('strict routing')
+      express().use('/other', app)
+      assert.match((await trace(router, '/api/users'))[0]!, /^users GET/)
+    })
+
     it('when one gets a route after the first request', async function () {
       const { router, inner } = siblings()
       assert.strictEqual(await entered(router, '/api/x'), 0)

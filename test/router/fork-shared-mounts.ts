@@ -1211,7 +1211,6 @@ describe('routers mounted at the same path', function () {
     })
 
     it('in more than a stack takes', async function () {
-      this.timeout(20000)
       const router = express.Router()
       let ran = 0
       for (let i = 0; i < 3000; i++) {
@@ -1219,7 +1218,7 @@ describe('routers mounted at the same path', function () {
         mounted.use((req, res, next) => {
           ran++
           next()
-        })
+        }, 20000)
         mounted.get('/a', record('a'))
         router.use('/api', mounted)
       }

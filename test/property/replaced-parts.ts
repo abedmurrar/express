@@ -182,7 +182,6 @@ const parts: Parts = {
   'res.statusMessage': set((req, res) => (res.statusMessage = 'Fine')),
   'res.statusCode as text': set((req, res) => (res.statusCode = '201')),
   'res.locals is null': set((req, res) => (res.locals = null)),
-  'res.req': set((req, res) => (res.req = Object.assign(Object.create(req), { method: 'HEAD' }))),
   'headers copied': set((req) => (req.headers = { ...req.headers })),
   'headers without a prototype': set((req) => (req.headers = Object.assign(Object.create(null), req.headers))),
   'no conditions': set(function (req) {

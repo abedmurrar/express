@@ -115,6 +115,8 @@ interface PathIndex {
   matchers: Array<IndexedLayer['matchers'] | undefined>
   /** Whether each layer is tried for every request. */
   always: boolean[]
+  /** The path a layer is mounted at, when it has no syntax: often the one before is mounted there too. */
+  mounts: Array<string | undefined>
   tree: Branch
   /** The routers in the tree by their own paths. */
   inner: Inner[]
@@ -240,12 +242,13 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
   const layers = stack.slice()
   const tree = new Branch()
   const inner: Inner[] = []
-  const mounts = handle === undefined ? [] : layers.map((layer) => mountPath(layer, handle))
+  const mounts = new Array<string | undefined>(layers.length).fill(undefined)
+  const routers = handle === undefined ? [] : layers.map((layer) => mountPath(layer, handle))
   let skippable = 0
 
   const always = Array.from(layers, function (layer: IndexedLayer | undefined, position) {
-    const mount = mounts[position]
-    if (layer !== undefined && mount !== undefined && mounts.indexOf(mount) !== mounts.lastIndexOf(mount)) {
+    const mount = routers[position]
+    if (layer !== undefined && mount !== undefined && routers.indexOf(mount) !== routers.lastIndexOf(mount)) {
       const router = layer.handle as InnerRouter
       const watch = watchOf(router) as StackWatch
       const paths = innerPaths(layer, mount, watch.layers)
@@ -262,6 +265,8 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
       const paths = layer.matchers.map((matcher) => patterns.get(matcher))
       if (!paths.includes(undefined)) {
         for (const path of paths) plant(tree, path as Pattern, position)
+        const { text, end } = paths[0] as Pattern
+        if (!end && paths.length === 1 && isPlain(text)) mounts[position] = text
         skippable++
         return false
       }
@@ -275,6 +280,7 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
     layers,
     matchers: Array.from(layers, (layer: IndexedLayer | undefined) => layer?.matchers),
     always,
+    mounts,
     tree,
     inner,
     handle,
@@ -418,6 +424,10 @@ class Cursor {
     // past the end: a layer added during the request. A path such as "*" matches
     // nothing in the tree, but isn't made of parts
     if (index === undefined || index.always[from] !== false || path.charCodeAt(0) !== 47 /* / */) return from
+
+    // to look at one path takes less than to go through the tree
+    const mount = index.mounts[from]
+    if (mount !== undefined && path.startsWith(mount)) return from
 
     const to = firstMatch(index.tree, path, 0, from, index.layers.length)
     const untouched = this.watch !== undefined && !this.watch.touched

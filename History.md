@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.14 / 2026-12-30
+===================
+
 ## ⚡ Performance
 
 * A router with `mergeParams: true` copies its parent's parameters faster. `req.params` has no prototype, and V8 leaves its optimized code to copy such an object with `Object.assign()`. A route behind two routers, `/users/:user/posts/:post`, answers 5.6% more requests per second (median of six GitHub runners, 3.3% to 7.5%). Handlers get the same `req.params` as before.

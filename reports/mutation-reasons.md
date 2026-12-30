@@ -30,6 +30,7 @@ Mutants that turned out to be missing tests, added on 2026-12-26 and 2026-12-27:
 - 68: `eq <= end`: an `=` can't be where the `&` or the end of the string is.
 - 71: the `__proto__` half: assigning a string to `__proto__` on a plain object does nothing.
 - 106 and 107: the shortcuts in `decode`: replacing no "+", or decoding text with no `%`, gives the same text.
+- In `readPairs()` (added on 2026-12-30), the same four: `escapes` and `pluses` forced true, when to look for the next `=`, `eq <= end`, and in `withSpaces()` the search for a "+" before it is replaced.
 
 ### `src/server-classes.ts`
 
@@ -48,6 +49,7 @@ Added on 2026-12-29, by name, since `mutation-baseline.md` is older than this fi
 - 734: `at !== -1` forced true: with no "@", `substring(0)` is the whole host.
 - 762: the `[` check forced true: a host that passed `req.host` has only digits after its first `:`, so a `]` without `[` comes before it and the offset finds the same `:`.
 - 824: the `''` default replaced: any default other than `xmlhttprequest` gives `false`.
+- `nodeParse` and `nodeUnescape` taken without looking whether something replaced them (added on 2026-12-30): `test/fork-query-reads.ts` catches both, but in a process of its own, where Stryker's change isn't active. Planted by hand in `lib/`, each fails one test.
 
 ### `src/response.ts`
 

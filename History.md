@@ -4,9 +4,14 @@ Unreleased (fork)
 ## ⚡ Performance
 
 * `req.acceptsLanguages()` is much faster, and so are `req.acceptsEncodings()` and `req.acceptsCharsets()`: they remember what they answered for a header and a list, as `req.accepts()` does. For a browser that sends five languages, an app with ten answers 33.5% more requests per second (median of six GitHub runners, 20.6% to 40.0%), and one with two 12.8% more (8.9% to 15.7%).
+* `req.query` is parsed once per request for a nested query string with the `extended` parser too, such as `?filter[status]=open&page[size]=20`. A handler that reads it twice answers 15.2% more requests per second (median of six GitHub runners, 13.6% to 18.1%), and one that reads it four times 43.9% more (40.1% to 53.8%). One that reads it once answers 1.6% fewer (0.5% to 3.7%), as each read gives a copy.
 * `req.query` is parsed once per request with the default parser, not at every read. A handler that reads `req.query.page`, `req.query.limit`, `req.query.status` and `req.query.sort` answers 6.5% more requests per second (median of six GitHub runners, 3.2% to 8.6%), and 21.6% more when the URL has a query string of 170 characters (8.1% to 25.3%). Each read still gives a new object, as on Express 5.3.0.
 * Requests with a long URL are answered faster: Express looked at every character of it, and once more in each mounted router. It now uses a regular expression and `indexOf()` for a URL of more than 16 characters. A path with three UUIDs, and a URL with a query string of 187 characters: 3.0% more requests per second each (medians of six GitHub runners, 1.2% to 4.0% and 2.4% to 8.7%).
 * `res.redirect()` answers 3.2% more requests per second (median of six GitHub runners, 2.3% to 6.3%). It names `Accept` in the `Vary` header, which no longer goes through a list when the response has no `Vary` yet, and `res.format()` remembers the `Content-Type` of a type it has written before.
+
+## 🧪 Tests
+
+* The comparison with Express 5.3.0 asks again when Windows has no socket buffer left for a request. That failed a test in one run.
 
 ## 📝 Docs
 

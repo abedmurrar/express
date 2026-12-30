@@ -633,7 +633,7 @@ const query = req.query;
 query.page ??= '1';
 ```
 
-With the default parser, `simple`, the fork reads the query string once per request, however often a handler reads `req.query`. The `extended` parser and a function of your own run at every read, as on Express 5.3.0.
+With the default parser, `simple`, the fork reads the query string once per request, however often a handler reads `req.query`. So does the `extended` parser for a nested string, such as `?filter[status]=open`. A function of your own runs at every read, as on Express 5.3.0.
 
 ::: warning
 

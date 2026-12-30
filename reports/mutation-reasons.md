@@ -49,6 +49,7 @@ Added on 2026-12-29, by name, since `mutation-baseline.md` is older than this fi
 - 734: `at !== -1` forced true: with no "@", `substring(0)` is the whole host.
 - 762: the `[` check forced true: a host that passed `req.host` has only digits after its first `:`, so a `]` without `[` comes before it and the offset finds the same `:`.
 - 824: the `''` default replaced: any default other than `xmlhttprequest` gives `false`.
+- `negotiate()` (added on 2026-12-30): `header.length <= ACCEPT_REMEMBER_LIMIT` forced true or made `<`, `typeof header === 'string'` forced true, and the second `key !== undefined` forced true: they decide which answers are kept, and an answer that isn't kept is worked out again. Each map stays at its 100 entries either way.
 
 ### `src/response.ts`
 

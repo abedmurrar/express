@@ -16,8 +16,10 @@
  * - A part without path syntax (`\`, `:`, `*`, `{`) requires that text. A part
  *   with a parameter (`:id`, `v:major.:minor`) takes any text: a parameter
  *   never matches a slash, so it is still one part.
- * - From the first part with a wildcard, an optional group or a quoted name,
- *   which can have slashes in them, anything goes.
+ * - From the first part with a wildcard or a quoted name, which can have slashes
+ *   in them, anything goes.
+ * - A path with optional groups is as many paths, with and without each of them:
+ *   `/users{/:id}` is `/users` and `/users/:id`.
  * - A route needs as many parts as its path has, with or without one trailing
  *   slash; after the parts of a `use()` path anything can follow.
  *
@@ -70,7 +72,8 @@ const { watchOf } = require('./stack-watch') as typeof import('./stack-watch')
 
 /** The string a matcher was built from, and how. */
 interface Pattern {
-  text: string
+  /** The path, or each of the paths that it stands for with its optional groups. */
+  texts: string[]
   end: boolean
   sensitive: boolean
 }
@@ -117,6 +120,8 @@ interface PathIndex {
   matchers: Array<IndexedLayer['matchers'] | undefined>
   /** Whether each layer is tried for every request. */
   always: boolean[]
+  /** The path a layer is mounted at, when it has no syntax: often the one before is mounted there too. */
+  mounts: Array<string | undefined>
   tree: Branch
   /** The routers in the tree by their own paths. */
   inner: Inner[]
@@ -137,6 +142,9 @@ const OPEN = /[*{]|:"/
 
 const NOT_ASCII = /[^\x00-\x7f]/
 
+/** The most optional groups of a path to look inside: each makes twice as many paths. */
+const MAX_GROUPS = 4
+
 const patterns = new WeakMap<MatchFunction<ParamData>, Pattern>()
 
 /**
@@ -145,7 +153,22 @@ const patterns = new WeakMap<MatchFunction<ParamData>, Pattern>()
  */
 
 function describe(matcher: MatchFunction<ParamData>, text: string, end: boolean, sensitive: boolean): void {
-  if (text.charCodeAt(0) === 47 /* / */) patterns.set(matcher, { text, end, sensitive })
+  const texts = expand(text)
+  if (texts.every((text) => text.charCodeAt(0) === 47 /* / */)) patterns.set(matcher, { texts, end, sensitive })
+}
+
+/** The paths that `text` stands for, without and with each of its optional groups. */
+
+function expand(text: string): string[] {
+  const close = text.indexOf('}')
+  // a brace after a backslash or in a quoted name isn't a group
+  if (close === -1 || /[\\"]/.test(text) || text.split('{').length > MAX_GROUPS + 1) return [text]
+
+  // the first one that ends has no other in it
+  const open = text.lastIndexOf('{', close)
+  const before = text.slice(0, open)
+  const after = text.slice(close + 1)
+  return expand(before + after).concat(expand(before + text.slice(open + 1, close) + after))
 }
 
 /**
@@ -156,16 +179,19 @@ function isPlain(text: string): boolean {
   return !SYNTAX.test(text)
 }
 
-/** Put the layer at `position` in the tree, for one of its paths. */
+/** Put the layer at `position` in the tree, for one of its patterns. */
 
-function plant(tree: Branch, { text, end, sensitive }: Pattern, position: number): void {
+function plant(tree: Branch, { texts, end, sensitive }: Pattern, position: number): void {
+  for (const text of texts) placeOf(tree, text, end, sensitive).push(position)
+}
+
+/** Where in the tree the positions of the layers with the path `text` are. */
+
+function placeOf(tree: Branch, text: string, end: boolean, sensitive: boolean): number[] {
   let branch = tree
 
   for (const part of text.slice(1).split('/')) {
-    if (OPEN.test(part)) {
-      branch.open.push(position)
-      return
-    }
+    if (OPEN.test(part)) return branch.open
 
     if (!isPlain(part) || (!sensitive && NOT_ASCII.test(part))) {
       branch = branch.any ??= new Branch()
@@ -179,7 +205,7 @@ function plant(tree: Branch, { text, end, sensitive }: Pattern, position: number
     branch = next
   }
 
-  ;(end ? branch.ends : branch.open).push(position)
+  return end ? branch.ends : branch.open
 }
 
 /**
@@ -195,13 +221,20 @@ function untouchedWatch(router: InnerRouter, handle: unknown): StackWatch | unde
     : undefined
 }
 
+/** The path that `layer` is mounted at, when it has only one, without syntax. */
+
+function plainMount({ matchers }: IndexedLayer): string | undefined {
+  const pattern = matchers.length === 1 ? patterns.get(matchers[0]!) : undefined
+  if (pattern === undefined || pattern.end || pattern.texts.length !== 1) return undefined
+  return isPlain(pattern.texts[0]!) ? pattern.texts[0] : undefined
+}
+
 /** The path that `layer` mounts such a router at ("" for "/"), when it has no syntax. */
 
 function mountPath(layer: IndexedLayer | undefined, handle: unknown): string | undefined {
   if (layer === undefined || untouchedWatch(layer.handle as InnerRouter, handle) === undefined) return undefined
   if (layer.slash) return ''
-  const pattern = layer.matchers.length === 1 ? patterns.get(layer.matchers[0]!) : undefined
-  return pattern !== undefined && isPlain(pattern.text) ? pattern.text : undefined
+  return plainMount(layer)
 }
 
 /**
@@ -221,11 +254,10 @@ function innerPaths(layer: IndexedLayer, mount: string, layers: readonly Layer[]
     for (const matcher of inner.matchers) {
       const pattern = patterns.get(matcher)
       if (pattern === undefined) return undefined
-      const { text, end } = pattern
-      const sensitive = mountSensitive && pattern.sensitive
-      paths.push({ text: mount + text, end, sensitive })
+      const texts = pattern.texts.map((text) => mount + text)
       // the mount path itself is "/" to the router below
-      if (text === '/' && mount !== '') paths.push({ text: mount, end, sensitive })
+      if (mount !== '' && pattern.texts.includes('/')) texts.push(mount)
+      paths.push({ texts, end: pattern.end, sensitive: mountSensitive && pattern.sensitive })
     }
   }
 
@@ -242,12 +274,13 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
   const layers = stack.slice()
   const tree = new Branch()
   const inner: Inner[] = []
-  const mounts = handle === undefined ? [] : layers.map((layer) => mountPath(layer, handle))
+  const mounts = new Array<string | undefined>(layers.length).fill(undefined)
+  const routers = handle === undefined ? [] : layers.map((layer) => mountPath(layer, handle))
   let skippable = 0
 
   const always = Array.from(layers, function (layer: IndexedLayer | undefined, position) {
-    const mount = mounts[position]
-    if (layer !== undefined && mount !== undefined && mounts.indexOf(mount) !== mounts.lastIndexOf(mount)) {
+    const mount = routers[position]
+    if (layer !== undefined && mount !== undefined && routers.indexOf(mount) !== routers.lastIndexOf(mount)) {
       const router = layer.handle as InnerRouter
       const watch = watchOf(router) as StackWatch
       const paths = innerPaths(layer, mount, watch.layers)
@@ -264,6 +297,7 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
       const paths = layer.matchers.map((matcher) => patterns.get(matcher))
       if (!paths.includes(undefined)) {
         for (const path of paths) plant(tree, path as Pattern, position)
+        mounts[position] = plainMount(layer)
         skippable++
         return false
       }
@@ -277,6 +311,7 @@ function build(stack: readonly IndexedLayer[], match: IndexedLayer['match'], han
     layers,
     matchers: Array.from(layers, (layer: IndexedLayer | undefined) => layer?.matchers),
     always,
+    mounts,
     tree,
     inner,
     handle,
@@ -422,6 +457,10 @@ class Cursor {
     // past the end: a layer added during the request. A path such as "*" matches
     // nothing in the tree, but isn't made of parts
     if (index === undefined || index.always[from] !== false || path.charCodeAt(0) !== 47 /* / */) return from
+
+    // to look at one path takes less than to go through the tree
+    const mount = index.mounts[from]
+    if (mount !== undefined && path.startsWith(mount)) return from
 
     const to = firstMatch(index.tree, path, 0, from, index.layers.length)
     const untouched = this.watch !== undefined && !this.watch.touched

@@ -131,6 +131,15 @@ The router tries your routes in the order you added them, and skips the ones who
 
 Any other string can be skipped, with parameters too: `/repos/:owner/:repo/issues/:id` is only tried for a path with that `repos` and that `issues` in it.
 
+Routers that you mount at the same path are skipped by the paths of their own routes, since 5.5.15:
+
+```js
+app.use('/api', usersRouter); // has /users and /users/:id
+app.use('/api', ordersRouter); // has /orders and /orders/:id
+```
+
+A request for `/api/orders/7` doesn't go into `usersRouter`. It does when that router has middleware for every path, as in `usersRouter.use(checkLogin)`: Express has to run it, and so it runs for the requests of every router that comes after it too. If it's meant for the users only, give it their path: mount the router with `app.use('/api/users', usersRouter)`, and its routes become `/` and `/:id`.
+
 ### Don't use synchronous functions
 
 Synchronous functions and methods tie up the executing process until they return. A single call to a synchronous function might return in a few microseconds or milliseconds, however in high-traffic websites, these calls add up and reduce the performance of the app. Avoid their use in production.

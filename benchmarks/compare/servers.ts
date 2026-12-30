@@ -90,6 +90,10 @@ export type Scenario =
   | 'mix'
   | 'mix-get'
   | 'mix-post'
+  | 'step-param'
+  | 'step-mount'
+  | 'step-parser'
+  | 'step-routes'
 
 export const SCENARIOS: readonly Scenario[] = [
   'hello',
@@ -141,7 +145,11 @@ export const SCENARIOS: readonly Scenario[] = [
   'n-spa',
   'mix',
   'mix-get',
-  'mix-post'
+  'mix-post',
+  'step-param',
+  'step-mount',
+  'step-parser',
+  'step-routes'
 ]
 
 export interface Check {
@@ -309,6 +317,11 @@ export const CHECKS: Record<Scenario, Check> = {
   // optimized code for one kind of request is faster than for many
   mix: { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD, requests: MIX },
   'mix-get': { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },
+  // `json`, and then the parts of `mix-get` one after another
+  'step-param': { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },
+  'step-mount': { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },
+  'step-parser': { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },
+  'step-routes': { path: '/api/users/7', method: 'GET', status: 200, json: PAYLOAD },
   'mix-post': { path: '/api/users', method: 'POST', body: POST_BODY, status: 201, json: JSON.parse(POST_BODY) },
   app: {
     path: '/api/users/7',
@@ -677,6 +690,21 @@ const express: Start = async (scenario, port, dir) => {
     app.get('/api/users/:id', (req, res) => void res.json(PAYLOAD))
     app.get('/*page', (req, res) => res.sendFile('index.html', { root: PUBLIC }))
   }
+  if (scenario.startsWith('step-')) {
+    const answer = (req: Request, res: Response) => void res.json(PAYLOAD)
+    if (scenario === 'step-param') app.get('/api/users/:id', answer)
+    else {
+      if (scenario !== 'step-mount') app.use(createApp.json())
+      const api = createApp.Router()
+      if (scenario === 'step-routes') api.get('/users', answer)
+      api.get('/users/:id', answer)
+      if (scenario === 'step-routes') {
+        api.post('/users', answer).put('/users/:id', answer).delete('/users/:id', answer).get('/orders/:id', answer)
+        app.use('/admin', createApp.Router().get('/stats', answer))
+      }
+      app.use('/api', api)
+    }
+  }
   if (scenario.startsWith('mix')) {
     app.use(createApp.json())
     const api = createApp.Router()
@@ -927,6 +955,23 @@ const fastify: Start = async (scenario, port) => {
     app.register(fastifyStatic, { root: PUBLIC })
     app.get('/api/users/:id', async () => PAYLOAD)
     app.setNotFoundHandler((_req, reply) => reply.sendFile('index.html'))
+  }
+  if (scenario.startsWith('step-')) {
+    const answer = async () => PAYLOAD
+    if (scenario === 'step-param') app.get('/api/users/:id', answer)
+    else
+      app.register(
+        async (api) => {
+          api.get('/users/:id', answer)
+          if (scenario === 'step-routes') {
+            api.get('/users', answer).post('/users', answer).put('/users/:id', answer).delete('/users/:id', answer)
+            api.get('/orders/:id', answer)
+          }
+        },
+        { prefix: '/api' }
+      )
+    if (scenario === 'step-routes')
+      app.register(async (admin) => void admin.get('/stats', answer), { prefix: '/admin' })
   }
   if (scenario.startsWith('mix')) {
     app.register(

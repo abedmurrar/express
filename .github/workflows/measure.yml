@@ -183,6 +183,8 @@ jobs:
             ONLY=n-form@50,post-form@50,post-json@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = files ]; then
             ONLY=static-304@50,miss@50,static@50,sendfile@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          elif [ "$SCENARIOS" = steps ]; then
+            ONLY=json@50,step-param@50,step-mount@50,step-parser@50,step-routes@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = mix ]; then
             ONLY=mix@50,mix-get@50,mix-post@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = early ]; then

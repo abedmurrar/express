@@ -35,6 +35,15 @@ class StackWatch implements ProxyHandler<Layer[]> {
   readonly shown: Layer[] = new Proxy(this.layers, this)
   /** Whether anything outside the router has had a layer, or changed the stack. */
   touched = false
+  /** The router itself: a tool's copy of it can have its `stack` and this watch too. */
+  readonly router: object
+  /** The paths it has routers mounted at, and whether two are at the same one. */
+  readonly mounts = new Set<unknown>()
+  sharedMount = false
+
+  constructor(router: object) {
+    this.router = router
+  }
 
   // Each way to a layer or to a change ends in one of these four: a push, for
   // one, gets `push` and `length` and then defines two properties.
@@ -82,7 +91,7 @@ const watches = new WeakMap<Layer[], StackWatch>()
 
 /** Give `router` its empty stack. */
 function watchStack(router: object): void {
-  const watch = new StackWatch()
+  const watch = new StackWatch(router)
   watches.set(watch.shown, watch)
   Object.defineProperty(router, stackWatch, { value: watch })
   ;(router as Watched).stack = watch.shown

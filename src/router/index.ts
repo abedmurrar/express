@@ -311,11 +311,6 @@ proto.handle = function handleRequest(req, res, callback) {
   const watch = watchOf(this)
   const stack = watch === undefined ? this.stack : watch.layers
 
-  // Not in router 2.2.0: the index of the stack's paths, to skip the layers a
-  // path can't match (lib/path-index.ts)
-  const cursor: Cursor | undefined =
-    stack.length < pathIndex.MIN_INDEXED ? undefined : pathIndex.cursorFor(stack, layerMatch, watch)
-
   // manage inter-router variables
   const parentParams = req.params
   const parentUrl = req.baseUrl || ''
@@ -332,6 +327,15 @@ proto.handle = function handleRequest(req, res, callback) {
 
   // Not in router 2.2.0: see lib/stack-watch.ts. A subscriber is given layers, and so is a tool's method, as its `this`
   if (watch !== undefined && (traced || methodReplaced(Layer.prototype))) watch.touched = true
+
+  // Not in router 2.2.0: the index of the stack's paths, to skip the layers a
+  // path can't match (lib/path-index.ts), and the routers mounted at one path
+  // that have no layer for it, unless a tool would miss them
+  const lookInside = watch !== undefined && watch.sharedMount && !watch.touched && !debugging
+  const cursor: Cursor | undefined =
+    lookInside || stack.length >= pathIndex.MIN_INDEXED
+      ? pathIndex.cursorFor(stack, layerMatch, watch, lookInside ? routerHandle : undefined)
+      : undefined
 
   // setup next layer
   req.next = next
@@ -426,7 +430,7 @@ proto.handle = function handleRequest(req, res, callback) {
 
     while (!match && idx < stack.length) {
       if (cursor !== undefined) {
-        idx = cursor.next(stack, idx, path)
+        idx = cursor.next(stack, idx, path, protohost === '' ? req.url : undefined)
         if (idx === stack.length) break
       }
 
@@ -696,6 +700,13 @@ proto.use = function use(handler, ...rest) {
     layer.route = undefined
 
     layersOf(this).push(layer)
+
+    // Not in router 2.2.0: see lib/path-index.ts
+    const watch = watchOf(this)
+    if (watch !== undefined && fn instanceof Router) {
+      if (watch.mounts.has(path)) watch.sharedMount = true
+      watch.mounts.add(path)
+    }
   }
 
   // Not in upstream (router 2.2.0, 2.3.0): warn about a path no request can
@@ -865,6 +876,9 @@ function generateOptionsResponder(res: RouterResponse, methods: string[]) {
  */
 
 const layerMatch = Layer.prototype.match
+
+/** `Router.prototype.handle` as loaded, for the same index. @private */
+const routerHandle = proto.handle
 
 /**
  * Not in router 2.2.0: whether a monitoring tool has wrapped the layer's

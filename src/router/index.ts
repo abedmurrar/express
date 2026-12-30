@@ -453,7 +453,7 @@ proto.handle = function handleRequest(req, res, callback) {
 
     while (!match && idx < stack.length) {
       if (cursor !== undefined) {
-        idx = cursor.next(stack, idx, path, protohost === '' ? req.url : undefined)
+        idx = cursor.next(stack, idx, path, protohost === '' ? req.url : undefined, req, res)
         if (idx === stack.length) break
       }
 
@@ -729,7 +729,7 @@ proto.use = function use(handler, ...rest) {
 
     // Not in router 2.2.0: see lib/path-index.ts
     const watch = watchOf(this)
-    if (watch !== undefined && fn instanceof Router) {
+    if (watch !== undefined && (fn instanceof Router || routeList.mountedApps.has(fn))) {
       if (watch.mounts.has(path)) watch.sharedMount = true
       watch.mounts.add(path)
     }

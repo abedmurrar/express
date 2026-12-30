@@ -503,6 +503,18 @@ describe('routers mounted at the same path', function () {
       assert.strictEqual(ran[0], 'param api')
     })
 
+    it('when the mount path has an optional part: they are at two paths', async function () {
+      for (const Router of [baseline.Router, express.Router] as any[]) {
+        const { router } = siblings(Router, '/api{/v1}')
+        for (const url of ['/api/c', '/api/v1/c', '/API/V1/C']) {
+          const [first, last] = await trace(router, url)
+          assert.match(first!, /^c GET/, url)
+          assert.strictEqual(last, 'done')
+        }
+        assert.deepStrictEqual(await trace(router, '/api/v2/c'), ['done'])
+      }
+    })
+
     it('when they are empty, which takes a turn of the event loop', async function () {
       for (const Router of [express.Router, baseline.Router] as any[]) {
         const { router } = siblings(Router)

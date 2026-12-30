@@ -318,7 +318,7 @@ For more information, see [Using Environment Variables In systemd Units](https:/
   ```
 
   A server that `app.listen()` returned has them already.
-* **An app mounted in another app** with `app.use()`, when it adds members to its own `app.request` or `app.response`. A small one gets 21% to 25% fewer requests per second. Add the members to the outer app's instead: the mounted app inherits them. In Express 5, every mounted app costs that.
+* **An app mounted in another app** with `app.use()`, when it adds members to its own `app.request` or `app.response`. A small one gets 21% to 25% fewer requests per second. Add the members to the outer app's instead: the mounted app inherits them. In Express 5, every mounted app costs that. An app in a router (`router.use('/blog', blog)`), or one that a function calls, as `vhost` does, costs it too when either app adds members: such an app doesn't inherit the outer one's.
 
 Measured on 2026-12-29 with Node.js 24.24.0, on six of GitHub's runners with four kinds of CPU. On Node.js 22 [both cost more](/fork/benchmarks#on-nodejs-22).
 

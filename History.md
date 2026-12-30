@@ -5,6 +5,9 @@ Unreleased (fork)
 
 * The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks#the-fork-compared-with-express-530-and-fastify) has the numbers of 5.5.14, and a new scenario, `mixed`: an API that gets twelve kinds of requests in turn, as real servers do. The fork serves 40% to 68% more of them per second than Express 5.3.0, and Fastify is 1.20 to 1.37 times faster, or 1.11 to 1.16 times with the same headers.
 * The performance page has a new number for [files looked for before the routes](https://abedmurrar.github.io/express/advanced/best-practice-performance#look-for-files-last): since 5.5.14 a small JSON answer then takes twice the CPU time, where it took 2.1 times.
+## ⚡ Performance
+
+* `res.redirect()` answers 3.2% more requests per second (median of six GitHub runners, 2.3% to 6.3%). It names `Accept` in the `Vary` header, which no longer goes through a list when the response has no `Vary` yet, and `res.format()` remembers the `Content-Type` of a type it has written before.
 
 5.5.14 / 2026-12-30
 ===================

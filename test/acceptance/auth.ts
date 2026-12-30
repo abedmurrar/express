@@ -96,6 +96,7 @@ describe('auth', function () {
         .post('/login')
         .type('urlencoded')
         .send('username=tj&password=foobar')
+        .set('Referrer', 'http://example.com/')
         .expect('Location', '/')
         .expect(302, done)
     })

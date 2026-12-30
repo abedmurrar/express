@@ -125,7 +125,10 @@ function normalizeOptions(
       : bytes.parse(options.limit)
   const type = options?.type || defaultType
   const verify = options?.verify || false
-  const defaultCharset = options?.defaultCharset || 'utf-8'
+  // Not in body-parser 2.4.0: in any letter case, as the charset of a
+  // Content-Type is
+  const charset = options?.defaultCharset || 'utf-8'
+  const defaultCharset = typeof charset === 'string' ? charset.toLowerCase() : charset
 
   if (limit === null) {
     throw new TypeError(`option limit "${String((options as BodyParserOptions).limit)}" is invalid`)

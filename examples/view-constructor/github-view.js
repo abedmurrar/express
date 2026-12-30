@@ -16,7 +16,7 @@ module.exports = GithubView
 
 /**
  * Custom view that fetches and renders
- * remove github templates. You could
+ * remote github templates. You could
  * render templates from a database etc.
  */
 
@@ -52,6 +52,12 @@ GithubView.prototype.render = function (options, fn) {
   }
 
   const req = https.request(opts, function (res) {
+    // without this, GitHub's "404: Not Found" would be the template
+    if (res.statusCode !== 200) {
+      res.resume()
+      return callback(new Error('Failed to fetch ' + opts.path + ': ' + res.statusCode))
+    }
+
     let buf = ''
     res.setEncoding('utf8')
     res.on('data', function (str) {

@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+6.0.0-rc.9 / 2026-12-31
+=======================
+
 ## ⚡ Performance
 
 * Everything in 5.5.17 (its section is further down): a request for one of many routers mounted at the same path, each with middleware of its own, runs only the middleware of the routers in front of it; `req.baseUrl` is put back after such routers; and Express loads after `Object.freeze(Object.prototype)`.

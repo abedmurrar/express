@@ -727,7 +727,9 @@ function compileTrustSetting(val: unknown): ReturnType<typeof compileTrust> {
  */
 
 app.path = function path(this: Application): string {
-  return this.parent ? this.parent.path() + this.mountpath : ''
+  // Not in 5.3.0, which gave "//admin" in an app mounted at "/", and "/" for that
+  // app: a redirect to "//admin", or to "/" + "/login", goes to another host
+  return this.parent ? this.parent.path() + String(this.mountpath).replace(/\/+$/, '') : ''
 }
 
 /**
@@ -967,7 +969,7 @@ app.render = function render(
         const found = view
         const callerDone = done
 
-        done = function onLookup(this: unknown, err, str) {
+        done = function onLookup(this: unknown, ...args) {
           if (!found.path && cache[name] === found) {
             delete cache[name]
           }
@@ -977,7 +979,7 @@ app.render = function render(
           settings.ext = found.ext
           settings.engine = engines[found.ext]
 
-          return callerDone.call(this, err, str)
+          return callerDone.apply(this, args)
         }
       }
     }

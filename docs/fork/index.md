@@ -18,6 +18,7 @@ The rest of this site is the Express 5.x documentation from [expressjs.com](http
 - [Roadmap](./roadmap): what comes next.
 - [Changelog](./changelog): what changed in each release.
 - [Install the fork](./install): how to try it in your app.
+- [Move an app from Express 4](./from-express-4): what the Express 5 migration guide leaves out, and how to keep Express 4's `req.query` and `req.body`.
 - [Use the fork with TypeScript](./typescript): typing handlers, route parameters, error handlers, routers and the fork's own APIs, and running `.ts` files with Node.js.
 
 ## Credit

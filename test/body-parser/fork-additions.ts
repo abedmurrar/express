@@ -2,7 +2,10 @@
 // coverage gate needs. Each one checks upstream's behaviour, and passes on the
 // npm body-parser 2.4.0 too (with its own qs in place of ours).
 
+import assert from 'node:assert'
 import http from 'node:http'
+import { PassThrough } from 'node:stream'
+import zlib from 'node:zlib'
 import request from 'supertest'
 
 import bodyParser from '../../lib/body-parser'
@@ -42,6 +45,21 @@ describe('body-parser fork additions', function () {
         .set('Content-Type', 'application/json')
         .send('{"a":1}')
         .expect(400, '[entity.parse.failed] reviver failed|code:undefined|detail:undefined', done)
+    })
+  })
+
+  describe('a compressed body in a stream that is not a request of Node.js', function () {
+    // as in tests that call a parser without a server
+    it('should be read, though it has no `complete`', function (done) {
+      const headers = { 'content-type': 'application/json', 'content-encoding': 'gzip', 'transfer-encoding': 'chunked' }
+      const req: any = Object.assign(new PassThrough(), { headers, method: 'POST', url: '/' })
+
+      bodyParser.json()(req, {} as any, function (err) {
+        if (err) return done(err)
+        assert.deepStrictEqual(req.body, { a: 1 })
+        done()
+      })
+      req.end(zlib.gzipSync('{"a":1}'))
     })
   })
 

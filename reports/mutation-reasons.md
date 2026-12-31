@@ -262,3 +262,37 @@ By line of commit b257fe1f (#351). Line 226 had a mutant that could skip a route
 - 276: as line 243 of #350 above.
 - 412: any URL that starts with the path taken as whole: since the router puts back the URL that it was, going into a router and out again leaves it alone. Kept, as a skipped router is the worse mistake.
 - 459: the look at the next layer's mount path before the tree: only the speed.
+
+By line of commit aba3b2e5 (#352). Line 479 had a mutant that could set `X-Powered-By` again for an app the request had already passed; `test/router/fork-shared-apps.ts` has the test since.
+
+### `src/router/index.ts`
+
+- 734: `sharedMount` true for middleware too: as line 711 of #350 above, the index only skips layers that can't match.
+
+### `src/router/lib/path-index.ts`
+
+- 250: an app with a `handle` of its own put in the tree: `innerUnchanged` looks at `handle` before any app is skipped, so the index is made again for each request, which goes into the app.
+- 475: the way out for a response that has the header already: without it the header is set to the value it has.
+- 480: the app at `to` counted as skipped: the request goes into it next, and it sets the same header.
+- 547: `passApps` asked when no app is skipped: `from` and `to` are the same position.
+
+By line of commit 95a61457 (#359). Two mutants of line 689 of the router's index sent a request round without end, and the failed test's message then took all the memory of the job; `test/router/fork-shared-mounts.ts` stops such a request since. Four of lines 687 and 745 let the stack grow without a break: the tests run in worker threads, whose stack is too large to overflow there, so the test counts its calls since.
+
+### `src/router/index.ts`
+
+- 378: `lookInside` true for all but debug output: as line 338 of #350 above.
+- 687 and 745: the break in a long synchronous run taken one router or middleware sooner: the same ones in the same order.
+- 748: `debugging` true for a request that a middleware rewrote: with debug off a debug call does nothing.
+
+### `src/router/lib/path-index.ts`
+
+- 352: an array without its length to start with: it gets the same entries.
+- 399: a group with too few routers to pass through kept: `passedUntil` answers 0 for it, so the request goes into each router.
+- 412: whether a table with few layers to skip is indexed: only the speed, as on line 177 above.
+- 657 and 682: the watch, and the index, taken as there: only a stack with both has such routers. And the look for the next layer made for one that is there already: `next()` answers `from` for it.
+
+By line of commit d89f121c (#361).
+
+### `src/send/index.ts`
+
+- 444: `removeHeader()` called for a header that isn't set too, on a real response: it changes nothing there, and only costs time.

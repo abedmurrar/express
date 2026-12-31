@@ -486,9 +486,10 @@ describe('HTTP/2 (fork)', function () {
           push: typeof (res as any).createPushResponse,
           // the members HTTP/1 has and Http2ServerRequest doesn't are its own
           dump: (req as any)._dump,
-          destroy: req._destroy === Object.getPrototypeOf(http2Req)._destroy,
+          destroy: req._destroy === http2Req._destroy,
           storeHeader: (res as any)._storeHeader,
-          setHeaders: res.setHeaders,
+          // undefined before Node 27
+          setHeaders: res.setHeaders === (http2.Http2ServerResponse.prototype as any).setHeaders,
           signal: req.signal instanceof AbortSignal && req.signal.aborted
         }
         res.end()
@@ -512,7 +513,7 @@ describe('HTTP/2 (fork)', function () {
         dump: undefined,
         destroy: true,
         storeHeader: undefined,
-        setHeaders: undefined,
+        setHeaders: true,
         signal: false
       })
     })
@@ -523,7 +524,7 @@ describe('HTTP/2 (fork)', function () {
       server.get('/', function (req, res) {
         covered = [
           Object.getOwnPropertyDescriptor(Object.getPrototypeOf(req), '_dump'),
-          Object.getOwnPropertyDescriptor(Object.getPrototypeOf(res), 'setHeaders')
+          Object.getOwnPropertyDescriptor(Object.getPrototypeOf(res), '_storeHeader')
         ]
         res.end()
       })
@@ -535,6 +536,30 @@ describe('HTTP/2 (fork)', function () {
       }
       const cover = { configurable: true, enumerable: false, value: undefined, writable: true }
       assert.deepStrictEqual(covered, [cover, cover])
+    })
+
+    it("keeps Express's req.signal where the HTTP/2 class has one, as Node 27's does", async function () {
+      const http2Req = http2.Http2ServerRequest.prototype
+      const nodes = Object.getOwnPropertyDescriptor(http2Req, 'signal')
+      Object.defineProperty(http2Req, 'signal', { configurable: true, get: () => "the class's" })
+      const server = express()
+      const mine = new AbortController().signal
+      const seen: unknown[] = []
+      server.get('/', function (req, res) {
+        seen.push(req.signal instanceof AbortSignal, Object.hasOwn(Object.getPrototypeOf(req), 'signal'))
+        ;(req as any).signal = mine
+        seen.push(req.signal === mine)
+        res.end()
+      })
+      const client = await connect(server)
+      try {
+        await overHttp2(client.session, { path: '/' })
+      } finally {
+        await client.close()
+        if (nodes) Object.defineProperty(http2Req, 'signal', nodes)
+        else delete (http2Req as any).signal
+      }
+      assert.deepStrictEqual(seen, [true, false, true])
     })
 
     it('shows members added to app.request and app.response after the first request', async function () {

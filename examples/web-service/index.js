@@ -4,17 +4,20 @@
  * Module dependencies.
  */
 
+const http = require('node:http')
 const express = require('../../')
 
 const app = (module.exports = express())
 
 // create an error with .status. we
 // can then use the property in our
-// custom error handler (Connect respects this prop as well)
+// custom error handler (Connect respects this prop as well).
+// .expose says that the client may read the message
 
 function error(status, msg) {
   const err = new Error(msg)
   err.status = status
+  err.expose = true
   return err
 }
 
@@ -95,8 +98,13 @@ app.get('/api/user/:name/repos', function (req, res, next) {
 app.use(function (err, req, res, next) {
   // whatever you want here, feel free to populate
   // properties on `err` to treat it differently in here.
-  res.status(err.status || 500)
-  res.json({ error: err.message })
+  // The message of an error you didn't expect can hold something that only
+  // you should read, so send it only for errors made to be shown
+  // (err.expose), and log the others.
+  const status = err.status || 500
+  if (!err.expose && app.get('env') !== 'test') console.error(err)
+  res.status(status)
+  res.json({ error: err.expose ? err.message : http.STATUS_CODES[status] })
 })
 
 // our custom JSON 404 middleware. Since it's placed last

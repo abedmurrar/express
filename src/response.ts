@@ -583,8 +583,9 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
         // before (as utf8 a header such as "caf\u00e9" would not be). A res.end
         // that something replaced, and an app's own ETag function, get the
         // Buffer they always got.
-        // 6.x: a body without an ETag too. Express 5 gives Node a short one as
-        // a utf8 string, and Node then writes the headers as utf8 with it.
+        // 6.x: a body without an ETag too. Express 5 gives Node, or a replaced
+        // res.end, a short one as a utf8 string, and Node then writes the
+        // headers as utf8 with it.
         encoding = 'latin1'
       } else {
         // convert chunk to Buffer and calculate

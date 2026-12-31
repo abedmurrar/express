@@ -46,7 +46,7 @@ import type {
   RouterRequest,
   RouterResponse
 } from './lib/layer'
-import type { Cursor } from './lib/path-index'
+import type { Cursor, Guarded } from './lib/path-index'
 import type { RouteInfo } from './lib/list-routes'
 import type { HandlerList, HttpMethod, HttpMethods, Route as RouteInstance, RouteConstructor } from './lib/route'
 import type { MatchedRequest, MatchRecord } from './lib/symbols'
@@ -300,15 +300,53 @@ proto.handle = function handleRequest(req, res, callback) {
 
   debug('dispatching %s %s', req.method, req.url)
 
-  let entered: MatchRecord | undefined
-  let idx = 0
-  let methods: string[] | undefined
+  // manage inter-router variables
+  const parentParams = req.params
+  const parentUrl = req.baseUrl || ''
+  const done = restoreRequest(callback, req)
+
+  // setup basic req values
+  req.baseUrl = parentUrl
+  req.originalUrl = req.originalUrl || req.url
+
+  const methods = req.method === 'OPTIONS' ? [] : undefined
   const protohost = getProtohost(req.url) || ''
+  const next = walk(this, req, res, done, parentParams, parentUrl, protohost, methods, debugging, 0)
+
+  // setup next layer
+  req.next = next
+
+  next()
+}
+
+/**
+ * The `next` function that takes a request through the layers of a router, from
+ * the one at `idx`. Not in router 2.2.0, where this is a part of `handle`: a
+ * request that passThrough() took some way goes on from there.
+ *
+ * `parentParams`, `parentUrl`, `protohost`, and `methods` for an OPTIONS request,
+ * are from when the request entered the router; `done` puts back what `req` had.
+ *
+ * @private
+ */
+
+function walk(
+  self: Router,
+  req: RouterRequest,
+  res: RouterResponse,
+  done: NextFunction,
+  parentParams: Params | undefined,
+  parentUrl: string,
+  protohost: string,
+  methods: string[] | undefined,
+  debugging: boolean,
+  idx: number
+): NextFunction {
+  let entered: MatchRecord | undefined
   let removed = ''
   // req.url before `removed` was cut from it, and after (see trimMountPath)
   let whole = ''
   let trimmed = ''
-  const self = this
   let slashAdded = false
   let slashMarked = false
   let sync = 0
@@ -317,13 +355,8 @@ proto.handle = function handleRequest(req, res, callback) {
   let paramcalled: Record<string, ParamCalled> | undefined
 
   // middleware and routes
-  const watch = watchOf(this)
-  const stack = watch === undefined ? this.stack : watch.layers
-
-  // manage inter-router variables
-  const parentParams = req.params
-  const parentUrl = req.baseUrl || ''
-  let done = restoreRequest(callback, req)
+  const watch = watchOf(self)
+  const stack = watch === undefined ? self.stack : watch.layers
 
   // Not in router 2.2.0 or 2.3.0: whether the tracing channel (lib/tracing)
   // has subscribers, checked once here rather than for every layer. The
@@ -343,23 +376,13 @@ proto.handle = function handleRequest(req, res, callback) {
   const lookInside = watch !== undefined && watch.sharedMount && !watch.touched && !debugging
   const cursor: Cursor | undefined =
     lookInside || stack.length >= pathIndex.MIN_INDEXED
-      ? pathIndex.cursorFor(stack, layerMatch, watch, lookInside ? routerHandle : undefined)
+      ? pathIndex.cursorFor(stack, layerMatch, watch, lookInside ? routerHandle : undefined, parentUrl)
       : undefined
 
-  // setup next layer
-  req.next = next
-
   // for options requests, respond with a default if nothing else responds
-  if (req.method === 'OPTIONS') {
-    methods = []
-    done = wrap(done, generateOptionsResponder(res, methods))
-  }
+  if (methods !== undefined) done = wrap(done, generateOptionsResponder(res, methods))
 
-  // setup basic req values
-  req.baseUrl = parentUrl
-  req.originalUrl = req.originalUrl || req.url
-
-  next()
+  return next
 
   function next(err?: unknown): void | NodeJS.Immediate {
     // Not in router 2.2.0: whether there is an error at all, before it is
@@ -453,7 +476,7 @@ proto.handle = function handleRequest(req, res, callback) {
 
     while (!match && idx < stack.length) {
       if (cursor !== undefined) {
-        idx = cursor.next(stack, idx, path, protohost === '' ? req.url : undefined, req, res)
+        idx = cursor.next(stack, idx, path, protohost === '' ? req.url : undefined, req.baseUrl, req, res)
         if (idx === stack.length) break
       }
 
@@ -553,7 +576,11 @@ proto.handle = function handleRequest(req, res, callback) {
         // a route's own layer: route.dispatch traces its handlers
         layer.handleRequest(req, res, next)
       } else {
-        trimPrefix(layer, layerError, layerPath, path)
+        const guarded =
+          cursor !== undefined && lookInside && methods === undefined && !requestChannel.hasSubscribers
+            ? cursor.guarded(idx - 1, path, protohost === '' ? req.url : undefined)
+            : undefined
+        trimPrefix(layer, layerError, layerPath, path, guarded)
       }
 
       sync = 0
@@ -619,7 +646,13 @@ proto.handle = function handleRequest(req, res, callback) {
     return true
   }
 
-  function trimPrefix(layer: LayerInstance, layerError: unknown, layerPath: string, path: string) {
+  function trimPrefix(
+    layer: LayerInstance,
+    layerError: unknown,
+    layerPath: string,
+    path: string,
+    guarded?: Guarded | undefined
+  ) {
     if (layerPath.length !== 0 && !trimMountPath(layerPath, path)) {
       next(layerError)
       return
@@ -644,9 +677,95 @@ proto.handle = function handleRequest(req, res, callback) {
 
     if (layerError) {
       layer.handleError(layerError, req, res, next)
+    } else if (guarded !== undefined) {
+      const url = layerPath.length === 0 ? req.url : whole
+      const { mount } = guarded.group
+      // the next router that is mounted here and only passed through too
+      const follow = function (): Guarded | undefined {
+        if (++sync > 100 || requestChannel.hasSubscribers) return undefined
+        const position = cursor!.following(stack, idx, mount, path, url, req, res)
+        if (position === -1) return undefined
+        idx = position + 1
+        return cursor!.index!.guarded[position]
+      }
+      const done = restoreRequest(next, req)
+      passThrough(guarded, req, res, done, req.params, layerPath === mount ? follow : undefined)
     } else {
       layer.handleRequest(req, res, next)
     }
+  }
+}
+
+/**
+ * Send a request through a router that has nothing for its path but middleware
+ * for every path, as `router.handle()` would, without looking at its other
+ * layers. Not in router 2.2.0.
+ *
+ * A middleware can rewrite `req.url`, and layers can be added while the request
+ * waits: then it goes on in the router itself, from the layer it had come to.
+ *
+ * `follow` gives the router that comes next, when it is mounted at the same path
+ * and the request only passes through it too: it goes there without leaving the
+ * mount path and entering it again.
+ *
+ * @private
+ */
+
+function passThrough(
+  { router, watch, length, always }: Guarded,
+  req: RouterRequest,
+  res: RouterResponse,
+  done: NextFunction,
+  parentParams: Params | undefined,
+  follow: (() => Guarded | undefined) | undefined
+): void {
+  const { url } = req
+  const parentUrl = req.baseUrl as string
+  const stack = watch.layers
+  let at = 0
+  let idx = 0
+  let sync = 0
+  let rest: NextFunction | undefined
+
+  req.next = next
+  if (!req.originalUrl) req.originalUrl = url
+
+  next()
+
+  function next(err?: unknown): void | NodeJS.Immediate {
+    // a second call goes on from where the first one led
+    if (rest !== undefined) return void rest(err)
+
+    const layerError = err && (err === 'route' ? null : err)
+
+    if (layerError && layerError === 'router') return setImmediate(done, null)
+    if (idx >= stack.length) return setImmediate(done, layerError)
+    if (++sync > 100) return setImmediate(next, err)
+
+    if (req.url !== url || stack.length !== length || watch.touched) {
+      rest = walk(router as Router, req, res, done, parentParams, parentUrl, '', undefined, false, idx)
+      if (req.next === next) req.next = rest
+      return void rest(err)
+    }
+
+    // no more middleware
+    if (at === always.length) {
+      idx = length
+      req.baseUrl = parentUrl
+      const following = layerError ? undefined : follow?.()
+      if (following === undefined) return void done(layerError)
+      return passThrough(following, req, res, done, parentParams, follow)
+    }
+
+    idx = always[at++] as number
+    const layer = stack[idx++] as LayerInstance
+
+    req.params = (router as Router).mergeParams ? mergeParams({}, parentParams) : {}
+
+    if (layerError) layer.handleError(layerError, req, res, next)
+    else layer.handleRequest(req, res, next)
+
+    sync = 0
   }
 }
 

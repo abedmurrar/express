@@ -19,7 +19,8 @@
  * `_storeHeader` and the like, which would act on the shared session socket)
  * are covered with the HTTP/2 class's inherited ones, or with `undefined`,
  * so they act as on a plain `Http2ServerRequest`. Members Express defines
- * itself (`req.signal`) stay Express's.
+ * itself (`req.signal`) stay Express's, also where the HTTP/2 class has one of
+ * that name (Node 27 adds `Http2ServerRequest#signal`).
  *
  * Upstream's take on this is PR #3730 (sogaani, after #3390), which gives the
  * app separate HTTP/2 request and response objects with the same methods.
@@ -47,13 +48,15 @@ function isHttp2(req: { httpVersionMajor?: number }): boolean {
 function requestPrototype(proto: object): object {
   const node = (http2 ??= require('node:http2') as Http2Module)
   const http = require('node:http') as typeof import('node:http')
-  return prototypeFor(proto, node.Http2ServerRequest.prototype, [http.IncomingMessage.prototype])
+  const own = require('./request') as typeof import('./request')
+  return prototypeFor(proto, own, node.Http2ServerRequest.prototype, [http.IncomingMessage.prototype])
 }
 
 function responsePrototype(proto: object): object {
   const node = (http2 ??= require('node:http2') as Http2Module)
   const http = require('node:http') as typeof import('node:http')
-  return prototypeFor(proto, node.Http2ServerResponse.prototype, [
+  const own = require('./response') as typeof import('./response')
+  return prototypeFor(proto, own, node.Http2ServerResponse.prototype, [
     http.ServerResponse.prototype,
     http.OutgoingMessage.prototype
   ])
@@ -61,15 +64,17 @@ function responsePrototype(proto: object): object {
 
 /**
  * The prototype for HTTP/2 requests (or responses) of the app whose
- * prototype is `proto`: `http2Proto`'s own members over `proto`, with the
- * members of `http1Protos` that `http2Proto` lacks covered.
+ * prototype is `proto`: `http2Proto`'s own members over `proto`, but for those
+ * that `expressProto` defines, with the members of `http1Protos` that
+ * `http2Proto` lacks covered.
  */
 
-function prototypeFor(proto: object, http2Proto: object, http1Protos: object[]): object {
+function prototypeFor(proto: object, expressProto: object, http2Proto: object, http1Protos: object[]): object {
   let layer = made.get(proto)
   if (layer !== undefined) return layer
 
-  const own = Object.getOwnPropertyDescriptors(http2Proto)
+  const own: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(http2Proto)
+  for (const key of Reflect.ownKeys(expressProto)) delete own[key]
   layer = Object.create(proto, own) as object
   const inherited = Object.getPrototypeOf(http2Proto) as object
 

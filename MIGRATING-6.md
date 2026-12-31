@@ -92,6 +92,23 @@ app.put('/notes/:id', async (req, res) => {
 
 `res.sendFile()` and `express.static()` are unchanged: their `ETag` is the file's.
 
+## A replaced res.end always gets a Buffer from res.send
+
+When a middleware replaces `res.end`, `res.send()`, `res.json()` and `res.jsonp()` always call it with a `Buffer`. Express 5 does so too, unless it makes no `ETag`: with `app.disable('etag')`, or an `ETag` the app set, a body of less than 1,000 characters came as a string and its encoding.
+
+A middleware that reads the body in `res.end` has to take both on Express 5, and still works. One that was only tried with `etag` off and takes strings alone needs this:
+
+```js
+app.use((req, res, next) => {
+  const { end } = res
+  res.end = function (chunk, ...rest) {
+    if (chunk) console.log(chunk.toString()) // a string or a Buffer
+    return end.call(this, chunk, ...rest)
+  }
+  next()
+})
+```
+
 ## The default error log skips 4xx errors
 
 Outside the `test` environment, the default error handler logs each error with `console.error`. In Express 6 it leaves out an error whose own status is 4xx: `err.status`, or `err.statusCode` when `status` isn't a number from 400 to 599 (the status the error page gets). That covers http-errors' client errors, the body parsers' `400`, `413` and `415`, `res.format()`'s `406`, and the router's `400` for a route parameter that doesn't decode. A plain `Error`, or one with a 5xx status, is still logged. The response is the same as before.
@@ -311,6 +328,24 @@ The same goes for an app that runs in another without being mounted with `app.us
 `req.app`, `res.app` and everything that reads the app's settings (`req.ip`, `req.protocol`, `res.render()` and the rest) give what they did. Compare `req.app` with an app, not prototypes. An `app` property that your own code puts on `req` or `res` is replaced while a mounted app runs, and put back afterwards.
 
 Express 6 makes `app.request` and `app.response` when something first reads them. You can add members to them at any time, as in Express 5. One thing differs: when you replace the outer app's `request` or `response` with another object after mounting an app, and nothing has read the mounted app's own before, the mounted app inherits from the replacement. In Express 5 it keeps inheriting from the old object.
+
+## app.path() doesn't end with a slash
+
+`app.path()` of an app mounted at `/` is `''`, as `req.baseUrl` is there, and the trailing slash of a mount path such as `/blog/` is left out. So a path can always be put behind it:
+
+```js
+const site = express()
+app.use('/', site)
+
+site.get('/account', (req, res) => {
+  res.redirect(req.app.path() + '/login')
+})
+
+// Express 5   Location: //login, which a browser reads as a host named "login"
+// Express 6   Location: /login
+```
+
+Code that compares `app.path()` with `'/'` has to compare it with `''`.
 
 ## Helpers only for the common methods; `method()` for the rest
 

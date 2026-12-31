@@ -181,6 +181,17 @@ describe('app.render() with "view cache" (fork, #7625)', function () {
     assert.strictEqual(await render('user.tmpl'), 'by hand')
   })
 
+  it('gives the callback the error alone when no file is found, as without the cache', async function () {
+    const app = createApp()
+    for (const cache of [true, false]) {
+      const args = await new Promise<unknown[]>((resolve) => {
+        app.render('nothing.tmpl', { cache }, (...given) => resolve(given))
+      })
+      assert.strictEqual(args.length, 1)
+      assert.match(String(args[0]), /^Error: Failed to lookup view "nothing\.tmpl"/)
+    }
+  })
+
   it('keeps a view whose file was found when its engine fails', async function () {
     const app = createApp()
     const render = renderOf(app)

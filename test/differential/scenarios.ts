@@ -2889,8 +2889,12 @@ const allowed = {
   'app.listen(): server error listeners after a successful start':
     'fixed in the fork: app.listen() removes its startup error listener once the server listens, so a later error is not swallowed (upstream PR #7501)',
   'res.redirect with status 9999, headers seen by the error handler':
-    'fixed in the fork: `res.redirect` set Location and Vary before throwing for a bad status (upstream issue 7660)',
-  "req.get('constructor') with no such header":
+    'fixed in the fork: `res.redirect` set Location and Vary before throwing for a bad status (upstream issue 7660)'
+}
+
+// From Node.js 27 on, req.headers has no prototype, so 5.3.0 answers as the fork does
+if (Number.parseInt(process.versions.node, 10) < 27) {
+  allowed["req.get('constructor') with no such header"] =
     "fixed in the fork: `req.get` gave Object.prototype's `constructor` and `__proto__` for a missing header (upstream issue 7658)"
 }
 

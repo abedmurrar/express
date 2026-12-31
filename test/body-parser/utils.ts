@@ -188,6 +188,18 @@ describe('normalizeOptions(options, defaultType)', () => {
         const result = normalizeOptions({ defaultCharset: 'iso-8859-1' }, 'application/json')
         assert.strictEqual(result.defaultCharset, 'iso-8859-1')
       })
+
+      it('should accept a defaultCharset in any letter case', () => {
+        for (const [given, expected] of [
+          ['UTF-8', 'utf-8'],
+          ['Iso-8859-1', 'iso-8859-1'],
+          ['', 'utf-8'],
+          [true, true]
+        ]) {
+          const result = normalizeOptions({ defaultCharset: given }, 'application/json')
+          assert.strictEqual(result.defaultCharset, expected)
+        }
+      })
     })
   })
 

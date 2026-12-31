@@ -1,0 +1,67 @@
+name: next Node.js
+
+# Runs the tests on the alpha releases of the next Node.js, so that a change in
+# it that breaks the fork is known months before its release. Every week and by
+# hand, and on a pull request only when it changes this file: an alpha can break
+# by itself, and shouldn't hold up whichever pull request is open.
+#
+# When Node.js 27 is released (April 2027), move it to the matrix in ci.yml and
+# put 28 here.
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/next-node.yml'
+  schedule:
+    - cron: '30 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }} ${{ github.head_ref || github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        # Scheduled workflows run on the default branch only, so name 6.x here
+        ref: ${{ fromJSON(github.event_name == 'schedule' && '["master", "6.x"]' || format('["{0}"]', github.ref)) }}
+
+    name: Node.js 27 alpha - ${{ matrix.os }} - ${{ matrix.ref }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+
+      - name: Setup Node.js 27
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 27
+          allow-alpha: true
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Output Node and NPM versions
+        shell: bash
+        run: |
+          echo "Node.js version: $(node -v), V8 $(node -p process.versions.v8)"
+          echo "NPM version: $(npm -v)"
+
+      # Without coverage: ci.yml checks it, on the released versions
+      - name: Run tests
+        run: npm test
+
+      # Also after a failed test, to see everything an alpha breaks at once
+      - name: Check the published package
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: npm run test:package

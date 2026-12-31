@@ -370,34 +370,22 @@ function compileTrustList(val: unknown): TrustFunction {
 }
 
 /**
- * Remember a compiled trust function's decisions by address, in a map of at
- * most TRUST_CACHE_LIMIT entries that is emptied when full. One map per
- * compiled function, so apps with different settings never share one. The
- * limit is higher than the content-type caches because client addresses
- * vary per request, while the proxies' own addresses repeat.
+ * Remember a compiled trust function's decisions by address (see remember).
+ * One map per compiled function, so apps with different settings never share
+ * one. Mostly for the proxies' own addresses, which repeat in every request:
+ * an address from X-Forwarded-For is a slice of the header, and V8 keeps the
+ * whole header, of up to 16 KB, for as long as the slice.
  *
  * @param {Function} compiled
  * @return {Function}
  * @private
  */
 
-const TRUST_CACHE_LIMIT = 1000
-
 function rememberTrust(compiled: (addr: string) => boolean): TrustFunction {
   const decisions = new Map<string, boolean>()
 
   return function trust(addr: string): boolean {
-    let decision = decisions.get(addr)
-
-    if (decision === undefined) {
-      decision = compiled(addr)
-      if (decisions.size >= TRUST_CACHE_LIMIT) {
-        decisions.clear()
-      }
-      decisions.set(addr, decision)
-    }
-
-    return decision
+    return decisions.get(addr) ?? remember(decisions, addr, compiled(addr))
   }
 }
 

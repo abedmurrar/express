@@ -86,20 +86,23 @@ function parseAcceptLanguage(accept: string): readonly LanguageSpec[] {
 /**
  * Parsed Accept-Language headers, remembered by header string (not in
  * upstream), the same way as the Accept headers in `mediaType`: at most
- * CACHE_LIMIT entries, replaced with a new map when full (not cleared; see
- * there why), each list frozen but not its specs. A header that isn't a string
- * is parsed every time, as before.
+ * CACHE_LIMIT entries and none for a header longer than LENGTH_LIMIT, replaced
+ * with a new map when full (not cleared; see there why), each list frozen but
+ * not its specs. A header that isn't a string is parsed every time, as before.
  * @private
  */
 
 const CACHE_LIMIT = 100
+const LENGTH_LIMIT = 1024
 let parsedAcceptLanguages = new Map<string, readonly LanguageSpec[]>()
 
 function remember(key: string, value: LanguageSpec[]): readonly LanguageSpec[] {
+  Object.freeze(value)
+  if (key.length > LENGTH_LIMIT) return value
   if (parsedAcceptLanguages.size >= CACHE_LIMIT) {
     parsedAcceptLanguages = new Map()
   }
-  parsedAcceptLanguages.set(key, Object.freeze(value))
+  parsedAcceptLanguages.set(key, value)
   return value
 }
 

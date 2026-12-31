@@ -10,8 +10,8 @@ const [rounds, dir, changed] = [Number(process.argv[2]), process.argv[3], proces
 const KINDS = changed
   ? ['fastify', 'express', 'options', 'express-lean', 'options-lean']
   : ['node', 'fastify', 'express', 'express-lean', 'express-made']
-// MORE=1: other kinds of requests, on servers with app.serverOptions()
-if (process.env.MORE) KINDS.splice(1, 4, 'options', 'options-lean')
+// MORE=1: other kinds of requests, on servers with app.serverOptions(). "before" is the first of the two
+if (process.env.MORE) KINDS.splice(1, 4, 'before', 'options', 'options-lean')
 const PATHS = process.env.MORE
   ? { post: '/echo', none: '/none', file: '/files/name.txt', long: '/long' }
   : {
@@ -56,7 +56,7 @@ for (let round = 0; round < rounds; round++) {
         '0',
         process.execPath,
         new URL('h2-server.cjs', import.meta.url).pathname,
-        kind,
+        kind === 'before' ? 'options' : kind,
         kind.startsWith('options') ? changed : dir,
         String(at)
       ],

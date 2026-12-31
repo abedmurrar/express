@@ -531,9 +531,8 @@ function innerUnchanged({ inner, handle }: PathIndex, from: number, to: number):
  * Do to `req` and `res` what sending them through the apps from `from` to `to`,
  * which have no layer for `path`, would leave behind: `X-Powered-By`, which the
  * app around them can have off. Only for an app whose mount path `path` is
- * under. False when that takes entering them: they also make `req.res`,
- * `res.req` and `res.locals`, and setting the header fails once the answer is
- * sent.
+ * under, and only before the headers are sent, as in `app.handle()`. False when
+ * that takes entering them: they also make `req.res`, `res.req` and `res.locals`.
  */
 
 function passApps(
@@ -545,7 +544,7 @@ function passApps(
   res: RouterResponse
 ): boolean {
   if (req.res !== res || res.req !== req || !res.locals) return false
-  if (!res.headersSent && res.getHeader('X-Powered-By') === 'Express') return true
+  if (res.headersSent || res.getHeader('X-Powered-By') === 'Express') return true
 
   const named = inner.some(
     ({ position, app }) =>
@@ -555,7 +554,6 @@ function passApps(
       app.enabled('x-powered-by') &&
       layers[position]!.match(path)
   )
-  if (named && res.headersSent) return false
   if (named) res.setHeader('X-Powered-By', 'Express')
   return true
 }

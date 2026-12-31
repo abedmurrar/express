@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* An app that gets a request whose headers are sent already answers it, instead of failing with `ERR_HTTP_HEADERS_SENT` because it can't set `X-Powered-By` any more. That happened to an app mounted behind a middleware that calls `res.flushHeaders()` or `res.writeHead()`, and to one called from an `http.createServer()` handler that did. Express 5.3.0 fails too (from upstream's open PR 7685).
+
 ## 🚀 Improvements
 
 * The release workflow creates the GitHub release in a job of its own, which can run again when GitHub answers with an error, as it did for 5.5.17. Before, that also published the version again, which npm refuses. The job that publishes to npm no longer has write access to the repository.

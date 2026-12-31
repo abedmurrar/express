@@ -254,6 +254,28 @@ describe('apps mounted at the same path', function () {
       assert.strictEqual(none!.headers['x-powered-by'], undefined)
     })
 
+    // 5.3.0 goes into the first one, where setting X-Powered-By fails (upstream PR #7685)
+    it('after the headers are sent, when they set nothing', async function () {
+      for (const quiet of [false, true]) {
+        const answers: Answer[] = []
+        for (const lib of [baseline, express] as any[]) {
+          const app = create(lib)
+          app.use(function (req, res, next) {
+            res.writeHead(200)
+            next()
+          })
+          for (const sub of mount(app, '/api', lib)) if (quiet) sub.disable('x-powered-by')
+          app.use((req, res) => void res.end('no error'))
+          app.use((err, req, res, next) => void res.end(err.code))
+          answers.push(await ask(app, '/api/x'))
+        }
+        const [theirs, ours] = answers as [Answer, Answer]
+        assert.strictEqual(theirs.body, quiet ? 'no error' : 'ERR_HTTP_HEADERS_SENT')
+        assert.strictEqual(ours.body, 'no error')
+        assert.strictEqual(ours.entered, 0)
+      }
+    })
+
     it('with another X-Powered-By, which they replace', async function () {
       const other = function (app, lib) {
         app.use((req, res, next) => (res.setHeader('X-Powered-By', 'me'), next()))
@@ -373,25 +395,6 @@ describe('apps mounted at the same path', function () {
           await ask(app, '/api/x')
           assert.deepStrictEqual(seen, [true, true])
         }
-      }
-    })
-
-    it('when the answer has been sent: setting the header fails', async function () {
-      for (const quiet of [false, true]) {
-        const seen: unknown[] = []
-        for (const lib of [baseline, express] as any[]) {
-          const app = create(lib)
-          app.use(function (req, res, next) {
-            res.writeHead(200)
-            next()
-          })
-          for (const sub of mount(app, '/api', lib)) if (quiet) sub.disable('x-powered-by')
-          app.use((req, res) => void res.end('no error'))
-          app.use((err, req, res, next) => void res.end(err.code))
-          seen.push((await ask(app, '/api/x')).body)
-        }
-        const expected = quiet ? 'no error' : 'ERR_HTTP_HEADERS_SENT'
-        assert.deepStrictEqual(seen, [expected, expected])
       }
     })
   })

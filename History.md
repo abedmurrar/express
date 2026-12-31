@@ -1,8 +1,13 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* An `app.param()` callback that fails after it has called `next()` no longer ends the process. With `app.param('userId', ...)` and a route such as `/users/:userId/posts/:postId`, whose last parameter has no callback, a single request was enough: the client got its answer, and then a `TypeError` in the router, which nothing could catch, stopped the server. The same happened, on any route, when the request had left the router by then, as for a 404. The app's error handler now gets the callback's error, as it does for middleware. Express 5.3.0 does the same as before.
+
 ## 🧪 Tests
 
+* A random comparison of handlers that fail with Express 5.3.0: 300 random apps per run, whose middleware, routes, error handlers and `app.param()` callbacks throw, reject or pass on errors of 17 kinds, at once or later, call `next()` twice, or go on after they have answered. The same handlers must run in the same order and give the same answers. It found the fix above.
 * Rules that must hold without another Express to compare with, for 300 random inputs each: a file with any name can be fetched, a form and a compressed JSON body arrive as they were sent, `HEAD` has the headers of `GET`, and download names, redirects, `res.links()` and `res.jsonp()` give a client what the app passed. Comparing with Express 5.3.0 can't find a bug that both have.
 * Three more are models of the standards: which address `trust proxy` takes for the client (judged by Node.js's own `net.BlockList`), in which order a file's conditional headers count, and what `OPTIONS` lists.
 

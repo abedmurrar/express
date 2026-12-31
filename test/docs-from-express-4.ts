@@ -140,6 +140,16 @@ describe('docs/fork/from-express-4.md', function () {
     assert.deepStrictEqual((await post('application/json; charset=x', '{}')).body, ['charset.unsupported', {}])
   })
 
+  it('Routes without a handler', function () {
+    for (const copy of [baseline, express]) {
+      for (const method of ['get', 'post', 'all']) {
+        assert.throws(() => copy.Router()[method]('/:id/link'), /^TypeError: argument handler is required$/)
+      }
+      assert.throws(() => copy().post('/:id/link'), /^TypeError: argument handler is required$/)
+      assert.strictEqual(copy().get('/:id/link'), undefined)
+    }
+  })
+
   it('Parameters that take only digits', async function () {
     const app = express()
     assert.throws(() => app.use('/:userId([0-9]+)/badges', express.Router()), /Unexpected \(/)
@@ -166,6 +176,8 @@ describe('docs/fork/from-express-4.md', function () {
     assert.strictEqual(await get('/users/me/badges/7'), 'next')
     assert.deepStrictEqual(await get('/named/5/badges/7'), [params, null])
     assert.strictEqual(await get('/named/me/badges/7'), 'next')
+    assert.strictEqual((await request(app).get('/users/%E0/badges/7')).status, 400)
+    assert.strictEqual(await get('/named/%E0/badges/7'), 'next')
   })
 
   it('Errors in async handlers', async function () {

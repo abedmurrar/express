@@ -53,6 +53,8 @@ app.use((req, res, next) => {
 
 It works the same with `app.listen()`, `http.createServer(app)` and supertest, and in the routers and apps mounted in this app. With it, 40,000 random query strings gave what Express 4.22.3 gives.
 
+That is with `qs` 6.16.3, which a new install of Express 4.22.3 gets, or a later one. If your lock file has `qs` 6.16.2 or older, some strings with lists change with the update of `qs`, not of Express: `?ids[]=abc&ids=` gave `['abc']` and gives `['abc', '']`. To keep that too, install the version you had for the query parser above. Forms are read with the fork's own copy of `qs`, which is newer.
+
 ## Keep `{}` for `req.body`
 
 `req.body` is `undefined` when nothing parsed a body. To keep Express 4's `{}`, set it in front of the parsers:
@@ -69,6 +71,10 @@ app.use(express.urlencoded({ extended: true }))
 Behind the parsers it would be skipped when one of them fails, and an error handler that reads `req.body.id` would throw.
 
 The statuses, types and messages of the parsers' errors are the same as on Express 4.22.3. Two bodies that got a 415 are read now: those compressed with Brotli, and forms with `charset=iso-8859-1`.
+
+## Routes without a handler
+
+`router.get('/:id/link')`, with nothing after the path, did nothing on Express 4: the request went on, usually to a 404. Now it throws `argument handler is required`, so the app doesn't start. It is easy to miss in tests that load one router at a time, so start the whole app once. Delete such a line, or give it its handler. `app.get('/:id/link')` doesn't throw, as it reads the setting of that name.
 
 ## Parameters that take only digits
 
@@ -88,7 +94,7 @@ app.use('/users/:userId/badges', (req, res, next) => {
 })
 ```
 
-`/users/5/badges/7` goes to the router and `/users/me/badges/7` goes on to the next route, as before. A regular expression with a named group, `/^\/users\/(?<userId>[0-9]+)\/badges/`, matches the same requests. But monitoring tools then show the expression as the route's name, and [`req.originalRoute`](./new-apis) is `undefined`.
+`/users/5/badges/7` goes to the router and `/users/me/badges/7` goes on to the next route, as before. A broken code such as `/users/%E0/badges/7` gets a 400, as for any other parameter, where the old path didn't match it and it got a 404. A regular expression with a named group, `/^\/users\/(?<userId>[0-9]+)\/badges/`, matches exactly the same requests as before. But monitoring tools then show the expression as the route's name, and [`req.originalRoute`](./new-apis) is `undefined`.
 
 New Relic names a transaction after the path: `/users/:userId([0-9]+)/badges/:badgeId` becomes `/users/:userId/badges/:badgeId`. Dashboards and alerts that look for the old name need the new one.
 

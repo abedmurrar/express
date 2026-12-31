@@ -10,12 +10,12 @@ Unreleased (fork)
 * Everything in 5.5.16 (its section is further down): long `Accept` and `X-Forwarded-For` headers no longer keep up to 194 MB in use, a response made by hand gets its error page, compressed bodies are read from a stream of your own, and `defaultCharset` works in any letter case. The change to `app.path()` goes one step further on 6.x, see below.
 * A middleware that changes `req.baseUrl` in front of several routers or apps mounted at the same path: as on Express 5.3.0, a request that went past those routers has the original `req.baseUrl` again. Since 5.5.15 it kept the changed one.
 * An app that runs `Object.freeze(Object.prototype)` before it loads Express, as protection against prototype pollution, starts again. Since 5.4.0 it stopped with `Cannot assign to read only property 'toString'`, in the fork's copy of `ipaddr.js`.
-* `app.path()` never ends with a slash (6.x). For an app mounted at `/` it gives `''`, as `req.baseUrl` does, where 5.x gives `/`, so `res.redirect(req.app.path() + '/login')` no longer sends the browser to a host named `login`. Code that compares `app.path()` with `'/'` has to compare it with `''`: see [MIGRATING-6.md](MIGRATING-6.md#apppath-doesnt-end-with-a-slash).
+* `app.path()` never ends with a slash (6.x). For an app mounted at `/` it gives `''`, as `req.baseUrl` does, where 5.x gives `/`, so `res.redirect(req.app.path() + '/login')` no longer sends the browser to a host named `login`. Code that compares `app.path()` with `'/'` has to compare it with `''`: see [MIGRATING-6.md](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md#apppath-doesnt-end-with-a-slash).
 * With the view cache on, a view that isn't found calls the `app.render()` callback with the error alone, as without the cache and on 5.x (6.x). It got a second argument, `undefined`.
 
 ## 🧪 Tests
 
-* The random comparisons with Express 5.3.0 of replaced parts, response methods, views, files and body parser options run on 6.x too, against Express 5.3.0 with 6.x's planned changes. They found that a replaced `res.end` always gets a `Buffer` on 6.x, which [MIGRATING-6.md](MIGRATING-6.md#a-replaced-resend-always-gets-a-buffer-from-ressend) now says, and the extra argument above.
+* The random comparisons with Express 5.3.0 of replaced parts, response methods, views, files and body parser options run on 6.x too, against Express 5.3.0 with 6.x's planned changes. They found that a replaced `res.end` always gets a `Buffer` on 6.x, which [MIGRATING-6.md](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md#a-replaced-resend-always-gets-a-buffer-from-ressend) now says, and the extra argument above.
 * The comparison of files the client already has with Express 5.3.0 asks again when Windows has no port for a request. That failed a test in one run.
 
 6.0.0-rc.8 / 2026-12-30

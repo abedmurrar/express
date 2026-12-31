@@ -24,8 +24,11 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     permissions:
-      contents: write # create the GitHub release
+      contents: read
       id-token: write # npm provenance and trusted publishing
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -91,11 +94,23 @@ jobs:
       - name: Publish to npm
         run: npm publish --provenance --access public --tag "${{ steps.version.outputs.dist-tag }}"
 
+  # A job of its own: npm takes a version only once, so when GitHub answers
+  # with an error here, "Re-run failed jobs" must not publish again.
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
-          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          VERSION: ${{ needs.publish.outputs.version }}
+          PRERELEASE: ${{ needs.publish.outputs.prerelease }}
         run: |
           # A link to the notes, not a copy: see scripts/changelog.js.
           node scripts/changelog.js link "$VERSION" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" > release-notes.md

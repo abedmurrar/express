@@ -3,22 +3,22 @@ Unreleased (fork)
 
 ## ⚡ Performance
 
-* Routers that start with middleware of their own, as in `router.use(requireLogin)`, are faster when many are mounted at the same path, such as `/api`. A request goes through the middleware of each of them until it comes to the router with its route. When there are at least four in front of that one, it now runs only their middleware, without looking at their other layers, and goes from one to the next without leaving `/api`. Over HTTP on six machines, with ten such routers a request that the last one answers is 25% faster (11% to 34%), and with five 7% (1% to 14%). One that the first or second of ten answers is 1% to 3% slower, for the look at which routers it can be for. Nothing changes for apps with fewer.
+* Everything in 5.5.17 (its section is further down): a request for one of many routers mounted at the same path, each with middleware of its own, runs only the middleware of the routers in front of it; `req.baseUrl` is put back after such routers; and Express loads after `Object.freeze(Object.prototype)`.
 
 ## 🐞 Bug fixes
 
 * Everything in 5.5.16 (its section is further down): long `Accept` and `X-Forwarded-For` headers no longer keep up to 194 MB in use, a response made by hand gets its error page, compressed bodies are read from a stream of your own, and `defaultCharset` works in any letter case. The change to `app.path()` goes one step further on 6.x, see below.
-* A middleware that changes `req.baseUrl` in front of several routers or apps mounted at the same path: as on Express 5.3.0, a request that went past those routers has the original `req.baseUrl` again. Since 5.5.15 it kept the changed one.
-* An app that runs `Object.freeze(Object.prototype)` before it loads Express, as protection against prototype pollution, starts again. Since 5.4.0 it stopped with `Cannot assign to read only property 'toString'`, in the fork's copy of `ipaddr.js`.
 * `app.path()` never ends with a slash (6.x). For an app mounted at `/` it gives `''`, as `req.baseUrl` does, where 5.x gives `/`, so `res.redirect(req.app.path() + '/login')` no longer sends the browser to a host named `login`. Code that compares `app.path()` with `'/'` has to compare it with `''`: see [MIGRATING-6.md](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md#apppath-doesnt-end-with-a-slash).
 * With the view cache on, a view that isn't found calls the `app.render()` callback with the error alone, as without the cache and on 5.x (6.x). It got a second argument, `undefined`.
 * On Node.js 27, `req.signal` of an HTTP/2 request is Express's too (6.x). The alpha releases have a `signal` of their own on HTTP/2 requests, which took its place: it can't be assigned, and Node decides when it aborts. Found by the first run of 6.x's tests on Node.js 27.
 
+## 🚀 Improvements
+
+* The release workflow creates the GitHub release in a job of its own, which can run again when GitHub answers with an error, as it did for 5.5.17. Before, that also published the version again, which npm refuses. The job that publishes to npm no longer has write access to the repository.
+
 ## 🧪 Tests
 
 * The random comparisons with Express 5.3.0 of replaced parts, response methods, views, files and body parser options run on 6.x too, against Express 5.3.0 with 6.x's planned changes. They found that a replaced `res.end` always gets a `Buffer` on 6.x, which [MIGRATING-6.md](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md#a-replaced-resend-always-gets-a-buffer-from-ressend) now says, and the extra argument above.
-* The comparison of files the client already has with Express 5.3.0 asks again when Windows has no port for a request. That failed a test in one run.
-* The comparison of unusual values with Express 5.3.0 asks again when Windows has no buffer left for a request, as it did when it had no port. That failed a test in one run.
 
 6.0.0-rc.8 / 2026-12-30
 =======================
@@ -179,6 +179,23 @@ See MIGRATING-6.md for what to change in an app.
 * A `json serializer` setting (6.x; #2422): a function, called as `serializer(value, res)`, that `res.json()`, `res.jsonp()` and `res.send(object)` use in place of `JSON.stringify`, such as a schema-compiled fast-json-stringify function, or one that reads `res.req` or `res.locals`. `json escape` still applies to what it returns; `json replacer` and `json spaces` are not used. Sub-apps inherit it.
 * Express apps run on Node's HTTP/2 compatibility API (6.x; #5462, discussions#407): `http2.createServer(app)` and `http2.createSecureServer({ allowHTTP1: true, ... }, app)`. An HTTP/2 request and response get prototypes made from `app.request` and `app.response` that keep `Http2ServerRequest`'s and `Http2ServerResponse`'s own members, where Express 5.3.0 replaced them and lost the request's URL (upstream PR #3730 by sogaani gave the app separate HTTP/2 objects instead). `req.host` reads the `:authority` pseudo-header, and the body parsers read a body sent without `Content-Length` (`hasBody` checks `Http2Stream#endAfterHeaders`, from jshttp/type-is#36 by sogaani). The types accept the app as an HTTP/2 request listener. The default error page leaves out the HTTP/1 connection headers HTTP/2 forbids (`Keep-Alive`, `Transfer-Encoding`, `Upgrade` and the like), so an app that set one gets the page instead of a second `ERR_HTTP2_INVALID_CONNECTION_HEADERS`, thrown where nothing caught it, ending the process.
 * Status messages come from Node's `http.STATUS_CODES` (6.x; [#169](https://github.com/abedmurrar/express/pull/169)): `res.sendStatus()`, the `res.redirect()` bodies, the default error page and its status message, and the static-file error pages, where Express 5 used the `statuses` package. The text is the same: the two tables match for all 63 codes on Node 22.23.4, 24.17.0 and 26.15.1, and Node already writes this text in the status line. `statuses` is no longer a dependency of Express; `http-errors` still installs it.
+5.5.17 / 2026-12-31
+===================
+
+## ⚡ Performance
+
+* Routers that start with middleware of their own, as in `router.use(requireLogin)`, are faster when many are mounted at the same path, such as `/api`. A request goes through the middleware of each of them until it comes to the router with its route. When there are at least four in front of that one, it now runs only their middleware, without looking at their other layers, and goes from one to the next without leaving `/api`. Over HTTP on six machines, with ten such routers a request that the last one answers is 25% faster (11% to 34%), and with five 7% (1% to 14%). One that the first or second of ten answers is 1% to 3% slower, for the look at which routers it can be for. Nothing changes for apps with fewer.
+
+## 🐞 Bug fixes
+
+* A middleware that changes `req.baseUrl` in front of several routers or apps mounted at the same path: as on Express 5.3.0, a request that went past those routers has the original `req.baseUrl` again. Since 5.5.15 it kept the changed one.
+* An app that runs `Object.freeze(Object.prototype)` before it loads Express, as protection against prototype pollution, starts again. Since 5.4.0 it stopped with `Cannot assign to read only property 'toString'`, in the fork's copy of `ipaddr.js`.
+
+## 🧪 Tests
+
+* The comparison of files the client already has with Express 5.3.0 asks again when Windows has no port for a request. That failed a test in one run.
+* The comparison of unusual values with Express 5.3.0 asks again when Windows has no buffer left for a request, as it did when it had no port. That failed a test in one run.
+
 5.5.16 / 2026-12-31
 ===================
 

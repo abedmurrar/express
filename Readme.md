@@ -10,7 +10,7 @@ This is a fork of [Express](https://github.com/expressjs/express), the web frame
 npm install express@npm:@abedmurrar/express
 ```
 
-The docs are at https://abedmurrar.github.io/express/.
+The docs are at https://abedmurrar.github.io/express/. For an app that still runs on Express 4, see [Move an app from Express 4](https://abedmurrar.github.io/express/fork/from-express-4).
 
 The `master` branch is a drop-in replacement for **Express 5.3.0** on **Node.js 22, 24 and 26**. It gives the same responses byte for byte, except for bug fixes. Community middleware written for Express keeps working unchanged, and so do monitoring tools such as Sentry, Datadog and New Relic. Breaking changes go to a separate `6.x` line, which needs Node.js 24 or 26.
 

@@ -13,7 +13,10 @@ function history(...titles: string[]): string {
   return titles.map((t) => t + '\n' + '='.repeat(t.length) + '\n\n* a change\n').join('\n')
 }
 
-describe('scripts/changelog.js link', () => {
+describe('scripts/changelog.js link', function () {
+  // Windows runners can take more than 10 seconds to start Node.js
+  this.timeout(60000)
+
   it('links to the version heading with the anchor GitHub gives it', () => {
     const h = history('Unreleased (fork)', '5.4.1 / 2026-12-24', '5.4.0 / 2026-12-22')
     assert.strictEqual(

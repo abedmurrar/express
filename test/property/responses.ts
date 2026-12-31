@@ -15,8 +15,9 @@ import assert from 'node:assert'
 import { Buffer } from 'node:buffer'
 import fc from 'fast-check'
 import baseline from 'express-baseline'
+import mime from 'mime-types-3.0.2'
 import ours from '../..'
-import { close, request, serve, useFixedClock } from '../differential/support'
+import { close, onSixX, request, serve, useFixedClock } from '../differential/support'
 import { FUZZ, timeout } from './support'
 
 // by name, for a counterexample that can be read, and made anew for each copy
@@ -69,6 +70,8 @@ const known = [
   ...['json', 'html', 'text', '.png', 'txt', 'js', 'wasm', 'text/plain', 'text/plain; charset=latin1', 'TEXT/CSV'],
   ...['text/html;charset=utf-8', 'text/html; charset="utf-8"', 'application/x-own; v="1"', 'image/svg+xml']
 ]
+// 6.x sets a Content-Type as given: those that Express 5 leaves alone too
+const complete = known.filter((type) => mime.contentType(type) === type)
 const types = [
   ...known,
   ...['application/vnd.a+json', 'text/x; a="b;c"', 'json; charset=x', 'text/*', 'form', 'bogus', '']
@@ -90,7 +93,7 @@ const values = fc.constantFrom(
 )
 const header = fc.oneof(
   { weight: 5, arbitrary: fc.tuple(names, values) },
-  fc.tuple(fc.constantFrom('Content-Type', 'content-type'), fc.constantFrom(...known))
+  fc.tuple(fc.constantFrom('Content-Type', 'content-type'), fc.constantFrom(...complete))
 )
 const cookie = fc.tuple(
   fc.constantFrom('c', 'd', 'a b', ''),
@@ -256,7 +259,7 @@ describe('differential fuzzing of the response methods against Express 5.3.0', f
   it(`give the same answers as on Express 5.3.0, for ${runs.numRuns} random apps`, async function () {
     await fc.assert(
       fc.asyncProperty(settings, fc.array(sent, { minLength: 5, maxLength: 5 }), async function (set, requests) {
-        const [expected, actual] = await Promise.all([run(baseline, set, requests), run(ours, set, requests)])
+        const [expected, actual] = await Promise.all([run(onSixX(baseline), set, requests), run(ours, set, requests)])
         assert.deepStrictEqual(actual, expected)
       }),
       runs

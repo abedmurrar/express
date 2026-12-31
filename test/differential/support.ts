@@ -29,6 +29,15 @@ function asOnSixX(app) {
   // "ETags only where a 304 can follow"
   app.response.send = sendOnSixX
 
+  app.response.redirect = redirectOnSixX
+
+  // a sub-app has those of the app around it, which can have replaced them
+  app.on('mount', function () {
+    for (const [name, own] of Object.entries({ cookie: cookieOnSixX, send: sendOnSixX, redirect: redirectOnSixX })) {
+      if (Object.hasOwn(app.response, name) && app.response[name] === own) delete app.response[name]
+    }
+  })
+
   // "Repeated query keys stay arrays": the extended parser passes qs
   // arrayLimit 1000 where 5.3.0 passed nothing (qs's default is 20).
   // "trust proxy no longer takes a hop count": app.set stores the value,
@@ -91,23 +100,40 @@ function cookieOnSixX(name, value, options) {
   return this
 }
 
-// 5.3.0's res.send, with the app's `etag` setting off for an answer that can't
-// become a 304 (test/fork-res-send-etag-304.ts takes from 5.3.0 which those are)
+// 5.3.0's res.send, without an ETag for an answer that can't become a 304
+// (test/fork-res-send-etag-304.ts takes from 5.3.0 which those are). An ETag
+// function that makes none, in place of the setting turned off: "A replaced
+// res.end always gets a Buffer", and 5.3.0 gives it one only for a body it hashes
+const noETag = () => undefined
+
 function sendOnSixX() {
   const settings = this.app.settings
   const status = this.statusCode
-  if (['GET', 'HEAD', 'QUERY'].includes(this.req.method) && ((status >= 200 && status < 300) || status === 304)) {
+  if (
+    typeof this.app.get('etag fn') === 'function' &&
+    ['GET', 'HEAD', 'QUERY'].includes(this.req.method) &&
+    ((status >= 200 && status < 300) || status === 304)
+  ) {
     return baseline.response.send.apply(this, arguments)
   }
   // a sub-app reads the setting from its parent's settings
   const own = Object.getOwnPropertyDescriptor(settings, 'etag fn')
-  settings['etag fn'] = undefined
+  settings['etag fn'] = noETag
   try {
     return baseline.response.send.apply(this, arguments)
   } finally {
     if (own) Object.defineProperty(settings, 'etag fn', own)
     else delete settings['etag fn']
   }
+}
+
+// "res.redirect throws on a bad url or status"
+function redirectOnSixX(...args) {
+  const [status, url] = args.length === 2 ? args : [302, args[0]]
+  if (!url) throw new TypeError('url argument is required to res.redirect')
+  if (typeof url !== 'string') throw new TypeError('res.redirect: url must be a string')
+  if (typeof status !== 'number') throw new TypeError('res.redirect: status must be a number')
+  return baseline.response.redirect.apply(this, args)
 }
 
 function forwardedGettersOnSixX(request) {
@@ -164,7 +190,7 @@ function jsonOnSixX(options) {
   return baseline.json({
     ...options,
     reviver: function (key, value) {
-      const v = reviver ? reviver.call(this, key, value) : value
+      const v = typeof reviver === 'function' ? reviver.call(this, key, value) : value
       if (
         key === '__proto__' ||
         (key === 'constructor' && v !== null && typeof v === 'object' && Object.hasOwn(v, 'prototype'))

@@ -1062,11 +1062,6 @@ const allowed = {
     '6.x: res.set sets Content-Type as given, with no extension lookup or added charset (MIGRATING-6.md)',
   'res.end after set Content-Type':
     '6.x: res.set sets Content-Type as given, with no extension lookup or added charset (MIGRATING-6.md)',
-  'res.redirect ""': '6.x: res.redirect throws on a missing url (MIGRATING-6.md)',
-  'res.redirect undefined': '6.x: res.redirect throws on a missing url (MIGRATING-6.md)',
-  'res.redirect 42': '6.x: res.redirect throws on a url that is not a string (MIGRATING-6.md)',
-  'res.redirect "/foo", 301': '6.x: res.redirect throws on a url that is not a string (MIGRATING-6.md)',
-  'res.redirect "301", "/foo"': '6.x: res.redirect throws on a status that is not a number (MIGRATING-6.md)',
   'res.clearCookie "sid", {"signed":true}':
     'fixed in the fork: `res.clearCookie` with `signed: true` throws without a cookie secret (the cleared cookie is now empty, not signed)',
   'res.clearCookie signed with a secret':

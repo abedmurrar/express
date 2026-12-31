@@ -15,7 +15,7 @@ import path from 'node:path'
 import fc from 'fast-check'
 import baseline from 'express-baseline'
 import ours from '../..'
-import { close, request, serve } from '../differential/support'
+import { close, onSixX, request, serve } from '../differential/support'
 import { FUZZ, timeout } from './support'
 
 const files = [
@@ -104,7 +104,8 @@ const app = fc.record({
 const sent = fc.record({
   name: fc.oneof({ weight: 1, arbitrary: fc.constant('page') }, { weight: 2, arbitrary: of(...names) }),
   how: of('res', 'res', 'res', 'app', 'req.app'),
-  call: of('none', 'none', 'none', 'callback', 'without options', 'throws'),
+  // not one that throws: 6.x can call it after render() has returned, where nothing catches it
+  call: of('none', 'none', 'none', 'callback', 'without options'),
   options: of<unknown>(
     ...[undefined, undefined, null, {}, { title: 'o' }, { x: 2 }, { _locals: { title: 'o' } }, { title: undefined }],
     ...[[1, 2], { cache: undefined }, { cache: null }]
@@ -174,11 +175,8 @@ describe('differential fuzzing of views against Express 5.3.0', function () {
         if (before === 'type') res.type('text/x-before')
         if (before === 'status') res.status(202)
 
-        let returned = false
         function callback(this: unknown, ...args) {
           log.push(`callback ${told(this)} ${args.map((arg) => told(arg))}`)
-          // later, nothing would catch it
-          if (call === 'throws' && !returned) throw new Error('thrown by the callback')
           if (!res.headersSent) res.status(args[0] ? 500 : 200).end()
         }
 
@@ -194,7 +192,6 @@ describe('differential fuzzing of views against Express 5.3.0', function () {
           log.push(`threw ${told(err)}`)
           if (!res.headersSent) next(err)
         }
-        returned = true
       }
 
       outer.use(function (err, _req, res, _next) {
@@ -211,7 +208,8 @@ describe('differential fuzzing of views against Express 5.3.0', function () {
     for (const [n, { method, inside }] of requests.entries()) {
       const url = `${c.sub && inside ? '/sub' : ''}/${n}`
       const { rawHeaders, ...response } = await request(server, { method, path: url })
-      results.push({ ...response, log: log.splice(0) })
+      // 6.x looks a view up asynchronously: an error comes after render() has returned
+      results.push({ ...response, log: log.splice(0).sort() })
     }
     await close(server)
     return results
@@ -220,7 +218,7 @@ describe('differential fuzzing of views against Express 5.3.0', function () {
   it(`render the same as on Express 5.3.0, for ${runs.numRuns} random apps`, async function () {
     await fc.assert(
       fc.asyncProperty(app, fc.array(sent, { minLength: 6, maxLength: 6 }), async function (c, requests) {
-        const [expected, actual] = await Promise.all([run(baseline, c, requests), run(ours, c, requests)])
+        const [expected, actual] = await Promise.all([run(onSixX(baseline), c, requests), run(ours, c, requests)])
         assert.deepStrictEqual(actual, expected)
       }),
       runs

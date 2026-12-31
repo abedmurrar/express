@@ -7,6 +7,7 @@ import assert from 'node:assert'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import baseline from 'express-baseline'
+import { onSixX } from './differential/support'
 import express from '..'
 
 const FILES = path.join(__dirname, 'fixtures')
@@ -71,7 +72,7 @@ describe('a response made by hand', function () {
     for (const [name, call] of Object.entries(calls)) {
       it(`${kind}: ${name}`, async function () {
         const answers = []
-        for (const copy of [baseline, express]) {
+        for (const copy of [onSixX(baseline), express]) {
           answers.push(
             await new Promise((resolve) => {
               const { res, answer } = mock(copy, kind, () => setImmediate(() => resolve(answer())))

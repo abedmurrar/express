@@ -102,15 +102,18 @@ describe('docs/fork/from-express-4.md', function () {
       })
     }
 
-    it('is needed on Express 5.3.0 and the fork', async function () {
+    // 6.x keeps req.query for the request, and long lists stay arrays: there it is
+    // needed only to assign req.query
+    it('is needed on Express 5.3.0, and in part on 6.x', async function () {
       for (const copy of [baseline, express]) {
+        const kept = copy === express
         const app = createApp(copy, false)
         const get = async (url) => (await request(app).get(url)).body
         assert.strictEqual(await get('/writable'), false)
-        assert.deepStrictEqual(await get('/change?page=3'), [{ page: '3' }, false])
-        assert.deepStrictEqual(await get('/rewrite?a=1'), [{ z: '9' }, false])
+        assert.deepStrictEqual(await get('/change?page=3'), [kept ? { page: 3, more: true } : { page: '3' }, kept])
+        assert.deepStrictEqual(await get('/rewrite?a=1'), [{ z: '9' }, kept])
         const [{ ids }] = await get('/list?' + LIST)
-        assert.ok(!Array.isArray(ids))
+        assert.strictEqual(Array.isArray(ids), kept)
         assert.strictEqual(Object.keys(ids).length, 30)
       }
     })
@@ -229,7 +232,7 @@ describe('docs/fork/from-express-4.md', function () {
       'status as text': (req, res) => res.status('404').end(),
       'params without a prototype': (req, res) => res.json(req.params.hasOwnProperty('id')),
       attachment: (req, res) => res.attachment('é.pdf').end(),
-      script: (req, res) => res.sendFile(path.join(__dirname, 'fixtures', 'query-parser-wrapped.js'))
+      script: (req, res) => res.sendFile(path.join(__dirname, 'fixtures', 'diagnostics-throwing.js'))
     }
     app.use('/old', (req, res, next) => {
       req.url = '/new?z=9'

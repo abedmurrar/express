@@ -92,6 +92,23 @@ app.put('/notes/:id', async (req, res) => {
 
 `res.sendFile()` and `express.static()` are unchanged: their `ETag` is the file's.
 
+## A replaced res.end always gets a Buffer from res.send
+
+When a middleware replaces `res.end`, `res.send()`, `res.json()` and `res.jsonp()` always call it with a `Buffer`. Express 5 does so too, unless it makes no `ETag`: with `app.disable('etag')`, or an `ETag` the app set, a body of less than 1,000 characters came as a string and its encoding.
+
+A middleware that reads the body in `res.end` has to take both on Express 5, and still works. One that was only tried with `etag` off and takes strings alone needs this:
+
+```js
+app.use((req, res, next) => {
+  const { end } = res
+  res.end = function (chunk, ...rest) {
+    if (chunk) console.log(chunk.toString()) // a string or a Buffer
+    return end.call(this, chunk, ...rest)
+  }
+  next()
+})
+```
+
 ## The default error log skips 4xx errors
 
 Outside the `test` environment, the default error handler logs each error with `console.error`. In Express 6 it leaves out an error whose own status is 4xx: `err.status`, or `err.statusCode` when `status` isn't a number from 400 to 599 (the status the error page gets). That covers http-errors' client errors, the body parsers' `400`, `413` and `415`, `res.format()`'s `406`, and the router's `400` for a route parameter that doesn't decode. A plain `Error`, or one with a 5xx status, is still logged. The response is the same as before.

@@ -14,7 +14,7 @@ import { Readable } from 'node:stream'
 import fc from 'fast-check'
 import baseline from 'express-baseline'
 import ours from '../..'
-import { close, request, serve } from '../differential/support'
+import { close, onSixX, request, serve } from '../differential/support'
 import { FUZZ, timeout } from './support'
 
 const FIXTURES = path.join(__dirname, '..', 'fixtures')
@@ -373,7 +373,7 @@ describe('differential fuzz: replaced and changed parts of req and res', functio
   it('give the same answers as on Express 5.3.0, for ' + runs.numRuns + ' random apps', async function () {
     await fc.assert(
       fc.asyncProperty(app, fc.array(sent, { minLength: 1, maxLength: 3 }), async function (c, requests) {
-        const [expected, actual] = await Promise.all([run(baseline, c, requests), run(ours, c, requests)])
+        const [expected, actual] = await Promise.all([run(onSixX(baseline), c, requests), run(ours, c, requests)])
         assert.deepStrictEqual(actual, expected)
       }),
       runs

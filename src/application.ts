@@ -969,7 +969,7 @@ app.render = function render(
         const found = view
         const callerDone = done
 
-        done = function onLookup(this: unknown, err, str) {
+        done = function onLookup(this: unknown, ...args) {
           if (!found.path && cache[name] === found) {
             delete cache[name]
           }
@@ -979,7 +979,7 @@ app.render = function render(
           settings.ext = found.ext
           settings.engine = engines[found.ext]
 
-          return callerDone.call(this, err, str)
+          return callerDone.apply(this, args)
         }
       }
     }

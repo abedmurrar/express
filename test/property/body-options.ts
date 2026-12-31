@@ -17,6 +17,7 @@ import { inspect } from 'node:util'
 import zlib from 'node:zlib'
 import fc from 'fast-check'
 import baseline from 'express-baseline'
+import { onSixX } from '../differential/support'
 import ours from '../..'
 import { FUZZ, timeout } from './support'
 
@@ -223,7 +224,7 @@ describe('differential fuzzing of the body parsers and their options against Exp
       fc.asyncProperty(first, fc.array(parser, { maxLength: 2 }), sent, async function (first, others, options) {
         const [parser, body, type] = first
         const args = [[parser, ...others], body, type, options] as const
-        assert.deepStrictEqual(await run(ours, ...args), await run(baseline, ...args))
+        assert.deepStrictEqual(await run(ours, ...args), await run(onSixX(baseline), ...args))
       }),
       runs
     )

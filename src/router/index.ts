@@ -740,8 +740,6 @@ function passThrough(
 
     const layerError = err && (err === 'route' ? null : err)
 
-    if (err && requestChannel.hasSubscribers) recordError(req, err)
-
     if (layerError && layerError === 'router') return setImmediate(done, null)
     if (idx >= stack.length) return setImmediate(done, layerError)
     if (++sync > 100) return setImmediate(next, err)

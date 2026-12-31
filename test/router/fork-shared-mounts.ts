@@ -1059,6 +1059,40 @@ describe('routers mounted at the same path', function () {
       assert.ok(counts[0]! >= 5, String(counts[0]))
     })
 
+    it('that fails just after a subscriber to the tracing channel came: nothing else is blamed', async function () {
+      const seen: string[][] = []
+      for (const tried of [false, true]) {
+        const blamed: string[] = []
+        const onError = (ctx) => void blamed.push(ctx.layer.name)
+        const inner = express.Router()
+        quiet(express.Router, inner)
+        for (const name of ['a', 'b', 'c', 'd']) {
+          const mounted = express.Router()
+          mounted.use(function (req, res, next) {
+            if (name === 'b') requestChannel.error.subscribe(onError)
+            record(name, name === 'b' ? new Error('no') : undefined)(req, res, next)
+          })
+          mounted.get('/' + name, record(name))
+          inner.use('/api', mounted)
+        }
+        if (tried) touch(inner)
+        const router = express.Router()
+        router.use(function forwards(req, res, next) {
+          inner(req, res, next)
+        })
+        router.use(function handles(err, req, res, next) {
+          next(err)
+        })
+        try {
+          assert.deepStrictEqual((await trace(router, '/api/d')).at(-1), 'error no')
+        } finally {
+          requestChannel.error.unsubscribe(onError)
+        }
+        seen.push(blamed)
+      }
+      assert.deepStrictEqual(seen, [[], []])
+    })
+
     it('with one of them changed by the middleware of another', async function () {
       const changes = {
         'gets a route': ({ c }) => c.get('/d', record('added')),
@@ -1230,8 +1264,15 @@ describe('routers mounted at the same path', function () {
       one.get('/a', record('a'))
       const around = express.Router()
       around.use('/api', one)
-      around.use('/api', express.Router().get('/b', record('b')))
-      assert.deepStrictEqual(await trace(around, '/api/d'), ['done'])
+      for (const name of ['b', 'c', 'e', 'f']) {
+        const mounted = express.Router()
+        mounted.use(record(name + '1'))
+        mounted.get('/' + name, record(name))
+        around.use('/api', mounted)
+      }
+      const through = await run(around, '/api/d')
+      assert.strictEqual(names(through.trace), 'b1 c1 e1 f1 done')
+      assert.strictEqual(through.entered, 0)
     }, 20000)
 
     it('for OPTIONS, which answers with the methods of the routes it comes to', async function () {

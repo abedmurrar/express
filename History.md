@@ -1,6 +1,23 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* Routers that start with middleware of their own, as in `router.use(requireLogin)`, are faster when many are mounted at the same path, such as `/api`. A request goes through the middleware of each of them until it comes to the router with its route. When there are at least four in front of that one, it now runs only their middleware, without looking at their other layers, and goes from one to the next without leaving `/api`. Over HTTP on six machines, with ten such routers a request that the last one answers is 25% faster (11% to 34%), and with five 7% (1% to 14%). One that the first or second of ten answers is 1% to 3% slower, for the look at which routers it can be for. Nothing changes for apps with fewer.
+
+## 🐞 Bug fixes
+
+* Everything in 5.5.16 (its section is further down): long `Accept` and `X-Forwarded-For` headers no longer keep up to 194 MB in use, a response made by hand gets its error page, compressed bodies are read from a stream of your own, and `defaultCharset` works in any letter case. The change to `app.path()` goes one step further on 6.x, see below.
+* A middleware that changes `req.baseUrl` in front of several routers or apps mounted at the same path: as on Express 5.3.0, a request that went past those routers has the original `req.baseUrl` again. Since 5.5.15 it kept the changed one.
+* An app that runs `Object.freeze(Object.prototype)` before it loads Express, as protection against prototype pollution, starts again. Since 5.4.0 it stopped with `Cannot assign to read only property 'toString'`, in the fork's copy of `ipaddr.js`.
+* `app.path()` never ends with a slash (6.x). For an app mounted at `/` it gives `''`, as `req.baseUrl` does, where 5.x gives `/`, so `res.redirect(req.app.path() + '/login')` no longer sends the browser to a host named `login`. Code that compares `app.path()` with `'/'` has to compare it with `''`: see [MIGRATING-6.md](MIGRATING-6.md#apppath-doesnt-end-with-a-slash).
+* With the view cache on, a view that isn't found calls the `app.render()` callback with the error alone, as without the cache and on 5.x (6.x). It got a second argument, `undefined`.
+
+## 🧪 Tests
+
+* The random comparisons with Express 5.3.0 of replaced parts, response methods, views, files and body parser options run on 6.x too, against Express 5.3.0 with 6.x's planned changes. They found that a replaced `res.end` always gets a `Buffer` on 6.x, which [MIGRATING-6.md](MIGRATING-6.md#a-replaced-resend-always-gets-a-buffer-from-ressend) now says, and the extra argument above.
+* The comparison of files the client already has with Express 5.3.0 asks again when Windows has no port for a request. That failed a test in one run.
+
 6.0.0-rc.8 / 2026-12-30
 =======================
 
@@ -160,36 +177,25 @@ See MIGRATING-6.md for what to change in an app.
 * A `json serializer` setting (6.x; #2422): a function, called as `serializer(value, res)`, that `res.json()`, `res.jsonp()` and `res.send(object)` use in place of `JSON.stringify`, such as a schema-compiled fast-json-stringify function, or one that reads `res.req` or `res.locals`. `json escape` still applies to what it returns; `json replacer` and `json spaces` are not used. Sub-apps inherit it.
 * Express apps run on Node's HTTP/2 compatibility API (6.x; #5462, discussions#407): `http2.createServer(app)` and `http2.createSecureServer({ allowHTTP1: true, ... }, app)`. An HTTP/2 request and response get prototypes made from `app.request` and `app.response` that keep `Http2ServerRequest`'s and `Http2ServerResponse`'s own members, where Express 5.3.0 replaced them and lost the request's URL (upstream PR #3730 by sogaani gave the app separate HTTP/2 objects instead). `req.host` reads the `:authority` pseudo-header, and the body parsers read a body sent without `Content-Length` (`hasBody` checks `Http2Stream#endAfterHeaders`, from jshttp/type-is#36 by sogaani). The types accept the app as an HTTP/2 request listener. The default error page leaves out the HTTP/1 connection headers HTTP/2 forbids (`Keep-Alive`, `Transfer-Encoding`, `Upgrade` and the like), so an app that set one gets the page instead of a second `ERR_HTTP2_INVALID_CONNECTION_HEADERS`, thrown where nothing caught it, ending the process.
 * Status messages come from Node's `http.STATUS_CODES` (6.x; [#169](https://github.com/abedmurrar/express/pull/169)): `res.sendStatus()`, the `res.redirect()` bodies, the default error page and its status message, and the static-file error pages, where Express 5 used the `statuses` package. The text is the same: the two tables match for all 63 codes on Node 22.23.4, 24.17.0 and 26.15.1, and Node already writes this text in the status line. `statuses` is no longer a dependency of Express; `http-errors` still installs it.
-* Routers that start with middleware of their own, as in `router.use(requireLogin)`, are faster when several are mounted at the same path, such as `/api`. A request goes through the middleware of each of them until it comes to the router with its route. It now runs only that middleware, without looking at the other layers of those routers, and goes from one to the next without leaving `/api`. PERFNUMBERS
-* Routers that start with middleware of their own, as in `router.use(requireLogin)`, are faster when many are mounted at the same path, such as `/api`. A request goes through the middleware of each of them until it comes to the router with its route. When there are at least four in front of that one, it now runs only their middleware, without looking at their other layers, and goes from one to the next without leaving `/api`. PERFNUMBERS
-## ⚡ Performance
-
-* Routers that start with middleware of their own, as in `router.use(requireLogin)`, are faster when many are mounted at the same path, such as `/api`. A request goes through the middleware of each of them until it comes to the router with its route. When there are at least four in front of that one, it now runs only their middleware, without looking at their other layers, and goes from one to the next without leaving `/api`. Over HTTP on six machines, with ten such routers a request that the last one answers is 25% faster (11% to 34%), and with five 7% (1% to 14%). One that the first or second of ten answers is 1% to 3% slower, for the look at which routers it can be for. Nothing changes for apps with fewer.
+5.5.16 / 2026-12-31
+===================
 
 ## 🐞 Bug fixes
 
-* A middleware that changes `req.baseUrl` in front of several routers or apps mounted at the same path: as on Express 5.3.0, a request that went past those routers has the original `req.baseUrl` again. Since 5.5.15 it kept the changed one.
-## 🐞 Bug fixes
-
-* `app.path()` has one slash between two mount paths. For an app mounted at `/admin` inside an app mounted at `/`, it gave `//admin`, so `res.redirect(req.app.path() + '/login')` sent the browser to a host named `admin`. It now gives `/admin`. Express 5.3.0 has this bug too (upstream PR 7683).
-* `defaultCharset` works in any letter case. With `express.json({ defaultCharset: 'UTF-8' })`, each body without a charset got a 415, and `express.urlencoded({ defaultCharset: 'UTF-8' })` threw. Express 5.3.0 has this bug too (body-parser PR 764).
-* An app that runs `Object.freeze(Object.prototype)` before it loads Express, as protection against prototype pollution, starts again. Since 5.4.0 it stopped with `Cannot assign to read only property 'toString'`, in the fork's copy of `ipaddr.js`.
-
-* The error page and the 404 page are sent with a response made by hand too, as in unit tests that call `app(req, res)` with their own `setHeader()`, `removeHeader()` and `end()`. Since 5.5.3 that ended the process with a `TypeError`, and since 5.5.4 so did a 304 from `express.static()`. Express 5.3.0 answers.
-* A compressed body is read from a stream that isn't a request of Node.js too, as in tests that call `express.json()` with a stream of their own. Since 5.5.1 such a body got a 400 `request aborted`; Express 5.3.0 reads it. Requests to a server, and those of `light-my-request`, `serverless-http` and `@codegenie/serverless-express`, were always read.
 * A client can no longer make the server keep up to 194 MB with long headers. Since 5.4.0, the fork remembers the last 100 `Accept`, `Accept-Language`, `Accept-Encoding` and `Accept-Charset` headers in parsed form, which can take 700 KB for a header of 15 KB. In an app that calls `req.accepts()` and the three methods like it, about 400 requests filled all four lists. The memory didn't grow further, but it stayed in use, and Express 5.3.0 keeps nothing. Headers of more than 1,024 characters are no longer remembered (a browser sends less than 200), so after the same requests it's 1 MB, and at most 14 MB with any others.
 * With a list in `trust proxy`, addresses from long `X-Forwarded-For` headers kept up to 16 MB in use in the same way, also since 5.4.0: each of the last 1,000 addresses held on to the header it came from. Now it's the last 100, and less than 2 MB.
+* The error page and the 404 page are sent with a response made by hand too, as in unit tests that call `app(req, res)` with their own `setHeader()`, `removeHeader()` and `end()`. Since 5.5.3 that ended the process with a `TypeError`, and since 5.5.4 so did a 304 from `express.static()`. Express 5.3.0 answers.
+* A compressed body is read from a stream that isn't a request of Node.js too, as in tests that call `express.json()` with a stream of their own. Since 5.5.1 such a body got a 400 `request aborted`; Express 5.3.0 reads it. Requests to a server, and those of `light-my-request`, `serverless-http` and `@codegenie/serverless-express`, were always read.
 * `app.path()` has one slash between two mount paths. For an app mounted at `/admin` inside an app mounted at `/`, it gave `//admin`, so `res.redirect(req.app.path() + '/login')` sent the browser to a host named `admin`. It now gives `/admin`. Express 5.3.0 has this bug too (upstream PR 7683).
 * `defaultCharset` works in any letter case. With `express.json({ defaultCharset: 'UTF-8' })`, each body without a charset got a 415, and `express.urlencoded({ defaultCharset: 'UTF-8' })` threw. Express 5.3.0 has this bug too (body-parser PR 764).
 
 ## 🧪 Tests
 
-* The comparison of files the client already has with Express 5.3.0 asks again when Windows has no port for a request. That failed a test in one run.
-* The test suite runs on the alpha releases of Node.js 27 every week, for `master` and `6.x`, so a change in Node.js that breaks the fork is known before its release in April 2027.
 * A new random comparison with Express 5.3.0, of the body parsers and their options, such as `limit`, `verify`, `reviver` or `depth`. It found the bug with compressed bodies above, and catches each of 40 planted mistakes, such as a `limit` that isn't kept or an error that loses its `body`.
 * A new random comparison with Express 5.3.0, of apps whose middleware replaces parts of `req` and `res`, such as `res.end`, `res.setHeader` or `req.headers`. It found no difference, and catches each of 18 planted mistakes, such as a `res.send()` that no longer calls the app's own `setHeader`.
 * Another one for files: `express.static()`, `res.sendFile()` and `res.download()` with random options, paths and conditional headers. It found no difference, and catches each of 16 planted mistakes, such as a range that ignores `If-Range`.
 * Two more: one for up to three calls of response methods, such as `res.set()`, `res.append()` or `res.cookie()`, before `res.send()`, `res.redirect()` or another that answers, and one for `res.render()` and `app.render()`. They found no difference that wasn't documented, and catch 43 of 45 planted mistakes; the other two change nothing an app can see.
+* The test suite runs on the alpha releases of Node.js 27 every week, for `master` and `6.x`, so a change in Node.js that breaks the fork is known before its release in April 2027.
 
 ## 📝 Docs
 

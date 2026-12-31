@@ -975,6 +975,34 @@ HTTP/2 as over HTTP/1.1. These packages don't always:
 - **`multer`, `express-fileupload` and `formidable`** read a form only when the request
   has a `Content-Length`, which browsers send. Without one, the first two find no form,
   and `formidable` fails.
+- **`express-minify`** sends no body.
+- **Packages that make a Fetch `Request` or `Headers` from `req.headers`,** such as
+  `@react-router/express` and `better-sse`, throw: `Headers` refuses the names Node.js adds
+  for HTTP/2, such as `:method`. This hides them from a copy, and `req.headers[':method']`
+  still works:
+
+  ```js
+  app.use((req, res, next) => {
+    for (const name of Object.keys(req.headers)) {
+      if (name[0] === ':') Object.defineProperty(req.headers, name, { enumerable: false });
+    }
+    next();
+  });
+  ```
+
+Some monitoring tools see less of an app on an HTTP/2 server than on an HTTP/1.1 one. The
+reasons are in the tools (tried on 2026-12-31 with `@sentry/node` 11.28.0, `dd-trace` 6.31.0,
+`elastic-apm-node` 4.20.0 and `@opentelemetry/instrumentation-http` 0.303.0):
+
+- **Sentry** records the same routes, spans and errors.
+- **Datadog** loses the trace of a request that a handler answers without calling `next()`,
+  unless its spans for middleware are off: `tracer.use('router', { middleware: false })`.
+  Its App and API Protection blocks the same requests.
+- **Elastic APM** records each request as `GET unknown route`.
+- **OpenTelemetry**'s HTTP instrumentation doesn't watch HTTP/2 servers.
+
+Behind a proxy that speaks HTTP/2 with the browser and HTTP/1.1 with the app, none of this
+applies.
 
 ### app.listRoutes()
 

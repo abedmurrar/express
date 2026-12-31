@@ -201,7 +201,9 @@ function setHost({ headers }: { headers: import('node:http2').IncomingHttpHeader
  * sets them.
  *
  * And adds `_implicitHeader()`, which sends the headers in Node's HTTP/1 response:
- * express-session calls it for every answer.
+ * express-session calls it for every answer. `end(chunk)` doesn't call a `write()`
+ * that middleware replaced, as in HTTP/1: one that keeps or counts the body in both
+ * got the chunk twice.
  */
 
 function asMiddlewareExpects(own: PropertyDescriptorMap): void {
@@ -212,6 +214,20 @@ function asMiddlewareExpects(own: PropertyDescriptorMap): void {
     value: function _implicitHeader(this: import('node:http2').Http2ServerResponse) {
       if (!this.headersSent) this.writeHead(this.statusCode)
     }
+  }
+  const end = own.end as PropertyDescriptor
+  const nodeEnd = end.value as (this: unknown, ...args: unknown[]) => unknown
+  const nodeWrite = (own.write as PropertyDescriptor).value as (this: unknown, ...args: unknown[]) => unknown
+  end.value = function (this: import('node:http2').Http2ServerResponse, ...args: unknown[]) {
+    const [chunk, encoding] = args
+    const replaced = this.write !== nodeWrite && chunk != null && typeof chunk !== 'function'
+    if (!replaced || this.writableEnded || this.stream.destroyed) return nodeEnd.apply(this, args)
+    // the two steps of Node's own end()
+    nodeWrite.call(this, chunk, typeof encoding === 'function' ? undefined : encoding)
+    return nodeEnd.call(
+      this,
+      args.find((arg) => typeof arg === 'function')
+    )
   }
   for (const method of ['setHeader', 'appendHeader']) {
     const descriptor = own[method] as PropertyDescriptor

@@ -251,6 +251,65 @@ describe('middleware over HTTP/2 (fork)', function () {
     assert.deepStrictEqual(lines, Array(3).fill('GET / 201 4 127.0.0.1\n'))
   })
 
+  it('gives a body once to middleware that replaces res.write() and res.end()', async function () {
+    const seen: string[] = []
+    const handlers = {
+      text: (_req, res) => res.send('text'),
+      'write and end': (_req, res) => {
+        res.write('one ')
+        res.end('two')
+      },
+      encoding: (_req, res) => res.end('dGV4dA==', 'base64'),
+      callback: (_req, res) => res.end('text', () => seen.push('called back')),
+      'encoding and callback': (_req, res) => res.end('text', 'utf8', () => seen.push('called back')),
+      'callback alone': (_req, res) => res.end(() => seen.push('called back'))
+    }
+    for (const [name, handler] of Object.entries(handlers)) {
+      for (const method of ['GET', 'HEAD']) {
+        seen.length = 0
+        await same(
+          (app) => {
+            app.use((_req, res, next) => {
+              for (const method of ['write', 'end']) {
+                const node = res[method]
+                res[method] = function (chunk, ...args) {
+                  if (typeof chunk === 'string' || Buffer.isBuffer(chunk)) seen.push(method + ' ' + chunk)
+                  return node.call(this, chunk, ...args)
+                }
+              }
+              next()
+            }, handler)
+          },
+          { method }
+        )
+        const once = seen.slice(0, seen.length / 3)
+        assert.deepStrictEqual(seen, [...once, ...once, ...once], method + ' ' + name)
+        // res.send() gives res.end() no body for a HEAD
+        assert.ok(once.length > 0 || method === 'HEAD', name)
+      }
+    }
+  })
+
+  it('ignores a second res.end() over HTTP/2, as Node.js does, when res.write() is replaced', async function () {
+    let called = 0
+    const app = express().use((_req, res) => {
+      const { write } = res
+      res.write = function (this: any, ...args: any[]) {
+        called++
+        return write.apply(this, args as any)
+      } as any
+      res.end('text')
+      res.end('again')
+    })
+    const server = http2.createServer(app)
+    try {
+      assert.strictEqual((await overHttp2(await listen(server), {})).body, 'text')
+      assert.strictEqual(called, 0)
+    } finally {
+      await close(server)
+    }
+  })
+
   // as browsers send one: multer finds no body in an HTTP/2 request without a length
   it('multer reads a form', async function () {
     const body = [

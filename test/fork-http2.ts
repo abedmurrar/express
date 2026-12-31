@@ -750,6 +750,36 @@ describe('HTTP/2 (fork)', function () {
       }
     })
 
+    it('takes the name of a header in any letter case, as over HTTP/1.1', async function () {
+      const NAMES = ['Content-Type', 'ETag', 'Cache-Control', 'Vary', 'X-Kept', 'x-lower', ' Location ']
+      const app = express()
+      app.get('/', function (req, res) {
+        const seen: unknown[] = []
+        for (const name of NAMES) {
+          const forms = [name, name.toLowerCase(), name.toUpperCase()]
+          for (const set of forms) {
+            // HTTP/1.1 refuses a name with spaces, which HTTP/2 trims
+            const as = (form: string) => (req.httpVersionMajor === 1 ? form.trim() : form)
+            res.setHeader(as(set), 'a')
+            res.appendHeader(as(set), 'b')
+            seen.push(res.getHeaderNames())
+            for (const form of forms)
+              seen.push([res.hasHeader(as(form)), String(res.getHeader(as(form))), String(res.get(as(form)))])
+            res.removeHeader(as(set))
+            seen.push(res.getHeaderNames(), res.hasHeader(as(name)), res.getHeader(as(name)) === undefined)
+          }
+        }
+        for (const method of ['getHeader', 'hasHeader', 'removeHeader']) {
+          for (const name of [undefined, 1, null]) {
+            assert.throws(() => (res as any)[method](name), { code: 'ERR_INVALID_ARG_TYPE' }, method)
+          }
+        }
+        res.set('ETag', '"1"').set('CACHE-CONTROL', 'no-cache').set('vary', 'Accept').json(seen)
+      })
+      const answers = await same(app, [{ path: '/' }])
+      assert.strictEqual(JSON.parse(answers[0].body).length, NAMES.length * 3 * 7)
+    })
+
     // a stream destroyed without an error ends for the client as a whole answer does
     describe('an answer that breaks off', function () {
       const later = () => new Promise((resolve) => setTimeout(resolve, 10))

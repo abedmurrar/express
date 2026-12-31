@@ -45,6 +45,30 @@ const CONNECTION_HEADERS = new Set([
   'upgrade'
 ])
 
+/**
+ * The names of common headers, as they're usually written and as HTTP/2 sends them.
+ * Node makes a name lower-case each time it's used, which is a new string that V8 has
+ * to look up among all it knows. A name that is lower-case already stays the same one.
+ */
+const LOWER_CASE = new Map(
+  [
+    'Accept-Ranges',
+    'Access-Control-Allow-Origin',
+    'Cache-Control',
+    'Content-Encoding',
+    'Content-Length',
+    'Content-Security-Policy',
+    'Content-Type',
+    'ETag',
+    'Last-Modified',
+    'Location',
+    'Set-Cookie',
+    'Transfer-Encoding',
+    'Vary',
+    'X-Content-Type-Options'
+  ].map((name) => [name, name.toLowerCase()])
+)
+
 type Http2Class = new (...args: any[]) => object
 type Http2Stream = { session?: { server?: import('node:events').EventEmitter } }
 
@@ -172,8 +196,16 @@ function withoutConnectionHeaders(own: PropertyDescriptorMap): void {
     const descriptor = own[method] as PropertyDescriptor
     const node = descriptor.value as (this: unknown, name: string, value: unknown) => unknown
     descriptor.value = function (this: unknown, name: string, value: unknown) {
-      if (typeof name === 'string' && CONNECTION_HEADERS.has(name.trim().toLowerCase())) return
-      return node.call(this, name, value)
+      const lower = LOWER_CASE.get(name) ?? (typeof name === 'string' ? name.trim().toLowerCase() : name)
+      if (CONNECTION_HEADERS.has(lower)) return
+      return node.call(this, lower, value)
+    }
+  }
+  for (const method of ['getHeader', 'hasHeader', 'removeHeader']) {
+    const descriptor = own[method] as PropertyDescriptor
+    const node = descriptor.value as (this: unknown, name: string) => unknown
+    descriptor.value = function (this: unknown, name: string) {
+      return node.call(this, LOWER_CASE.get(name) ?? name)
     }
   }
 }

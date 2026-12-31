@@ -30,7 +30,8 @@ const app = `
   const server = http.createServer(app).listen(0, '127.0.0.1', async () => {
     for (const [method, path, headers, body] of requests) {
       await new Promise((resolve) => {
-        http.request({ port: server.address().port, method, path, headers }, async (res) => {
+        // the server's address: Windows can take long to look up "localhost", the default
+        http.request({ host: '127.0.0.1', port: server.address().port, method, path, headers }, async (res) => {
           console.log(path, body, res.statusCode, res.headers['set-cookie'], (await res.toArray()).join(''))
           resolve()
         }).end(body)

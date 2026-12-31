@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🧪 Tests
+
+* From 5.5.18 (its section is further down), the tests for an app that gets a request whose headers are sent already. Its fix changes nothing on 6.x, where an app sends no `X-Powered-By`, so such an app answered here before.
+
 6.0.0-rc.9 / 2026-12-31
 =======================
 
@@ -182,6 +186,22 @@ See MIGRATING-6.md for what to change in an app.
 * A `json serializer` setting (6.x; #2422): a function, called as `serializer(value, res)`, that `res.json()`, `res.jsonp()` and `res.send(object)` use in place of `JSON.stringify`, such as a schema-compiled fast-json-stringify function, or one that reads `res.req` or `res.locals`. `json escape` still applies to what it returns; `json replacer` and `json spaces` are not used. Sub-apps inherit it.
 * Express apps run on Node's HTTP/2 compatibility API (6.x; #5462, discussions#407): `http2.createServer(app)` and `http2.createSecureServer({ allowHTTP1: true, ... }, app)`. An HTTP/2 request and response get prototypes made from `app.request` and `app.response` that keep `Http2ServerRequest`'s and `Http2ServerResponse`'s own members, where Express 5.3.0 replaced them and lost the request's URL (upstream PR #3730 by sogaani gave the app separate HTTP/2 objects instead). `req.host` reads the `:authority` pseudo-header, and the body parsers read a body sent without `Content-Length` (`hasBody` checks `Http2Stream#endAfterHeaders`, from jshttp/type-is#36 by sogaani). The types accept the app as an HTTP/2 request listener. The default error page leaves out the HTTP/1 connection headers HTTP/2 forbids (`Keep-Alive`, `Transfer-Encoding`, `Upgrade` and the like), so an app that set one gets the page instead of a second `ERR_HTTP2_INVALID_CONNECTION_HEADERS`, thrown where nothing caught it, ending the process.
 * Status messages come from Node's `http.STATUS_CODES` (6.x; [#169](https://github.com/abedmurrar/express/pull/169)): `res.sendStatus()`, the `res.redirect()` bodies, the default error page and its status message, and the static-file error pages, where Express 5 used the `statuses` package. The text is the same: the two tables match for all 63 codes on Node 22.23.4, 24.17.0 and 26.15.1, and Node already writes this text in the status line. `statuses` is no longer a dependency of Express; `http-errors` still installs it.
+
+5.5.18 / 2026-12-31
+===================
+
+## 🐞 Bug fixes
+
+* An app that gets a request whose headers are sent already answers it, instead of failing with `ERR_HTTP_HEADERS_SENT` because it can't set `X-Powered-By` any more. That happened to an app mounted behind a middleware that calls `res.flushHeaders()` or `res.writeHead()`, and to one called from an `http.createServer()` handler that did. Express 5.3.0 fails too (from upstream's open PR 7685).
+
+## 🚀 Improvements
+
+* The release workflow creates the GitHub release in a job of its own, which can run again when GitHub answers with an error, as it did for 5.5.17. Before, that also published the version again, which npm refuses. The job that publishes to npm no longer has write access to the repository.
+
+## 📝 Docs
+
+* The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks) has the numbers of 5.5.17 and 6.0.0-rc.9, and those of `6.x` for the API with twelve kinds of requests.
+
 5.5.17 / 2026-12-31
 ===================
 

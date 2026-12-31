@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+6.0.0-rc.10 / 2026-12-31
+========================
+
 ## 🐞 Bug fixes
 
 * Security: everything in 5.5.19 (its section is further down): a request with a compressed body can no longer give an app a body that `verify` hasn't seen, when two body parsers match the same request. And `express.urlencoded()` takes a `parameterLimit` of 2 ** 31 and more.

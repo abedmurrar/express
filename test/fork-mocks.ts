@@ -7,7 +7,9 @@ import assert from 'node:assert'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import baseline from 'express-baseline'
+import npmSend from 'send'
 import express from '..'
+import ourSend from '../lib/send'
 
 const FILES = path.join(__dirname, 'fixtures')
 
@@ -84,5 +86,43 @@ describe('a response made by hand', function () {
         assert.deepStrictEqual(answers[1], answers[0])
       })
     }
+  }
+})
+
+// Express 5.3.0 never calls getHeader() for these; the fork asks for a Transfer-Encoding
+const withoutGetHeader = {
+  'OPTIONS for a route': (express, req, res) => {
+    const router = express.Router()
+    router.get('/tobi', assert.fail)
+    router({ ...req, method: 'OPTIONS' }, res, assert.fail)
+  },
+  'express.static() for another method': (express, req, res) => {
+    express.static(FILES, { fallthrough: false })({ ...req, method: 'POST' }, res, assert.fail)
+  },
+  'express.static() for a folder': (express, req, res) => {
+    express.static(FILES)({ ...req, url: '/blog' }, res, assert.fail)
+  },
+  'send for a folder': (express, req, res) => {
+    const send = express === baseline ? npmSend : ourSend
+    send(req, '/blog', { root: FILES }).pipe(res)
+  }
+}
+
+describe('a response made by hand without getHeader()', function () {
+  for (const [name, call] of Object.entries(withoutGetHeader)) {
+    it(name, async function () {
+      const answers = []
+      for (const copy of [baseline, express]) {
+        answers.push(
+          await new Promise((resolve) => {
+            const made = mock(copy, 'with functions of its own', () => resolve(made.answer()))
+            made.res.getHeader = undefined
+            call(copy, { url: '/tobi', method: 'GET', headers: {} }, made.res)
+          })
+        )
+      }
+      assert.strictEqual(typeof answers[0].headers['content-length'], name.includes('method') ? 'string' : 'number')
+      assert.deepStrictEqual(answers[1], answers[0])
+    })
   }
 })

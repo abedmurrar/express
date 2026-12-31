@@ -7,6 +7,7 @@
 
 import assert from 'node:assert'
 import http from 'node:http'
+import path from 'node:path'
 import { setImmediate as turn } from 'node:timers/promises'
 import fc from 'fast-check'
 import ours from '../..'
@@ -81,9 +82,9 @@ const survives = (entries) =>
   )
 
 const at = fc.constantFrom(undefined, '/', '/a', '/:p', '/:p', '/a/:p', '/:p/:q')
-const acts = fc.array(act, { minLength: 1, maxLength: 3 })
 
-function stack(depth: number) {
+function stack(depth: number, act: fc.Arbitrary<Act>) {
+  const acts = fc.array(act, { minLength: 1, maxLength: 3 })
   const kinds: { weight: number; arbitrary: fc.Arbitrary<Record<string, any>> }[] = [
     { weight: 4, arbitrary: fc.record({ kind: fc.constant('use'), at, acts }) },
     { weight: 5, arbitrary: fc.record({ kind: fc.constantFrom('get', 'get', 'all', 'post'), at, acts }) },
@@ -92,7 +93,7 @@ function stack(depth: number) {
   ]
   if (depth > 0) {
     const kind = fc.constantFrom('router', 'app')
-    kinds.push({ weight: 3, arbitrary: fc.record({ kind, at, stack: stack(depth - 1) }) })
+    kinds.push({ weight: 3, arbitrary: fc.record({ kind, at, stack: stack(depth - 1, act) }) })
   }
   return fc.array(fc.oneof(...kinds), { minLength: 1, maxLength: 5 })
 }
@@ -102,7 +103,34 @@ const request = fc.record({
   path: fc.constantFrom('/', '/a', '/a/b', '/b')
 })
 
+// What Express does itself, for the second rule
+const FIXTURES = path.join(__dirname, '../fixtures')
+const NAME = path.join(FIXTURES, 'name.txt')
+const own: Record<string, (req, res, next) => void> = {
+  sendFile: (_req, res) => res.sendFile(NAME),
+  'sendFile, next': (_req, res, next) => res.sendFile(NAME, next),
+  'sendFile of a folder': (_req, res) => res.sendFile('blog', { root: FIXTURES }),
+  'download of nothing': (_req, res) => res.download(path.join(FIXTURES, 'none')),
+  static: ours.static(FIXTURES),
+  'static, setHeaders throws': ours.static(FIXTURES, {
+    setHeaders() {
+      throw new Error('setHeaders')
+    }
+  }),
+  render: (_req, res) => res.render('name'),
+  'render, engine throws': (_req, res) => res.render('name', { fail: true }),
+  'render of nothing': (_req, res) => res.render('none'),
+  redirect: (_req, res) => res.redirect('/a'),
+  'format of nothing': (_req, res) => res.format({ 'image/png': assert.fail }),
+  'an invalid header': (_req, res) => res.set('X', 'a\nb'),
+  'json parser': ours.json({ type: () => true }),
+  'text parser': ours.text({ type: () => true, limit: 2 }),
+  'another app': ours().use((_req, _res, next) => next()),
+  'closed connection': (_req, res) => res.destroy()
+}
+
 function perform(what: Act, text: string, res, next) {
+  if (typeof what === 'string' && own[what]) return own[what](res.req, res, next)
   const [kind, name] = Array.isArray(what) ? what : [what]
   const err = name === undefined ? undefined : errors[name]?.()
   switch (kind) {
@@ -220,6 +248,11 @@ function send(port: number, { method, path }, wait: number): Promise<unknown[]> 
 async function run(express, entries, requests, wait: number): Promise<unknown[]> {
   const log: string[] = []
   const app = express().disable('x-powered-by').set('env', 'test')
+  app.set('views', FIXTURES).set('view engine', 'txt')
+  app.engine('txt', (_file, options, callback) => {
+    if (options.fail) throw new Error('engine')
+    setImmediate(callback, null, 'a view')
+  })
   add(express, app, entries, log, '')
   // 5.3.0's own final handler ends the process when two calls of next() get to it
   const server = http.createServer((req, res) => app(req, res, finalhandler(req, res, { env: 'test' })))
@@ -242,7 +275,7 @@ describe('handlers that fail, against Express 5.3.0', function () {
   it(`run in the same order and give the same answers, in ${FUZZ.numRuns} random apps`, async function () {
     await fc.assert(
       fc.asyncProperty(
-        stack(2).filter(survives),
+        stack(2, act).filter(survives),
         fc.array(request, { minLength: 2, maxLength: 4 }),
         async function (entries, requests) {
           const both = (wait: number) =>
@@ -261,17 +294,20 @@ describe('handlers that fail, against Express 5.3.0', function () {
     )
   })
 
-  // what 5.3.0 doesn't survive too. The test run fails on an error that nothing catches
-  it(`never end the process, in ${FUZZ.numRuns} more`, async function () {
+  // with what 5.3.0 doesn't survive too. The test run fails on an error that nothing catches
+  it(`never end the process, in ${FUZZ.numRuns} more, with files, views and body parsers`, async function () {
+    const any = fc.oneof({ weight: 2, arbitrary: act }, { weight: 1, arbitrary: fc.constantFrom(...Object.keys(own)) })
+    const requests = fc.array(
+      fc.record({
+        method: fc.constantFrom('GET', 'GET', 'POST', 'HEAD'),
+        path: fc.constantFrom('/', '/a', '/a/b', '/blog', '/a/blog', '/name.txt')
+      }),
+      { minLength: 2, maxLength: 4 }
+    )
     await fc.assert(
-      fc.asyncProperty(
-        act,
-        stack(2),
-        fc.array(request, { minLength: 2, maxLength: 4 }),
-        async (act, entries, requests) => {
-          await run(ours, [{ kind: 'param', act }, ...entries], requests, 50)
-        }
-      ),
+      fc.asyncProperty(any, stack(2, any), requests, async function (act, entries, requests) {
+        await run(ours, [{ kind: 'param', act }, ...entries], requests, 50)
+      }),
       { ...FUZZ, seed: FUZZ.seed + 1 }
     )
   })

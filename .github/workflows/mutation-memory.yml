@@ -1,0 +1,56 @@
+name: mutation memory
+
+# Lab only: the router-index shard of the mutation workflow, with the memory in
+# use and each process's current mutant written down every 5 seconds.
+on:
+  push:
+    branches: [lab/mutation-memory]
+
+permissions:
+  contents: read
+
+jobs:
+  router-index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    env:
+      STRYKER_SHARD: router-index
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: npm install --ignore-scripts --include=dev
+      - run: npm run build
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: reports/router-index/stryker-incremental.json
+          key: stryker-incremental-router-index-${{ hashFiles('stryker.config.js') }}-lab
+          restore-keys: stryker-incremental-router-index-${{ hashFiles('stryker.config.js') }}-
+      - name: Write down each mutant
+        run: |
+          python3 - <<'PY'
+          p = 'node_modules/@stryker-mutator/vitest-runner/dist/src/vitest-test-runner.js'
+          s = open(p).read()
+          a = "    async mutantRun(options) {\n"
+          assert s.count(a) == 1
+          s = s.replace(a, a + "        { const m = options.activeMutant; console.error; process.getBuiltinModule('node:fs').writeFileSync('/tmp/mutant-' + process.pid, [m.id, m.location.start.line + 1, m.mutatorName, JSON.stringify((m.replacement ?? '').slice(0, 40)), 'tests', (options.testFilter ?? []).length || 'all'].join(' ')); }\n")
+          open(p, 'w').write(s)
+          PY
+      - name: Run Stryker
+        shell: bash
+        run: |
+          (
+            while sleep 5; do
+              line="MEM $(date -u +%H:%M:%S) free $(free -m | awk 'NR==2 {print $7}') swap $(free -m | awk 'NR==3 {print $3}') |"
+              for f in /tmp/mutant-*; do
+                pid=${f##*-}
+                [ -e "/proc/$pid/status" ] && line="$line $(awk '/VmRSS/ {print int($2 / 1024)}' /proc/$pid/status)MB $(cat $f) |"
+              done
+              line="$line top $(ps -eo rss,pid,comm --sort=-rss --no-headers | head -6 | awk '{printf "%d:%s:%s ", $1 / 1024, $2, $3}')"
+              echo "$line"
+            done
+          ) &
+          npx stryker run

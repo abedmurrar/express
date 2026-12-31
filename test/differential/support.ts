@@ -41,6 +41,11 @@ function request(server, req, normalise?) {
         res.on('data', function (c) {
           chunks.push(c)
         })
+        // An answer shorter than its Content-Length ends with an error. What came of
+        // the body then depends on the moment, so it isn't part of the result.
+        res.on('error', function (err: NodeJS.ErrnoException) {
+          resolve({ status: res.statusCode, headers: Object.keys(res.headers), error: err.code })
+        })
         res.on('end', function () {
           let pairs = []
           for (let i = 0; i < res.rawHeaders.length; i += 2) {

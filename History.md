@@ -19,6 +19,7 @@ Unreleased (fork)
 ## 📝 Docs
 
 * The [differences page](https://abedmurrar.github.io/express/fork/differences) has one more: where several requests come at once on a connection and one has `Expect: 100-continue`, its `100 Continue` came in the middle of a text or JSON answer on Express 5.3.0, and comes before it in the fork. It was the only one that the docs didn't have, in a comparison of every byte of 24,000 random connections.
+* New page: [Move an app from Express 4](https://abedmurrar.github.io/express/fork/from-express-4), with what the Express 5 migration guide leaves out, found by running the same apps on Express 4.22.3 and on the fork: how to keep a writable `req.query` and lists of more than 20 values in it, `{}` for `req.body`, routes without a handler, parameters that take only digits, and what changes for async handlers that fail twice. Its examples run in the tests. The install page now says how to move fields added to `Request` through `express-serve-static-core`.
 * The examples are safer to copy, as upstream made its own on 2026-12-29: `auth`, `cookies` and `route-separation` redirect to a path of the app instead of the `Referrer` header, `auth` hides the password as you type it and doesn't log it, the cookie in `cookies` is `HttpOnly` and `SameSite=Lax`, `error-pages` and `web-service` show the message of an unexpected error only where you ask for it, and `view-constructor` no longer renders GitHub's "404: Not Found" as a template.
 
 5.5.15 / 2026-12-30

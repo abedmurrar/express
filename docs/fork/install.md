@@ -135,7 +135,7 @@ Before moving an app to it, read [MIGRATING-6.md](https://github.com/abedmurrar/
 
 ## Moving from Express 5
 
-If your app runs on Express 5.3.0, replace the `express` dependency as shown above and run your tests. Nothing else should change (see the [compatibility promise](./compatibility)). If your app is still on Express 4, first follow [Migrating to Express 5](/guide/migrating-5).
+If your app runs on Express 5.3.0, replace the `express` dependency as shown above and run your tests. Nothing else should change (see the [compatibility promise](./compatibility)). If your app is still on Express 4, follow [Migrating to Express 5](/guide/migrating-5) and [Move an app from Express 4](./from-express-4).
 
 ## Going back
 
@@ -171,6 +171,22 @@ If your code imports from `express-serve-static-core`, those imports keep workin
 ```
 
 The names usually imported from there, such as `ParamsDictionary`, `Query`, `RouteParameters` and `PathParams`, are also exported by `express`.
+
+### Fields of your own on the request
+
+Add them to the global `Express` namespace, as middleware types do. It needs no `paths` entry:
+
+```ts
+declare global {
+  namespace Express {
+    interface Request {
+      tenant?: string
+    }
+  }
+}
+```
+
+Fields added with `declare module 'express-serve-static-core'` go to the `Request` of `@types/express-serve-static-core`, which isn't the fork's: TypeScript then says that `tenant` does not exist on `Request`. Move them to the global namespace, or add the `paths` entry above, which makes the two the same.
 
 ## ES modules
 

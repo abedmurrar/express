@@ -310,8 +310,10 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
       onerror: logerror.bind(this)
     })
 
-  // set powered by header
-  if (this.enabled('x-powered-by')) {
+  // set powered by header, unless the headers are out already, as after
+  // res.flushHeaders() in a middleware before a mounted app: 5.3.0 threw there
+  // (upstream PR #7685)
+  if (this.enabled('x-powered-by') && !res.headersSent) {
     res.setHeader('X-Powered-By', 'Express')
   }
 

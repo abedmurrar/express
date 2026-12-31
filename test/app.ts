@@ -1,5 +1,6 @@
 import assert from 'node:assert'
 import express from '..'
+import http from 'node:http'
 import request from 'supertest'
 
 describe('app', function () {
@@ -17,6 +18,22 @@ describe('app', function () {
 
   it('should 404 without routes', function (done) {
     request(express()).get('/').expect(404, done)
+  })
+
+  // upstream PR #7685
+  it('should not throw when headers are already sent', function (done) {
+    const app = express()
+
+    app.get('/', function (req, res) {
+      res.end('ok')
+    })
+
+    const server = http.createServer(function (req, res) {
+      res.flushHeaders()
+      app(req, res)
+    })
+
+    request(server).get('/').expect(200, 'ok', done)
   })
 })
 

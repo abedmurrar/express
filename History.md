@@ -18,6 +18,7 @@ Unreleased (fork)
 
 * The random comparisons with Express 5.3.0 of replaced parts, response methods, views, files and body parser options run on 6.x too, against Express 5.3.0 with 6.x's planned changes. They found that a replaced `res.end` always gets a `Buffer` on 6.x, which [MIGRATING-6.md](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md#a-replaced-resend-always-gets-a-buffer-from-ressend) now says, and the extra argument above.
 * The comparison of files the client already has with Express 5.3.0 asks again when Windows has no port for a request. That failed a test in one run.
+* The comparison of unusual values with Express 5.3.0 asks again when Windows has no buffer left for a request, as it did when it had no port. That failed a test in one run.
 
 6.0.0-rc.8 / 2026-12-30
 =======================

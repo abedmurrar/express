@@ -57,6 +57,27 @@ app.use((req, res) => {
 });
 ```
 
+### Keep protected files out of the public folder
+
+A check on a path doesn't protect the files behind it when `express.static()` serves them from a folder around it:
+
+```js
+// Don't do this
+app.use('/admin', checkLogin);
+app.use(express.static('public')); // also has public/admin/report.pdf
+```
+
+`app.use('/admin')` compares the path as the client wrote it, while `express.static()` decodes it and tidies it up first. Both `/%61dmin/report.pdf` and `//admin/report.pdf` are the file `public/admin/report.pdf`, but neither starts with `/admin`, so `checkLogin` never runs. This is so in every version of Express.
+
+Give protected files a folder of their own, outside the public one, and serve it behind the check, on the same path:
+
+```js
+app.use(express.static('public'));
+app.use('/admin', checkLogin, express.static('private/admin'));
+```
+
+Now the only way to the files goes through `checkLogin`, however the path is written. The same goes for handlers that make a file name out of a wildcard or a parameter, because `req.params` is decoded too: put the check into the same `app.get()` call as the handler, not on a path in front of it.
+
 ## Check signatures of request bodies in two steps
 
 Webhooks often sign the body of a request. The `verify` option of `express.json()` and the other body parsers gets the raw bytes, so that's where to check the signature. But `verify` runs only when that parser reads a body. A request without a body, or with another `Content-Type`, goes on to your routes unchecked.

@@ -10,6 +10,7 @@
 // credentials are pinned, so a change in what a route matches is noticed too.
 
 import assert from 'node:assert'
+import path from 'node:path'
 import express from '../../'
 import { serve, request, auth, secret } from './support'
 
@@ -639,6 +640,63 @@ describe('security: authorization bypass', function () {
       const b = await send('/admin2/secret')
       await send.close()
       assert.strictEqual(a.status + ' ' + b.status, '401 401')
+    })
+  })
+
+  // express.static() and handlers that use req.params decode the path, and
+  // the guard's mount path is compared with the URL as it was written
+  describe('files behind a guard', function () {
+    const FILES = path.join(__dirname, '../fixtures')
+    const DISGUISED = [
+      '/%75sers/tobi.txt',
+      '//users/tobi.txt',
+      '/./users/tobi.txt',
+      '/pets/../users/tobi.txt',
+      '/%2e/users/tobi.txt',
+      '/pets/%2e%2e/users/tobi.txt',
+      '/%2fusers/tobi.txt',
+      '/users%2ftobi.txt',
+      'http://localhost//users/tobi.txt'
+    ]
+
+    async function statuses(app, urls, headers?) {
+      const send = serve(app)
+      const found = {}
+      for (const url of urls) {
+        const res = await send({ path: url, headers })
+        found[url] = res.body.includes('ferret') ? 'served' : res.status
+      }
+      await send.close()
+      return found
+    }
+
+    const all = (urls, status) => Object.fromEntries(urls.map((url) => [url, status]))
+
+    it('pinned: a guard on a path does not protect files that a folder around it serves (documented; dangerous)', async function () {
+      const app = express()
+      app.use('/users', auth)
+      app.use(express.static(FILES))
+      assert.deepStrictEqual(await statuses(app, ['/users/tobi.txt', '/USERS/tobi.txt']), {
+        '/users/tobi.txt': 401,
+        '/USERS/tobi.txt': 401
+      })
+      assert.deepStrictEqual(await statuses(app, DISGUISED), all(DISGUISED, 'served'))
+    })
+
+    it('files served behind the guard, on its path, are never served without it', async function () {
+      const app = express()
+      app.use(express.static(path.join(FILES, 'pets')))
+      app.use('/users', auth, express.static(path.join(FILES, 'users')))
+      const urls = ['/users/tobi.txt', '/USERS/tobi.txt', '/users/%74obi.txt', '/users//tobi.txt', ...DISGUISED]
+      const without = await statuses(app, urls)
+      assert.deepStrictEqual(
+        urls.filter((url) => without[url] === 'served'),
+        []
+      )
+      assert.strictEqual(
+        (await statuses(app, ['/users/tobi.txt'], { Authorization: 'letmein' }))['/users/tobi.txt'],
+        'served'
+      )
     })
   })
 })

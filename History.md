@@ -173,6 +173,7 @@ See MIGRATING-6.md for what to change in an app.
 
 * `app.path()` has one slash between two mount paths. For an app mounted at `/admin` inside an app mounted at `/`, it gave `//admin`, so `res.redirect(req.app.path() + '/login')` sent the browser to a host named `admin`. It now gives `/admin`. Express 5.3.0 has this bug too (upstream PR 7683).
 * `defaultCharset` works in any letter case. With `express.json({ defaultCharset: 'UTF-8' })`, each body without a charset got a 415, and `express.urlencoded({ defaultCharset: 'UTF-8' })` threw. Express 5.3.0 has this bug too (body-parser PR 764).
+* An app that runs `Object.freeze(Object.prototype)` before it loads Express, as protection against prototype pollution, starts again. Since 5.4.0 it stopped with `Cannot assign to read only property 'toString'`, in the fork's copy of `ipaddr.js`.
 
 * The error page and the 404 page are sent with a response made by hand too, as in unit tests that call `app(req, res)` with their own `setHeader()`, `removeHeader()` and `end()`. Since 5.5.3 that ended the process with a `TypeError`, and since 5.5.4 so did a 304 from `express.static()`. Express 5.3.0 answers.
 * A compressed body is read from a stream that isn't a request of Node.js too, as in tests that call `express.json()` with a stream of their own. Since 5.5.1 such a body got a 400 `request aborted`; Express 5.3.0 reads it. Requests to a server, and those of `light-my-request`, `serverless-http` and `@codegenie/serverless-express`, were always read.

@@ -552,6 +552,7 @@ Changes from the fork's `src/index.ts`:
 - `require('encodeurl')`, `require('escape-html')`, `require('on-finished')` and `require('parseurl')` are `require('../encodeurl')`, `require('../escape-html')`, `require('../on-finished')` and `require('../parseurl')`, our copies, which give the npm packages' results.
 - On the 6.x line, the error page's text and status message come from `STATUS_CODES`, from `require('node:http')`, where the fork uses `statuses.message`. The text is the same (see Dependencies).
 - On the 6.x line, a response that breaks off over HTTP/2 closes its stream with `INTERNAL_ERROR` (`breakOff` in `src/http2.ts`), where 2.1.1 and the fork destroy it without an error, which a client can't tell from a whole response. `send` does the same for a file that gets shorter. `test/fork-http2.ts` covers both.
+- On the 6.x line, over HTTP/2, the page removes the headers it doesn't keep only when the response has headers, which it asks once with `getHeaderNames()`. The fork removes ten by name each time, and Node makes each name lower-case for that.
 - `send()` writes the page at once for a request that has `readableEnded`, which 2.1.1 and the fork wait for: with Node's `optimizeEmptyRequests` option a request without a body starts out ended, before `complete` is set, and never emits `end`. `test/fork-empty-requests.ts` covers it.
 
 Where Express uses it:

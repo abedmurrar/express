@@ -123,7 +123,7 @@ function responseClass(proto: object): Http2Class {
     own,
     node.Http2ServerResponse.prototype,
     [http.ServerResponse.prototype, http.OutgoingMessage.prototype],
-    withoutConnectionHeaders
+    asMiddlewareExpects
   )
 }
 
@@ -183,15 +183,36 @@ function http2Classes(app: { request: object; response: object }) {
 }
 
 /**
+ * Gives `req` its host under the name it has in HTTP/1.1, where `req.get('host')` and
+ * middleware look for it. An HTTP/2 client sends it as `:authority`, which counts when
+ * there is a `Host` too (RFC 9113 section 8.3.1), so nobody can read two hosts.
+ */
+function setHost({ headers }: { headers: import('node:http2').IncomingHttpHeaders }): void {
+  const authority = headers[':authority']
+  if (authority) headers.host = authority
+}
+
+/**
  * Lets `setHeader` and `appendHeader` drop the headers about the connection, as
  * Node drops `Connection`. It takes the others and throws for them when the
  * response is sent: a client got no answer to a HEAD request then, and for a
  * file or another stream that's piped, nothing caught it and the process ended.
  * An app that also runs on HTTP/1, or passes on the headers of another server,
  * sets them.
+ *
+ * And adds `_implicitHeader()`, which sends the headers in Node's HTTP/1 response:
+ * express-session calls it for every answer.
  */
 
-function withoutConnectionHeaders(own: PropertyDescriptorMap): void {
+function asMiddlewareExpects(own: PropertyDescriptorMap): void {
+  own._implicitHeader = {
+    configurable: true,
+    enumerable: false,
+    writable: true,
+    value: function _implicitHeader(this: import('node:http2').Http2ServerResponse) {
+      if (!this.headersSent) this.writeHead(this.statusCode)
+    }
+  }
   for (const method of ['setHeader', 'appendHeader']) {
     const descriptor = own[method] as PropertyDescriptor
     const node = descriptor.value as (this: unknown, name: string, value: unknown) => unknown
@@ -261,4 +282,4 @@ function holder(from: object, key: PropertyKey): object | undefined {
   return undefined
 }
 
-export { appPrototype, breakOff, http2Classes, isHttp2, requestPrototype, responsePrototype }
+export { appPrototype, breakOff, http2Classes, isHttp2, requestPrototype, responsePrototype, setHost }

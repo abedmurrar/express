@@ -98,6 +98,15 @@ Measured on 2026-12-31 on the version after 6.0.0-rc.10, on six of GitHub's runn
 
 The gain is against 6.0.0-rc.10's way, which changes the prototypes of every request. An HTTP/2 server needs [`app.serverOptions()`](/api/application#appserveroptions) for the new one, as Node.js looks at its options once, before the first request. The same headers means `ETag` turned off, in the inner app too.
 
+Other requests, with `app.serverOptions()`, on six more runners with four kinds of CPU (Xeon 6975P-C and 8573C, EPYC 9V74 and 7763), 7 rounds each:
+
+| Request | Fastify is | With `ETag` turned off, Fastify is |
+|---|---|---|
+| A small JSON body, read and sent back | 1.01× (1.01 to 1.07) | 1.01 (1.00 to 1.07) |
+| A 404, with each framework's own page | 1.00× (0.94 to 1.17) | 1.00 (0.90 to 1.15) |
+| A text of 106 KB | 1.08× (1.02 to 1.18) | 0.63 (0.61 to 0.72) (slower) |
+| `express.static()`, a file of 4 bytes | 0.66× (0.64 to 0.71) (slower) | 0.68 (0.66 to 0.71) (slower) |
+
 ## Apps with many routes
 
 The router tries routes in order, as Express always has, where Fastify looks a route up in a tree. Since 5.5.12 the fork looks in a tree too, only to skip the routes that can't match, so the order stays. Measured on 2026-12-28, each app on six of GitHub's runners, 9 rounds each, one server after the other; the middle result, and the range:

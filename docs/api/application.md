@@ -941,8 +941,10 @@ An HTTP/2 request gets a prototype made from `app.request`, with
 `createPushResponse()`. Members added to `app.request` and `app.response`
 show on both, at any time. The differences from HTTP/1.1:
 
-- `req.host` and `req.hostname` come from the `:authority` pseudo-header when
-  the request has no `X-Forwarded-Host` that `trust proxy` accepts.
+- The host comes from the `:authority` pseudo-header, which HTTP/2 clients send
+  instead of `Host`. Express puts it in `req.headers.host` as well, so
+  `req.get('host')` and middleware find it there. It replaces a `Host` that a
+  client sends too.
 - The body parsers read a body that comes without `Content-Length`, which
   HTTP/2 doesn't require: a request has one unless the client ended the
   stream with its headers.
@@ -959,7 +961,20 @@ show on both, at any time. The differences from HTTP/1.1:
   don't have, such as `req._dump` and `res.setHeaders`, are those classes'
   own (`undefined`, or what they inherit). `req instanceof
   http.IncomingMessage` and `res instanceof http.ServerResponse` are still true,
-  through `app.request` and `app.response`.
+  through `app.request` and `app.response`. `res._implicitHeader()` is there, as
+  `express-session` needs it.
+
+`express-session`, `compression`, `helmet`, `cors`, `morgan`, `passport`, `cookie-parser`,
+`express-rate-limit`, `vhost` and `http-proxy-middleware` give the same answers over
+HTTP/2 as over HTTP/1.1. These packages don't always:
+
+- **`cookies`, and `cookie-session`, which uses it,** can't set a cookie over HTTP/2.
+  They call the `setHeader()` of Node's HTTP/1 response on every response of an
+  Express app. `cookies` throws, and `cookie-session` loses the session without an
+  error. Use `express-session`.
+- **`multer`, `express-fileupload` and `formidable`** read a form only when the request
+  has a `Content-Length`, which browsers send. Without one, the first two find no form,
+  and `formidable` fails.
 
 ### app.listRoutes()
 

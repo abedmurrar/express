@@ -756,10 +756,8 @@ defineGetter(req, 'host', function host() {
   let val = this.get('X-Forwarded-Host')
 
   if (!val || !trust(this.socket.remoteAddress as string, 0)) {
-    // Not in 5.3.0: HTTP/2 gives the host in ":authority", where a client
-    // sends no Host header (RFC 9113 section 8.3.1); an HTTP/1 request has
-    // no header by that name
-    val = (this.headers[':authority'] as string | undefined) || this.get('Host')
+    // over HTTP/2 it has the value of ":authority" (src/http2.ts)
+    val = this.get('Host')
   } else if (val.indexOf(',') !== -1) {
     // 6.x: the value the outermost trusted proxy wrote, not the first
     val = forwardedValue(this, trust, val)

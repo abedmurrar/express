@@ -135,6 +135,11 @@ exactly<typeof IncomingMessage>()(serverOptions.IncomingMessage)
 exactly<typeof ServerResponse>()(serverOptions.ServerResponse)
 exactly<Server>()(createServer(app.serverOptions(), app))
 createServer({ ...app.serverOptions(), keepAliveTimeout: 5000 }, app)
+// 6.x: and those of HTTP/2
+exactly<typeof http2.Http2ServerRequest>()(serverOptions.Http2ServerRequest)
+exactly<typeof http2.Http2ServerResponse>()(serverOptions.Http2ServerResponse)
+exactly<http2.Http2Server>()(http2.createServer(app.serverOptions(), app))
+http2.createSecureServer({ ...app.serverOptions(), allowHTTP1: true }, app)
 
 // param, on both
 exactly<core.Express>()(app.param('id', (_req, _res, next) => next()))

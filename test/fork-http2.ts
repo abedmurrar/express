@@ -12,6 +12,7 @@
 
 import assert from 'node:assert'
 import { Buffer } from 'node:buffer'
+import { execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -118,8 +119,10 @@ async function same(handler, requests) {
 
   const h1 = http.createServer(handler)
   const h2 = http2.createServer(handler)
-  const [port1, port2] = await Promise.all([listen(h1), listen(h2)])
-  const client = http2.connect('http://127.0.0.1:' + port2)
+  // an app also with its own classes for req and res
+  const own = http2.createServer(handler.serverOptions?.() ?? {}, handler)
+  const [port1, port2, port3] = await Promise.all([listen(h1), listen(h2), listen(own)])
+  const clients = [port2, port3].map((port) => http2.connect('http://127.0.0.1:' + port))
   const results = []
 
   // An error page has the stack trace, whose last calls are the server's own
@@ -130,15 +133,17 @@ async function same(handler, requests) {
   try {
     for (const req of requests) {
       const one = await overHttp1(port1, req)
-      const two = await overHttp2(client, req)
-      if (!('content-length' in two.headers)) delete one.headers['content-length']
-      assert.deepStrictEqual(two, one, (req.method || 'GET') + ' ' + req.path)
+      for (const client of clients) {
+        const two = await overHttp2(client, req)
+        if (!('content-length' in two.headers)) delete one.headers['content-length']
+        assert.deepStrictEqual(two, one, (req.method || 'GET') + ' ' + req.path)
+      }
       results.push(one)
     }
   } finally {
     Error.stackTraceLimit = stackTraceLimit
-    client.close()
-    await Promise.all([close(h1), close(h2)])
+    for (const client of clients) client.close()
+    await Promise.all([close(h1), close(h2), close(own)])
     process.removeListener('warning', onWarning)
   }
 
@@ -604,6 +609,84 @@ describe('HTTP/2 (fork)', function () {
       const [result] = await same(parent, [{ path: '/child/x' }])
       assert.strictEqual(result.headers['x-child'], 'true parent child')
       assert.strictEqual(result.body, 'true parent undefined /child/x')
+    })
+
+    describe('with app.serverOptions()', function () {
+      /** What the listeners of a server with the app's classes get for `req`: the listener, and its prototype. */
+      async function seen(app, headers, listeners, path = '/text') {
+        const server = http2.createServer(app.serverOptions(), app)
+        const got = []
+        for (const event of listeners) {
+          server.on(event, function (req, res) {
+            got.push([event, Object.getPrototypeOf(req) === http2.Http2ServerRequest.prototype])
+            res.end()
+          })
+        }
+        const client = http2.connect('http://127.0.0.1:' + (await listen(server)))
+        const { setPrototypeOf } = Object
+        try {
+          await overHttp2(client, { path })
+          Object.setPrototypeOf = function (o, proto) {
+            got.push(['changed', o.constructor.name])
+            return setPrototypeOf(o, proto)
+          }
+          await overHttp2(client, { path, headers })
+        } finally {
+          Object.setPrototypeOf = setPrototypeOf
+          client.close()
+          await close(server)
+        }
+        return got
+      }
+
+      it('makes requests and responses with the prototypes of the app, so none is changed', async function () {
+        assert.deepStrictEqual(await seen(app(), {}, []), [])
+      })
+
+      it('changes none for an app inside another either, unless one of them has added something', async function () {
+        const outer = express()
+        const inner = express()
+        inner.get('/text', (req, res) => void res.send(String(req.app === inner)))
+        outer.use('/in', inner)
+        assert.deepStrictEqual(await seen(outer, {}, [], '/in/text'), [])
+        ;(inner.request as any).mine = 'own'
+        const changed = [
+          ['changed', 'Http2ServerRequest'],
+          ['changed', 'Http2ServerResponse']
+        ]
+        assert.deepStrictEqual(await seen(outer, {}, [], '/in/text'), changed)
+      })
+
+      it('gives a listener for other requests the ones of Node, as its handler may assign to req.query', async function () {
+        const expect = { expect: '100-continue' }
+        assert.deepStrictEqual(await seen(app(), expect, ['checkContinue']), [['checkContinue', true]])
+        const other = await seen(app(), { expect: 'other' }, ['checkExpectation'])
+        assert.deepStrictEqual(other, [['checkExpectation', true]])
+        const [first] = await seen(app(), {}, ['connect'])
+        assert.deepStrictEqual(first, ['changed', 'Http2ServerRequest'])
+      })
+
+      it('takes an app.request that is put in the place of the first', async function () {
+        const app = express()
+        const options = app.serverOptions()
+        app.request = Object.create(app.request, { mine: { value: 'own' } })
+        app.get('/', (req, res) => void res.send((req as any).mine))
+        const server = http2.createServer(options, app)
+        const client = http2.connect('http://127.0.0.1:' + (await listen(server)))
+        assert.strictEqual((await overHttp2(client, { path: '/' })).body, 'own')
+        client.close()
+        await close(server)
+      })
+
+      it("doesn't load node:http2 for a server of HTTP/1", function () {
+        const code = `
+          const app = require('./')()
+          const http = require('node:http')
+          http.createServer(app.serverOptions(), app)
+          process.stdout.write(String(process.moduleLoadList.includes('NativeModule internal/http2/core')))`
+        const options = { cwd: path.join(__dirname, '..'), encoding: 'utf8' as const }
+        assert.strictEqual(execFileSync(process.execPath, ['-e', code], options), 'false')
+      })
     })
 
     it('ends res.sendFile with ECONNABORTED and aborts req.signal when the client cancels the stream', async function () {

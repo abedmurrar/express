@@ -31,6 +31,7 @@ const res = require('./response') as ExpressResponse
 const { hasRouter, mountedApps } = require('./router/lib/list-routes') as typeof import('./router/lib/list-routes')
 const { originalRoute } = require('./router/lib/original-route') as typeof import('./router/lib/original-route')
 const dc = require('node:diagnostics_channel') as typeof import('node:diagnostics_channel')
+const { http2Classes } = require('./http2') as typeof import('./http2')
 const { serverClasses } = require('./server-classes') as typeof import('./server-classes')
 const { definePrototypes } = require('./app-prototypes') as typeof import('./app-prototypes')
 
@@ -74,12 +75,13 @@ const additions = {
   /**
    * The `IncomingMessage` and `ServerResponse` classes app.listen() gives its
    * server, which make `req` and `res` with this app's prototypes. Pass them
-   * to `http.createServer()` or `https.createServer()` with the app, so
+   * to `http.createServer()` or `https.createServer()` with the app, or with the
+   * two of HTTP/2 to `http2.createServer()` or `http2.createSecureServer()`, so
    * app.handle() needn't change the prototypes of each request, which costs
    * V8 more than the rest of a small request.
    */
   serverOptions: function serverOptions(this: Application) {
-    return serverClasses(this)
+    return { ...serverClasses(this), ...http2Classes(this) }
   }
 }
 

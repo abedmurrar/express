@@ -1,0 +1,19 @@
+name: windows names
+
+on:
+  push:
+    branches: [lab/hash]
+    paths: [lab/windows-names.cjs]
+
+permissions:
+  contents: read
+
+jobs:
+  names:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: lab
+      - run: node lab/windows-names.cjs

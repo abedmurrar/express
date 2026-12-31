@@ -56,6 +56,15 @@ function run(router, url, method = 'GET'): Promise<{ trace: string[]; entered: n
   })
 }
 
+/** How many calls are on the stack. */
+function stackDepth(): number {
+  const { stackTraceLimit } = Error
+  Error.stackTraceLimit = Infinity
+  const { stack } = new Error('for its stack')
+  Error.stackTraceLimit = stackTraceLimit
+  return (stack as string).split('\n').length
+}
+
 const trace = async (router, url, method?) => (await run(router, url, method)).trace
 const entered = async (router, url, method?) => (await run(router, url, method)).entered
 
@@ -1289,23 +1298,30 @@ describe('routers mounted at the same path', function () {
     })
 
     it('in more than a stack takes', async function () {
-      const router = express.Router()
+      // How deep the stack gets, not whether it overflows: the tests run in
+      // worker threads, whose stack takes four times as much
+      let deepest = 0
       let ran = 0
+      const middleware: express.RequestHandler = (req, res, next) => {
+        if (++ran % 250 === 0) deepest = Math.max(deepest, stackDepth())
+        next()
+      }
+
+      const router = express.Router()
       for (let i = 0; i < 3000; i++) {
         const mounted = express.Router()
-        mounted.use((req, res, next) => {
-          ran++
-          next()
-        })
+        mounted.use(middleware)
         mounted.get('/a', record('a'))
         router.use('/api', mounted)
       }
       assert.deepStrictEqual(await trace(router, '/api/d'), ['done'])
       assert.strictEqual(ran, 3000)
+      assert.ok(deepest > 0 && deepest < 1000, `${deepest} calls deep in 3000 routers`)
 
       const one = express.Router()
-      for (let i = 0; i < 6000; i++) one.use((req, res, next) => next())
+      for (let i = 0; i < 6000; i++) one.use(middleware)
       one.get('/a', record('a'))
+      deepest = 0
       const around = express.Router()
       around.use('/api', one)
       for (const name of ['b', 'c', 'e', 'f']) {
@@ -1317,6 +1333,8 @@ describe('routers mounted at the same path', function () {
       const through = await run(around, '/api/d')
       assert.strictEqual(names(through.trace), 'b1 c1 e1 f1 done')
       assert.strictEqual(through.entered, 0)
+      assert.strictEqual(ran, 9000)
+      assert.ok(deepest > 0 && deepest < 1000, `${deepest} calls deep in one router`)
     }, 20000)
 
     it('for OPTIONS, which answers with the methods of the routes it comes to', async function () {

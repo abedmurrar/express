@@ -57,7 +57,15 @@ describe('a file the client has (fork)', function () {
         let bytes = ''
         socket.setEncoding('latin1')
         socket.on('data', (chunk) => (bytes += chunk))
-        socket.on('error', reject)
+        socket.on('error', (err: NodeJS.ErrnoException) => {
+          // After thousands of connections, Windows may have no port or buffer left for
+          // the next one until it lets go of old ones: nothing was sent, so ask again
+          if (err.syscall === 'connect' && (err.code === 'ENOBUFS' || err.code === 'EADDRINUSE')) {
+            setTimeout(() => resolve(answer(from, setup, request)), 100)
+          } else {
+            reject(err)
+          }
+        })
         socket.on('close', () => server.close(() => resolve({ bytes, set })))
         socket.write(request + 'Host: a\r\nConnection: close\r\n\r\n')
       })

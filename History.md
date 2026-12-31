@@ -184,6 +184,7 @@ See MIGRATING-6.md for what to change in an app.
 
 ## 🧪 Tests
 
+* The comparison of files the client already has with Express 5.3.0 asks again when Windows has no port for a request. That failed a test in one run.
 * The test suite runs on the alpha releases of Node.js 27 every week, for `master` and `6.x`, so a change in Node.js that breaks the fork is known before its release in April 2027.
 * A new random comparison with Express 5.3.0, of the body parsers and their options, such as `limit`, `verify`, `reviver` or `depth`. It found the bug with compressed bodies above, and catches each of 40 planted mistakes, such as a `limit` that isn't kept or an error that loses its `body`.
 * A new random comparison with Express 5.3.0, of apps whose middleware replaces parts of `req` and `res`, such as `res.end`, `res.setHeader` or `req.headers`. It found no difference, and catches each of 18 planted mistakes, such as a `res.send()` that no longer calls the app's own `setHeader`.

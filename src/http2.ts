@@ -278,7 +278,7 @@ function asMiddlewareExpects(own: PropertyDescriptorMap): void {
     enumerable: false,
     writable: true,
     value: function _implicitHeader(this: import('node:http2').Http2ServerResponse) {
-      if (!this.headersSent) this.writeHead(this.statusCode)
+      this.writeHead(this.statusCode)
     }
   }
   const end = own.end as PropertyDescriptor

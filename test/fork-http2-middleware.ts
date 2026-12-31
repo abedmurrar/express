@@ -118,6 +118,13 @@ describe('middleware over HTTP/2 (fork)', function () {
     const handlers = {
       'a text': [200, (_req, res) => res.send(TEXT)],
       'an answer without a length': [200, (_req, res) => res.end('text')],
+      'an answer in two parts': [
+        200,
+        (_req, res) => {
+          res.write('one ')
+          res.end('two')
+        }
+      ],
       'a redirect': [302, (_req, res) => res.redirect('/home')],
       'no body': [204, (_req, res) => res.sendStatus(204)],
       'a file': [200, (_req, res) => res.sendFile(FILE)],
@@ -227,6 +234,20 @@ describe('middleware over HTTP/2 (fork)', function () {
         let body = ''
         for await (const chunk of stream.setEncoding('utf8')) body += chunk
         assert.deepStrictEqual(JSON.parse(body), ['one.test', 'one.test'])
+      } finally {
+        client.close()
+        await close(server)
+      }
+    })
+
+    it('is the Host of a client that sends no :authority', async function () {
+      const app = express().use((req, res) => void res.json([req.headers[':authority'], req.headers.host, req.host]))
+      const server = http2.createServer(app)
+      const client = http2.connect('http://127.0.0.1:' + (await listen(server)))
+      try {
+        let body = ''
+        for await (const chunk of client.request({ host: 'old.test' }).setEncoding('utf8')) body += chunk
+        assert.deepStrictEqual(JSON.parse(body), [null, 'old.test', 'old.test'])
       } finally {
         client.close()
         await close(server)

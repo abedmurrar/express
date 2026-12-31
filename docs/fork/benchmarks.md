@@ -75,6 +75,29 @@ The ranges are smaller than those of 5.5.14 were, because the CPUs are others. S
 
 With its defaults, `6.x` serves 42% to 156% more requests per second than Express 5.3.0, and 34% to 54% more 404s, and Fastify is 0.96 to 1.41 times as fast. [The files](https://github.com/abedmurrar/express/tree/master/benchmarks/results) of the four runs start with `6.0.0-rc.9`.
 
+### HTTP/2 on the `6.x` line
+
+Measured on 2026-12-31 with the code of 6.0.0-rc.12, on twelve of GitHub's runners with four kinds of CPU (EPYC 9V74, 9V45 and 7763, Xeon 8573C), 7 rounds each: small answers over HTTP/2 without TLS, 10 connections with 10 requests at a time. The middle result, and the range:
+
+| Request | Gain with `app.serverOptions()` | Fastify was | Fastify is | With the same headers, Fastify is |
+|---|---|---|---|---|
+| `hello` | +15% (12% to 22%) | 1.32× | 1.14× (1.11 to 1.25) | 1.02 (1.00 to 1.05) |
+| `json`, 0.7 KB | +10% (-1% to 19%) | 1.33× | 1.21× (1.12 to 1.31) | 1.09 (0.96 to 1.15) |
+| `mounted`, with 7 routes | +12% (2% to 26%) | 1.42× | 1.28× (1.19 to 1.36) | 1.14 (1.04 to 1.23) |
+| `mw10` | +12% (-3% to 20%) | 1.33× | 1.18× (1.05 to 1.33) | 1.05 (0.93 to 1.18) |
+| A route of an app inside another | +27% (14% to 34%) | 1.65× | 1.31× (1.23 to 1.39) | 1.13 (1.08 to 1.27) |
+
+The gain is against 6.0.0-rc.10's way, which changes the prototypes of every request. An HTTP/2 server needs [`app.serverOptions()`](/api/application#appserveroptions) for the new one, as Node.js looks at its options once, before the first request. On 5.x it has classes for HTTP/1 only. The same headers means `ETag` turned off, in the inner app too.
+
+Other requests, with `app.serverOptions()`, on six more runners with four kinds of CPU (Xeon 6975P-C and 8573C, EPYC 9V74 and 7763), 7 rounds each:
+
+| Request | Fastify is | With `ETag` turned off, Fastify is |
+|---|---|---|
+| A small JSON body, read and sent back | 1.01× (1.01 to 1.07) | 1.01 (1.00 to 1.07) |
+| A 404, with each framework's own page | 1.00× (0.94 to 1.17) | 1.00 (0.90 to 1.15) |
+| A text of 106 KB | 1.08× (1.02 to 1.18) | 0.63 (0.61 to 0.72) (slower) |
+| `express.static()`, a file of 4 bytes | 0.66× (0.64 to 0.71) (slower) | 0.68 (0.66 to 0.71) (slower) |
+
 ## Apps with many routes
 
 The router tries routes in order, as Express always has, where Fastify looks a route up in a tree. Since 5.5.12 the fork looks in a tree too, only to skip the routes that can't match, so the order stays. Measured on 2026-12-28, each app on six of GitHub's runners, 9 rounds each, one server after the other; the middle result, and the range:

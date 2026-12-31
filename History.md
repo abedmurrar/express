@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+6.0.0-rc.10 / 2026-12-31
+========================
+
 ## 🐞 Bug fixes
 
 * Over HTTP/2, `res.set()`, `res.append()`, `res.setHeader()` and `res.appendHeader()` drop the headers about an HTTP/1 connection: `Transfer-Encoding`, `Keep-Alive`, `Upgrade`, `Proxy-Connection`, `HTTP2-Settings` and `TE` (6.x). Node.js drops `Connection` itself, but throws for these when the answer is sent. An app that sets one, as when it passes on the headers of another server, got a 500 for its answers, no answer at all to a `HEAD` request, and for a file or another stream that's piped the process ended

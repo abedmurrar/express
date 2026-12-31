@@ -143,6 +143,14 @@ jobs:
           echo "NPM version: $(npm -v)"
           npm ls router --all
 
+      # Windows gives out 16,384 ports by default and keeps each for a while after
+      # its connection has ended, so the suite ran out: "connect EADDRINUSE"
+      - name: Use more ports on Windows
+        if: runner.os == 'Windows'
+        run: |
+          netsh int ipv4 set dynamicport tcp start=10000 num=55535
+          netsh int ipv4 show dynamicport tcp
+
       # Coverage must stay at 100% (see vitest.config.js)
       - name: Run tests with coverage
         shell: bash

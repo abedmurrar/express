@@ -309,3 +309,10 @@ By line of commit 9a3f25b0 (#372). Three more had no test: a body made a Buffer 
 
 - 763: `len >= bytes`: when they're equal, setting `len` to `bytes` changes nothing (line 706 above).
 - 972: a file of unknown size compared too: no number is less than `undefined`, so it never counts as cut off. The check is there for TypeScript.
+
+By line of commit d032f48e (#376), which didn't change the router: these four timed out before, on slower machines.
+
+### `src/router/index.ts`
+
+- 348 and 349: other texts to start with: both are read only after a mount path was removed, which sets them first.
+- 367 and 368: the matched pattern kept, and restored, for every request: router 2.3.0 does that always. Only the speed.

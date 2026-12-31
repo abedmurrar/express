@@ -57,9 +57,18 @@ function run(router, url, method = 'GET'): Promise<{ trace: string[]; entered: n
 const trace = async (router, url, method?) => (await run(router, url, method)).trace
 const entered = async (router, url, method?) => (await run(router, url, method)).entered
 
+/**
+ * Add a line, up to a number that only a request that never ends comes to: the message of a
+ * failed comparison takes gigabytes for the lines of one.
+ */
+function addLine(lines: string[], line: string) {
+  assert.ok(lines.length < 1000, 'the request runs in circles')
+  lines.push(line)
+}
+
 function record(name, argument?) {
   return function (req, res, next) {
-    req.trace.push([name, req.method, req.baseUrl, req.url, req.originalUrl, JSON.stringify(req.params)].join(' '))
+    addLine(req.trace, [name, req.method, req.baseUrl, req.url, req.originalUrl, JSON.stringify(req.params)].join(' '))
     next(argument)
   }
 }
@@ -171,7 +180,7 @@ describe('routers mounted at the same path', function () {
       else if (layer.kind === 'mount') router.use(layer.path, build(Router, layer.router, name, routers))
       else if (layer.kind === 'param') {
         router.param(layer.name, function (req, res, next, value) {
-          req.trace.push(name + ' param ' + value)
+          addLine(req.trace, name + ' param ' + value)
           next()
         })
       } else if (layer.kind === 'rewrite') {
@@ -183,7 +192,7 @@ describe('routers mounted at the same path', function () {
         })
       } else {
         router.use(layer.path, function (err, req, res, next) {
-          req.trace.push(name + ' caught ' + err.message)
+          addLine(req.trace, name + ' caught ' + err.message)
           next()
         })
       }
@@ -389,7 +398,7 @@ describe('routers mounted at the same path', function () {
 
     const guard = (own) =>
       function (this: unknown, req) {
-        req.trace.push('guard')
+        addLine(req.trace, 'guard')
         return own.apply(this, arguments)
       }
 
@@ -520,7 +529,7 @@ describe('routers mounted at the same path', function () {
       const ran = await all(
         ({ router }) => {
           router.param('name', function (req, res, next, value) {
-            req.trace.push('param ' + value)
+            addLine(req.trace, 'param ' + value)
             next()
           })
         },
@@ -854,7 +863,7 @@ describe('routers mounted at the same path', function () {
         router.use(record(name, name === 'b' ? new Error('failed') : undefined))
         router.use(record(name + ' skipped'))
         return function (err, req, res, next) {
-          req.trace.push(name + ' caught ' + err.message)
+          addLine(req.trace, name + ' caught ' + err.message)
           next(name === 'b' ? err : undefined)
         }
       }
@@ -1099,7 +1108,7 @@ describe('routers mounted at the same path', function () {
         'gets another handle'({ c }) {
           const { handle } = c
           c.handle = function (req) {
-            req.trace.push('wrapped')
+            addLine(req.trace, 'wrapped')
             return handle.apply(this, arguments)
           }
         },
@@ -1141,7 +1150,7 @@ describe('routers mounted at the same path', function () {
           const lines: string[] = []
           const note = (name, change?: (req) => void) =>
             function (req, res, next) {
-              lines.push([name, req.next === next, req.originalUrl, req.baseUrl, req.url].join(' '))
+              addLine(lines, [name, req.next === next, req.originalUrl, req.baseUrl, req.url].join(' '))
               change?.(req)
               next()
             }
@@ -1201,7 +1210,7 @@ describe('routers mounted at the same path', function () {
               mounted.use((req, res, next) => void setImmediate(() => setImmediate(() => setImmediate(next))))
             }
             mounted.use(function (req, res, next) {
-              lines.push([name, req.next === next, req.url].join(' '))
+              addLine(lines, [name, req.next === next, req.url].join(' '))
               next()
             })
             mounted.get('/' + name, record(name))

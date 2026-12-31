@@ -3,7 +3,7 @@ Unreleased (fork)
 
 ## ⚡ Performance
 
-* From 5.5.20, with its numbers: a long ASCII body leaves in one write with `app.disable('etag')` too.
+* From 5.5.20 (the numbers in its section are of 5.x): a long ASCII body leaves in one write with `app.disable('etag')` too.
 
 ## 🐞 Bug fixes
 

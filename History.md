@@ -12,6 +12,10 @@ Unreleased (fork)
 * With the view cache on, a view that isn't found calls the `app.render()` callback with the error alone, as without the cache and on 5.x (6.x). It got a second argument, `undefined`.
 * On Node.js 27, `req.signal` of an HTTP/2 request is Express's too (6.x). The alpha releases have a `signal` of their own on HTTP/2 requests, which took its place: it can't be assigned, and Node decides when it aborts. Found by the first run of 6.x's tests on Node.js 27.
 
+## 🚀 Improvements
+
+* The release workflow creates the GitHub release in a job of its own, which can run again when GitHub answers with an error, as it did for 5.5.17. Before, that also published the version again, which npm refuses. The job that publishes to npm no longer has write access to the repository.
+
 ## 🧪 Tests
 
 * The random comparisons with Express 5.3.0 of replaced parts, response methods, views, files and body parser options run on 6.x too, against Express 5.3.0 with 6.x's planned changes. They found that a replaced `res.end` always gets a `Buffer` on 6.x, which [MIGRATING-6.md](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md#a-replaced-resend-always-gets-a-buffer-from-ressend) now says, and the extra argument above.

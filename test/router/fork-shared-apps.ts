@@ -256,10 +256,16 @@ describe('apps mounted at the same path', function () {
 
     // 5.3.0 goes into the first one, where setting X-Powered-By fails (upstream PR #7685)
     it('after the headers are sent, when they set nothing', async function () {
-      for (const quiet of [false, true]) {
+      // with the header off in the app around them, it isn't there to stop the look at them
+      for (const [around, quiet] of [
+        [true, false],
+        [false, false],
+        [true, true]
+      ] as const) {
         const answers: Answer[] = []
         for (const lib of [baseline, express] as any[]) {
           const app = create(lib)
+          app.set('x-powered-by', around)
           app.use(function (req, res, next) {
             res.writeHead(200)
             next()

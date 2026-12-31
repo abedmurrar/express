@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.18 / 2026-12-31
+===================
+
 ## 🐞 Bug fixes
 
 * An app that gets a request whose headers are sent already answers it, instead of failing with `ERR_HTTP_HEADERS_SENT` because it can't set `X-Powered-By` any more. That happened to an app mounted behind a middleware that calls `res.flushHeaders()` or `res.writeHead()`, and to one called from an `http.createServer()` handler that did. Express 5.3.0 fails too (from upstream's open PR 7685).

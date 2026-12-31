@@ -1,6 +1,14 @@
 Unreleased (fork)
 =================
 
+## 🧪 Tests
+
+* Rules that must hold without another Express to compare with, for 300 random inputs each: a file with any name can be fetched, a form and a compressed JSON body arrive as they were sent, `HEAD` has the headers of `GET`, and download names, redirects, `res.links()` and `res.jsonp()` give a client what the app passed. Comparing with Express 5.3.0 can't find a bug that both have.
+
+## 📝 Docs
+
+* The security page links [the fork's own security advisories](https://github.com/abedmurrar/express/security/advisories?state=published), and SECURITY.md says which versions get fixes: the latest 5.x and the latest 6.x release candidate.
+
 5.5.18 / 2026-12-31
 ===================
 

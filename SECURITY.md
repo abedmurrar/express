@@ -18,4 +18,6 @@ This fork has its own copies of 30 packages, such as `qs`, `send` and `path-to-r
 
 ## Supported versions
 
-Only the latest commit on `master` (the line that is compatible with Express 5.3.0) gets security fixes, on Node.js 22, 24 and 26.
+The latest 5.x release of `@abedmurrar/express` (npm's `latest`, compatible with Express 5.3.0) gets security fixes, on Node.js 22, 24 and 26. So does the latest 6.x release candidate (npm's `next`), on Node.js 24 and 26. A fix is a new release: older versions of a line don't get one of their own.
+
+Published advisories are on the [Security tab](https://github.com/abedmurrar/express/security/advisories?state=published), each with the versions that fix it.

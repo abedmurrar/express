@@ -13,6 +13,7 @@ Unreleased (fork)
 ## 🧪 Tests
 
 * The comparison of files the client already has with Express 5.3.0 asks again when Windows has no port for a request. That failed a test in one run.
+* The comparison of unusual values with Express 5.3.0 asks again when Windows has no buffer left for a request, as it did when it had no port. That failed a test in one run.
 
 5.5.16 / 2026-12-31
 ===================

@@ -46,7 +46,7 @@ The workflow picks the npm dist-tag from the version: `next` for a prerelease, `
    git push origin master --follow-tags   # or: git push origin 6.x --follow-tags
    ```
 
-4. `.github/workflows/release.yml` runs CI on the tag, checks that the tag matches `package.json`, publishes with provenance (to the dist-tag above), and creates the GitHub release, whose text links to that version's section of History.md at the tag. The notes aren't copied onto the release page, because GitHub turns the upstream references they credit (such as `owner/repo#N`) into links that show up on the upstream issues.
+4. `.github/workflows/release.yml` runs CI on the tag, checks that the tag matches `package.json`, publishes with provenance (to the dist-tag above), and creates the GitHub release, whose text links to that version's section of History.md at the tag. When only that last job (`github-release`) fails, run the failed jobs again: the version isn't published a second time, which npm would refuse. The notes aren't copied onto the release page, because GitHub turns the upstream references they credit (such as `owner/repo#N`) into links that show up on the upstream issues.
 
 To undo before pushing: `git tag -d v<version> && git reset --hard HEAD~1`.
 

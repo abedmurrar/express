@@ -142,12 +142,15 @@ describe('send: a file that changes while it is sent (fork)', function () {
 
     it('closes the connection when nothing listens for errors', async function () {
       const name = file('long.txt', LONG)
+      const errors: unknown[] = []
       await listen(function (req, res) {
-        send(req, 'long.txt', { root })
-          .on('headers', () => fs.truncateSync(name, 1000))
-          .pipe(res)
+        const stream = send(req, 'long.txt', { root })
+        // it would answer with an error page, which throws here: the headers are sent
+        stream.error = (...args) => void errors.push(args)
+        stream.on('headers', () => fs.truncateSync(name, 1000)).pipe(res)
       })
       assert.deepStrictEqual(await get('/'), CUT)
+      assert.deepStrictEqual(errors, [])
     })
 
     it('trusts another class of stream, which may not count its bytes', async function () {

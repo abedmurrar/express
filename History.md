@@ -8,6 +8,7 @@ Unreleased (fork)
 ## 📝 Docs
 
 * The security page links [the fork's own security advisories](https://github.com/abedmurrar/express/security/advisories?state=published), and SECURITY.md says which versions get fixes: the latest 5.x and the latest 6.x release candidate.
+* The security page shows how to check the signature of a request body, for example of a webhook. `verify` isn't called for a request without a body or with another `Content-Type`, here and in Express 5.3.0, and no page said so.
 
 5.5.18 / 2026-12-31
 ===================

@@ -57,6 +57,37 @@ app.use((req, res) => {
 });
 ```
 
+## Check signatures of request bodies in two steps
+
+Webhooks often sign the body of a request. The `verify` option of `express.json()` and the other body parsers gets the raw bytes, so that's where to check the signature. But `verify` runs only when that parser reads a body. A request without a body, or with another `Content-Type`, goes on to your routes unchecked.
+
+So let `verify` mark the request, and refuse requests without the mark:
+
+```js
+const { createHmac, timingSafeEqual } = require('node:crypto');
+
+const checkSignature = (req, res, buf) => {
+  const expected = createHmac('sha256', process.env.WEBHOOK_SECRET).update(buf).digest();
+  const given = Buffer.from(req.get('X-Signature') ?? '', 'hex');
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+    throw new Error('Wrong signature');
+  }
+  req.signed = true;
+};
+
+app.post(
+  '/webhook',
+  express.json({ verify: checkSignature }),
+  (req, res, next) => (req.signed ? next() : res.sendStatus(401)),
+  (req, res) => {
+    // the body in req.body is the one that was signed
+    res.sendStatus(204);
+  }
+);
+```
+
+A wrong signature gets a 403 from the parser, and a request that it didn't read a 401. Put no other body parser in front of this one: a body is read only once, so `verify` wouldn't run, and every request would get the 401.
+
 ## Use Helmet
 
 [Helmet][helmet] can help protect your app from some well-known web vulnerabilities by setting HTTP headers appropriately.

@@ -296,3 +296,9 @@ By line of commit d89f121c (#361).
 ### `src/send/index.ts`
 
 - 444: `removeHeader()` called for a header that isn't set too, on a real response: it changes nothing there, and only costs time.
+
+By line of commit b54a81ed (#368). The mutant with `&&` for the `||` of line 547 set `X-Powered-By` after the headers were sent, when the app around the mounted ones has it off; `test/router/fork-shared-apps.ts` has that case since.
+
+### `src/router/lib/path-index.ts`
+
+- 547: the way out for a response that has the header already: as line 475 of #352 above, without it the header is set to the value it has.

@@ -952,13 +952,6 @@ show on both, at any time. The differences from HTTP/1.1:
   own (`undefined`, or what they inherit). `req instanceof
   http.IncomingMessage` and `res instanceof http.ServerResponse` are still true,
   through `app.request` and `app.response`.
-- HTTP/2 has no connection-specific headers. Express sets none, but an app
-  that sets one with `res.set()` gets what Node gives: `Connection` is dropped
-  with a warning, and `Keep-Alive`, `Proxy-Connection`, `Transfer-Encoding` or
-  `Upgrade` makes the response throw `ERR_HTTP2_INVALID_CONNECTION_HEADERS`
-  when it is sent. That error reaches the error handlers as any other, and the
-  default error page leaves these headers out (with `TE` and
-  `HTTP2-Settings`), so it can be sent.
 
 ### app.listRoutes()
 

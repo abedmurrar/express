@@ -682,8 +682,13 @@ const topDescribe = function (type, createServer) {
           })
         })
         .end(function (err) {
-          // Node.js 27's HTTP/2 client says itself that the server cut the response
-          if (err && err.message !== 'aborted' && err.code !== 'ERR_HTTP2_STREAM_ABORTED') return done(err)
+          // 6.x: over HTTP/2 the stream is closed with INTERNAL_ERROR, where finalhandler
+          // 2.1.1 ends it as a whole response
+          if (type === 'http2') {
+            assert.strictEqual(err.message, 'Stream closed with error code NGHTTP2_INTERNAL_ERROR')
+            return done()
+          }
+          if (err && err.message !== 'aborted') return done(err)
           assert.strictEqual(this.res.statusCode, 301)
           assert.strictEqual(this.res.text, '0')
           done()

@@ -350,10 +350,15 @@ function send(
       res.statusMessage = STATUS_CODES[status] as string
     }
 
-    // remove any content headers
-    removeHeader(res, 'Content-Encoding')
-    removeHeader(res, 'Content-Language')
-    removeHeader(res, 'Content-Range')
+    // remove any content headers. Not in finalhandler 2.1.1: most 404s have no
+    // header yet, and asking once is quicker than removing each, above all over
+    // HTTP/2. A response made by hand may not be able to tell
+    const isNew = res.getHeaderNames?.().length === 0
+    if (!isNew) {
+      removeHeader(res, 'Content-Encoding')
+      removeHeader(res, 'Content-Language')
+      removeHeader(res, 'Content-Range')
+    }
 
     // response headers. Not in finalhandler 2.1.1: one that Node refuses (with
     // no value, or a line break in it) is left out. It threw here, where no
@@ -370,14 +375,16 @@ function send(
     // what the app or the error set for a chunked response goes. Node throws
     // for a Trailer without chunks, and a client refuses a Content-Length
     // with a Transfer-Encoding (RFC 9112 section 6.2)
-    removeHeader(res, 'Trailer')
-    removeHeader(res, 'Transfer-Encoding')
+    if (!isNew || headers) {
+      removeHeader(res, 'Trailer')
+      removeHeader(res, 'Transfer-Encoding')
 
-    // Not in finalhandler 2.1.1: on HTTP/2, an HTTP/1 header the app or the
-    // error set would make Node throw when the page is sent, here where no
-    // handler catches it, which ends the process
-    if (req.httpVersionMajor >= 2) {
-      for (const name of HTTP1_ONLY) res.removeHeader(name)
+      // Not in finalhandler 2.1.1: on HTTP/2, an HTTP/1 header the app or the
+      // error set would make Node throw when the page is sent, here where no
+      // handler catches it, which ends the process
+      if (req.httpVersionMajor >= 2) {
+        for (const name of HTTP1_ONLY) res.removeHeader(name)
+      }
     }
 
     // security headers

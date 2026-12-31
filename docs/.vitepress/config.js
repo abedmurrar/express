@@ -125,6 +125,7 @@ export default defineConfig({
         roadmap: 'Roadmap',
         changelog: 'Changelog',
         install: 'Install the fork',
+        'from-express-4': 'Move an app from Express 4',
         typescript: 'Use the fork with TypeScript'
       })
     },

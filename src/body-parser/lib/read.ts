@@ -37,7 +37,7 @@ import type { OnFinished } from '../../on-finished'
 import type { NormalizedOptions, Utils } from './utils'
 
 /** The request a parser reads: `req.body` is what it parsed. */
-export type BodyParserRequest = IncomingMessage & { body?: unknown }
+export type BodyParserRequest = IncomingMessage & { body?: unknown; [compressedBodyRead]?: true }
 
 /** The `next` a parser calls, with an `http-errors` error when the body can't be read or parsed. */
 export type BodyParserNext = (err?: unknown) => void
@@ -76,6 +76,16 @@ module.exports = read
 const hasZstandardSupport = 'createZstdDecompress' in zlib
 
 /**
+ * Set on a request once a parser reads its compressed body. The decoder ends
+ * with the first compressed body, while the request can go on, and another
+ * parser would read a second one, which the first one's `verify` hasn't seen,
+ * into req.body. Not in body-parser 2.4.0: expressjs/body-parser#800, open
+ * upstream, which marks every request. A body that isn't compressed has been
+ * read to the end of the request when a parser is done with it.
+ */
+const compressedBodyRead = Symbol('body-parser.read')
+
+/**
  * Read a request into a buffer and parse.
  *
  * @param {Object} req
@@ -94,7 +104,7 @@ function read(
   debug: Debugger,
   options: ReadOptions
 ): void {
-  if (onFinished.isFinished(req)) {
+  if (onFinished.isFinished(req) || req[compressedBodyRead]) {
     debug('body already parsed')
     next()
     return
@@ -178,6 +188,7 @@ function read(
       stream = req
     } else {
       stream = createDecompressionStream(contentEncoding, debug)
+      req[compressedBodyRead] = true
       // raw-body reads the decoder, so notify it when the request closes early.
       // Not in body-parser 2.4.0: expressjs/body-parser 9db62185 (#781),
       // unreleased upstream. A stream that isn't Node's request has no `complete`

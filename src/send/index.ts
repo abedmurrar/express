@@ -23,6 +23,7 @@ const escapeHtml = require('../escape-html') as typeof import('../escape-html')
 const etag = require('../etag') as ETag
 const fresh = require('../fresh') as Fresh
 const fs = require('fs') as typeof import('fs')
+const http = require('node:http') as typeof import('node:http')
 const mime = require('../mime-types') as typeof import('../mime-types')
 const ms = require('ms') as typeof import('ms')
 const onFinished = require('../on-finished') as OnFinished
@@ -179,6 +180,7 @@ const BYTES_RANGE_REGEXP = /^ *bytes=/
  */
 
 const CONTENT_HEADERS = ['Content-Encoding', 'Content-Language', 'Content-Length', 'Content-Range', 'Content-Type']
+const nodeRemoveHeader = http.ServerResponse.prototype.removeHeader
 
 /**
  * Maximum value allowed for the max age.
@@ -436,9 +438,10 @@ proto.removeContentHeaderFields = function removeContentHeaderFields() {
   const res = this.res
 
   // only those that are set: Node's removeHeader deletes the property of one
-  // that isn't too, which costs much more than asking
+  // that isn't too, which costs much more than asking. Another one, as a mock in
+  // a test has, is always called: there may be no hasHeader that goes with it
   for (const name of CONTENT_HEADERS) {
-    if (res.hasHeader(name)) res.removeHeader(name)
+    if (res.removeHeader !== nodeRemoveHeader || res.hasHeader(name)) res.removeHeader(name)
   }
 }
 

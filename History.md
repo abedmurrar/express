@@ -8,6 +8,15 @@ Unreleased (fork)
 ## 🐞 Bug fixes
 
 * A middleware that changes `req.baseUrl` in front of several routers or apps mounted at the same path: as on Express 5.3.0, a request that went past those routers has the original `req.baseUrl` again. Since 5.5.15 it kept the changed one.
+5.5.16 / 2026-12-31
+===================
+
+## 🐞 Bug fixes
+
+* A client can no longer make the server keep up to 194 MB with long headers. Since 5.4.0, the fork remembers the last 100 `Accept`, `Accept-Language`, `Accept-Encoding` and `Accept-Charset` headers in parsed form, which can take 700 KB for a header of 15 KB. In an app that calls `req.accepts()` and the three methods like it, about 400 requests filled all four lists. The memory didn't grow further, but it stayed in use, and Express 5.3.0 keeps nothing. Headers of more than 1,024 characters are no longer remembered (a browser sends less than 200), so after the same requests it's 1 MB, and at most 14 MB with any others.
+* With a list in `trust proxy`, addresses from long `X-Forwarded-For` headers kept up to 16 MB in use in the same way, also since 5.4.0: each of the last 1,000 addresses held on to the header it came from. Now it's the last 100, and less than 2 MB.
+* The error page and the 404 page are sent with a response made by hand too, as in unit tests that call `app(req, res)` with their own `setHeader()`, `removeHeader()` and `end()`. Since 5.5.3 that ended the process with a `TypeError`, and since 5.5.4 so did a 304 from `express.static()`. Express 5.3.0 answers.
+* A compressed body is read from a stream that isn't a request of Node.js too, as in tests that call `express.json()` with a stream of their own. Since 5.5.1 such a body got a 400 `request aborted`; Express 5.3.0 reads it. Requests to a server, and those of `light-my-request`, `serverless-http` and `@codegenie/serverless-express`, were always read.
 * `app.path()` has one slash between two mount paths. For an app mounted at `/admin` inside an app mounted at `/`, it gave `//admin`, so `res.redirect(req.app.path() + '/login')` sent the browser to a host named `admin`. It now gives `/admin`. Express 5.3.0 has this bug too (upstream PR 7683).
 * `defaultCharset` works in any letter case. With `express.json({ defaultCharset: 'UTF-8' })`, each body without a charset got a 415, and `express.urlencoded({ defaultCharset: 'UTF-8' })` threw. Express 5.3.0 has this bug too (body-parser PR 764).
 
@@ -15,12 +24,15 @@ Unreleased (fork)
 
 * The comparison of files the client already has with Express 5.3.0 asks again when Windows has no port for a request. That failed a test in one run.
 * The test suite runs on the alpha releases of Node.js 27 every week, for `master` and `6.x`, so a change in Node.js that breaks the fork is known before its release in April 2027.
+* A new random comparison with Express 5.3.0, of the body parsers and their options, such as `limit`, `verify`, `reviver` or `depth`. It found the bug with compressed bodies above, and catches each of 40 planted mistakes, such as a `limit` that isn't kept or an error that loses its `body`.
 * A new random comparison with Express 5.3.0, of apps whose middleware replaces parts of `req` and `res`, such as `res.end`, `res.setHeader` or `req.headers`. It found no difference, and catches each of 18 planted mistakes, such as a `res.send()` that no longer calls the app's own `setHeader`.
 * Another one for files: `express.static()`, `res.sendFile()` and `res.download()` with random options, paths and conditional headers. It found no difference, and catches each of 16 planted mistakes, such as a range that ignores `If-Range`.
 * Two more: one for up to three calls of response methods, such as `res.set()`, `res.append()` or `res.cookie()`, before `res.send()`, `res.redirect()` or another that answers, and one for `res.render()` and `app.render()`. They found no difference that wasn't documented, and catch 43 of 45 planted mistakes; the other two change nothing an app can see.
 
 ## 📝 Docs
 
+* The [differences page](https://abedmurrar.github.io/express/fork/differences) has one more: where several requests come at once on a connection and one has `Expect: 100-continue`, its `100 Continue` came in the middle of a text or JSON answer on Express 5.3.0, and comes before it in the fork. It was the only one that the docs didn't have, in a comparison of every byte of 24,000 random connections.
+* New page: [Move an app from Express 4](https://abedmurrar.github.io/express/fork/from-express-4), with what the Express 5 migration guide leaves out, found by running the same apps on Express 4.22.3 and on the fork: how to keep a writable `req.query` and lists of more than 20 values in it, `{}` for `req.body`, routes without a handler, parameters that take only digits, and what changes for async handlers that fail twice. Its examples run in the tests. The install page now says how to move fields added to `Request` through `express-serve-static-core`.
 * The examples are safer to copy, as upstream made its own on 2026-12-29: `auth`, `cookies` and `route-separation` redirect to a path of the app instead of the `Referrer` header, `auth` hides the password as you type it and doesn't log it, the cookie in `cookies` is `HttpOnly` and `SameSite=Lax`, `error-pages` and `web-service` show the message of an unexpected error only where you ask for it, and `view-constructor` no longer renders GitHub's "404: Not Found" as a template.
 
 5.5.15 / 2026-12-30

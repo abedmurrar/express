@@ -210,4 +210,31 @@ describe('robustness: pipelining', function () {
 
     assert.deepStrictEqual(summary(result.responses), ['200 part1part2', '200 after'])
   })
+  // Node.js puts the headers of a queued answer in front of what is queued before
+  // them when the body is a Buffer, so a `100 Continue` came between the headers and
+  // the body on Express 5.3.0, which makes a Buffer of a text
+  it('sends `100 Continue` in front of a queued answer, not in the middle of it', async function () {
+    const app = express()
+    const release = deferred()
+    app.get('/slow', function (req, res) {
+      release.promise.then(() => res.send('slow'))
+    })
+    app.post('/text', function (req, res) {
+      res.send('text')
+      release.resolve()
+    })
+    server = await support.listen(app)
+
+    const socket = connect(server)
+    const chunks: Buffer[] = []
+    socket.on('data', (chunk) => chunks.push(chunk))
+    socket.write(
+      'GET /slow HTTP/1.1\r\nHost: a\r\n\r\n' +
+        'POST /text HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi'
+    )
+    await new Promise((resolve) => socket.on('close', resolve))
+
+    const [, second] = Buffer.concat(chunks).toString().split('\r\n\r\nslow')
+    assert.match(second, /^HTTP\/1\.1 100 Continue\r\n\r\nHTTP\/1\.1 200 OK\r\n(?:[^\r]+\r\n)+\r\ntext$/)
+  })
 })

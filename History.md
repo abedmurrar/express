@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* With `app.disable('etag')`, `res.send()` and `res.json()` give Node an ASCII body of 1,000 characters or more as a string, as they do with the `ETag` on. The headers and the body then leave in one write, with the same bytes. Until now such a body was copied into a Buffer and sent as a second piece, as in Express 5.3.0. JSON answers of 10 KB get 4% to 8% more requests per second, and of 90 KB 5% to 6%.
+
 ## 🐞 Bug fixes
 
 * An `app.param()` callback that fails after it has called `next()` no longer ends the process. With `app.param('userId', ...)` and a route such as `/users/:userId/posts/:postId`, whose last parameter has no callback, a single request was enough: the client got its answer, and then a `TypeError` in the router, which nothing could catch, stopped the server. The same happened, on any route, when the request had left the router by then, as for a 404. The app's error handler now gets the callback's error, as it does for middleware. Express 5.3.0 does the same as before.
@@ -16,9 +20,6 @@ Unreleased (fork)
 * The security page links [the fork's own security advisories](https://github.com/abedmurrar/express/security/advisories?state=published), and SECURITY.md says which versions get fixes: the latest 5.x and the latest 6.x release candidate.
 * The security page warns that a check such as `app.use('/admin', checkLogin)` doesn't protect files that `express.static()` serves from a folder around `admin`: `/%61dmin/report.pdf` and `//admin/report.pdf` go past it, here and in Express 5.3.0. It shows the safe way, and the security tests have both.
 * The security page shows how to check the signature of a request body, for example of a webhook. `verify` isn't called for a request without a body or with another `Content-Type`, here and in Express 5.3.0, and no page said so.
-## ⚡ Performance
-
-* With `app.disable('etag')`, `res.send()` and `res.json()` give Node an ASCII body of 1,000 characters or more as a string, as they do with the `ETag` on. The headers and the body then leave in one write, with the same bytes. Until now such a body was copied into a Buffer and sent as a second piece, as in Express 5.3.0. JSON answers of 10 KB get 4% to 8% more requests per second, and of 90 KB 5% to 6%.
 
 5.5.18 / 2026-12-31
 ===================

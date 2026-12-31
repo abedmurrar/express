@@ -16,7 +16,7 @@ import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:
 const { Buffer } = require('node:buffer') as typeof import('node:buffer')
 const debug = (require('node:util') as typeof import('node:util')).debuglog('finalhandler')
 const http = require('node:http') as typeof import('node:http')
-const { breakOff } = require('../http2') as typeof import('../http2')
+const { breakOff, isHttp2 } = require('../http2') as typeof import('../http2')
 const encodeUrl = require('../encodeurl') as typeof import('../encodeurl')
 const escapeHtml = require('../escape-html') as typeof import('../escape-html')
 const onFinished = require('../on-finished') as typeof import('../on-finished')
@@ -353,7 +353,7 @@ function send(
     // remove any content headers. Not in finalhandler 2.1.1: over HTTP/2, where
     // removing one that isn't set costs as much, that's asked once for all. Most
     // 404s have no header yet. A response made by hand may not be able to tell
-    const isNew = req.httpVersionMajor >= 2 && res.getHeaderNames?.().length === 0
+    const isNew = isHttp2(req) && res.getHeaderNames?.().length === 0
     if (!isNew) {
       removeHeader(res, 'Content-Encoding')
       removeHeader(res, 'Content-Language')
@@ -382,7 +382,7 @@ function send(
       // Not in finalhandler 2.1.1: on HTTP/2, an HTTP/1 header the app or the
       // error set would make Node throw when the page is sent, here where no
       // handler catches it, which ends the process
-      if (req.httpVersionMajor >= 2) {
+      if (isHttp2(req)) {
         for (const name of HTTP1_ONLY) res.removeHeader(name)
       }
     }
@@ -440,7 +440,7 @@ function send(
 
 function hasArrived(req: IncomingMessage): boolean {
   if (req.complete) return true
-  if (req.httpVersionMajor >= 2) {
+  if (isHttp2(req)) {
     return (req as unknown as { stream: { endAfterHeaders: boolean } }).stream.endAfterHeaders
   }
   const length = req.headers['content-length']

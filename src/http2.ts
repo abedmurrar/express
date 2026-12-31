@@ -79,13 +79,13 @@ type Http2Stream = { session?: { server?: import('node:events').EventEmitter } }
 const made = new WeakMap<object, Http2Class>()
 
 /**
- * Whether `req` comes from Node's HTTP/2 compatibility API: its class's
- * `httpVersionMajor` getter gives 2, where an HTTP/1 request's own property
- * is 1 (also on an HTTP/2 server with `allowHTTP1: true`).
+ * Whether `req` comes from Node's HTTP/2 compatibility API. The version alone doesn't
+ * tell: a client can write `GET / HTTP/2.0` to an HTTP/1 server, and Node gives 2 for
+ * it. Only a request of HTTP/2 has a stream.
  */
 
-function isHttp2(req: { httpVersionMajor?: number }): boolean {
-  return req.httpVersionMajor === 2
+function isHttp2(req: { httpVersionMajor?: number; stream?: unknown }): boolean {
+  return req.httpVersionMajor === 2 && req.stream !== undefined
 }
 
 /**

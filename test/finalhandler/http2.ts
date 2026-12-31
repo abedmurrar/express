@@ -147,7 +147,7 @@ describe('HTTP/1 connection headers', function () {
     const removed: string[] = []
     const page = await new Promise((resolve) => {
       const res = { setHeader() {}, removeHeader: (name: string) => removed.push(name), end: resolve }
-      const req = { httpVersionMajor: 2, method: 'GET', complete: true, readableEnded: true, headers: {} }
+      const req = { httpVersionMajor: 2, stream: {}, method: 'GET', complete: true, readableEnded: true, headers: {} }
       finalhandler(req as any, res as any)()
     })
     assert.match(String(page), /<pre>Cannot GET/)

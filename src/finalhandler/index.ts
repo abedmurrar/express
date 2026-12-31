@@ -15,6 +15,7 @@ import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:
 
 const { Buffer } = require('node:buffer') as typeof import('node:buffer')
 const debug = (require('node:util') as typeof import('node:util')).debuglog('finalhandler')
+const http = require('node:http') as typeof import('node:http')
 const encodeUrl = require('../encodeurl') as typeof import('../encodeurl')
 const escapeHtml = require('../escape-html') as typeof import('../escape-html')
 const onFinished = require('../on-finished') as typeof import('../on-finished')
@@ -297,14 +298,17 @@ function getResponseStatusCode(res: ServerResponse): number {
   return status as number
 }
 
+const nodeRemoveHeader = http.ServerResponse.prototype.removeHeader
+
 /**
- * Remove a header, if it is set. Node's `removeHeader` deletes the property of
- * one that isn't too, which costs much more than asking.
+ * Remove a header. Node's `removeHeader` deletes the property of one that isn't
+ * set too, which costs much more than asking. Another one, as a mock in a test
+ * has, is always called: there may be no `hasHeader` that goes with it.
  * @private
  */
 
 function removeHeader(res: ServerResponse, name: string): void {
-  if (res.hasHeader(name)) res.removeHeader(name)
+  if (res.removeHeader !== nodeRemoveHeader || res.hasHeader(name)) res.removeHeader(name)
 }
 
 /**

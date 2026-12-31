@@ -592,18 +592,30 @@ function walk(
     // this should be done for the layer
     if (paramcalled === undefined) paramcalled = {}
 
-    runParams(self.params, layer, layerKeys, path, paramcalled, req, res, function (err) {
-      if (err) {
-        next(layerError || err)
-      } else if (route) {
-        // a route's own layer: route.dispatch traces its handlers
-        layer.handleRequest(req, res, next)
-      } else {
-        trimPrefix(layer, layerError, layerPath, path)
-      }
+    // Not in router 2.2.0: the callback uses copies, made in this block. V8
+    // allocates the variables that a callback uses when their function or block
+    // starts, so with the ones above, every call of next() would allocate them
+    // and the matching loop would read them from there.
+    {
+      const matchedLayer = layer
+      const mountPath = layerPath
+      const itsRoute = route
+      const requestPath = path
+      const pendingError = layerError
 
-      sync = 0
-    })
+      runParams(self.params, matchedLayer, layerKeys, requestPath, paramcalled, req, res, function (err) {
+        if (err) {
+          next(pendingError || err)
+        } else if (itsRoute) {
+          // a route's own layer: route.dispatch traces its handlers
+          matchedLayer.handleRequest(req, res, next)
+        } else {
+          trimPrefix(matchedLayer, pendingError, mountPath, requestPath)
+        }
+
+        sync = 0
+      })
+    }
   }
 
   // Not in router 2.2.0 or 2.3.0, which did this inside trimPrefix: trim a
@@ -682,10 +694,12 @@ function walk(
     } else if (guarded !== undefined) {
       const url = layerPath.length === 0 ? req.url : whole
       const { mount } = guarded.group
+      // a copy for the callback, as in next(): every layer comes through here
+      const requestPath = path
       // the next router that is mounted here and only passed through too
       const follow = function (): Guarded | undefined {
         if (++sync > 100 || requestChannel.hasSubscribers) return undefined
-        const position = cursor!.following(stack, idx, mount, path, url, req, res)
+        const position = cursor!.following(stack, idx, mount, requestPath, url, req, res)
         if (position === -1) return undefined
         idx = position + 1
         return cursor!.index!.guarded[position]

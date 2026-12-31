@@ -204,6 +204,9 @@ const app = fc
     ...rest,
     options: { ...(rest.how === 'static' ? forStatic : file), ...often }
   }))
+  // 5.3.0 sends one byte too many for these, or a negative Content-Length
+  // (test/send/fork-changed-file.ts)
+  .filter(({ options }) => !(options.end < options.start))
 
 const sent = fc.record({
   method: fc.constantFrom('GET', 'GET', 'GET', 'HEAD', 'POST'),

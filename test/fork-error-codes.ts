@@ -421,6 +421,8 @@ const CASES: [
 
 // Every code, in the order the docs list them.
 const CODES = CASES.map((c) => c[0]).filter((code, i, all) => all.indexOf(code) === i)
+// and the one that Express 5.3.0 has no error for (test/send/fork-changed-file.ts)
+CODES.splice(CODES.indexOf('EXPRESS_ERR_SEND_IS_DIRECTORY'), 0, 'EXPRESS_ERR_SEND_FILE_CHANGED')
 
 // The own properties an app could see, other than `stack` and `code`.
 function visible(err) {

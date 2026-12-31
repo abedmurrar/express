@@ -376,12 +376,17 @@ function compileTrustList(val: unknown): TrustFunction {
  * limit is higher than the content-type caches because client addresses
  * vary per request, while the proxies' own addresses repeat.
  *
+ * An address from X-Forwarded-For is a slice of the header, and V8 keeps the
+ * whole header, of up to 16 KB, for as long as the slice: the map gets a copy
+ * of its own. A text longer than ADDRESS_LIMIT is no IP address, and isn't kept.
+ *
  * @param {Function} compiled
  * @return {Function}
  * @private
  */
 
 const TRUST_CACHE_LIMIT = 1000
+const ADDRESS_LIMIT = 64
 
 function rememberTrust(compiled: (addr: string) => boolean): TrustFunction {
   const decisions = new Map<string, boolean>()
@@ -391,10 +396,13 @@ function rememberTrust(compiled: (addr: string) => boolean): TrustFunction {
 
     if (decision === undefined) {
       decision = compiled(addr)
+      // undefined for a server on a Unix socket
+      const text = typeof addr === 'string'
+      if (text && addr.length > ADDRESS_LIMIT) return decision
       if (decisions.size >= TRUST_CACHE_LIMIT) {
         decisions.clear()
       }
-      decisions.set(addr, decision)
+      decisions.set(text ? Buffer.from(addr).toString() : addr, decision)
     }
 
     return decision

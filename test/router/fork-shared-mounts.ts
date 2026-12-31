@@ -886,7 +886,8 @@ describe('routers mounted at the same path', function () {
 
     it('that changes req.params, with and without those of the router around them', async function () {
       const params = (name) => (req, res, next) => {
-        record(name)(req, res, () => {})
+        // the names too: JSON leaves out one without a value
+        record(name + '(' + Object.keys(req.params) + ')')(req, res, () => {})
         req.params[name] = name
         next()
       }
@@ -914,7 +915,7 @@ describe('routers mounted at the same path', function () {
     })
 
     it('that rewrites the URL: the request goes on in that router', async function () {
-      const rewrite = (name, router) => {
+      const rewrite = (paths) => (name, router) => {
         router.use(function (req, res, next) {
           if (name === 'b') {
             req.url = '/b/7'
@@ -922,12 +923,17 @@ describe('routers mounted at the same path', function () {
           }
           next()
         })
+        for (const path of paths) router.use(path, record('under'))
         return record(name)
       }
       // and then goes into c, one router behind it being too few to pass through
-      const ran = await passed(rewrite, 1)
+      const ran = await passed(rewrite([]), 1)
       assert.strictEqual(names(ran), 'a b b c done')
       assert.match(ran[2]!, /^b id GET \/api\/en \/b\/7 .*{"id":"7"}$/)
+
+      const under = await passed(rewrite(['/b']), 1)
+      assert.strictEqual(names(under), 'a under b b under c done')
+      assert.match(under[1]!, /^under GET \/api\/b \/7 /)
     })
 
     it('after one that writes the same path in another way', async function () {

@@ -275,3 +275,17 @@ By line of commit aba3b2e5 (#352). Line 479 had a mutant that could set `X-Power
 - 475: the way out for a response that has the header already: without it the header is set to the value it has.
 - 480: the app at `to` counted as skipped: the request goes into it next, and it sets the same header.
 - 547: `passApps` asked when no app is skipped: `from` and `to` are the same position.
+
+By line of commit 95a61457 (#359). Two mutants of line 689 of the router's index sent a request round without end, and the failed test's message then took all the memory of the job; `test/router/fork-shared-mounts.ts` stops such a request since.
+
+### `src/router/index.ts`
+
+- 687 and 745: the break in a long synchronous run taken one router or middleware sooner: the same ones in the same order.
+- 748: `debugging` true for a request that a middleware rewrote: with debug off a debug call does nothing.
+
+### `src/router/lib/path-index.ts`
+
+- 352: an array without its length to start with: it gets the same entries.
+- 399: a group with too few routers to pass through kept: `passedUntil` answers 0 for it, so the request goes into each router.
+- 412: whether a table with few layers to skip is indexed: only the speed, as on line 177 above.
+- 657 and 682: the watch, and the index, taken as there: only a stack with both has such routers. And the look for the next layer made for one that is there already: `next()` answers `from` for it.

@@ -80,20 +80,23 @@ function parseAcceptCharset(accept: string): readonly CharsetSpec[] {
 /**
  * Parsed Accept-Charset headers, remembered by header string (not in
  * upstream), the same way as the Accept headers in `mediaType`: at most
- * CACHE_LIMIT entries, replaced with a new map when full (not cleared; see
- * there why), each list frozen but not its specs. A header that isn't a string
- * is parsed every time, as before.
+ * CACHE_LIMIT entries and none for a header longer than LENGTH_LIMIT, replaced
+ * with a new map when full (not cleared; see there why), each list frozen but
+ * not its specs. A header that isn't a string is parsed every time, as before.
  * @private
  */
 
 const CACHE_LIMIT = 100
+const LENGTH_LIMIT = 1024
 let parsedAcceptCharsets = new Map<string, readonly CharsetSpec[]>()
 
 function remember(key: string, value: CharsetSpec[]): readonly CharsetSpec[] {
+  Object.freeze(value)
+  if (key.length > LENGTH_LIMIT) return value
   if (parsedAcceptCharsets.size >= CACHE_LIMIT) {
     parsedAcceptCharsets = new Map()
   }
-  parsedAcceptCharsets.set(key, Object.freeze(value))
+  parsedAcceptCharsets.set(key, value)
   return value
 }
 

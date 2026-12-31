@@ -417,6 +417,17 @@ function isPlain(response: ExpressResponse): boolean {
   )
 }
 
+const NOT_ASCII = /[^\x00-\x7f]/
+function asciiHeaders(res: ExpressResponse): boolean {
+  if (res.statusMessage && NOT_ASCII.test(res.statusMessage)) return false
+  const headers = res.getHeaders()
+  for (const name in headers) {
+    const value = headers[name]
+    if (typeof value !== 'number' && NOT_ASCII.test(String(value))) return false
+  }
+  return true
+}
+
 /**
  * Send a response.
  *
@@ -517,6 +528,13 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
         // that something replaced, and an app's own ETag function, get the
         // Buffer they always got.
         encoding = 'latin1'
+      } else if (
+        typeof chunk === 'string' &&
+        this.end === nodeEnd &&
+        (!generateETag || etagFn === weakETag || etagFn === strongETag) &&
+        asciiHeaders(this)
+      ) {
+        len = Buffer.byteLength(chunk)
       } else {
         // convert chunk to Buffer and calculate
         chunk = Buffer.from(chunk as string, encoding)
@@ -541,7 +559,7 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
       // the length counted there. An app's own gets the two arguments it always got
       if (
         (etag =
-          encoding === 'latin1'
+          typeof chunk === 'string'
             ? (etagFn as OwnETagFunction)(chunk as string, undefined, len)
             : etagFn(chunk as string | Buffer, undefined))
       ) {

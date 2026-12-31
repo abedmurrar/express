@@ -24,6 +24,13 @@ Unreleased (fork)
 * The security page links [the fork's own security advisories](https://github.com/abedmurrar/express/security/advisories?state=published), and SECURITY.md says which versions get fixes: the latest 5.x and the latest 6.x release candidate.
 * The security page warns that a check such as `app.use('/admin', checkLogin)` doesn't protect files that `express.static()` serves from a folder around `admin`: `/%61dmin/report.pdf` and `//admin/report.pdf` go past it, here and in Express 5.3.0. It shows the safe way, and the security tests have both.
 * The security page shows how to check the signature of a request body, for example of a webhook. `verify` isn't called for a request without a body or with another `Content-Type`, here and in Express 5.3.0, and no page said so.
+5.5.19 / 2026-12-31
+===================
+
+## 🐞 Bug fixes
+
+* Security: a request with a compressed body can no longer give an app a body that `verify` hasn't seen. When two body parsers match the same request, such as `express.json({ verify })` for the whole app and `express.json()` on a router, a client could send a compressed body with a valid signature and a second compressed one behind it. The second parser read that one into `req.body`. Now it skips the request, as it always did for a body that isn't compressed. Express 5.3.0 has the problem too (from upstream's open body-parser PR 800, by guimard).
+* `express.urlencoded()` takes a `parameterLimit` of 2 ** 31 and more. Most such numbers, `Number.MAX_SAFE_INTEGER` among them, refused every form with a 413, even one with a single field, because they became negative. They mean no limit now, as `Infinity` does. Express 5.3.0 has the problem too (from upstream's open body-parser PR 785, by helmipradita).
 
 5.5.18 / 2026-12-31
 ===================

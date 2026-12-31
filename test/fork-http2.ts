@@ -805,50 +805,58 @@ describe('HTTP/2 (fork)', function () {
       }
     })
 
-    it('answers HTTP/2 and HTTP/1.1 on http2.createSecureServer({ allowHTTP1: true })', async function () {
-      // TLS with a pre-shared key needs no certificate (as in test/app.listen.js)
-      const psk = crypto.randomBytes(32)
-      const tls = { ciphers: 'PSK-AES128-GCM-SHA256', maxVersion: 'TLSv1.2' as const }
-      const server = express()
-      server.get('/', function (req, res) {
-        res.json({ version: req.httpVersion, protocol: req.protocol, secure: req.secure, host: req.host })
+    for (const [name, options] of [
+      ['', () => ({})],
+      [', with app.serverOptions()', (app) => app.serverOptions()]
+    ] as const) {
+      it('answers HTTP/2 and HTTP/1.1 on http2.createSecureServer({ allowHTTP1: true })' + name, async function () {
+        // TLS with a pre-shared key needs no certificate (as in test/app.listen.js)
+        const psk = crypto.randomBytes(32)
+        const tls = { ciphers: 'PSK-AES128-GCM-SHA256', maxVersion: 'TLSv1.2' as const }
+        const server = express()
+        server.get('/', function (req, res) {
+          res.json({ version: req.httpVersion, protocol: req.protocol, secure: req.secure, host: req.host })
+        })
+        const secure = http2.createSecureServer(
+          { ...tls, allowHTTP1: true, pskCallback: () => psk, ...options(server) },
+          server
+        )
+        const port = await listen(secure)
+        const clientTls = {
+          ...tls,
+          pskCallback: () => ({ psk, identity: 'test' }),
+          checkServerIdentity: () => undefined
+        }
+        const session = http2.connect('https://127.0.0.1:' + port, clientTls)
+        try {
+          const two = await overHttp2(session, { path: '/', headers: { host: 'example.com' } })
+          const one = await new Promise<any>(function (resolve, reject) {
+            const https = require('node:https')
+            https
+              .get(
+                { host: '127.0.0.1', port, path: '/', headers: { host: 'example.com' }, agent: false, ...clientTls },
+                function (res) {
+                  let body = ''
+                  res.setEncoding('utf8')
+                  res.on('data', (chunk) => (body += chunk))
+                  res.on('end', () => resolve(JSON.parse(body)))
+                }
+              )
+              .on('error', reject)
+          })
+          assert.deepStrictEqual(JSON.parse(two.body), {
+            version: '2.0',
+            protocol: 'https',
+            secure: true,
+            host: 'example.com'
+          })
+          assert.deepStrictEqual(one, { version: '1.1', protocol: 'https', secure: true, host: 'example.com' })
+        } finally {
+          session.close()
+          await close(secure)
+        }
       })
-      const secure = http2.createSecureServer({ ...tls, allowHTTP1: true, pskCallback: () => psk }, server)
-      const port = await listen(secure)
-      const clientTls = {
-        ...tls,
-        pskCallback: () => ({ psk, identity: 'test' }),
-        checkServerIdentity: () => undefined
-      }
-      const session = http2.connect('https://127.0.0.1:' + port, clientTls)
-      try {
-        const two = await overHttp2(session, { path: '/', headers: { host: 'example.com' } })
-        const one = await new Promise<any>(function (resolve, reject) {
-          const https = require('node:https')
-          https
-            .get(
-              { host: '127.0.0.1', port, path: '/', headers: { host: 'example.com' }, agent: false, ...clientTls },
-              function (res) {
-                let body = ''
-                res.setEncoding('utf8')
-                res.on('data', (chunk) => (body += chunk))
-                res.on('end', () => resolve(JSON.parse(body)))
-              }
-            )
-            .on('error', reject)
-        })
-        assert.deepStrictEqual(JSON.parse(two.body), {
-          version: '2.0',
-          protocol: 'https',
-          secure: true,
-          host: 'example.com'
-        })
-        assert.deepStrictEqual(one, { version: '1.1', protocol: 'https', secure: true, host: 'example.com' })
-      } finally {
-        session.close()
-        await close(secure)
-      }
-    })
+    }
   })
 })
 

@@ -85,7 +85,7 @@ Without them, Node.js makes `req` and `res` with its own classes, and the app ch
 
 A server made with `http.createServer(app)` gets the classes by itself, from its second request on. It doesn't when the app isn't the server's only `request` listener, or when a function of yours calls the app. Then pass them: `http.createServer(app.serverOptions(), (req, res) => app(req, res))`. Socket.IO puts a function of its own in front of the app, so do the same there: `new Server(http.createServer(app.serverOptions(), app))`.
 
-With `https.createServer()`, spread them into the TLS options: `https.createServer({ key, cert, ...app.serverOptions() }, app)`. Responses are the same either way. See [app.serverOptions()](/api/application#appserveroptions).
+With `https.createServer()`, spread them into the TLS options: `https.createServer({ key, cert, ...app.serverOptions() }, app)`. On 6.x the same goes for HTTP/2, whose server always needs them: `http2.createSecureServer({ key, cert, allowHTTP1: true, ...app.serverOptions() }, app)`. Responses are the same either way. See [app.serverOptions()](/api/application#appserveroptions).
 
 ## req.originalRoute
 

@@ -920,11 +920,19 @@ const fs = require('node:fs');
 
 http2
   .createSecureServer(
-    { key: fs.readFileSync('key.pem'), cert: fs.readFileSync('cert.pem'), allowHTTP1: true },
+    {
+      key: fs.readFileSync('key.pem'),
+      cert: fs.readFileSync('cert.pem'),
+      allowHTTP1: true,
+      ...app.serverOptions(),
+    },
     app
   )
   .listen(443);
 ```
+
+[`app.serverOptions()`](#appserveroptions) may be left out. The answers are the same then, and take the
+server longer.
 
 An HTTP/2 request gets a prototype made from `app.request`, with
 `Http2ServerRequest`'s own members (`url`, `method`, `headers`, `stream`,
@@ -1571,9 +1579,10 @@ app
 
 This is a fork addition; Express 5.3.0 has no `app.serverOptions()`.
 
-Returns `{ IncomingMessage, ServerResponse }`: the classes `app.listen()` gives its server, which make
-each request's `req` and `res` with the app's prototypes. Pass them to `http.createServer()` or
-`https.createServer()` along with the app:
+Returns `{ IncomingMessage, ServerResponse, Http2ServerRequest, Http2ServerResponse }`: classes that make
+each request's `req` and `res` with the app's prototypes. `app.listen()` gives its server the first two,
+and the last two are for HTTP/2 (6.x). Pass them all to the function that makes your server, along with
+the app; it takes the ones it needs:
 
 ```js
 const http = require('node:http');
@@ -1583,6 +1592,12 @@ http.createServer(app.serverOptions(), app).listen(80);
 https.createServer({ key, cert, ...app.serverOptions() }, app).listen(443);
 ```
 
+```js
+const http2 = require('node:http2');
+
+http2.createSecureServer({ key, cert, allowHTTP1: true, ...app.serverOptions() }, app).listen(443);
+```
+
 Without them, Node.js makes `req` and `res` with its own classes, and the app changes their prototypes
 on every request. On Node.js 24 that takes about 2.5 µs per request: timed on a CI runner on 2026-12-27
 (Node.js 24.24, without the network or HTTP parsing), a route that sends "Hello World!" took 7.8 µs,
@@ -1590,8 +1605,9 @@ against 5.3 µs with the app's classes. On Node.js 20 to 23 it makes a small app
 [about four times slower](/fork/benchmarks#on-nodejs-22). Responses are the same either way.
 
 `http.createServer(app)` needs no options: the app gives the server its classes on the first request. It
-does that only when it is the server's one `request` listener. So use `app.serverOptions()` when a
-function of yours calls the app:
+does that only when it is the server's one `request` listener. An HTTP/2 server always needs them, as
+Node.js looks at its options once, before the first request. So use `app.serverOptions()` for HTTP/2, and
+when a function of yours calls the app:
 
 ```js
 http.createServer(app.serverOptions(), (req, res) => {

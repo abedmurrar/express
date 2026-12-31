@@ -464,7 +464,7 @@ For code that uses the `view` setting:
 
 ## Apps run on HTTP/2
 
-Express 5 couldn't route a request from Node's HTTP/2 compatibility API: it replaced the request's prototype with `app.request`, and `Http2ServerRequest` keeps `url`, `method` and `headers` on its prototype. An app can now be given to `http2.createServer()` or `http2.createSecureServer({ allowHTTP1: true, ... })` directly ([HTTP/2 in the `app.listen()` docs](docs/api/application.md#http2)). Code that worked around that, for example by calling `app(req, res, next)` and answering on `res.stream`, can be dropped.
+Express 5 couldn't route a request from Node's HTTP/2 compatibility API: it replaced the request's prototype with `app.request`, and `Http2ServerRequest` keeps `url`, `method` and `headers` on its prototype. An app can now be given to `http2.createServer(app.serverOptions(), app)` or `http2.createSecureServer({ allowHTTP1: true, ...app.serverOptions(), ... }, app)` directly ([HTTP/2 in the `app.listen()` docs](docs/api/application.md#http2)). Code that worked around that, for example by calling `app(req, res, next)` and answering on `res.stream`, can be dropped.
 
 For an HTTP/2 request:
 

@@ -1369,8 +1369,9 @@ function sendOptionsResponse(res: RouterResponse, methods: string[]) {
 
   // send response
   res.setHeader('Allow', allow)
-  // not in router 2.2.0: a client refuses it next to a Transfer-Encoding
-  if (!res.getHeader('Transfer-Encoding')) res.setHeader('Content-Length', Buffer.byteLength(allow))
+  // not in router 2.2.0: a client refuses it next to a Transfer-Encoding. A
+  // response made by hand, as in a test, may have no getHeader
+  if (!res.getHeader?.('Transfer-Encoding')) res.setHeader('Content-Length', Buffer.byteLength(allow))
   res.setHeader('Content-Type', 'text/plain')
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.end(allow)

@@ -28,6 +28,8 @@
  * @private
  */
 
+const { validateHeaderName, validateHeaderValue } = require('node:http') as typeof import('node:http')
+
 type Http2Module = typeof import('node:http2')
 
 let http2: Http2Module | undefined
@@ -193,6 +195,31 @@ function setHost({ headers }: { headers: import('node:http2').IncomingHttpHeader
 }
 
 /**
+ * Makes Node's own checks of a header, which it makes over HTTP/1 only, and throws the
+ * same errors. Over HTTP/2 it sends a line break in a value as it is, for a proxy that
+ * speaks HTTP/1 with the client to make two headers of. A name that isn't allowed cut
+ * the answer off, and ended the process when it was a trailer's.
+ */
+function checkHeader(name: unknown, value: unknown): void {
+  // Node refuses another type itself
+  if (typeof name !== 'string') return
+  // over HTTP/2 a name can have spaces around it
+  if (!LOWER_CASE.has(name)) validateHeaderName(name.trim())
+  validateHeaderValue(name, value as string)
+}
+
+/** The same for an object of headers, a list of names and values, or a list of pairs. */
+function checkHeaders(headers: unknown): void {
+  if (typeof headers !== 'object' || headers === null) return
+  const list = !Array.isArray(headers)
+    ? Object.entries(headers).flat()
+    : Array.isArray(headers[0])
+      ? headers.flat()
+      : headers
+  for (let i = 1; i < list.length; i += 2) checkHeader(list[i - 1], list[i])
+}
+
+/**
  * Lets `setHeader` and `appendHeader` drop the headers about the connection, as
  * Node drops `Connection`. It takes the others and throws for them when the
  * response is sent: a client got no answer to a HEAD request then, and for a
@@ -205,13 +232,10 @@ function setHost({ headers }: { headers: import('node:http2').IncomingHttpHeader
  * that middleware replaced, as in HTTP/1: one that keeps or counts the body in both
  * got the chunk twice.
  *
- * And refuses a header value with a line break or another character that HTTP/1 has no
- * place for, with the error that Node's HTTP/1 response throws. Over HTTP/2 Node sends
- * it as it is, for a proxy that speaks HTTP/1 with the client to make two headers of.
+ * And has every header checked as over HTTP/1: see `checkHeader()`.
  */
 
 function asMiddlewareExpects(own: PropertyDescriptorMap): void {
-  const { validateHeaderValue } = require('node:http') as typeof import('node:http')
   own._implicitHeader = {
     configurable: true,
     enumerable: false,
@@ -240,30 +264,23 @@ function asMiddlewareExpects(own: PropertyDescriptorMap): void {
     descriptor.value = function (this: unknown, name: string, value: unknown) {
       const lower = LOWER_CASE.get(name) ?? (typeof name === 'string' ? name.trim().toLowerCase() : name)
       if (CONNECTION_HEADERS.has(lower)) return
-      validateHeaderValue(name, value as string)
+      checkHeader(name, value)
       return node.call(this, lower, value)
     }
   }
-  const setTrailer = own.setTrailer as PropertyDescriptor
-  const nodeSetTrailer = setTrailer.value as (this: unknown, name: string, value: unknown) => unknown
-  setTrailer.value = function (this: unknown, name: string, value: unknown) {
-    validateHeaderValue(name, value as string)
-    return nodeSetTrailer.call(this, name, value)
+  const checks = {
+    setTrailer: checkHeader,
+    writeHead: (_status: unknown, message: unknown, headers: unknown) => checkHeaders(headers ?? message),
+    // Node checks the link itself
+    writeEarlyHints: (hints: object) => checkHeaders({ ...hints, link: '' })
   }
-  const writeHead = own.writeHead as PropertyDescriptor
-  const nodeWriteHead = writeHead.value as (this: unknown, ...args: unknown[]) => unknown
-  writeHead.value = function (this: unknown, ...args: unknown[]) {
-    // the headers are an object, a list of names and values, or a list of pairs
-    const headers = args[2] ?? args[1]
-    if (typeof headers === 'object' && headers !== null) {
-      const list = !Array.isArray(headers)
-        ? Object.entries(headers).flat()
-        : Array.isArray(headers[0])
-          ? headers.flat()
-          : headers
-      for (let i = 1; i < list.length; i += 2) validateHeaderValue(list[i - 1], list[i])
+  for (const [method, check] of Object.entries(checks) as [string, (...args: unknown[]) => void][]) {
+    const descriptor = own[method] as PropertyDescriptor
+    const node = descriptor.value as (this: unknown, ...args: unknown[]) => unknown
+    descriptor.value = function (this: unknown, ...args: unknown[]) {
+      check(...args)
+      return node.apply(this, args)
     }
-    return nodeWriteHead.apply(this, args)
   }
   for (const method of ['getHeader', 'hasHeader', 'removeHeader']) {
     const descriptor = own[method] as PropertyDescriptor

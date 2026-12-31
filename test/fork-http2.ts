@@ -804,25 +804,41 @@ describe('HTTP/2 (fork)', function () {
       assert.strictEqual(JSON.parse(answers[0].body).length, NAMES.length * 3 * 7)
     })
 
-    // Node checks it over HTTP/1.1 only. A proxy that speaks HTTP/1.1 with the client
-    // could make two headers of one with a line break
-    it('refuses a header value with a line break or a wide character, as over HTTP/1.1', async function () {
-      const VALUES = ['plain', 'a\r\nX-Evil: 1', 'a\nb', 'a\0b', 'a\u010ab', ['a', 'b'], ['a', 'b\n']]
-      const WAYS: Record<string, (res: express.Response, value: any) => unknown> = {
-        set: (res, value) => res.set('X-V', value),
-        append: (res, value) => res.append('X-V', value),
-        setHeader: (res, value) => res.setHeader('X-V', value),
-        appendHeader: (res, value) => res.appendHeader('X-V', value),
-        links: (res, value) => res.links({ next: String(value) }),
-        addTrailers: (res, value) => res.addTrailers({ 'X-V': value }),
-        'writeHead with an object': (res, value) => res.writeHead(200, { 'X-V': value }),
-        'writeHead with a list': (res, value) => res.writeHead(200, ['X-V', value]),
-        'writeHead with pairs': (res, value) => res.writeHead(200, [['X-V', value]] as any)
+    // Node checks them over HTTP/1.1 only. A proxy that speaks HTTP/1.1 with the client
+    // could make two headers of a value with a line break, a bad name cut the answer off,
+    // and a bad trailer name ended the process
+    it('refuses the names and values of headers that HTTP/1.1 refuses', async function () {
+      const HEADERS: [string, any, number][] = [
+        ['X-V', 'plain', 200],
+        ['X-V', ['a', 'b'], 200],
+        ['X-V', 'a\r\nX-Evil: 1', 400],
+        ['X-V', 'a\nb', 400],
+        ['X-V', 'a\0b', 400],
+        ['X-V', 'a\u010ab', 400],
+        ['X-V', ['a', 'b\n'], 400],
+        ['', 'v', 400],
+        ['bad name', 'v', 400],
+        ['X-V:', 'v', 400],
+        [':status', 'v', 400],
+        ['X-V\r\nX-Evil', 'v', 400],
+        ['é', 'v', 400]
+      ]
+      const WAYS: Record<string, (res: express.Response, name: string, value: any) => unknown> = {
+        set: (res, name, value) => res.set(name, value),
+        append: (res, name, value) => res.append(name, value),
+        setHeader: (res, name, value) => res.setHeader(name, value),
+        appendHeader: (res, name, value) => res.appendHeader(name, value),
+        addTrailers: (res, name, value) => res.addTrailers({ [name]: value }),
+        writeEarlyHints: (res, name, value) => res.writeEarlyHints({ link: '</a>; rel=preload', [name]: value }),
+        'writeHead with an object': (res, name, value) => res.writeHead(200, { [name]: value }),
+        'writeHead with a list': (res, name, value) => res.writeHead(200, [name, value]),
+        'writeHead with pairs': (res, name, value) => res.writeHead(200, [[name, value]] as any)
       }
       const app = express()
-      app.get('/:way/:value', function (req, res) {
+      app.get('/:way/:header', function (req, res) {
+        const [name, value] = HEADERS[Number(req.params.header)] as (typeof HEADERS)[0]
         try {
-          WAYS[req.params.way]?.(res, VALUES[Number(req.params.value)])
+          WAYS[req.params.way]?.(res, name, value)
           res.end('sent')
         } catch (err: any) {
           res.status(400).send(err.code)
@@ -830,12 +846,17 @@ describe('HTTP/2 (fork)', function () {
       })
       app.get('/missing', function (_req, res) {
         assert.throws(() => res.setHeader('X-V', undefined as any), { code: 'ERR_HTTP_INVALID_HEADER_VALUE' })
+        assert.throws(() => res.writeEarlyHints(undefined as any), { code: 'ERR_INVALID_ARG_TYPE' })
         res.end()
       })
       for (const way of Object.keys(WAYS)) {
-        const paths = VALUES.map((_value, i) => ({ path: `/${encodeURIComponent(way)}/${i}` }))
+        const paths = HEADERS.map((_header, i) => ({ path: `/${encodeURIComponent(way)}/${i}` }))
         const statuses = (await same(app, paths)).map((res) => res.status)
-        assert.deepStrictEqual(statuses, [200, 400, 400, 400, 400, 200, 400], way)
+        assert.deepStrictEqual(
+          statuses,
+          HEADERS.map(([, , status]) => status),
+          way
+        )
       }
       await same(app, [{ path: '/missing' }])
     })

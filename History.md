@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.17 / 2026-12-31
+===================
+
 ## ⚡ Performance
 
 * Routers that start with middleware of their own, as in `router.use(requireLogin)`, are faster when many are mounted at the same path, such as `/api`. A request goes through the middleware of each of them until it comes to the router with its route. When there are at least four in front of that one, it now runs only their middleware, without looking at their other layers, and goes from one to the next without leaving `/api`. Over HTTP on six machines, with ten such routers a request that the last one answers is 25% faster (11% to 34%), and with five 7% (1% to 14%). One that the first or second of ten answers is 1% to 3% slower, for the look at which routers it can be for. Nothing changes for apps with fewer.

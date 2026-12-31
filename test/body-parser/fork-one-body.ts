@@ -9,6 +9,7 @@ import { Buffer } from 'node:buffer'
 import { once } from 'node:events'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { Readable } from 'node:stream'
 import zlib from 'node:zlib'
 import bodyParser from 'body-parser'
 import express from '../..'
@@ -59,6 +60,8 @@ async function send(app, encoding: string, first: Buffer, rest: Rest): Promise<A
     const [res] = (await once(client, 'response')) as [http.IncomingMessage]
     let text = ''
     for await (const chunk of res) text += chunk
+    // the answer can come before the rest is sent, and closing the connection then is an error
+    if (!client.writableFinished) await once(client, 'finish')
     return { status: res.statusCode, text }
   } finally {
     server.closeAllConnections()
@@ -101,6 +104,22 @@ describe('a compressed body with another one behind it (fork)', function () {
     const answer = await send(app, 'gzip', zlib.gzipSync(SIGNED), (client) => client.end(zlib.gzipSync(OTHER)))
     assert.deepStrictEqual(answer, { status: 200, text: OTHER })
     assert.deepStrictEqual(seen, [SIGNED])
+  })
+
+  // 2.4.0 reads such a request again, as nothing tells it that the request has ended
+  it('or without one, in a plain stream, as in a test without a server', async function () {
+    const body = zlib.gzipSync(SIGNED)
+    const headers = { 'content-type': 'application/json', 'content-encoding': 'gzip', 'content-length': body.length }
+    for (const [json, error] of [
+      [bodyParser.json, 'unexpected end of file'],
+      [express.json, undefined]
+    ] as const) {
+      const req: any = Object.assign(Readable.from([body], { objectMode: false }), { headers })
+      const parse = () => new Promise<any>((resolve) => json()(req, {} as any, resolve))
+      assert.strictEqual(await parse(), undefined)
+      assert.strictEqual((await parse())?.message, error)
+      assert.deepStrictEqual(req.body, JSON.parse(SIGNED))
+    }
   })
 
   it('is refused when verify refuses the first one, also behind an error handler that goes on', async function () {

@@ -111,7 +111,7 @@ function requestClass(proto: object): Http2Class {
   const http = require('node:http') as typeof import('node:http')
   const own = require('./request') as typeof import('./request')
   const Class = class Http2ServerRequest extends node.Http2ServerRequest {}
-  return classFor(Class, proto, own, node.Http2ServerRequest.prototype, [http.IncomingMessage.prototype])
+  return classFor(Class, proto, own, node.Http2ServerRequest.prototype, [http.IncomingMessage.prototype], keepPeer)
 }
 
 function responseClass(proto: object): Http2Class {
@@ -184,14 +184,51 @@ function http2Classes(app: { request: object; response: object }) {
   }
 }
 
+/** What `req.socket` says of the connection, read once for each. */
+const kPeer = Symbol('express.peer')
+const PEER = ['remoteAddress', 'remotePort', 'remoteFamily', 'localAddress', 'localPort', 'encrypted'] as const
+
+type Session = { socket: import('node:tls').TLSSocket; [kPeer]?: PropertyDescriptorMap }
+type Http2Request = {
+  headers: import('node:http2').IncomingHttpHeaders
+  stream: { session?: Session }
+  [kPeer]?: PropertyDescriptorMap
+}
+
 /**
- * Gives `req` its host under the name it has in HTTP/1.1, where `req.get('host')` and
- * middleware look for it. An HTTP/2 client sends it as `:authority`, which counts when
- * there is a `Host` too (RFC 9113 section 8.3.1), so nobody can read two hosts.
+ * Prepares a request for the first app that gets it. Its host goes in `req.headers.host`
+ * too, where `req.get('host')` and middleware look for it. An HTTP/2 client sends it as
+ * `:authority`, which counts when there is a `Host` too (RFC 9113 section 8.3.1), so
+ * nobody can read two hosts. And the address of the client stays for `keepPeer()`.
  */
-function setHost({ headers }: { headers: import('node:http2').IncomingHttpHeaders }): void {
+function prepare(request: object): void {
+  const req = request as Http2Request
+  const { headers, stream } = req
   const authority = headers[':authority']
   if (authority) headers.host = authority
+  const { session } = stream
+  if (session) req[kPeer] = session[kPeer] ??= peerOf(session)
+}
+
+function peerOf({ socket }: Session): PropertyDescriptorMap {
+  return Object.fromEntries(
+    PEER.map((key) => [key, { configurable: true, enumerable: true, value: socket[key], writable: true }])
+  )
+}
+
+/**
+ * Lets `req.socket` keep the address of the client. Node takes the connection from a
+ * stream before the response's `'finish'` and `'close'`, where a logger reads `req.ip`
+ * and `req.protocol`: they were `undefined` and `http` there, also over TLS.
+ */
+function keepPeer(own: PropertyDescriptorMap): void {
+  const socket = own.socket as PropertyDescriptor
+  const node = socket.get as (this: unknown) => object
+  socket.get = function (this: Http2Request) {
+    const ofStream = node.call(this)
+    const peer = this[kPeer]
+    return this.stream.session || !peer ? ofStream : (Object.create(ofStream, peer) as object)
+  }
 }
 
 /**
@@ -342,4 +379,4 @@ function holder(from: object, key: PropertyKey): object | undefined {
   return undefined
 }
 
-export { appPrototype, breakOff, http2Classes, isHttp2, requestPrototype, responsePrototype, setHost }
+export { appPrototype, breakOff, http2Classes, isHttp2, prepare, requestPrototype, responsePrototype }

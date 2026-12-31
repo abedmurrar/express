@@ -741,6 +741,93 @@ describe('HTTP/2 (fork)', function () {
       }
     })
 
+    // Node closes the stream of a whole response too, and says that the response to HEAD
+    // has finished from the start: the signal aborted for the first and not for the second
+    it('aborts req.signal when the client leaves before the end, and only then', async function () {
+      for (const own of [false, true]) {
+        for (const method of ['GET', 'HEAD', 'POST']) {
+          for (const leaves of [false, true]) {
+            const app = express()
+            const seen = new Promise<unknown[]>(function (resolve) {
+              app.all('/early', function (req, res) {
+                const signal = req.signal
+                req.on('close', () => setImmediate(() => resolve([signal.aborted, req.signal === signal])))
+                if (!leaves) res.send('whole')
+              })
+            })
+            const seenLate = new Promise<boolean>(function (resolve) {
+              app.all('/late', function (req, res) {
+                req.on('close', () => setImmediate(() => resolve(req.signal.aborted)))
+                if (!leaves) res.send('whole')
+              })
+            })
+            const client = await connect(app, own ? app.serverOptions() : {})
+            try {
+              for (const path of ['/early', '/late']) {
+                const stream = client.session.request({ ':method': method, ':path': path })
+                stream.resume().end()
+                if (leaves) stream.on('ready', () => setTimeout(() => stream.close(http2.constants.NGHTTP2_CANCEL), 20))
+              }
+              const name = `${method}, ${leaves ? 'leaves' : 'stays'}, ${own ? 'with' : 'without'} app.serverOptions()`
+              assert.deepStrictEqual(await seen, [leaves, true], name)
+              assert.strictEqual(await seenLate, leaves, name + ', first read afterwards')
+            } finally {
+              await client.close()
+            }
+          }
+        }
+      }
+    })
+
+    // Node takes the connection from the stream before them, and loggers read req.ip there
+    it("keeps the address of the client for the response's finish and close", async function () {
+      const app = express()
+      const seen: unknown[][] = []
+      const wanted: unknown[][] = []
+      app.get('/', function (req, res) {
+        function read() {
+          const { socket } = req
+          return [req.ip, req.protocol, socket.remoteAddress, socket.remotePort, socket.localPort, typeof socket.on]
+        }
+        wanted.push(read(), read())
+        res.on('finish', () => seen.push(read()))
+        res.on('close', () => seen.push(read()))
+        res.end()
+      })
+      for (const options of [{}, app.serverOptions()]) {
+        const client = await connect(app, options)
+        try {
+          await overHttp2(client.session, { path: '/' })
+          await overHttp2(client.session, { path: '/' })
+        } finally {
+          await client.close()
+        }
+      }
+      assert.strictEqual(seen.length, 8)
+      assert.deepStrictEqual(seen, wanted)
+      assert.deepStrictEqual(seen[0]?.slice(0, 3), ['127.0.0.1', 'http', '127.0.0.1'])
+    })
+
+    it('takes a request whose client has left already', async function () {
+      const app = express()
+      const seen = new Promise<unknown[]>(function (resolve) {
+        app.use(function (req, res) {
+          resolve([req.ip, req.protocol, req.get('host'), req.signal.aborted])
+          res.end()
+        })
+      })
+      const client = await connect(function (req, res) {
+        req.on('close', () => setImmediate(() => app(req, res)))
+      })
+      try {
+        const stream = client.session.request({ ':path': '/', ':authority': 'example.com' })
+        stream.on('ready', () => setTimeout(() => stream.close(http2.constants.NGHTTP2_CANCEL), 20))
+        assert.deepStrictEqual(await seen, [undefined, 'http', 'example.com', true])
+      } finally {
+        await client.close()
+      }
+    })
+
     // Node throws for them when a response is sent: a client got no answer to a HEAD
     // request, and for a file or another piped stream the process ended
     it('drops the headers about an HTTP/1 connection, as Node drops Connection', async function () {
@@ -925,7 +1012,9 @@ describe('HTTP/2 (fork)', function () {
         const psk = crypto.randomBytes(32)
         const tls = { ciphers: 'PSK-AES128-GCM-SHA256', maxVersion: 'TLSv1.2' as const }
         const server = express()
+        const logged: unknown[] = []
         server.get('/', function (req, res) {
+          res.on('finish', () => logged.push([req.ip, req.protocol, req.secure]))
           res.json({ version: req.httpVersion, protocol: req.protocol, secure: req.secure, host: req.host })
         })
         const secure = http2.createSecureServer(
@@ -966,13 +1055,14 @@ describe('HTTP/2 (fork)', function () {
           session.close()
           await close(secure)
         }
+        assert.deepStrictEqual(logged, Array(2).fill(['127.0.0.1', 'https', true]))
       })
     }
   })
 })
 
-async function connect(handler) {
-  const server = http2.createServer(handler)
+async function connect(handler, options = {}) {
+  const server = http2.createServer(options, handler)
   const port = await listen(server)
   const session = http2.connect('http://127.0.0.1:' + port)
   return {

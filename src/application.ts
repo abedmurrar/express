@@ -76,7 +76,7 @@ const { appMethods, mountedApps, unusedRouterGetters } =
   require('./router/lib/list-routes') as typeof import('./router/lib/list-routes')
 const { configureRouter } = require('./router/lib/configure') as typeof import('./router/lib/configure')
 const { layersOf } = require('./router/lib/stack-watch') as typeof import('./router/lib/stack-watch')
-const { appPrototype, isHttp2, requestPrototype, responsePrototype, setHost } =
+const { appPrototype, isHttp2, prepare, requestPrototype, responsePrototype } =
   require('./http2') as typeof import('./http2')
 const { addsNothing, inheritPrototypes, isUnread } = require('./app-prototypes') as typeof import('./app-prototypes')
 
@@ -381,7 +381,7 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
     }
   }
   // once, by the first app: middleware may change the host for an app further in
-  if (req.originalUrl === undefined && isHttp2(req)) setHost(req)
+  if (req.originalUrl === undefined && isHttp2(req)) prepare(req)
 
   // reading this.request would make it, for an app that never needs one
   const unread = !swaps && isUnread(this)

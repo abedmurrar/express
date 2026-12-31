@@ -36,6 +36,7 @@ const accepts = require('./accepts') as typeof import('./accepts')
 const isIP = (require('node:net') as typeof import('node:net')).isIP
 const typeis = require('./type-is') as typeof import('./type-is')
 const http = require('node:http') as typeof import('node:http')
+const { isHttp2 } = require('./http2') as typeof import('./http2')
 const fresh = require('./fresh') as Fresh
 const parseRange = require('./range-parser') as typeof import('./range-parser')
 const parse = require('./parseurl') as typeof import('./parseurl')
@@ -911,8 +912,11 @@ Object.defineProperty(req, 'signal', {
     const ac = new AbortController()
     this[kAbortController] = ac
 
+    // Over HTTP/2, Node says of a response to HEAD that it has finished from the start
+    const isFinished = () => res.writableFinished && res.writableEnded
+
     // a finished response never aborts, so nothing to listen for
-    if (res.writableFinished) return ac.signal
+    if (isFinished()) return ac.signal
 
     // the client went away before this first read
     if (request.socket.destroyed) {
@@ -936,8 +940,12 @@ Object.defineProperty(req, 'signal', {
     // A request's 'close' can come early, once its body is read, so the
     // socket decides. Each event fires once per request, so the listeners go
     // away with it.
+    // An HTTP/2 stream is gone after a whole response too, and has a 'finish'
+    // when the client left as well, so there the response tells. Its 'close'
+    // doesn't come for HEAD when the client left, only the request's.
+    const http2 = isHttp2(request)
     const onclose = function onclose() {
-      if (!finishedOpen && request.socket.destroyed) ac.abort()
+      if (!(http2 ? isFinished() : finishedOpen) && request.socket.destroyed) ac.abort()
     }
 
     res.once('finish', onfinish)

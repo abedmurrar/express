@@ -67,7 +67,15 @@ export interface Check {
 }
 
 export const PAYLOAD = { hello: 'world', n: 42, list: [1, 2, 3], nested: { a: true, b: 'x' } }
-const POST_BODY = JSON.stringify({ user: 'tobi', tags: ['a', 'b'], n: 7 })
+const POST_BODY = JSON.stringify({
+  items: Array.from({ length: 1282 }, (_, id) => ({
+    id,
+    name: `Item ${id}`,
+    tags: ['new', 'café'],
+    price: id * 1.5,
+    active: id % 2 === 0
+  }))
+})
 // A flat query string. Express reads it with the extended ("qs") parser; the
 // other frameworks with their own, which give the same object for it.
 const QUERY = 'q=express+router&page=2&sort=desc&limit=20&tag=a&tag=b'

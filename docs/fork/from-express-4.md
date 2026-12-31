@@ -120,7 +120,7 @@ Express 4 ignored the promise of an async handler, so a rejection was an unhandl
 | `Content-Type` of `.js` files | `application/javascript` | `text/javascript` |
 | `Content-Type` of files | `charset=UTF-8` | `charset=utf-8` |
 | `res.attachment('é.pdf')` | `filename="é.pdf"` in Latin-1 | `filename="?.pdf"; filename*=UTF-8''%C3%A9.pdf` |
-| `req.url = '/new?z=9'` in middleware mounted at `/old` | goes on as `/oldnew?z=9` | goes on as `/old/new?z=9` (so does Express 5.3.0 with `router` 2.3.0) |
+| `req.url = '/new?z=9'` in middleware mounted at `/old`, for a request to `/old` itself | goes on as `/oldnew?z=9` | goes on as `/old/new?z=9` (so does Express 5.3.0 with `router` 2.3.0) |
 
 These are the same: trailing slashes and letter case in paths, `%2F` and broken `%` codes in parameters, `HEAD`, the `ETag` and `Content-Type` of `res.send()` and `res.json()`, and the 404 page.
 

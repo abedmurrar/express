@@ -9,6 +9,10 @@ Unreleased (fork)
 
 * The release workflow creates the GitHub release in a job of its own, which can run again when GitHub answers with an error, as it did for 5.5.17. Before, that also published the version again, which npm refuses. The job that publishes to npm no longer has write access to the repository.
 
+## 📝 Docs
+
+* The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks) has the numbers of 5.5.17 and 6.0.0-rc.9, and those of `6.x` for the API with twelve kinds of requests.
+
 5.5.17 / 2026-12-31
 ===================
 

@@ -10,6 +10,7 @@ import http from 'node:http'
 import path from 'node:path'
 import vm from 'node:vm'
 import express from '..'
+import send from '../lib/send'
 import request from 'supertest'
 import * as utils from './support/utils'
 
@@ -469,23 +470,23 @@ describe('res.redirect with Transfer-Encoding (fork)', function () {
 describe('files with Transfer-Encoding (fork)', function () {
   const FIXTURES = path.join(__dirname, 'fixtures')
 
-  function chunked(send: express.Handler) {
+  function chunked(handler: express.Handler) {
     const app = express()
     app.use(function (_req, res, next) {
       res.set('Transfer-Encoding', 'chunked')
       next()
     })
-    return app.use(send)
+    return app.use(handler)
   }
 
-  for (const [name, send] of [
+  for (const [name, handler] of [
     ['res.sendFile()', (_req, res) => void res.sendFile(path.join(FIXTURES, 'name.txt'))],
     ['res.download()', (_req, res) => void res.download(path.join(FIXTURES, 'name.txt'))],
     ['express.static()', express.static(FIXTURES)]
   ] as [string, express.Handler][]) {
     // Express 5.3.0 sent both, which Node's client refuses with a parse error
     it(`${name} sends the file without Content-Length`, function (done) {
-      request(chunked(send))
+      request(chunked(handler))
         .get('/name.txt')
         .expect(utils.shouldNotHaveHeader('Content-Length'))
         .expect('Transfer-Encoding', 'chunked')
@@ -493,7 +494,7 @@ describe('files with Transfer-Encoding (fork)', function () {
     })
 
     it(`${name} sends a part of it too`, function (done) {
-      request(chunked(send))
+      request(chunked(handler))
         .get('/name.txt')
         .set('Range', 'bytes=1-2')
         .expect(utils.shouldNotHaveHeader('Content-Length'))
@@ -508,6 +509,33 @@ describe('files with Transfer-Encoding (fork)', function () {
       .expect(utils.shouldNotHaveHeader('Content-Length'))
       .expect('Location', '/blog/')
       .expect(301, /Redirecting to \/blog\//, done)
+  })
+
+  it("send's own redirect to a folder has no Content-Length", function (done) {
+    const redirect: express.Handler = (req, res) => void send(req, req.path, { root: FIXTURES }).pipe(res)
+    request(chunked(redirect))
+      .get('/blog')
+      .expect(utils.shouldNotHaveHeader('Content-Length'))
+      .expect('Location', '/blog/')
+      .expect(301, /Redirecting to \/blog\//, done)
+  })
+
+  it('express.static() refuses another method without Content-Length', function (done) {
+    request(chunked(express.static(FIXTURES, { fallthrough: false })))
+      .post('/name.txt')
+      .expect(utils.shouldNotHaveHeader('Content-Length'))
+      .expect('Allow', 'GET, HEAD')
+      .expect(405, '', done)
+  })
+
+  it('the answer to OPTIONS has no Content-Length', function (done) {
+    const router = express.Router()
+    router.get('/name.txt', (_req, res) => void res.end())
+    request(chunked(router))
+      .options('/name.txt')
+      .expect(utils.shouldNotHaveHeader('Content-Length'))
+      .expect('Allow', 'GET, HEAD')
+      .expect(200, 'GET, HEAD', done)
   })
 })
 

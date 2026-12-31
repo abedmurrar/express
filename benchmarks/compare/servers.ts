@@ -68,7 +68,7 @@ export interface Check {
 
 export const PAYLOAD = { hello: 'world', n: 42, list: [1, 2, 3], nested: { a: true, b: 'x' } }
 const POST_BODY = JSON.stringify({
-  items: Array.from({ length: 1282 }, (_, id) => ({
+  items: Array.from({ length: 1150 }, (_, id) => ({
     id,
     name: `Item ${id}`,
     tags: ['new', 'café'],

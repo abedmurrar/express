@@ -65,8 +65,9 @@ describe('express.static()', function () {
         .expect('<p>tobi, loki, jane</p>', done)
     })
 
-    it('should support ../', function (done) {
-      request(this.app).get('/users/../todo.txt').expect(200, '- groceries', done)
+    // 6.x: not the file, as in Express 5 (serve-static/fork-disguised-paths.ts)
+    it('should not deliver a file for a path with ../', function (done) {
+      request(this.app).get('/users/../todo.txt').expect(404, done)
     })
 
     it('should support HEAD', function (done) {

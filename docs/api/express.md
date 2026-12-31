@@ -95,6 +95,9 @@ The Express object has the following methods that can be used to create middlewa
     This option, if supplied, is called as `verify(req, res, buf, encoding)`, where `buf` is a
     `Buffer` of the raw request body and `encoding` is the encoding of the request. The
     parsing can be aborted by throwing an error.
+    It isn't called for a request that this parser doesn't read, such as one without a body or with
+    another `Content-Type`: see
+    [Check signatures of request bodies](/advanced/best-practice-security#check-signatures-of-request-bodies-in-two-steps).
 
     ```js
     app.use(express.json({
@@ -210,6 +213,9 @@ app.post('/profile', (req: Request, res: Response) => {
     This option, if supplied, is called as `verify(req, res, buf, encoding)`, where `buf` is a
     `Buffer` of the raw request body and `encoding` is the encoding of the request. The
     parsing can be aborted by throwing an error.
+    It isn't called for a request that this parser doesn't read, such as one without a body or with
+    another `Content-Type`: see
+    [Check signatures of request bodies](/advanced/best-practice-security#check-signatures-of-request-bodies-in-two-steps).
 
 **Returns:** `Function`
 
@@ -598,6 +604,9 @@ app.use(express.static('public', options));
     This option, if supplied, is called as `verify(req, res, buf, encoding)`, where `buf` is a
     `Buffer` of the raw request body and `encoding` is the encoding of the request. The
     parsing can be aborted by throwing an error.
+    It isn't called for a request that this parser doesn't read, such as one without a body or with
+    another `Content-Type`: see
+    [Check signatures of request bodies](/advanced/best-practice-security#check-signatures-of-request-bodies-in-two-steps).
 
 **Returns:** `Function`
 
@@ -727,6 +736,9 @@ app.post('/', (req: Request, res: Response) => {
     This option, if supplied, is called as `verify(req, res, buf, encoding)`, where `buf` is a
     `Buffer` of the raw request body and `encoding` is the encoding of the request. The
     parsing can be aborted by throwing an error.
+    It isn't called for a request that this parser doesn't read, such as one without a body or with
+    another `Content-Type`: see
+    [Check signatures of request bodies](/advanced/best-practice-security#check-signatures-of-request-bodies-in-two-steps).
 
   - **`defaultCharset`** · `String` · default: `"utf-8"`
 

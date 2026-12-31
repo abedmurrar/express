@@ -57,6 +57,58 @@ app.use((req, res) => {
 });
 ```
 
+### Keep protected files out of the public folder
+
+A check on a path doesn't protect the files behind it when `express.static()` serves them from a folder around it:
+
+```js
+// Don't do this
+app.use('/admin', checkLogin);
+app.use(express.static('public')); // also has public/admin/report.pdf
+```
+
+`app.use('/admin')` compares the path as the client wrote it, while `express.static()` decodes it and tidies it up first. Both `/%61dmin/report.pdf` and `//admin/report.pdf` are the file `public/admin/report.pdf`, but neither starts with `/admin`, so `checkLogin` never runs. This is so in Express 5 and before. In the fork's 6.x line, from 6.0.0-rc.11 on, `express.static()` answers such paths with a 404.
+
+Give protected files a folder of their own, outside the public one, and serve it behind the check, on the same path:
+
+```js
+app.use(express.static('public'));
+app.use('/admin', checkLogin, express.static('private/admin'));
+```
+
+Now the only way to the files goes through `checkLogin`, however the path is written. The same goes for handlers that make a file name out of a wildcard or a parameter, because `req.params` is decoded too: put the check into the same `app.get()` call as the handler, not on a path in front of it.
+
+## Check signatures of request bodies in two steps
+
+Webhooks often sign the body of a request. The `verify` option of `express.json()` and the other body parsers gets the raw bytes, so that's where to check the signature. But `verify` runs only when that parser reads a body. A request without a body, or with another `Content-Type`, goes on to your routes unchecked.
+
+So let `verify` mark the request, and refuse requests without the mark:
+
+```js
+const { createHmac, timingSafeEqual } = require('node:crypto');
+
+const checkSignature = (req, res, buf) => {
+  const expected = createHmac('sha256', process.env.WEBHOOK_SECRET).update(buf).digest();
+  const given = Buffer.from(req.get('X-Signature') ?? '', 'hex');
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+    throw new Error('Wrong signature');
+  }
+  req.signed = true;
+};
+
+app.post(
+  '/webhook',
+  express.json({ verify: checkSignature }),
+  (req, res, next) => (req.signed ? next() : res.sendStatus(401)),
+  (req, res) => {
+    // the body in req.body is the one that was signed
+    res.sendStatus(204);
+  }
+);
+```
+
+A wrong signature gets a 403 from the parser, and a request that it didn't read a 401. Put no other body parser in front of this one: a body is read only once, so `verify` wouldn't run, and every request would get the 401.
+
 ## Use Helmet
 
 [Helmet][helmet] can help protect your app from some well-known web vulnerabilities by setting HTTP headers appropriately.
@@ -276,7 +328,7 @@ Since npm@6, npm automatically reviews every install request. Also, you can use 
 $ npm audit
 ```
 
-This fork includes its own copies of most of the packages Express uses, such as `qs`, `send` and `path-to-regexp`. `npm audit` and similar tools look packages up by name, so they don't report an advisory for one of those copies. The fork checks them itself every day against npm's advisories, and releases a fix when one applies. So keep `@abedmurrar/express` up to date, and follow [its releases](https://github.com/abedmurrar/express/releases).
+This fork includes its own copies of most of the packages Express uses, such as `qs`, `send` and `path-to-regexp`. `npm audit` and similar tools look packages up by name, so they don't report an advisory for one of those copies. The fork checks them itself every day against npm's advisories, and releases a fix when one applies. So keep `@abedmurrar/express` up to date, and follow [its releases](https://github.com/abedmurrar/express/releases). Security problems of the fork itself are listed in [its security advisories](https://github.com/abedmurrar/express/security/advisories?state=published), with the versions that fix them.
 
 If you want to stay more secure, consider [Snyk](https://snyk.io/).
 

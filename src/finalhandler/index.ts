@@ -16,6 +16,7 @@ import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:
 const { Buffer } = require('node:buffer') as typeof import('node:buffer')
 const debug = (require('node:util') as typeof import('node:util')).debuglog('finalhandler')
 const http = require('node:http') as typeof import('node:http')
+const { breakOff } = require('../http2') as typeof import('../http2')
 const encodeUrl = require('../encodeurl') as typeof import('../encodeurl')
 const escapeHtml = require('../escape-html') as typeof import('../escape-html')
 const onFinished = require('../on-finished') as typeof import('../on-finished')
@@ -176,7 +177,7 @@ function finalhandler(req: IncomingMessage, res: ServerResponse, options?: unkno
       // Closing the connection cut what was still being sent of it, or the
       // next request on that connection
       if (req.socket && !res.writableEnded) {
-        req.socket.destroy()
+        breakOff(req, res, req.socket)
       }
       return
     }

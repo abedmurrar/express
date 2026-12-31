@@ -938,18 +938,20 @@ show on both, at any time. The differences from HTTP/1.1:
 - The body parsers read a body that comes without `Content-Length`, which
   HTTP/2 doesn't require: a request has one unless the client ended the
   stream with its headers.
+- `res.set()` and `res.setHeader()` drop the headers about an HTTP/1 connection
+  (`Connection`, `Transfer-Encoding`, `Keep-Alive`, `Upgrade`,
+  `Proxy-Connection`, `HTTP2-Settings` and `TE`), which HTTP/2 doesn't allow.
+  `res.writeHead()` throws for them, as Node.js does.
+- When a handler fails after it has sent a part of its answer, Express closes
+  the stream with `INTERNAL_ERROR`, so the client sees that the answer isn't
+  whole, where it closes an HTTP/1.1 connection. To break off an answer of your
+  own, use `res.stream.close(http2.constants.NGHTTP2_INTERNAL_ERROR)`:
+  `res.destroy()` without an error ends the stream as a whole answer does.
 - `req.httpVersion` is `'2.0'`. The HTTP/1 internals Node's HTTP/2 classes
   don't have, such as `req._dump` and `res.setHeaders`, are those classes'
   own (`undefined`, or what they inherit). `req instanceof
   http.IncomingMessage` and `res instanceof http.ServerResponse` are still true,
   through `app.request` and `app.response`.
-- HTTP/2 has no connection-specific headers. Express sets none, but an app
-  that sets one with `res.set()` gets what Node gives: `Connection` is dropped
-  with a warning, and `Keep-Alive`, `Proxy-Connection`, `Transfer-Encoding` or
-  `Upgrade` makes the response throw `ERR_HTTP2_INVALID_CONNECTION_HEADERS`
-  when it is sent. That error reaches the error handlers as any other, and the
-  default error page leaves these headers out (with `TE` and
-  `HTTP2-Settings`), so it can be sent.
 
 ### app.listRoutes()
 

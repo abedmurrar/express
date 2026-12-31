@@ -127,6 +127,8 @@ The answers above are small. The larger they are, the more of the difference is 
 | 1 KB, sent as the body of a `POST` first | 1.09× (1.08 to 1.18) | 1.05× |
 | 10 KB, sent as the body of a `POST` first | 1.06× (1.05 to 1.08) | 0.99× |
 
+The last column is from before 5.5.20. Since then an answer in plain ASCII, without an `ETag`, leaves in one piece with its headers, which gives 4% to 8% more requests per second. Measured on 2026-12-31 on three runners with two kinds of CPU, 9 rounds each, Fastify is then 1.01 to 1.02 times as fast with 10 KB, and 0.96 to 0.97 times with 90 KB sent as the body of a `POST` first.
+
 On `6.x`, which makes no `ETag` for a `POST`, Fastify is as fast on those (0.99 to 1.01, six other runners). On the `GET` requests it's 1.16 to 1.21 times faster there, and 0.97 to 0.99 with the `ETag` off.
 
 ## Larger request bodies

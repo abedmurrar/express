@@ -136,7 +136,7 @@ export interface SendStream extends NodeStream {
   send(path: string, stat: Stats, sizeUnknown?: boolean): void
   sendFile(path: string): void
   sendIndex(path: string): void
-  stream(path: string, options: SendOptions): void
+  stream(path: string, options: SendOptions, length?: number): void
   type(path: string): void
   setHeader(path: string, stat: Stats): void
 }
@@ -446,6 +446,22 @@ proto.removeContentHeaderFields = function removeContentHeaderFields() {
 }
 
 /**
+ * End the response with `body`. Not in send 1.2.1: Node refuses some headers only
+ * now, such as a `Trailer` next to a Content-Length. This runs inside a callback of
+ * `fs`, where a throw would end the process, so it becomes an error, as for one of
+ * a 'headers' listener.
+ */
+
+function end(stream: SendStream, body?: string): void {
+  try {
+    if (body === undefined) stream.res.end()
+    else stream.res.end(body)
+  } catch (err) {
+    stream.error(500, err as Error)
+  }
+}
+
+/**
  * Respond with 304 not modified.
  *
  * @api private
@@ -456,7 +472,16 @@ proto.notModified = function notModified() {
   debug('not modified')
   this.removeContentHeaderFields()
   res.statusCode = 304
-  res.end()
+
+  // Not in send 1.2.1: Node refuses a Trailer here, which a response without a body
+  // has no use for, and keeps the response without a body: a page for an error
+  // would never arrive
+  try {
+    res.end()
+  } catch {
+    res.removeHeader('Trailer')
+    end(this)
+  }
 }
 
 /**
@@ -569,11 +594,11 @@ proto.redirect = function redirect(path) {
   // redirect
   res.statusCode = 301
   res.setHeader('Content-Type', 'text/html; charset=UTF-8')
-  res.setHeader('Content-Length', Buffer.byteLength(doc))
+  if (!res.getHeader?.('Transfer-Encoding')) res.setHeader('Content-Length', Buffer.byteLength(doc))
   res.setHeader('Content-Security-Policy', "default-src 'none'")
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Location', loc)
-  res.end(doc)
+  end(this, doc)
 }
 
 /**
@@ -735,7 +760,7 @@ proto.send = function sendPath(path, stat, sizeUnknown) {
   len = Math.max(0, len - offset)
   if (options.end !== undefined) {
     const bytes = options.end - offset + 1
-    if (len > bytes) len = bytes
+    if (len > bytes) len = Math.max(0, bytes)
   }
 
   // Range support (a file of unknown size is always sent whole, as RFC 9110
@@ -798,17 +823,18 @@ proto.send = function sendPath(path, stat, sizeUnknown) {
   } else {
     opts.end = Math.max(offset, offset + len - 1)
 
-    // content-length
-    res.setHeader('Content-Length', len)
+    // content-length. Not in send 1.2.1: a client refuses it next to a
+    // Transfer-Encoding (RFC 9112 section 6.2), and res.send leaves it out too
+    if (!res.getHeader('Transfer-Encoding')) res.setHeader('Content-Length', len)
   }
 
   // HEAD support
   if (req.method === 'HEAD') {
-    res.end()
+    end(this)
     return
   }
 
-  this.stream(path, opts)
+  this.stream(path, opts, sizeUnknown ? undefined : len)
 }
 
 /**
@@ -903,14 +929,22 @@ proto.sendIndex = function sendIndex(path) {
  * @api private
  */
 
-proto.stream = function stream(path, options) {
+proto.stream = function stream(path, options, length = undefined) {
   const self = this
   const res = this.res
 
   // pipe
   const stream = fs.createReadStream(path, options)
   this.emit('stream', stream)
-  stream.pipe(res)
+  if (length === 0) {
+    // Not in send 1.2.1: `end` can't be before `start`, so one byte is read for a
+    // body of 0 bytes. When an empty file had got its content by then, that byte
+    // went out after the response, and the client couldn't read the next one on
+    // the connection
+    stream.resume().on('end', () => end(self))
+  } else {
+    stream.pipe(res)
+  }
 
   // cleanup
   function cleanup() {
@@ -931,6 +965,20 @@ proto.stream = function stream(path, options) {
 
   // end
   stream.on('end', function onend() {
+    // Not in send 1.2.1: the file has got shorter since its size was read, as when
+    // it's replaced in place. The client would wait for the bytes that
+    // Content-Length promised until the connection times out. A stream of another
+    // class, from a replaced fs.createReadStream, may not count its bytes
+    if (length !== undefined && stream.bytesRead < length && stream instanceof fs.ReadStream) {
+      res.destroy()
+      if (hasListeners(self, 'error')) {
+        const err = new Error(
+          `The file ended after ${stream.bytesRead} of ${length} bytes: it changed while it was sent`
+        )
+        self.error(500, withCode(err, 'EXPRESS_ERR_SEND_FILE_CHANGED'))
+      }
+      return
+    }
     self.emit('end')
   })
 }

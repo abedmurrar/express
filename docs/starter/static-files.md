@@ -62,6 +62,12 @@ Put `express.static` after your routes, or [give it a path of its own](/advanced
 
 :::
 
+::: warning
+
+Everything in a folder that `express.static` serves is public, even with a login check on a path in front of it. [Keep protected files in a folder of their own](/advanced/best-practice-security#keep-protected-files-out-of-the-public-folder).
+
+:::
+
 To create a virtual path prefix (where the path does not actually exist in the file system) for files that are served by the `express.static` function, [specify a mount path](/api/application#appuse) for the static directory, as shown below:
 
 ```js

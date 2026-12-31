@@ -67,6 +67,26 @@ module.exports = createServeStatic
 Object.defineProperty(createServeStatic, 'name', { value: 'serveStatic' })
 
 /**
+ * A path that isn't written the plain way: a letter, a digit or one of `-._~/\`
+ * is encoded, or there is a `\`, an empty segment, or one that is `.` or `..`.
+ * @private
+ */
+
+const DISGUISED = /%(?:2[DEF]|3\d|[46][1-9A-F]|[57][\dA]|5[CF]|7E)|\\|\/\/|\/\.\.?(?:\/|$)/i
+
+/**
+ * In place of `SendStream#send` for a disguised path: the file it leads to counts
+ * as missing. Not in serve-static 2.2.1, where `/%61dmin/a.pdf` and `//admin/a.pdf`
+ * gave the file of `/admin/a.pdf` past an `app.use('/admin', checkLogin)`, which is
+ * compared with the path as it was written.
+ * @private
+ */
+
+function notServed(this: SendStream): void {
+  this.error(404, undefined, 'EXPRESS_ERR_SEND_NOT_FOUND')
+}
+
+/**
  * @param {string} root
  * @param {object} [options]
  * @return {function}
@@ -139,8 +159,10 @@ function createServeStatic(root: string, options?: ServeStaticOptions): ServeSta
       stream.on('headers', setHeaders)
     }
 
-    // add file listener for fallthrough
-    if (fallthrough) {
+    if (DISGUISED.test(path)) {
+      stream.send = notServed
+    } else if (fallthrough) {
+      // add file listener for fallthrough
       stream.on('file', function onFile() {
         // once file is determined, always forward error
         forwardError = true

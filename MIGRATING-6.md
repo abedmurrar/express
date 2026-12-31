@@ -347,6 +347,25 @@ site.get('/account', (req, res) => {
 
 Code that compares `app.path()` with `'/'` has to compare it with `''`.
 
+## express.static() takes plain paths only
+
+`express.static()` treats a file as missing when the request's path isn't written the plain way: with an empty segment (`//`), a `.` or `..` segment, a backslash, or an encoded letter, digit, `-`, `.`, `_`, `~`, `/` or `\`.
+
+```js
+app.use('/admin', checkLogin)
+app.use(express.static('public'))
+
+// GET /admin/report.pdf     both: checkLogin answers
+// GET /%61dmin/report.pdf   Express 5: the file, without checkLogin   Express 6: 404
+// GET //admin/report.pdf    Express 5: the file, without checkLogin   Express 6: 404
+```
+
+Express compares `/admin` with the path as the client wrote it, and `express.static()` looks for the file with the decoded and shortened path. On Express 5 a client could use the difference to get past such a check.
+
+Look for links with a doubled slash, such as `/static//app.css` from joining `'/static/'` and `'/app.css'`: they worked on Express 5 and are a 404 now. Browsers shorten `.` and `..` themselves, and encoded spaces, `%` and letters outside ASCII work as before. With `fallthrough: false` the error is the one of a missing file (`EXPRESS_ERR_SEND_NOT_FOUND`).
+
+`res.sendFile()` with a path taken from the request is not covered. For files that need a login, a folder of their own outside `public` is still the safest: `app.use('/admin', checkLogin, express.static('admin-files'))`.
+
 ## Helpers only for the common methods; `method()` for the rest
 
 Apps, routers and routes have a helper (`app.get()`, `router.post()`, `route.put()`, ...) only for `delete`, `get`, `head`, `options`, `patch`, `post`, `put`, `query` and `trace`. Every other method Node supports goes through `method()`, which takes the method in any letter case:

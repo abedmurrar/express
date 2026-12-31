@@ -223,6 +223,21 @@ const sent = fc.record({
   })
 })
 
+/** Whether another spelling of the path, with fewer signs, leads to the same file. */
+function disguised(url: string): boolean {
+  const [pathname] = url.split('?') as [string]
+  const plain = pathname.replace(/%[0-9a-f]{2}/gi, (code) => {
+    const char = String.fromCharCode(Number.parseInt(code.slice(1), 16))
+    return /[\w.~/\\-]/.test(char) ? char : code
+  })
+  return plain !== pathname || plain.includes('\\') || path.posix.normalize(plain) !== plain
+}
+
+/** Whether a file was found: no redirect to a folder, no 405, and nothing about a missing file or a bad path. */
+const hasFile = (answer) =>
+  ![301, 405].includes(answer.status) &&
+  !answer.log.some((line: string) => /^passed on|^error \w+,40[0345],/.test(line))
+
 describe('differential fuzzing of files against Express 5.3.0', function () {
   const runs = { seed: FUZZ.seed, numRuns: FUZZ.numRuns }
   this.timeout(timeout(runs.numRuns, 25))
@@ -313,6 +328,14 @@ describe('differential fuzzing of files against Express 5.3.0', function () {
     await fc.assert(
       fc.asyncProperty(app, fc.array(sent, { minLength: 6, maxLength: 6 }), async function (c, requests) {
         const [expected, actual] = await Promise.all([run(baseline, c, requests), run(ours, c, requests)])
+        // 6.x: express.static() doesn't deliver a file for a path that disguises it
+        if (c.how === 'static') {
+          for (const [i, { path }] of requests.entries()) {
+            if (!disguised(`/${path}`) || !hasFile(expected[i])) continue
+            assert.ok(!hasFile(actual[i]), path)
+            expected[i] = actual[i]
+          }
+        }
         assert.deepStrictEqual(actual, expected)
       }),
       runs

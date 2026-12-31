@@ -84,6 +84,20 @@ Two more kinds of request, measured later that day on the version after 6.0.0-rc
 
 Fastify makes no `ETag`, so its `304` is written by hand here and does less: it neither builds the answer nor compares anything.
 
+### HTTP/2 on the `6.x` line
+
+Measured on 2026-12-31 on the version after 6.0.0-rc.10, on six of GitHub's runners with three kinds of CPU (EPYC 9V45, 9V74 and 7763), 7 rounds each: small answers over HTTP/2 without TLS, 10 connections with 10 requests at a time. The middle result, and the range:
+
+| Request | Gain with `app.serverOptions()` | Fastify was | Fastify is | With the same headers, Fastify is |
+|---|---|---|---|---|
+| `hello` | +18% (14% to 29%) | 1.32× | 1.12× (1.07 to 1.19) | 1.00 (0.97 to 1.03) |
+| `json`, 0.7 KB | +18% (4% to 27%) | 1.30× | 1.11× (1.04 to 1.23) | 1.02 (0.94 to 1.16) |
+| `mounted`, with 7 routes | +18% (16% to 28%) | 1.36× | 1.17× (1.10 to 1.24) | 1.07 (0.97 to 1.14) |
+| `mw10` | +14% (1% to 25%) | 1.38× | 1.18× (1.02 to 1.27) | 1.03 (0.98 to 1.14) |
+| A route of an app inside another | +37% (26% to 48%) | 1.57× | 1.18× (1.11 to 1.26) | 1.08 (1.00 to 1.15) |
+
+The gain is against 6.0.0-rc.10's way, which changes the prototypes of every request. An HTTP/2 server needs [`app.serverOptions()`](/api/application#appserveroptions) for the new one, as Node.js looks at its options once, before the first request. The same headers means `ETag` turned off, in the inner app too.
+
 ## Apps with many routes
 
 The router tries routes in order, as Express always has, where Fastify looks a route up in a tree. Since 5.5.12 the fork looks in a tree too, only to skip the routes that can't match, so the order stays. Measured on 2026-12-28, each app on six of GitHub's runners, 9 rounds each, one server after the other; the middle result, and the range:

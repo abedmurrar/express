@@ -84,7 +84,9 @@ function parseAccept(accept: string): readonly MediaTypeSpec[] {
  * Parsed Accept headers, remembered by header string (not in upstream): a
  * client sends the same header with every request, so parsing it again can
  * be skipped. The map holds at most CACHE_LIMIT entries, so headers taken
- * from requests can't grow it without bound. When full it is replaced with
+ * from requests can't grow it without bound, and none for a header of more
+ * than LENGTH_LIMIT characters: Node accepts 16 KB, whose list takes up to 700 KB,
+ * and a browser sends less than 200 characters. When full it is replaced with
  * a new, empty map instead of being emptied with `clear()`: a long-lived map
  * is in V8's old generation, `clear()` gives it a new table there too, and
  * the tables it leaves behind keep every list put in them alive through the
@@ -100,13 +102,16 @@ function parseAccept(accept: string): readonly MediaTypeSpec[] {
  */
 
 const CACHE_LIMIT = 100
+const LENGTH_LIMIT = 1024
 let parsedAccepts = new Map<string, readonly MediaTypeSpec[]>()
 
 function remember(key: string, value: MediaTypeSpec[]): readonly MediaTypeSpec[] {
+  Object.freeze(value)
+  if (key.length > LENGTH_LIMIT) return value
   if (parsedAccepts.size >= CACHE_LIMIT) {
     parsedAccepts = new Map()
   }
-  parsedAccepts.set(key, Object.freeze(value))
+  parsedAccepts.set(key, value)
   return value
 }
 

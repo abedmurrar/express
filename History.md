@@ -1,16 +1,26 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* From 5.5.20, with its numbers: a long ASCII body leaves in one write with `app.disable('etag')` too.
+
+## 🐞 Bug fixes
+
+* Security: `express.static()` doesn't deliver a file for a path that disguises it, such as `/%61dmin/report.pdf` or `//admin/report.pdf` for `/admin/report.pdf` (6.x). On Express 5 such a request got the file past an `app.use('/admin', checkLogin)` in front, which is compared with the path as it was written. A link with a doubled slash, such as `/static//app.css`, is a 404 now: see [MIGRATING-6.md](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md#expressstatic-takes-plain-paths-only).
+* Over HTTP/2, `res.set()`, `res.append()`, `res.setHeader()` and `res.appendHeader()` drop the headers about an HTTP/1 connection: `Transfer-Encoding`, `Keep-Alive`, `Upgrade`, `Proxy-Connection`, `HTTP2-Settings` and `TE` (6.x). Node.js drops `Connection` itself, but throws for these when the answer is sent. An app that sets one, as when it passes on the headers of another server, got a 500 for its answers, no answer at all to a `HEAD` request, and for a file or another stream that's piped the process ended.
+* Over HTTP/2, an answer that breaks off is an error for the client (6.x). When a handler failed after it had sent a part of its answer, the stream was closed as after a whole one, so the client took the part for all of it. Now it's closed with `INTERNAL_ERROR`, also for a file that gets shorter while it's sent. The other streams of the connection go on. Over HTTP/1.1 the connection is closed, as before.
+* Everything in 5.5.20 (its section is further down): an `app.param()` callback that fails after `next()`, a folder found after the answer, and a `Trailer` header on a file no longer end the process; a file that changes while it's sent no longer leaves the client waiting or breaks the next response; and no `Content-Length` goes out next to a `Transfer-Encoding`.
+
+## 🧪 Tests
+
+* From 5.5.20, random handlers that fail, inputs that must arrive as they were sent, and three models of the standards. `express.static()` answers a disguised path with a 404 in them.
+
 6.0.0-rc.10 / 2026-12-31
 ========================
 
 ## 🐞 Bug fixes
 
-* Over HTTP/2, `res.set()`, `res.append()`, `res.setHeader()` and `res.appendHeader()` drop the headers about an HTTP/1 connection: `Transfer-Encoding`, `Keep-Alive`, `Upgrade`, `Proxy-Connection`, `HTTP2-Settings` and `TE` (6.x). Node.js drops `Connection` itself, but throws for these when the answer is sent. An app that sets one, as when it passes on the headers of another server, got a 500 for its answers, no answer at all to a `HEAD` request, and for a file or another stream that's piped the process ended
-* Over HTTP/2, an answer that breaks off is an error for the client (6.x). When a handler failed after it had sent a part of its answer, the stream was closed as after a whole one, so the client took the part for all of it. Now it's closed with `INTERNAL_ERROR`, also for a file that gets shorter while it's sent. The other streams of the connection go on. Over HTTP/1.1 the connection is closed, as before
-* Security: `express.static()` doesn't deliver a file for a path that disguises it, such as `/%61dmin/report.pdf` or `//admin/report.pdf` for `/admin/report.pdf` (6.x). On Express 5 such a request got the file past an `app.use('/admin', checkLogin)` in front, which is compared with the path as it was written. A link with a doubled slash, such as `/static//app.css`, is a 404 now: see [MIGRATING-6.md](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md#expressstatic-takes-plain-paths-only).
-* Security: a request with a compressed body can no longer give an app a body that `verify` hasn't seen. When two body parsers match the same request, such as `express.json({ verify })` for the whole app and `express.json()` on a router, a client could send a compressed body with a valid signature and a second compressed one behind it. The second parser read that one into `req.body`. Now it skips the request, as it always did for a body that isn't compressed. Express 5.3.0 has the problem too (from upstream's open body-parser PR 800, by guimard).
-* `express.urlencoded()` takes a `parameterLimit` of 2 ** 31 and more. Most such numbers, `Number.MAX_SAFE_INTEGER` among them, refused every form with a 413, even one with a single field, because they became negative. They mean no limit now, as `Infinity` does. Express 5.3.0 has the problem too (from upstream's open body-parser PR 785, by helmipradita).
 * Security: everything in 5.5.19 (its section is further down): a request with a compressed body can no longer give an app a body that `verify` hasn't seen, when two body parsers match the same request. And `express.urlencoded()` takes a `parameterLimit` of 2 ** 31 and more.
 
 ## 🧪 Tests
@@ -198,6 +208,9 @@ See MIGRATING-6.md for what to change in an app.
 * A `json serializer` setting (6.x; #2422): a function, called as `serializer(value, res)`, that `res.json()`, `res.jsonp()` and `res.send(object)` use in place of `JSON.stringify`, such as a schema-compiled fast-json-stringify function, or one that reads `res.req` or `res.locals`. `json escape` still applies to what it returns; `json replacer` and `json spaces` are not used. Sub-apps inherit it.
 * Express apps run on Node's HTTP/2 compatibility API (6.x; #5462, discussions#407): `http2.createServer(app)` and `http2.createSecureServer({ allowHTTP1: true, ... }, app)`. An HTTP/2 request and response get prototypes made from `app.request` and `app.response` that keep `Http2ServerRequest`'s and `Http2ServerResponse`'s own members, where Express 5.3.0 replaced them and lost the request's URL (upstream PR #3730 by sogaani gave the app separate HTTP/2 objects instead). `req.host` reads the `:authority` pseudo-header, and the body parsers read a body sent without `Content-Length` (`hasBody` checks `Http2Stream#endAfterHeaders`, from jshttp/type-is#36 by sogaani). The types accept the app as an HTTP/2 request listener. The default error page leaves out the HTTP/1 connection headers HTTP/2 forbids (`Keep-Alive`, `Transfer-Encoding`, `Upgrade` and the like), so an app that set one gets the page instead of a second `ERR_HTTP2_INVALID_CONNECTION_HEADERS`, thrown where nothing caught it, ending the process.
 * Status messages come from Node's `http.STATUS_CODES` (6.x; [#169](https://github.com/abedmurrar/express/pull/169)): `res.sendStatus()`, the `res.redirect()` bodies, the default error page and its status message, and the static-file error pages, where Express 5 used the `statuses` package. The text is the same: the two tables match for all 63 codes on Node 22.23.4, 24.17.0 and 26.15.1, and Node already writes this text in the status line. `statuses` is no longer a dependency of Express; `http-errors` still installs it.
+
+5.5.20 / 2026-12-31
+===================
 
 ## ⚡ Performance
 

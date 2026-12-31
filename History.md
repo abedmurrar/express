@@ -7,6 +7,10 @@ Unreleased (fork)
 
 ## 🐞 Bug fixes
 
+* Security: over HTTP/2, a header with several values that has one, such as `Location`, `ETag` or `Content-Language`, no longer ends the process (6.x). They're joined with commas, where HTTP/1.1 sends a line for each. Node.js throws for them when the answer is sent, and then for the error page too, as the header was still there. With `res.set('Content-Language', req.query.lang)` a request with `?lang=en&lang=fr` was enough, and with an array of the app's own, a 404 behind it.
+* Over HTTP/2, a `HEAD` request for a file that's missing, or a folder, gets its answer (6.x). `res.sendFile()` never went on, so the client waited, and the callback of `res.sendFile()` and `res.download()` got `ECONNABORTED` for every `HEAD` request. `morgan`, and other middleware that asks `on-finished`, logged such a request before its answer, as `HEAD / - -`. Node.js ends the stream of a `HEAD` request at once, so `res.socket.writable` was `false`; it's `true` now until the response ends.
+* Over HTTP/2, `res.writeHead()` and `res.addTrailers()` drop the headers about an HTTP/1 connection too (6.x). `res.writeHead(upstream.statusCode, upstream.headers)`, to pass on the answer of another server, gave a 500 when it had a `Transfer-Encoding`, and such a trailer ended the process.
+* Over HTTP/2, `res.setHeader()` and `res.appendHeader()` return the response, as over HTTP/1.1 (6.x), so `res.setHeader('X-A', '1').end()` works.
 * Security: over HTTP/2, a header that isn't allowed throws the same error as over HTTP/1.1 (6.x). Node.js checks headers over HTTP/1.1 only. With `res.set('X-Name', req.query.name)` a client could put a line break in the answer, for a proxy that turns it into HTTP/1.1 to make two headers of. With a name from the client, such as `res.set(req.query.name, 'yes')`, a bad one cut the answer off, and ended the process when it was a trailer's. This is for `res.set()`, `res.append()`, `res.setHeader()`, `res.appendHeader()`, `res.writeHead()`, `res.writeEarlyHints()` and `res.addTrailers()`.
 * Over HTTP/2, `req.signal` aborts when the client leaves before the end of the answer, and only then (6.x). It aborted after every whole answer to a GET or POST, never for a HEAD request, and not when it was first read after the client had left.
 * Over HTTP/2, `req.ip` and `req.protocol` are right in the response's `'finish'` and `'close'` too, where access logs read them (6.x). Node.js takes the connection from the request before these events, so they were `undefined` and `http`, also over TLS. `req.socket` keeps the addresses, the ports and `encrypted`.
@@ -16,6 +20,7 @@ Unreleased (fork)
 
 ## 🧪 Tests
 
+* Random apps run over HTTP/1.1 and HTTP/2, and must give the same answers (6.x): 300 whose handlers set headers in every way, and 300 whose handlers fail in every way. They found the process that ended and the `HEAD` requests without an answer.
 * Popular middleware is compared over HTTP/1.1 and HTTP/2 (6.x): `express-session` with a store that answers later, `compression`, `passport`, `vhost`, `morgan`, `on-headers`, `multer` and `http-proxy-middleware`. The [HTTP/2 docs](https://github.com/abedmurrar/express/blob/6.x/docs/api/application.md#http2) name the packages that don't always work there: `cookies`, with `cookie-session`, and `multer`, `express-fileupload` and `formidable` for a form sent without a length.
 
 6.0.0-rc.11 / 2026-12-31

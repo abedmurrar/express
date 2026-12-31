@@ -3,11 +3,14 @@
 // answers. A handler throws, rejects, or passes an error that needn't be an Error, at
 // once or later; it calls next() twice, or after it has answered; and error handlers and
 // parameter callbacks do the same. The other random apps in this folder have handlers
-// that call next() once, and at most throw an Error.
+// that call next() once, and at most throw an Error. Then the same over HTTP/2, against
+// the fork itself over HTTP/1.1.
 
 import assert from 'node:assert'
 import fs from 'node:fs'
 import http from 'node:http'
+import http2 from 'node:http2'
+import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { setImmediate as turn } from 'node:timers/promises'
@@ -37,9 +40,14 @@ const errors: Record<string, () => unknown> = {
   function: () => function named() {}
 }
 
+// Node's words for it over HTTP/2, and the fork's over HTTP/1.1, which are longer than Node's
+const sentAlready = (text: string) =>
+  text
+    .replace('Response has already been initiated.', 'Cannot set headers after they are sent to the client')
+    .split(': ')[0]
+
 function show(err): string {
-  // the fork's message for headers sent already is longer
-  if (err instanceof Error) return `${err.name} ${err.message.split(': ')[0]} ${(err as { status?: number }).status}`
+  if (err instanceof Error) return `${err.name} ${sentAlready(err.message)} ${(err as { status?: number }).status}`
   return typeof err === 'function' ? 'function' : `${JSON.stringify(err)}`
 }
 
@@ -225,6 +233,37 @@ const FOLDER = fs.mkdtempSync(path.join(os.tmpdir(), 'express-failing-'))
 const socketPath = (): string =>
   process.platform === 'win32' ? `\\\\.\\pipe\\${path.basename(FOLDER)}-${served++}` : path.join(FOLDER, `${served++}`)
 
+function comparable(method: string, headers: Record<string, unknown>, body: string) {
+  // a page with a stack or with that longer message
+  if (/<pre>.*(&nbsp;at |sent to the client)/s.test(body)) {
+    body = body.replace(/(<pre>.*?)(: res\.|<br>).*(?=<\/pre>)/s, '$1')
+    delete headers['content-length']
+  }
+  if (method === 'HEAD') delete headers['content-length']
+  return [headers, body]
+}
+
+function sendHttp2(client: http2.ClientHttp2Session, { method, path }, wait: number): Promise<unknown[]> {
+  return new Promise((resolve) => {
+    // the whole request at once, also a POST, as over HTTP/1.1
+    const asked = { ':method': method, ':path': path, ':authority': 'localhost' }
+    const stream = client.request(asked, { endStream: true })
+    let head: http2.IncomingHttpHeaders & { ':status'?: number } = {}
+    let body = ''
+    stream.setEncoding('utf8').setTimeout(wait, () => {
+      resolve(['no answer'])
+      stream.close()
+    })
+    stream.on('response', (headers) => (head = headers))
+    stream.on('data', (chunk) => (body += chunk))
+    stream.on('error', () => resolve(['cut off']))
+    stream.on('end', () => {
+      const { date, ':status': status, [http2.sensitiveHeaders]: _, ...headers } = head as Record<string | symbol, any>
+      resolve(status === undefined ? ['cut off'] : [status, ...comparable(method, headers, body)])
+    })
+  })
+}
+
 function send(socketPath: string, { method, path }, wait: number): Promise<unknown[]> {
   return new Promise((resolve) => {
     const req = http.request({ socketPath, method, path, agent: false }, (res) => {
@@ -234,13 +273,7 @@ function send(socketPath: string, { method, path }, wait: number): Promise<unkno
       res.on('error', (err: NodeJS.ErrnoException) => resolve(['cut off', res.statusCode, body, err.code]))
       res.on('end', () => {
         const { date, ...headers } = res.headers
-        // a page with a stack or with that longer message
-        if (/<pre>.*(&nbsp;at |sent to the client)/s.test(body)) {
-          body = body.replace(/(<pre>.*?)(: res\.|<br>).*(?=<\/pre>)/s, '$1')
-          delete headers['content-length']
-        }
-        if (method === 'HEAD') delete headers['content-length']
-        resolve([res.statusCode, headers, body])
+        resolve([res.statusCode, ...comparable(method, headers, body)])
       })
     })
     req.on('error', (err: NodeJS.ErrnoException) => resolve(['failed', err.code]))
@@ -252,7 +285,9 @@ function send(socketPath: string, { method, path }, wait: number): Promise<unkno
   })
 }
 
-async function run(express, entries, requests, wait: number): Promise<unknown[]> {
+type Result = { answer: any[]; log: string[] }
+
+async function run(express, entries, requests, wait: number, overHttp2 = false): Promise<Result[]> {
   const log: string[] = []
   // without an ETag: 6.x makes one only where a 304 can follow
   const app = express().disable('x-powered-by').disable('etag').set('env', 'test')
@@ -263,17 +298,23 @@ async function run(express, entries, requests, wait: number): Promise<unknown[]>
   })
   add(express, app, entries, log, '')
   // 5.3.0's own final handler ends the process when two calls of next() get to it
-  const server = http.createServer((req, res) => app(req, res, finalhandler(req, res, { env: 'test' })))
+  const handle = (req, res) => app(req, res, finalhandler(req, res, { env: 'test' }))
+  // over HTTP/2, every second server with the app's own classes
+  const server = overHttp2
+    ? http2.createServer(served % 2 === 0 ? app.serverOptions() : {}, handle)
+    : http.createServer(handle)
   const address = socketPath()
   await new Promise<void>((resolve) => void server.listen(address, resolve))
-  const results: unknown[] = []
+  const client = overHttp2 && http2.connect('http://localhost', { createConnection: () => net.connect(address) })
+  const results: Result[] = []
   for (const r of requests) {
-    const answer = await send(address, r, wait)
+    const answer = await (client ? sendHttp2(client, r, wait) : send(address, r, wait))
     // what still runs after the answer
     for (let i = 0; i < 3; i++) await turn()
     results.push({ answer, log: log.splice(0) })
   }
-  server.closeAllConnections()
+  if (client) client.destroy()
+  else (server as http.Server).closeAllConnections()
   await new Promise((resolve) => server.close(resolve))
   return results
 }
@@ -304,6 +345,52 @@ describe('handlers that fail, against Express 5.3.0', function () {
         }
       ),
       FUZZ
+    )
+  })
+
+  it(`do the same over HTTP/2 as over HTTP/1.1, in ${FUZZ.numRuns} more`, async function () {
+    const any = fc.oneof({ weight: 3, arbitrary: act }, { weight: 1, arbitrary: fc.constantFrom(...Object.keys(own)) })
+    // Not the headers of an HTTP/1 connection, nor whether Node adds a length. An answer that
+    // breaks off, or never ends, can have reached an HTTP/2 client in part, and as a whole
+    // for a HEAD request, which needs the headers only
+    const overAny = ({ answer: [status, headers, ...rest], log }: Result, isHead: boolean, hasLength: boolean) => {
+      if (isHead && typeof status === 'string') return { answer: 'any', log }
+      if (status === 'failed' || status === 'cut off') return { answer: 'cut off', log }
+      const {
+        connection,
+        'keep-alive': _,
+        'transfer-encoding': __,
+        'content-length': length,
+        ...others
+      } = headers ?? {}
+      return { answer: [status, others, hasLength && length, ...rest], log }
+    }
+    // Which of two answers is first, one of them a file or a view, is up to the disk
+    const does = (entries, test: (act: Act) => boolean) => some(entries, (e) => e.acts?.some(test) || test(e.act))
+    const isRace = (entries) => does(entries, twice) && does(entries, (act) => `${act}` in own)
+    await fc.assert(
+      fc.asyncProperty(
+        stack(2, any).filter((entries) => !isRace(entries)),
+        fc.array(request, { minLength: 2, maxLength: 4 }),
+        async function (entries, requests) {
+          const both = async (wait: number) => {
+            const [one, two] = await Promise.all([
+              run(ours, entries, requests, wait),
+              run(ours, entries, requests, wait, true)
+            ])
+            for (const [i, over2] of two.entries()) {
+              const isHead = requests[i].method === 'HEAD'
+              const hasLength = over2.answer[1]?.['content-length'] !== undefined
+              const expected = overAny(one[i], isHead, hasLength)
+              const actual = overAny(over2, isHead, hasLength)
+              if (expected.answer === 'any') actual.answer = 'any'
+              assert.deepStrictEqual(actual, expected)
+            }
+          }
+          await both(100).catch(() => both(1000))
+        }
+      ),
+      { ...FUZZ, seed: FUZZ.seed + 2 }
     )
   })
 

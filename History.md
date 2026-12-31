@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.16 / 2026-12-31
+===================
+
 ## 🐞 Bug fixes
 
 * A client can no longer make the server keep up to 194 MB with long headers. Since 5.4.0, the fork remembers the last 100 `Accept`, `Accept-Language`, `Accept-Encoding` and `Accept-Charset` headers in parsed form, which can take 700 KB for a header of 15 KB. In an app that calls `req.accepts()` and the three methods like it, about 400 requests filled all four lists. The memory didn't grow further, but it stayed in use, and Express 5.3.0 keeps nothing. Headers of more than 1,024 characters are no longer remembered (a browser sends less than 200), so after the same requests it's 1 MB, and at most 14 MB with any others.

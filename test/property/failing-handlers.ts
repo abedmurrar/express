@@ -80,7 +80,7 @@ const survives = (entries) =>
     some(entries, (e) => e.kind === 'param' && late(e.act)) && some(entries, (e) => e.acts?.some(twice) || twice(e.act))
   )
 
-const at = fc.constantFrom(undefined, '/', '/a', '/:p', '/:p', '/a/:p')
+const at = fc.constantFrom(undefined, '/', '/a', '/:p', '/:p', '/a/:p', '/:p/:q')
 const acts = fc.array(act, { minLength: 1, maxLength: 3 })
 
 function stack(depth: number) {
@@ -258,6 +258,21 @@ describe('handlers that fail, against Express 5.3.0', function () {
         }
       ),
       FUZZ
+    )
+  })
+
+  // what 5.3.0 doesn't survive too. The test run fails on an error that nothing catches
+  it(`never end the process, in ${FUZZ.numRuns} more`, async function () {
+    await fc.assert(
+      fc.asyncProperty(
+        act,
+        stack(2),
+        fc.array(request, { minLength: 2, maxLength: 4 }),
+        async (act, entries, requests) => {
+          await run(ours, [{ kind: 'param', act }, ...entries], requests, 50)
+        }
+      ),
+      { ...FUZZ, seed: FUZZ.seed + 1 }
     )
   })
 })

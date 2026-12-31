@@ -11,7 +11,7 @@ Unreleased (fork)
 
 ## 🧪 Tests
 
-* A random comparison of handlers that fail with Express 5.3.0: 300 random apps per run, whose middleware, routes, error handlers and `app.param()` callbacks throw, reject or pass on errors of 17 kinds, at once or later, call `next()` twice, or go on after they have answered. The same handlers must run in the same order and give the same answers. It found the fix above.
+* A random comparison of handlers that fail with Express 5.3.0: 300 random apps per run, whose middleware, routes, error handlers and `app.param()` callbacks throw, reject or pass on errors of 17 kinds, at once or later, call `next()` twice, or go on after they have answered. The same handlers must run in the same order and give the same answers. It found the fix above. Another 300 apps per run must not end the process, whatever their handlers do.
 * Rules that must hold without another Express to compare with, for 300 random inputs each: a file with any name can be fetched, a form and a compressed JSON body arrive as they were sent, `HEAD` has the headers of `GET`, and download names, redirects, `res.links()` and `res.jsonp()` give a client what the app passed. Comparing with Express 5.3.0 can't find a bug that both have.
 * Three more are models of the standards: which address `trust proxy` takes for the client (judged by Node.js's own `net.BlockList`), in which order a file's conditional headers count, and what `OPTIONS` lists.
 

@@ -2,13 +2,15 @@
 // callback runs, a request with no URL on a router big enough for the path
 // index, mergeParams on a router used on its own, an absolute URL with a
 // one-letter scheme, next('router') before an error handler in a route,
-// parameter callbacks for a cleared parameter and after a failure, a native
+// parameter callbacks for a cleared parameter, after a failure and after the
+// request has left the router, a native
 // Promise from a parameter callback, what a traced router puts back on req,
 // which error the trace keeps for a handler that reports two, and a route's
 // long run of synchronous handlers.
 
 import assert from 'node:assert'
 import dc from 'node:diagnostics_channel'
+import { setImmediate } from 'node:timers/promises'
 import Router from '../../lib/router'
 import { warnings } from '../support/deprecations'
 
@@ -85,6 +87,56 @@ describe('fork: router edge cases', function () {
     router.handle({ method: 'GET', url: '/1/2' } as never, {} as never, function () {})
     await ran
     assert.deepStrictEqual(calls, ['a'])
+  })
+
+  // req.params is undefined again by then. The TypeError of reading it came out
+  // of next(), or as an unhandled rejection, and ended the process
+  for (const [name, first] of [
+    ['next()', undefined],
+    ['an error', new Error('first')]
+  ] as const) {
+    it(`takes another call of a parameter callback's next once ${name} has left the router`, async function () {
+      const router = new Router()
+      let again: (err?: unknown) => void = assert.fail
+      router.param('a', function (req, res, next) {
+        again = next
+        next(first)
+      })
+      router.param('b', function (req, res, next) {
+        next()
+      })
+      router.use('/:a/:b', function (req: Req, res: unknown, next: () => void) {
+        next()
+      })
+      const left: unknown[] = []
+      const req = { method: 'GET', url: '/1/2' } as Req
+      router.handle(req as never, {} as never, (err?: unknown) => void left.push(err))
+      await setImmediate()
+      assert.strictEqual(req.params, undefined)
+      again()
+      await setImmediate()
+      const late = new Error('late')
+      again(late)
+      await setImmediate()
+      // as when any other handler calls next() again
+      assert.deepStrictEqual(left, [first, undefined, late])
+    })
+  }
+
+  it('gives the error handler what a parameter callback throws after next(), when a later parameter has none', async function () {
+    const router = new Router()
+    const seen: unknown[] = []
+    router.param('user', async function (req, res, next) {
+      next()
+      await setImmediate()
+      throw new Error('late')
+    })
+    router.get('/:user/:post', function (req: Req) {
+      seen.push({ ...(req.params as object) })
+    })
+    const failed = handle(router, { url: '/7/42' })
+    assert.strictEqual(((await failed) as Error).message, 'late')
+    assert.deepStrictEqual(seen, [{ user: '7', post: '42' }])
   })
 
   it("doesn't call a failed parameter callback again for another value", async function () {

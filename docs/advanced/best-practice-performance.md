@@ -51,7 +51,7 @@ app.disable('x-powered-by');
 
 In our [benchmark](/fork/benchmarks), this gives 10% to 21% more requests per second, depending on the scenario and the CPU (four scenarios on each of four machines on 2026-12-28). It's the work Fastify does by default, which sends neither header.
 
-The larger the body, the more its `ETag` costs, because the hash reads all of it. Without the two headers, JSON answers of 10 KB get 12% to 16% more requests per second, and of 100 KB 19% to 24% (six of GitHub's runners).
+The larger the body, the more its `ETag` costs, because the hash reads all of it. Without the two headers, JSON answers of 10 KB get 12% to 16% more requests per second, and of 100 KB 19% to 24% (six of GitHub's runners). Since 5.5.20 it's another 4% to 8% for such bodies in plain ASCII, which then leave in one piece with their headers.
 
 With [helmet](/advanced/best-practice-security#use-helmet), turn `x-powered-by` off even if you keep the `ETag`:
 

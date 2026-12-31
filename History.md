@@ -194,6 +194,29 @@ See MIGRATING-6.md for what to change in an app.
 * Express apps run on Node's HTTP/2 compatibility API (6.x; #5462, discussions#407): `http2.createServer(app)` and `http2.createSecureServer({ allowHTTP1: true, ... }, app)`. An HTTP/2 request and response get prototypes made from `app.request` and `app.response` that keep `Http2ServerRequest`'s and `Http2ServerResponse`'s own members, where Express 5.3.0 replaced them and lost the request's URL (upstream PR #3730 by sogaani gave the app separate HTTP/2 objects instead). `req.host` reads the `:authority` pseudo-header, and the body parsers read a body sent without `Content-Length` (`hasBody` checks `Http2Stream#endAfterHeaders`, from jshttp/type-is#36 by sogaani). The types accept the app as an HTTP/2 request listener. The default error page leaves out the HTTP/1 connection headers HTTP/2 forbids (`Keep-Alive`, `Transfer-Encoding`, `Upgrade` and the like), so an app that set one gets the page instead of a second `ERR_HTTP2_INVALID_CONNECTION_HEADERS`, thrown where nothing caught it, ending the process.
 * Status messages come from Node's `http.STATUS_CODES` (6.x; [#169](https://github.com/abedmurrar/express/pull/169)): `res.sendStatus()`, the `res.redirect()` bodies, the default error page and its status message, and the static-file error pages, where Express 5 used the `statuses` package. The text is the same: the two tables match for all 63 codes on Node 22.23.4, 24.17.0 and 26.15.1, and Node already writes this text in the status line. `statuses` is no longer a dependency of Express; `http-errors` still installs it.
 
+## ⚡ Performance
+
+* With `app.disable('etag')`, `res.send()` and `res.json()` give Node an ASCII body of 1,000 characters or more as a string, as they do with the `ETag` on. The headers and the body then leave in one write, with the same bytes. Until now such a body was copied into a Buffer and sent as a second piece, as in Express 5.3.0. JSON answers of 10 KB get 4% to 8% more requests per second, and of 90 KB 5% to 6%.
+
+## 🐞 Bug fixes
+
+* An `app.param()` callback that fails after it has called `next()` no longer ends the process. With `app.param('userId', ...)` and a route such as `/users/:userId/posts/:postId`, whose last parameter has no callback, a single request was enough: the client got its answer, and then a `TypeError` in the router, which nothing could catch, stopped the server. The same happened, on any route, when the request had left the router by then, as for a 404. The app's error handler now gets the callback's error, as it does for middleware. Express 5.3.0 has the same bug.
+* `express.static()` no longer ends the process when it finds a folder after the app has answered, for example with a timeout's 503 while a slow disk was still looking. The redirect to the folder's path with a slash threw out of a callback of the file system. The error handler now gets the error that a file gives there. Express 5.3.0 has the same bug.
+* A file that gets shorter while it's being sent, as when a deploy writes over it, no longer leaves the client waiting for the rest until the connection times out (5 seconds by default). The connection is closed at once, and the callback of `res.sendFile()` or the error handler gets an error with the new code `EXPRESS_ERR_SEND_FILE_CHANGED`. Express 5.3.0 has the same bug.
+* An empty file that gets its content while it's being sent, or `res.sendFile()` with `start` and `end` options that leave nothing, no longer sends one byte after a response of 0 bytes. The client, or a proxy that shares the connection, couldn't read the next response then. Express 5.3.0 has the same bug.
+* `res.sendFile()`, `res.download()` and `express.static()` send no `Content-Length` when the app has set `Transfer-Encoding`, as `res.send()` and `res.redirect()` already did. A client refuses a response with both; Node's own says "Content-Length can't be present with Transfer-Encoding". Express 5.3.0 has the same bug.
+
+## 🧪 Tests
+
+* A random comparison of handlers that fail with Express 5.3.0: 300 random apps per run, whose middleware, routes, error handlers and `app.param()` callbacks throw, reject or pass on errors of 17 kinds, at once or later, call `next()` twice, or go on after they have answered. The same handlers must run in the same order and give the same answers. It found the first fix above. Another 300 apps per run, with files, views, redirects and body parsers too, must not end the process, whatever their handlers do. That found the second.
+* Rules that must hold without another Express to compare with, for 300 random inputs each: a file with any name can be fetched, a form and a compressed JSON body arrive as they were sent, `HEAD` has the headers of `GET`, and download names, redirects, `res.links()` and `res.jsonp()` give a client what the app passed. Comparing with Express 5.3.0 can't find a bug that both have.
+* Three more are models of the standards: which address `trust proxy` takes for the client (judged by Node.js's own `net.BlockList`), in which order a file's conditional headers count, and what `OPTIONS` lists.
+
+## 📝 Docs
+
+* The security page links [the fork's own security advisories](https://github.com/abedmurrar/express/security/advisories?state=published), and SECURITY.md says which versions get fixes: the latest 5.x and the latest 6.x release candidate.
+* The security page warns that a check such as `app.use('/admin', checkLogin)` doesn't protect files that `express.static()` serves from a folder around `admin`: `/%61dmin/report.pdf` and `//admin/report.pdf` go past it, here and in Express 5.3.0. It shows the safe way, and the security tests have both.
+* The security page shows how to check the signature of a request body, for example of a webhook. `verify` isn't called for a request without a body or with another `Content-Type`, here and in Express 5.3.0, and no page said so.
 5.5.19 / 2026-12-31
 ===================
 

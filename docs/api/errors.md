@@ -137,11 +137,12 @@ From `res.sendFile()`, `res.download()` and `express.static()`.
 | `EXPRESS_ERR_INVALID_DOTFILES_OPTION` | `TypeError` | a `dotfiles` option other than `'allow'`, `'deny'` or `'ignore'` |
 | `EXPRESS_ERR_INVALID_EXTENSIONS_OPTION` | `TypeError` | an `extensions` option that isn't `false`, a string or an array of strings |
 | `EXPRESS_ERR_INVALID_INDEX_OPTION` | `TypeError` | an `index` option that isn't `false`, a string or an array of strings |
-| `EXPRESS_ERR_SEND_HEADERS_SENT` | `Error` (status 500) | `res.sendFile()` or `res.download()` after the response headers were sent |
+| `EXPRESS_ERR_SEND_HEADERS_SENT` | `Error` (status 500) | `res.sendFile()` or `res.download()` after the response headers were sent, or `express.static()` when it finds a file or a folder by then |
 | `EXPRESS_ERR_SEND_INVALID_PATH` | `BadRequestError` (status 400) | a path that isn't valid percent-encoding, or has a null byte |
 | `EXPRESS_ERR_SEND_MALICIOUS_PATH` | `ForbiddenError` (status 403) | a path with `..` that leaves its `root`, or any `..` segment when there is no `root` |
 | `EXPRESS_ERR_SEND_DOTFILE_DENIED` | `ForbiddenError` (status 403) | a path with a dotfile, with `dotfiles: 'deny'` |
 | `EXPRESS_ERR_SEND_DOTFILE_IGNORED` | `NotFoundError` (status 404) | a path with a dotfile, with `dotfiles: 'ignore'` (the default) |
+| `EXPRESS_ERR_SEND_FILE_CHANGED` | `Error` (status 500) | a file that got shorter while it was being sent. The client's connection is closed, because it was promised more bytes |
 | `EXPRESS_ERR_SEND_IS_DIRECTORY` | `NotFoundError` (status 404) | `express.static()` for a directory, when it ends in `/` and has no index file, or when `redirect` is `false` |
 | `EXPRESS_ERR_SEND_NOT_FOUND` | `NotFoundError` (status 404) | a file path ending in `/`, or no file found when every extension or index file tried is a directory |
 | `EXPRESS_ERR_SEND_PRECONDITION_FAILED` | `PreconditionFailedError` (status 412) | a request whose `If-Match` or `If-Unmodified-Since` doesn't match the file |

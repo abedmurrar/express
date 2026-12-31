@@ -137,6 +137,43 @@ describe('res.send in one write (fork)', () => {
     assert.match(chunks[0] as string, /^HTTP\/1\.1 200 OK\r\n[^]*\r\n\r\nHello World!$/)
   })
 
+  // Express gives Node a body of 1,000 characters or more as a Buffer without an ETag too
+  describe('without an ETag of ours, from 1,000 characters on', () => {
+    const long = 'x'.repeat(1000)
+    const ways: Record<string, Handler> = {
+      'the etag setting off'(req, res) {
+        req.app.disable('etag')
+        res.send(long)
+      },
+      'an ETag that the app has set'(_req, res) {
+        res.set('ETag', '"own"').send(long)
+      },
+      'res.json with the etag setting off'(req, res) {
+        req.app.disable('etag')
+        res.json({ long })
+      }
+    }
+    for (const [name, handler] of Object.entries(ways)) {
+      const withHeader: Handler = (req, res) => {
+        res.set('X-Name', 'caf\u00e9')
+        handler(req, res)
+      }
+
+      it(name + ': one string, with the bytes of a Buffer body', async () => {
+        const chunks = await written(withHeader)
+        assert.strictEqual(chunks.length, 1)
+        assert.ok((chunks[0] as string).includes('X-Name: caf\u00e9\r\n'))
+        assert.strictEqual(await raw(appWith(withHeader)), await raw(appWith(withHeader, () => {})))
+      })
+
+      it(name + ': a replaced res.end gets the Buffer', async () => {
+        const seen: unknown[] = []
+        await raw(appWith(handler, (chunk) => seen.push(Buffer.isBuffer(chunk))))
+        assert.deepStrictEqual(seen, [true])
+      })
+    }
+  })
+
   it('writes a body outside ASCII as a Buffer next to a header of the app, which is latin1', async () => {
     const chunks = await written((_req, res) => void res.set('X-Name', '\u00ff').send('caf\u00e9'))
     assert.deepStrictEqual(chunks.at(-1), Buffer.from('caf\u00e9'))

@@ -250,6 +250,14 @@ function createRedirectDirectoryListener() {
       return
     }
 
+    // Not in serve-static 2.2.1, where setHeader threw, out of the callback of
+    // fs.stat, and ended the process: a timeout's answer, for example, is sent
+    // while the disk is still looking. As send does for a file
+    if (res.headersSent) {
+      this.headersAlreadySent()
+      return
+    }
+
     // get original URL
     const originalUrl = parseUrl.original(this.req) as Url
 
@@ -264,7 +272,8 @@ function createRedirectDirectoryListener() {
     // send redirect response
     res.statusCode = 301
     res.setHeader('Content-Type', 'text/html; charset=UTF-8')
-    res.setHeader('Content-Length', Buffer.byteLength(doc))
+    // not in serve-static 2.2.1: only without a Transfer-Encoding, as in send
+    if (!res.getHeader('Transfer-Encoding')) res.setHeader('Content-Length', Buffer.byteLength(doc))
     res.setHeader('Content-Security-Policy', "default-src 'none'")
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Location', loc)

@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+6.0.0-rc.11 / 2026-12-31
+========================
+
 ## ⚡ Performance
 
 * From 5.5.20 (the numbers in its section are of 5.x): a long ASCII body leaves in one write with `app.disable('etag')` too.

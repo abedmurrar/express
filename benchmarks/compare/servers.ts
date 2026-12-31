@@ -11,6 +11,11 @@ import { Buffer } from 'node:buffer'
 import { createRequire } from 'node:module'
 import type { Express, NextFunction, Request, Response } from 'express'
 import expressOriginal from 'express-original'
+import formbody from '@fastify/formbody'
+import fastifyStatic from '@fastify/static'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import Fastify from 'fastify'
 import Koa from 'koa'
 import Router from '@koa/router'
@@ -67,21 +72,35 @@ export interface Check {
 }
 
 export const PAYLOAD = { hello: 'world', n: 42, list: [1, 2, 3], nested: { a: true, b: 'x' } }
-const POST_BODY = JSON.stringify({ user: 'tobi', tags: ['a', 'b'], n: 7 })
 // A flat query string. Express reads it with the extended ("qs") parser; the
 // other frameworks with their own, which give the same object for it.
 const QUERY = 'q=express+router&page=2&sort=desc&limit=20&tag=a&tag=b'
+export const FORM =
+  'name=Tobi+Ferret&email=tobi%40example.com&street=1+Main+St&city=Berlin&news=on&note=Hello%2C+world%21'
+const FORM_RESULT = {
+  name: 'Tobi Ferret',
+  email: 'tobi@example.com',
+  street: '1 Main St',
+  city: 'Berlin',
+  news: 'on',
+  note: 'Hello, world!'
+}
+const FILES = path.join(os.tmpdir(), 'express-lab-files')
+const CSS = '.button { color: red; }\n'.repeat(200)
+fs.mkdirSync(FILES, { recursive: true })
+fs.writeFileSync(path.join(FILES, 'app.css'), CSS)
+const noUser = (id: string) => Object.assign(new Error(`no user ${id}`), { status: 422 })
 const QUERY_RESULT = { q: 'express router', page: '2', sort: 'desc', limit: '20', tag: ['a', 'b'] }
 
 export const CHECKS: Record<Scenario, Check> = {
-  hello: { path: '/', method: 'GET', status: 200, text: 'Hello World!' },
+  hello: { path: '/files/app.css', method: 'GET', status: 200, text: CSS },
   json: { path: '/', method: 'GET', status: 200, json: PAYLOAD },
-  params: { path: '/user/abc', method: 'GET', status: 200, text: 'abc' },
+  params: { path: '/user/abc', method: 'GET', status: 422, json: { error: 'no user abc' } },
   mw10: { path: '/', method: 'GET', status: 200, text: 'Hello World!' },
   routes100: { path: '/r99/abc', method: 'GET', status: 200, text: 'abc' },
   api100: { path: '/repos/octo/hello/statuses/42', method: 'GET', status: 200, text: '42' },
   mounted: { path: '/users/7/friends/42', method: 'GET', status: 200, text: '42' },
-  'post-json': { path: '/echo', method: 'POST', body: POST_BODY, status: 200, json: JSON.parse(POST_BODY) },
+  'post-json': { path: '/echo', method: 'POST', body: FORM, status: 200, json: FORM_RESULT },
   'not-found': { path: '/nope', method: 'GET', status: 404 },
   query: { path: `/search?${QUERY}`, method: 'GET', status: 200, json: QUERY_RESULT },
   mixed: { path: '/health', method: 'GET', status: 200, text: 'ok', requests: MIXED }
@@ -190,15 +209,15 @@ async function startExpress(scenario: Scenario, port: number, dir: string | unde
     app.use('/users', users)
   }
   if (scenario === 'params')
-    app.get('/user/:id', (req: Request<{ id: string }>, res: Response) => {
-      res.send(req.params.id)
+    app.get('/user/:id', async (req: Request<{ id: string }>) => {
+      throw noUser(req.params.id)
     })
   if (scenario === 'json')
     app.get('/', (req: Request, res: Response) => {
       res.json(PAYLOAD)
     })
   if (scenario === 'post-json')
-    app.post('/echo', createApp.json(), (req: Request, res: Response) => {
+    app.post('/echo', createApp.urlencoded({ extended: false }), (req: Request, res: Response) => {
       res.json(req.body)
     })
   if (scenario === 'query') {
@@ -212,6 +231,11 @@ async function startExpress(scenario: Scenario, port: number, dir: string | unde
       res.send('Hello World!')
     })
   if (scenario === 'mixed') mixedExpress(app, createApp)
+  if (scenario === 'hello') app.use('/files', createApp.static(FILES))
+  if (scenario === 'params')
+    app.use((err: { status: number; message: string }, _req: Request, res: Response, _next: NextFunction) => {
+      res.status(err.status).json({ error: err.message })
+    })
   // app.listen() is what most apps call, and what upstream PR #7555 optimises
   await new Promise<void>((resolve) => {
     app.listen(port, '127.0.0.1', () => resolve())
@@ -246,9 +270,20 @@ const fastify: Start = async (scenario, port) => {
       },
       { prefix: '/users' }
     )
-  if (scenario === 'params') app.get<{ Params: { id: string } }>('/user/:id', async (req) => req.params.id)
+  if (scenario === 'params') {
+    app.get<{ Params: { id: string } }>('/user/:id', async (req) => {
+      throw noUser(req.params.id)
+    })
+    app.setErrorHandler<{ status: number; message: string }>((err, _req, reply) =>
+      reply.code(err.status).send({ error: err.message })
+    )
+  }
+  if (scenario === 'hello') app.register(fastifyStatic, { root: FILES, prefix: '/files/' })
   if (scenario === 'json') app.get('/', async () => PAYLOAD)
-  if (scenario === 'post-json') app.post('/echo', async (req) => req.body)
+  if (scenario === 'post-json') {
+    app.register(formbody)
+    app.post('/echo', async (req) => req.body)
+  }
   if (scenario === 'query') app.get('/search', async (req) => req.query)
   if (scenario === 'mixed') mixedFastify(app)
   if (wantsHello(scenario)) app.get('/', async () => 'Hello World!')

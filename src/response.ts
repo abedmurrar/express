@@ -506,7 +506,7 @@ res.send = function send(this: ExpressResponse, body?: unknown) {
       } else if (
         typeof chunk === 'string' &&
         this.end === nodeEnd &&
-        (etagFn === weakETag || etagFn === strongETag) &&
+        (!generateETag || etagFn === weakETag || etagFn === strongETag) &&
         (len = Buffer.byteLength(chunk)) === chunk.length
       ) {
         // Not in Express 5.3.0, which makes a Buffer of every body it hashes:

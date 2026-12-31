@@ -395,9 +395,9 @@ function answer(request) {
     })
     req.on('error', (err) => {
       // Windows keeps a port for a while after its connection ends, and has 16,384 of
-      // them. After thousands of connections, one may get a port that is still kept:
-      // nothing was sent, so ask again
-      if (err.code === 'EADDRINUSE') {
+      // them. After thousands of connections, one may get a port that is still kept, or
+      // find no port or buffer left: nothing was sent, so ask again
+      if (err.syscall === 'connect' && (err.code === 'EADDRINUSE' || err.code === 'ENOBUFS')) {
         clearInterval(poll)
         setTimeout(() => resolve(answer(request)), 100)
       } else {

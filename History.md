@@ -5,6 +5,10 @@ Unreleased (fork)
 
 * An app that runs `Object.freeze(Object.prototype)` before it loads Express, as protection against prototype pollution, starts again. Since 5.4.0 it stopped with `Cannot assign to read only property 'toString'`, in the fork's copy of `ipaddr.js`.
 
+## 🧪 Tests
+
+* The comparison of unusual values with Express 5.3.0 asks again when Windows has no buffer left for a request, as it did when it had no port. That failed a test in one run.
+
 5.5.16 / 2026-12-31
 ===================
 

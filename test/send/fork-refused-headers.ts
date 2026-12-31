@@ -72,6 +72,30 @@ describe('a header that Node refuses at the end of a response (fork)', function 
     })
   }
 
+  // a tool that replaced res.end may look at how many arguments it gets
+  for (const [name, method, options] of [
+    ['HEAD', 'HEAD', {}],
+    ['no bytes of a file', 'GET', { start: 3, end: 2 }]
+  ] as const) {
+    it(`calls res.end() without arguments, as send 1.2.1: ${name}`, async function () {
+      const calls: unknown[][] = []
+      const res = await get(
+        function (req, res) {
+          const { end } = res
+          res.end = function (this: http.ServerResponse, ...args: never[]) {
+            calls.push(args)
+            return end.apply(this, args)
+          } as typeof end
+          send(req, 'file.txt', { root: folder, ...options }).pipe(res)
+        },
+        method,
+        '/'
+      )
+      assert.deepStrictEqual(res, { status: 200, body: '' })
+      assert.deepStrictEqual(calls, [[]])
+    })
+  }
+
   it('is left out of a 304, which has no body', async function () {
     const errors: unknown[] = []
     const app = express()

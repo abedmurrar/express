@@ -302,3 +302,10 @@ By line of commit b54a81ed (#368). The mutant with `&&` for the `||` of line 547
 ### `src/router/lib/path-index.ts`
 
 - 547: the way out for a response that has the header already: as line 475 of #352 above, without it the header is set to the value it has.
+
+By line of commit 9a3f25b0 (#372). Three more had no test: a body made a Buffer with a strong `ETag`, `res.end()` called with an argument, and the error page for a file that got shorter while nothing listened for errors, which throws. `test/fork-res-send-one-write.ts`, `test/send/fork-refused-headers.ts` and `test/send/fork-changed-file.ts` have them since.
+
+### `src/send/index.ts`
+
+- 763: `len >= bytes`: when they're equal, setting `len` to `bytes` changes nothing (line 706 above).
+- 972: a file of unknown size compared too: no number is less than `undefined`, so it never counts as cut off. The check is there for TypeScript.

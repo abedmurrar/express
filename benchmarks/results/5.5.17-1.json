@@ -1,0 +1,560 @@
+{
+  "meta": {
+    "date": "2026-12-31T07:09:34.374Z",
+    "node": "v24.24.0",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "cpus": 4,
+    "loadAverageAtStart": 1.52,
+    "pinned": {
+      "server": "0,1",
+      "load": "2,3"
+    },
+    "base": "origin/master a275d4e9",
+    "head": "master a275d4e9",
+    "rounds": 3,
+    "durationSeconds": 5,
+    "warmupSeconds": 2,
+    "connections": 50,
+    "frameworkVersions": {
+      "express-original": "5.3.0",
+      "fastify": "5.12.8",
+      "koa": "3.3.0",
+      "@koa/router": "15.7.1",
+      "@koa/bodyparser": "6.1.0",
+      "hono": "4.13.19",
+      "@hono/node-server": "2.1.11",
+      "polka": "0.5.2",
+      "autocannon": "9.0.0"
+    }
+  },
+  "rows": [
+    {
+      "scenario": "hello",
+      "target": "express 5.3.0 (npm)",
+      "rps": 58794,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        58506,
+        58794,
+        60138
+      ]
+    },
+    {
+      "scenario": "hello",
+      "target": "head master (a275d4e9)",
+      "rps": 77958,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        73917,
+        78790,
+        77958
+      ]
+    },
+    {
+      "scenario": "hello",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 85690,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        81555,
+        85690,
+        87200
+      ]
+    },
+    {
+      "scenario": "hello",
+      "target": "fastify",
+      "rps": 89235,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        87136,
+        89235,
+        90618
+      ]
+    },
+    {
+      "scenario": "json",
+      "target": "express 5.3.0 (npm)",
+      "rps": 54717,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        53507,
+        54717,
+        57475
+      ]
+    },
+    {
+      "scenario": "json",
+      "target": "head master (a275d4e9)",
+      "rps": 74886,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        76755,
+        74886,
+        74515
+      ]
+    },
+    {
+      "scenario": "json",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 82950,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        81773,
+        84038,
+        82950
+      ]
+    },
+    {
+      "scenario": "json",
+      "target": "fastify",
+      "rps": 86662,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        86010,
+        86829,
+        86662
+      ]
+    },
+    {
+      "scenario": "params",
+      "target": "express 5.3.0 (npm)",
+      "rps": 57526,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        55235,
+        57526,
+        59376
+      ]
+    },
+    {
+      "scenario": "params",
+      "target": "head master (a275d4e9)",
+      "rps": 78496,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        78496,
+        78995,
+        78266
+      ]
+    },
+    {
+      "scenario": "params",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 82003,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        80365,
+        84896,
+        82003
+      ]
+    },
+    {
+      "scenario": "params",
+      "target": "fastify",
+      "rps": 89414,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        85766,
+        89414,
+        90118
+      ]
+    },
+    {
+      "scenario": "mw10",
+      "target": "express 5.3.0 (npm)",
+      "rps": 52240,
+      "p50": 0,
+      "p99": 2,
+      "runs": [
+        49360,
+        52490,
+        52240
+      ]
+    },
+    {
+      "scenario": "mw10",
+      "target": "head master (a275d4e9)",
+      "rps": 72019,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        72019,
+        74285,
+        70134
+      ]
+    },
+    {
+      "scenario": "mw10",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 79482,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        78240,
+        81158,
+        79482
+      ]
+    },
+    {
+      "scenario": "mw10",
+      "target": "fastify",
+      "rps": 90464,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        87379,
+        90630,
+        90464
+      ]
+    },
+    {
+      "scenario": "routes100",
+      "target": "express 5.3.0 (npm)",
+      "rps": 43190,
+      "p50": 1,
+      "p99": 2,
+      "runs": [
+        42256,
+        44406,
+        43190
+      ]
+    },
+    {
+      "scenario": "routes100",
+      "target": "head master (a275d4e9)",
+      "rps": 76422,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        76422,
+        76154,
+        77280
+      ]
+    },
+    {
+      "scenario": "routes100",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 82195,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        82195,
+        81414,
+        85165
+      ]
+    },
+    {
+      "scenario": "routes100",
+      "target": "fastify",
+      "rps": 88826,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        88826,
+        87366,
+        89504
+      ]
+    },
+    {
+      "scenario": "api100",
+      "target": "express 5.3.0 (npm)",
+      "rps": 43933,
+      "p50": 1,
+      "p99": 2,
+      "runs": [
+        43933,
+        43702,
+        44157
+      ]
+    },
+    {
+      "scenario": "api100",
+      "target": "head master (a275d4e9)",
+      "rps": 76832,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        76832,
+        75565,
+        77203
+      ]
+    },
+    {
+      "scenario": "api100",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 82592,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        81901,
+        82592,
+        82912
+      ]
+    },
+    {
+      "scenario": "api100",
+      "target": "fastify",
+      "rps": 85114,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        86560,
+        85114,
+        84384
+      ]
+    },
+    {
+      "scenario": "mounted",
+      "target": "express 5.3.0 (npm)",
+      "rps": 52554,
+      "p50": 0,
+      "p99": 2,
+      "runs": [
+        52554,
+        52163,
+        53040
+      ]
+    },
+    {
+      "scenario": "mounted",
+      "target": "head master (a275d4e9)",
+      "rps": 72608,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        72608,
+        72570,
+        72877
+      ]
+    },
+    {
+      "scenario": "mounted",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 79853,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        80326,
+        78675,
+        79853
+      ]
+    },
+    {
+      "scenario": "mounted",
+      "target": "fastify",
+      "rps": 88480,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        88480,
+        87891,
+        88800
+      ]
+    },
+    {
+      "scenario": "post-json",
+      "target": "express 5.3.0 (npm)",
+      "rps": 41782,
+      "p50": 1,
+      "p99": 2,
+      "runs": [
+        39856,
+        41782,
+        41930
+      ]
+    },
+    {
+      "scenario": "post-json",
+      "target": "head master (a275d4e9)",
+      "rps": 62352,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        59626,
+        62352,
+        62643
+      ]
+    },
+    {
+      "scenario": "post-json",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 66832,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        66467,
+        68214,
+        66832
+      ]
+    },
+    {
+      "scenario": "post-json",
+      "target": "fastify",
+      "rps": 69386,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        68925,
+        69386,
+        69856
+      ]
+    },
+    {
+      "scenario": "not-found",
+      "target": "express 5.3.0 (npm)",
+      "rps": 63363,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        63363,
+        62922,
+        63587
+      ]
+    },
+    {
+      "scenario": "not-found",
+      "target": "head master (a275d4e9)",
+      "rps": 81901,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        80698,
+        82118,
+        81901
+      ]
+    },
+    {
+      "scenario": "not-found",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 84192,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        82566,
+        84192,
+        85971
+      ]
+    },
+    {
+      "scenario": "not-found",
+      "target": "fastify",
+      "rps": 85702,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        85562,
+        85728,
+        85702
+      ]
+    },
+    {
+      "scenario": "query",
+      "target": "express 5.3.0 (npm)",
+      "rps": 42698,
+      "p50": 1,
+      "p99": 2,
+      "runs": [
+        42416,
+        43235,
+        42698
+      ]
+    },
+    {
+      "scenario": "query",
+      "target": "head master (a275d4e9)",
+      "rps": 70154,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        70154,
+        69715,
+        71942
+      ]
+    },
+    {
+      "scenario": "query",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 75194,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        74950,
+        75194,
+        78035
+      ]
+    },
+    {
+      "scenario": "query",
+      "target": "fastify",
+      "rps": 81222,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        81222,
+        81120,
+        81261
+      ]
+    },
+    {
+      "scenario": "mixed",
+      "target": "express 5.3.0 (npm)",
+      "rps": 45379,
+      "p50": 1,
+      "p99": 2,
+      "runs": [
+        45315,
+        45379,
+        46326
+      ]
+    },
+    {
+      "scenario": "mixed",
+      "target": "head master (a275d4e9)",
+      "rps": 62835,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        62634,
+        62835,
+        65821
+      ]
+    },
+    {
+      "scenario": "mixed",
+      "target": "same headers as fastify (head, etag and x-powered-by off)",
+      "rps": 67882,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        66685,
+        68627,
+        67882
+      ]
+    },
+    {
+      "scenario": "mixed",
+      "target": "fastify",
+      "rps": 78688,
+      "p50": 0,
+      "p99": 1,
+      "runs": [
+        74810,
+        78688,
+        78790
+      ]
+    }
+  ]
+}

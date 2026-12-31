@@ -324,8 +324,8 @@ function innerPaths(mount: string, layers: readonly Layer[]): { paths: Pattern[]
 }
 
 /**
- * The mount path with the first part of each of `paths`, in lower case, but for
- * the mount path itself. Undefined when one of them can start with anything.
+ * The mount path with the first part of each of `paths`, in lower case.
+ * Undefined when one of them can start with anything.
  */
 
 function startsOf(mount: string, paths: readonly Pattern[]): Set<string> | undefined {
@@ -333,7 +333,7 @@ function startsOf(mount: string, paths: readonly Pattern[]): Set<string> | undef
   for (const text of paths.flatMap(({ texts }) => texts)) {
     const [part] = text.slice(mount.length + 1).split('/', 1) as [string]
     if (!isPlain(part) || NOT_ASCII.test(part)) return undefined
-    if (part !== '') starts.add(`${mount}/${part}`.toLowerCase())
+    starts.add(`${mount}/${part}`.toLowerCase())
   }
   return starts
 }

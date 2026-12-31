@@ -180,6 +180,9 @@ See MIGRATING-6.md for what to change in an app.
 ## 🧪 Tests
 
 * The test suite runs on the alpha releases of Node.js 27 every week, for `master` and `6.x`, so a change in Node.js that breaks the fork is known before its release in April 2027.
+* A new random comparison with Express 5.3.0, of apps whose middleware replaces parts of `req` and `res`, such as `res.end`, `res.setHeader` or `req.headers`. It found no difference, and catches each of 18 planted mistakes, such as a `res.send()` that no longer calls the app's own `setHeader`.
+* Another one for files: `express.static()`, `res.sendFile()` and `res.download()` with random options, paths and conditional headers. It found no difference, and catches each of 16 planted mistakes, such as a range that ignores `If-Range`.
+* Two more: one for up to three calls of response methods, such as `res.set()`, `res.append()` or `res.cookie()`, before `res.send()`, `res.redirect()` or another that answers, and one for `res.render()` and `app.render()`. They found no difference that wasn't documented, and catch 43 of 45 planted mistakes; the other two change nothing an app can see.
 
 ## 📝 Docs
 

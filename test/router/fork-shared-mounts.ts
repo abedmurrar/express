@@ -59,9 +59,18 @@ function run(router, url, method = 'GET'): Promise<{ trace: string[]; entered: n
 const trace = async (router, url, method?) => (await run(router, url, method)).trace
 const entered = async (router, url, method?) => (await run(router, url, method)).entered
 
+/**
+ * Add a line, up to a number that only a request that never ends comes to: the message of a
+ * failed comparison takes gigabytes for the lines of one.
+ */
+function addLine(lines: string[], line: string) {
+  assert.ok(lines.length < 1000, 'the request runs in circles')
+  lines.push(line)
+}
+
 function record(name, argument?) {
   return function (req, res, next) {
-    req.trace.push([name, req.method, req.baseUrl, req.url, req.originalUrl, JSON.stringify(req.params)].join(' '))
+    addLine(req.trace, [name, req.method, req.baseUrl, req.url, req.originalUrl, JSON.stringify(req.params)].join(' '))
     next(argument)
   }
 }
@@ -173,7 +182,7 @@ describe('routers mounted at the same path', function () {
       else if (layer.kind === 'mount') router.use(layer.path, build(Router, layer.router, name, routers))
       else if (layer.kind === 'param') {
         router.param(layer.name, function (req, res, next, value) {
-          req.trace.push(name + ' param ' + value)
+          addLine(req.trace, name + ' param ' + value)
           next()
         })
       } else if (layer.kind === 'rewrite') {
@@ -185,7 +194,7 @@ describe('routers mounted at the same path', function () {
         })
       } else {
         router.use(layer.path, function (err, req, res, next) {
-          req.trace.push(name + ' caught ' + err.message)
+          addLine(req.trace, name + ' caught ' + err.message)
           next()
         })
       }
@@ -391,7 +400,7 @@ describe('routers mounted at the same path', function () {
 
     const guard = (own) =>
       function (this: unknown, req) {
-        req.trace.push('guard')
+        addLine(req.trace, 'guard')
         return own.apply(this, arguments)
       }
 
@@ -522,7 +531,7 @@ describe('routers mounted at the same path', function () {
       const ran = await all(
         ({ router }) => {
           router.param('name', function (req, res, next, value) {
-            req.trace.push('param ' + value)
+            addLine(req.trace, 'param ' + value)
             next()
           })
         },
@@ -856,7 +865,7 @@ describe('routers mounted at the same path', function () {
         router.use(record(name, name === 'b' ? new Error('failed') : undefined))
         router.use(record(name + ' skipped'))
         return function (err, req, res, next) {
-          req.trace.push(name + ' caught ' + err.message)
+          addLine(req.trace, name + ' caught ' + err.message)
           next(name === 'b' ? err : undefined)
         }
       }
@@ -879,7 +888,8 @@ describe('routers mounted at the same path', function () {
 
     it('that changes req.params, with and without those of the router around them', async function () {
       const params = (name) => (req, res, next) => {
-        record(name)(req, res, () => {})
+        // the names too: JSON leaves out one without a value
+        record(name + '(' + Object.keys(req.params) + ')')(req, res, () => {})
         req.params[name] = name
         next()
       }
@@ -907,7 +917,7 @@ describe('routers mounted at the same path', function () {
     })
 
     it('that rewrites the URL: the request goes on in that router', async function () {
-      const rewrite = (name, router) => {
+      const rewrite = (paths) => (name, router) => {
         router.use(function (req, res, next) {
           if (name === 'b') {
             req.url = '/b/7'
@@ -915,12 +925,17 @@ describe('routers mounted at the same path', function () {
           }
           next()
         })
+        for (const path of paths) router.use(path, record('under'))
         return record(name)
       }
       // and then goes into c, one router behind it being too few to pass through
-      const ran = await passed(rewrite, 1)
+      const ran = await passed(rewrite([]), 1)
       assert.strictEqual(names(ran), 'a b b c done')
       assert.match(ran[2]!, /^b id GET \/api\/en \/b\/7 .*{"id":"7"}$/)
+
+      const under = await passed(rewrite(['/b']), 1)
+      assert.strictEqual(names(under), 'a under b b under c done')
+      assert.match(under[1]!, /^under GET \/api\/b \/7 /)
     })
 
     it('after one that writes the same path in another way', async function () {
@@ -1088,13 +1103,47 @@ describe('routers mounted at the same path', function () {
       assert.ok(counts[0]! >= 5, String(counts[0]))
     })
 
+    it('that fails just after a subscriber to the tracing channel came: nothing else is blamed', async function () {
+      const seen: string[][] = []
+      for (const tried of [false, true]) {
+        const blamed: string[] = []
+        const onError = (ctx) => void blamed.push(ctx.layer.name)
+        const inner = express.Router()
+        quiet(express.Router, inner)
+        for (const name of ['a', 'b', 'c', 'd']) {
+          const mounted = express.Router()
+          mounted.use(function (req, res, next) {
+            if (name === 'b') requestChannel.error.subscribe(onError)
+            record(name, name === 'b' ? new Error('no') : undefined)(req, res, next)
+          })
+          mounted.get('/' + name, record(name))
+          inner.use('/api', mounted)
+        }
+        if (tried) touch(inner)
+        const router = express.Router()
+        router.use(function forwards(req, res, next) {
+          inner(req, res, next)
+        })
+        router.use(function handles(err, req, res, next) {
+          next(err)
+        })
+        try {
+          assert.deepStrictEqual((await trace(router, '/api/d')).at(-1), 'error no')
+        } finally {
+          requestChannel.error.unsubscribe(onError)
+        }
+        seen.push(blamed)
+      }
+      assert.deepStrictEqual(seen, [[], []])
+    })
+
     it('with one of them changed by the middleware of another', async function () {
       const changes = {
         'gets a route': ({ c }) => c.get('/d', record('added')),
         'gets another handle'({ c }) {
           const { handle } = c
           c.handle = function (req) {
-            req.trace.push('wrapped')
+            addLine(req.trace, 'wrapped')
             return handle.apply(this, arguments)
           }
         },
@@ -1136,7 +1185,7 @@ describe('routers mounted at the same path', function () {
           const lines: string[] = []
           const note = (name, change?: (req) => void) =>
             function (req, res, next) {
-              lines.push([name, req.next === next, req.originalUrl, req.baseUrl, req.url].join(' '))
+              addLine(lines, [name, req.next === next, req.originalUrl, req.baseUrl, req.url].join(' '))
               change?.(req)
               next()
             }
@@ -1196,7 +1245,7 @@ describe('routers mounted at the same path', function () {
               mounted.use((req, res, next) => void setImmediate(() => setImmediate(() => setImmediate(next))))
             }
             mounted.use(function (req, res, next) {
-              lines.push([name, req.next === next, req.url].join(' '))
+              addLine(lines, [name, req.next === next, req.url].join(' '))
               next()
             })
             mounted.get('/' + name, record(name))
@@ -1259,8 +1308,15 @@ describe('routers mounted at the same path', function () {
       one.get('/a', record('a'))
       const around = express.Router()
       around.use('/api', one)
-      around.use('/api', express.Router().get('/b', record('b')))
-      assert.deepStrictEqual(await trace(around, '/api/d'), ['done'])
+      for (const name of ['b', 'c', 'e', 'f']) {
+        const mounted = express.Router()
+        mounted.use(record(name + '1'))
+        mounted.get('/' + name, record(name))
+        around.use('/api', mounted)
+      }
+      const through = await run(around, '/api/d')
+      assert.strictEqual(names(through.trace), 'b1 c1 e1 f1 done')
+      assert.strictEqual(through.entered, 0)
     }, 20000)
 
     it('for OPTIONS, which answers with the methods of the routes it comes to', async function () {

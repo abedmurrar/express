@@ -212,6 +212,26 @@ describe('res.send in one write (fork)', () => {
     assert.strictEqual(counted, 1)
   })
 
+  for (const setting of [false, 'weak', 'strong']) {
+    it(`makes no Buffer of an ASCII body with the etag setting ${setting}`, async () => {
+      const body = 'x'.repeat(5000)
+      const seen: unknown[] = []
+      const { from } = Buffer
+      Buffer.from = function (this: unknown, value: unknown) {
+        if (value === body) seen.push(value)
+        return from.apply(this, arguments as never)
+      } as typeof from
+      try {
+        const app = appWith((_req, res) => void res.send(body))
+        app.set('etag', setting)
+        assert.ok((await raw(app)).endsWith(`\r\n\r\n${body}`))
+      } finally {
+        Buffer.from = from
+      }
+      assert.deepStrictEqual(seen, [])
+    })
+  }
+
   it('makes the same strong ETag', async () => {
     const [string, buffer] = await Promise.all(
       [undefined, () => {}].map((wrap) => {

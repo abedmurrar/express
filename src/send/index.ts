@@ -448,6 +448,22 @@ proto.removeContentHeaderFields = function removeContentHeaderFields() {
 }
 
 /**
+ * End the response with `body`. Not in send 1.2.1: Node refuses some headers only
+ * now, such as a `Trailer` next to a Content-Length. This runs inside a callback of
+ * `fs`, where a throw would end the process, so it becomes an error, as for one of
+ * a 'headers' listener.
+ */
+
+function end(stream: SendStream, body?: string): void {
+  try {
+    if (body === undefined) stream.res.end()
+    else stream.res.end(body)
+  } catch (err) {
+    stream.error(500, err as Error)
+  }
+}
+
+/**
  * Respond with 304 not modified.
  *
  * @api private
@@ -458,7 +474,16 @@ proto.notModified = function notModified() {
   debug('not modified')
   this.removeContentHeaderFields()
   res.statusCode = 304
-  res.end()
+
+  // Not in send 1.2.1: Node refuses a Trailer here, which a response without a body
+  // has no use for, and keeps the response without a body: a page for an error
+  // would never arrive
+  try {
+    res.end()
+  } catch {
+    res.removeHeader('Trailer')
+    end(this)
+  }
 }
 
 /**
@@ -571,11 +596,11 @@ proto.redirect = function redirect(path) {
   // redirect
   res.statusCode = 301
   res.setHeader('Content-Type', 'text/html; charset=UTF-8')
-  res.setHeader('Content-Length', Buffer.byteLength(doc))
+  if (!res.getHeader('Transfer-Encoding')) res.setHeader('Content-Length', Buffer.byteLength(doc))
   res.setHeader('Content-Security-Policy', "default-src 'none'")
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Location', loc)
-  res.end(doc)
+  end(this, doc)
 }
 
 /**
@@ -807,7 +832,7 @@ proto.send = function sendPath(path, stat, sizeUnknown) {
 
   // HEAD support
   if (req.method === 'HEAD') {
-    res.end()
+    end(this)
     return
   }
 
@@ -918,7 +943,7 @@ proto.stream = function stream(path, options, length = undefined) {
     // body of 0 bytes. When an empty file had got its content by then, that byte
     // went out after the response, and the client couldn't read the next one on
     // the connection
-    stream.resume().on('end', () => res.end())
+    stream.resume().on('end', () => end(self))
   } else {
     stream.pipe(res)
   }

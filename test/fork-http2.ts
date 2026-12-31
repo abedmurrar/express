@@ -804,6 +804,42 @@ describe('HTTP/2 (fork)', function () {
       assert.strictEqual(JSON.parse(answers[0].body).length, NAMES.length * 3 * 7)
     })
 
+    // Node checks it over HTTP/1.1 only. A proxy that speaks HTTP/1.1 with the client
+    // could make two headers of one with a line break
+    it('refuses a header value with a line break or a wide character, as over HTTP/1.1', async function () {
+      const VALUES = ['plain', 'a\r\nX-Evil: 1', 'a\nb', 'a\0b', 'a\u010ab', ['a', 'b'], ['a', 'b\n']]
+      const WAYS: Record<string, (res: express.Response, value: any) => unknown> = {
+        set: (res, value) => res.set('X-V', value),
+        append: (res, value) => res.append('X-V', value),
+        setHeader: (res, value) => res.setHeader('X-V', value),
+        appendHeader: (res, value) => res.appendHeader('X-V', value),
+        links: (res, value) => res.links({ next: String(value) }),
+        addTrailers: (res, value) => res.addTrailers({ 'X-V': value }),
+        'writeHead with an object': (res, value) => res.writeHead(200, { 'X-V': value }),
+        'writeHead with a list': (res, value) => res.writeHead(200, ['X-V', value]),
+        'writeHead with pairs': (res, value) => res.writeHead(200, [['X-V', value]] as any)
+      }
+      const app = express()
+      app.get('/:way/:value', function (req, res) {
+        try {
+          WAYS[req.params.way]?.(res, VALUES[Number(req.params.value)])
+          res.end('sent')
+        } catch (err: any) {
+          res.status(400).send(err.code)
+        }
+      })
+      app.get('/missing', function (_req, res) {
+        assert.throws(() => res.setHeader('X-V', undefined as any), { code: 'ERR_HTTP_INVALID_HEADER_VALUE' })
+        res.end()
+      })
+      for (const way of Object.keys(WAYS)) {
+        const paths = VALUES.map((_value, i) => ({ path: `/${encodeURIComponent(way)}/${i}` }))
+        const statuses = (await same(app, paths)).map((res) => res.status)
+        assert.deepStrictEqual(statuses, [200, 400, 400, 400, 400, 200, 400], way)
+      }
+      await same(app, [{ path: '/missing' }])
+    })
+
     // a stream destroyed without an error ends for the client as a whole answer does
     describe('an answer that breaks off', function () {
       const later = () => new Promise((resolve) => setTimeout(resolve, 10))

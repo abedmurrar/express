@@ -473,6 +473,7 @@ For an HTTP/2 request:
 - `cookie-session` and the `cookies` package can't set a cookie over HTTP/2. Use `express-session`.
 - The body parsers read a body sent without `Content-Length`.
 - `res.set()` and `res.setHeader()` drop the headers about an HTTP/1 connection, such as `Transfer-Encoding` and `Keep-Alive`, which HTTP/2 doesn't allow.
+- A header value with a line break or another character that isn't allowed throws `ERR_INVALID_CHAR`, as over HTTP/1.1. Node.js itself checks that over HTTP/1.1 only.
 - An answer that breaks off because a handler failed closes the stream with `INTERNAL_ERROR`. The other streams of the connection go on.
 
 HTTP/1.1 requests, including those on an HTTP/2 server with `allowHTTP1: true`, are handled as before.

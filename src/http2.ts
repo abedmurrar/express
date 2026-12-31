@@ -204,9 +204,14 @@ function setHost({ headers }: { headers: import('node:http2').IncomingHttpHeader
  * express-session calls it for every answer. `end(chunk)` doesn't call a `write()`
  * that middleware replaced, as in HTTP/1: one that keeps or counts the body in both
  * got the chunk twice.
+ *
+ * And refuses a header value with a line break or another character that HTTP/1 has no
+ * place for, with the error that Node's HTTP/1 response throws. Over HTTP/2 Node sends
+ * it as it is, for a proxy that speaks HTTP/1 with the client to make two headers of.
  */
 
 function asMiddlewareExpects(own: PropertyDescriptorMap): void {
+  const { validateHeaderValue } = require('node:http') as typeof import('node:http')
   own._implicitHeader = {
     configurable: true,
     enumerable: false,
@@ -235,8 +240,30 @@ function asMiddlewareExpects(own: PropertyDescriptorMap): void {
     descriptor.value = function (this: unknown, name: string, value: unknown) {
       const lower = LOWER_CASE.get(name) ?? (typeof name === 'string' ? name.trim().toLowerCase() : name)
       if (CONNECTION_HEADERS.has(lower)) return
+      validateHeaderValue(name, value as string)
       return node.call(this, lower, value)
     }
+  }
+  const setTrailer = own.setTrailer as PropertyDescriptor
+  const nodeSetTrailer = setTrailer.value as (this: unknown, name: string, value: unknown) => unknown
+  setTrailer.value = function (this: unknown, name: string, value: unknown) {
+    validateHeaderValue(name, value as string)
+    return nodeSetTrailer.call(this, name, value)
+  }
+  const writeHead = own.writeHead as PropertyDescriptor
+  const nodeWriteHead = writeHead.value as (this: unknown, ...args: unknown[]) => unknown
+  writeHead.value = function (this: unknown, ...args: unknown[]) {
+    // the headers are an object, a list of names and values, or a list of pairs
+    const headers = args[2] ?? args[1]
+    if (typeof headers === 'object' && headers !== null) {
+      const list = !Array.isArray(headers)
+        ? Object.entries(headers).flat()
+        : Array.isArray(headers[0])
+          ? headers.flat()
+          : headers
+      for (let i = 1; i < list.length; i += 2) validateHeaderValue(list[i - 1], list[i])
+    }
+    return nodeWriteHead.apply(this, args)
   }
   for (const method of ['getHeader', 'hasHeader', 'removeHeader']) {
     const descriptor = own[method] as PropertyDescriptor

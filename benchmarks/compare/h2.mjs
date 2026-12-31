@@ -1,11 +1,19 @@
-// h2.mjs <rounds> <express dir>: requests per second over HTTP/2 (h2load), the servers one after
+// h2.mjs <rounds> <express dir> [<changed express dir>]: requests per second over HTTP/2 (h2load), the servers one after
 // the other in each round on one CPU, h2load on the others. Prints medians, and each against Fastify.
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import http2 from 'node:http2'
-const [rounds, dir] = [Number(process.argv[2]), process.argv[3]]
-const KINDS = ['node', 'fastify', 'express', 'express-lean', 'express-made']
-const PATHS = { hello: '/', json: '/json', mounted: '/users/7/friends/42', mw10: '/mw' }
+const [rounds, dir, changed] = [Number(process.argv[2]), process.argv[3], process.argv[4]]
+const KINDS = changed
+  ? ['fastify', 'express', 'options', 'express-lean', 'options-lean']
+  : ['node', 'fastify', 'express', 'express-lean', 'express-made']
+const PATHS = {
+  hello: '/',
+  json: '/json',
+  mounted: '/users/7/friends/42',
+  mw10: '/mw',
+  ...(changed && { app: '/in/42' })
+}
 const seconds = process.env.SECONDS_EACH ?? '3'
 const results = {}
 async function look(port, path) {
@@ -26,7 +34,15 @@ for (let round = 0; round < rounds; round++) {
     const at = ++port
     const server = spawn(
       'taskset',
-      ['-c', '0', process.execPath, new URL('h2-server.cjs', import.meta.url).pathname, kind, dir, String(at)],
+      [
+        '-c',
+        '0',
+        process.execPath,
+        new URL('h2-server.cjs', import.meta.url).pathname,
+        kind,
+        kind.startsWith('options') ? changed : dir,
+        String(at)
+      ],
       { stdio: ['ignore', 'pipe', 'inherit'] }
     )
     await once(server.stdout, 'data')

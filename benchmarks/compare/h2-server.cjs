@@ -1,12 +1,15 @@
 // h2-server.cjs <node|fastify|express|express-lean|express-made> <express dir> <port>:
 // one HTTP/2 server without TLS. "lean" turns the ETag off, so the headers are Fastify's.
-// "made" gives the server classes that have the app's prototypes from the start.
+// "made" gives the server classes that have the app's prototypes from the start, and
+// "options" (and "options-lean") app.serverOptions(), where it has them.
 const path = require('node:path')
 const http2 = require('node:http2')
 const [kind, dir, port] = process.argv.slice(2)
 const USERS = Array.from({ length: 10 }, (_, i) => ({ id: i, name: `User ${i}`, email: `user${i}@example.com`, tags: ['a', 'b'] }))
 const ROUTES = ['/', '/:user', '/:user/posts', '/:user/posts/:id', '/:user/friends', '/:user/friends/:id', '/:user/settings']
 const listening = () => console.log('listening')
+// ends by itself, so that --cpu-prof writes its file
+process.on('SIGTERM', () => process.exit())
 
 if (kind === 'node') {
   http2
@@ -27,6 +30,7 @@ if (kind === 'node') {
     },
     { prefix: '/users' }
   )
+  app.get('/in/:id', (req, reply) => reply.send(req.params.id))
   app.get('/mw', { onRequest: Array.from({ length: 10 }, () => (req, reply, done) => done()) }, (req, reply) => reply.send('Hello World!'))
   app.listen({ port: Number(port), host: '127.0.0.1' }, (err) => {
     if (err) throw err
@@ -35,14 +39,17 @@ if (kind === 'node') {
 } else {
   const express = require(path.resolve(dir))
   const app = express()
-  if (kind !== 'express') app.disable('etag')
+  if (kind.endsWith('lean') || kind.endsWith('made')) app.disable('etag')
   app.get('/', (req, res) => void res.type('text').send('Hello World!'))
   app.get('/json', (req, res) => void res.json(USERS))
   const users = express.Router()
   for (const route of ROUTES) users.get(route, (req, res) => void res.type('text').send(String(req.params.id)))
   app.use('/users', users)
   app.get('/mw', ...Array.from({ length: 10 }, () => (req, res, next) => next()), (req, res) => void res.type('text').send('Hello World!'))
-  const options = {}
+  const inner = express()
+  inner.get('/:id', (req, res) => void res.type('text').send(req.params.id))
+  app.use('/in', inner)
+  const options = kind.startsWith('options') ? { ...app.serverOptions() } : {}
   if (kind === 'express-made') {
     const { requestPrototype, responsePrototype } = require(path.resolve(dir, 'lib/http2.js'))
     const { Http2ServerRequest, Http2ServerResponse } = http2

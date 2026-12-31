@@ -41,8 +41,14 @@ const MORE: Record<string, string> = {
   'app.set("view engines")': 'the same (app.get calls app.set)'
 }
 
-// Scenarios with another response on 6.x (MIGRATING-6.md)
+// Scenarios with another response on 6.x (MIGRATING-6.md), by their name up to the first " | "
 const OTHER_ON_SIX = new Set([
+  // res.redirect() throws
+  'res.redirect ""',
+  'res.redirect undefined',
+  'res.redirect 42',
+  'res.redirect "/foo", 301',
+  'res.redirect "301", "/foo"',
   // a 400
   'express.json proto key',
   // no ETag for an error
@@ -124,7 +130,7 @@ describe('differential: the public methods Express calls are the ones 5.3.0 call
   const compared = [
     ...scenarios.filter((s) => !Object.hasOwn(allowed, s.name)),
     ...generated.filter((s, i) => i % 7 === 0 && !Object.hasOwn(allowedGenerated, s.name.split(' | ')[0]))
-  ].filter((s) => s.setup && s.req && !OTHER_ON_SIX.has(s.name))
+  ].filter((s) => s.setup && s.req && !OTHER_ON_SIX.has(s.name.split(' | ')[0]))
 
   const seen = new Set<string>()
   const log = console.error

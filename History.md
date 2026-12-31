@@ -12,6 +12,7 @@ Unreleased (fork)
 * An app that runs `Object.freeze(Object.prototype)` before it loads Express, as protection against prototype pollution, starts again. Since 5.4.0 it stopped with `Cannot assign to read only property 'toString'`, in the fork's copy of `ipaddr.js`.
 * `app.path()` never ends with a slash (6.x). For an app mounted at `/` it gives `''`, as `req.baseUrl` does, where 5.x gives `/`, so `res.redirect(req.app.path() + '/login')` no longer sends the browser to a host named `login`. Code that compares `app.path()` with `'/'` has to compare it with `''`: see [MIGRATING-6.md](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md#apppath-doesnt-end-with-a-slash).
 * With the view cache on, a view that isn't found calls the `app.render()` callback with the error alone, as without the cache and on 5.x (6.x). It got a second argument, `undefined`.
+* On Node.js 27, `req.signal` of an HTTP/2 request is Express's too (6.x). The alpha releases have a `signal` of their own on HTTP/2 requests, which took its place: it can't be assigned, and Node decides when it aborts. Found by the first run of 6.x's tests on Node.js 27.
 
 ## 🧪 Tests
 

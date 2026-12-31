@@ -11,6 +11,7 @@ Unreleased (fork)
 * `express.static()` no longer ends the process when it finds a folder after the app has answered, for example with a timeout's 503 while a slow disk was still looking. The redirect to the folder's path with a slash threw out of a callback of the file system. The error handler now gets the error that a file gives there. Express 5.3.0 has the same bug.
 * A file that gets shorter while it's being sent, as when a deploy writes over it, no longer leaves the client waiting for the rest until the connection times out (5 seconds by default). The connection is closed at once, and the callback of `res.sendFile()` or the error handler gets an error with the new code `EXPRESS_ERR_SEND_FILE_CHANGED`. Express 5.3.0 has the same bug.
 * An empty file that gets its content while it's being sent, or `res.sendFile()` with `start` and `end` options that leave nothing, no longer sends one byte after a response of 0 bytes. The client, or a proxy that shares the connection, couldn't read the next response then. Express 5.3.0 has the same bug.
+* `res.sendFile()`, `res.download()` and `express.static()` send no `Content-Length` when the app has set `Transfer-Encoding`, as `res.send()` and `res.redirect()` already did. A client refuses a response with both; Node's own says "Content-Length can't be present with Transfer-Encoding". Express 5.3.0 has the same bug.
 
 ## 🧪 Tests
 

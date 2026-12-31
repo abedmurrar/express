@@ -1,12 +1,13 @@
 // Not from upstream. Edge cases for the fork's fixes to res.send's binary
 // bodies, res.set's unknown Content-Type, res.cookie's `expires: 0`,
-// res.redirect with Transfer-Encoding, and res.jsonp's sanitised callback.
+// res.redirect and files with Transfer-Encoding, and res.jsonp's sanitised callback.
 // Also a server that refuses a body where HTTP allows none.
 // The bug tests themselves are in test/regressions/response.js.
 
 import assert from 'node:assert'
 import { Buffer } from 'node:buffer'
 import http from 'node:http'
+import path from 'node:path'
 import vm from 'node:vm'
 import express from '..'
 import request from 'supertest'
@@ -462,6 +463,51 @@ describe('res.redirect with Transfer-Encoding (fork)', function () {
       .set('Accept', 'text/plain')
       .expect('Content-Length', '41')
       .expect(302, 'Found. Redirecting to http://example.com/', done)
+  })
+})
+
+describe('files with Transfer-Encoding (fork)', function () {
+  const FIXTURES = path.join(__dirname, 'fixtures')
+
+  function chunked(send: express.Handler) {
+    const app = express()
+    app.use(function (_req, res, next) {
+      res.set('Transfer-Encoding', 'chunked')
+      next()
+    })
+    return app.use(send)
+  }
+
+  for (const [name, send] of [
+    ['res.sendFile()', (_req, res) => void res.sendFile(path.join(FIXTURES, 'name.txt'))],
+    ['res.download()', (_req, res) => void res.download(path.join(FIXTURES, 'name.txt'))],
+    ['express.static()', express.static(FIXTURES)]
+  ] as [string, express.Handler][]) {
+    // Express 5.3.0 sent both, which Node's client refuses with a parse error
+    it(`${name} sends the file without Content-Length`, function (done) {
+      request(chunked(send))
+        .get('/name.txt')
+        .expect(utils.shouldNotHaveHeader('Content-Length'))
+        .expect('Transfer-Encoding', 'chunked')
+        .expect(200, 'tobi', done)
+    })
+
+    it(`${name} sends a part of it too`, function (done) {
+      request(chunked(send))
+        .get('/name.txt')
+        .set('Range', 'bytes=1-2')
+        .expect(utils.shouldNotHaveHeader('Content-Length'))
+        .expect('Content-Range', 'bytes 1-2/4')
+        .expect(206, 'ob', done)
+    })
+  }
+
+  it('express.static() redirects to a folder without Content-Length', function (done) {
+    request(chunked(express.static(FIXTURES)))
+      .get('/blog')
+      .expect(utils.shouldNotHaveHeader('Content-Length'))
+      .expect('Location', '/blog/')
+      .expect(301, /Redirecting to \/blog\//, done)
   })
 })
 

@@ -798,8 +798,9 @@ proto.send = function sendPath(path, stat, sizeUnknown) {
   } else {
     opts.end = Math.max(offset, offset + len - 1)
 
-    // content-length
-    res.setHeader('Content-Length', len)
+    // content-length. Not in send 1.2.1: a client refuses it next to a
+    // Transfer-Encoding (RFC 9112 section 6.2), and res.send leaves it out too
+    if (!res.getHeader('Transfer-Encoding')) res.setHeader('Content-Length', len)
   }
 
   // HEAD support

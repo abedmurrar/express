@@ -212,13 +212,21 @@ const IPv4 = function IPv4(this: IPv4, octets: number[]) {
 } as unknown as IPv4Constructor
 ipaddr.IPv4 = IPv4
 
+/**
+ * Define the `toString` of `prototype`: once an app has frozen `Object.prototype`,
+ * assigning it throws. ipaddr.js isn't in strict mode, and goes on without it.
+ */
+function setToString<T extends IPv4 | IPv6>(prototype: T, value: (this: T) => string): void {
+  Object.defineProperty(prototype, 'toString', { value, writable: true, enumerable: true, configurable: true })
+}
+
 IPv4.prototype.kind = function () {
   return 'ipv4'
 }
 
-IPv4.prototype.toString = function (this: IPv4) {
+setToString(IPv4.prototype, function (this: IPv4) {
   return this.octets.join('.')
-}
+})
 
 IPv4.prototype.toNormalizedString = function (this: IPv4) {
   return this.toString()
@@ -371,9 +379,9 @@ IPv6.prototype.kind = function () {
   return 'ipv6'
 }
 
-IPv6.prototype.toString = function (this: IPv6) {
+setToString(IPv6.prototype, function (this: IPv6) {
   return this.toNormalizedString().replace(/((^|:)(0(:|$))+)/, '::')
-}
+})
 
 IPv6.prototype.toRFC5952String = function (this: IPv6) {
   const regex = /((^|:)(0(:|$)){2,})/g

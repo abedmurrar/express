@@ -103,6 +103,10 @@ jobs:
             done
           elif [ "$SCENARIOS" = hang ]; then
             bash benchmarks/compare/hang.sh "${builds[0]#*=}" "$RUNS"
+          elif [ "$SCENARIOS" = h2 ]; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq nghttp2-client > /dev/null
+            grep -m1 'model name' /proc/cpuinfo
+            node benchmarks/compare/h2.mjs "$RUNS" "${builds[0]#*=}"
           elif [ "$SCENARIOS" = flags ]; then
             FLAGSETS=';--max-semi-space-size=1;--max-semi-space-size=4;--max-semi-space-size=64;--single-threaded-gc' ONLY=hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = api ]; then

@@ -101,20 +101,23 @@ function parseAcceptEncoding(accept: string): readonly EncodingSpec[] {
 /**
  * Parsed Accept-Encoding headers, remembered by header string (not in
  * upstream), the same way as the Accept headers in `mediaType`: at most
- * CACHE_LIMIT entries, replaced with a new map when full (not cleared; see
- * there why), each list frozen but not its specs. A header that isn't a string
- * is parsed every time, as before.
+ * CACHE_LIMIT entries and none for a header longer than LENGTH_LIMIT, replaced
+ * with a new map when full (not cleared; see there why), each list frozen but
+ * not its specs. A header that isn't a string is parsed every time, as before.
  * @private
  */
 
 const CACHE_LIMIT = 100
+const LENGTH_LIMIT = 1024
 let parsedAcceptEncodings = new Map<string, readonly EncodingSpec[]>()
 
 function remember(key: string, value: EncodingSpec[]): readonly EncodingSpec[] {
+  Object.freeze(value)
+  if (key.length > LENGTH_LIMIT) return value
   if (parsedAcceptEncodings.size >= CACHE_LIMIT) {
     parsedAcceptEncodings = new Map()
   }
-  parsedAcceptEncodings.set(key, Object.freeze(value))
+  parsedAcceptEncodings.set(key, value)
   return value
 }
 

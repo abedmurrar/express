@@ -625,6 +625,61 @@ describe('HTTP/2 (fork)', function () {
       }
     })
 
+    // a stream destroyed without an error ends for the client as a whole answer does
+    describe('an answer that breaks off', function () {
+      const later = () => new Promise((resolve) => setTimeout(resolve, 10))
+      const ways = {
+        'an error passed on after a part of it': async function (req, res, next) {
+          res.write('a part')
+          await later()
+          next(new Error('broken'))
+        },
+        'a rejected handler after a part of it': async function (req, res) {
+          res.write('a part')
+          await later()
+          throw new Error('broken')
+        },
+        'a file that gets shorter while it is sent': function (req, res, next) {
+          const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'express-http2-')), 'short.txt')
+          fs.writeFileSync(file, 'x'.repeat(5000))
+          const shorten = () => void fs.writeFileSync(file, 'a part')
+          express.static(path.dirname(file), { setHeaders: shorten })(req, res, next)
+        }
+      }
+
+      for (const [name, handler] of Object.entries(ways)) {
+        it('is an error for the client, and other streams go on: ' + name, async function () {
+          const errors = []
+          const app = express().set('env', 'test')
+          app.get('/short.txt', handler)
+          app.get('/whole', function (req, res, next) {
+            res.send('whole')
+            next(new Error('after a whole answer'))
+          })
+          app.use(function (err, req, res, next) {
+            errors.push(err.code || err.message)
+            next(err)
+          })
+          const client = await connect(app)
+          try {
+            const stream = client.session.request({ ':path': '/short.txt' })
+            let body = ''
+            stream.setEncoding('latin1').on('data', (chunk) => {
+              body += chunk
+            })
+            const err = await new Promise<any>((resolve) => stream.on('error', resolve).on('close', resolve))
+            assert.match(String(err), /NGHTTP2_INTERNAL_ERROR/)
+            assert.strictEqual(body, 'a part')
+            assert.strictEqual((await overHttp2(client.session, { path: '/whole' })).body, 'whole')
+            const own = name.includes('file') ? 'EXPRESS_ERR_SEND_FILE_CHANGED' : 'broken'
+            assert.deepStrictEqual(errors, [own, 'after a whole answer'])
+          } finally {
+            await client.close()
+          }
+        })
+      }
+    })
+
     it('answers HTTP/2 and HTTP/1.1 on http2.createSecureServer({ allowHTTP1: true })', async function () {
       // TLS with a pre-shared key needs no certificate (as in test/app.listen.js)
       const psk = crypto.randomBytes(32)

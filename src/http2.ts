@@ -45,6 +45,22 @@ function isHttp2(req: { httpVersionMajor?: number }): boolean {
   return req.httpVersionMajor === 2
 }
 
+/**
+ * Breaks off a response whose rest can't come, so the client sees that it isn't
+ * whole. Over HTTP/1 that takes the end of the connection, by destroying
+ * `http1`. An HTTP/2 stream that's destroyed without an error ends as a complete
+ * one does (with NO_ERROR), so it's closed with INTERNAL_ERROR (RFC 9113
+ * section 7). The other streams of the connection go on.
+ */
+
+function breakOff(req: { httpVersionMajor?: number }, res: object, http1: { destroy(): unknown }): void {
+  if (isHttp2(req)) {
+    ;(res as InstanceType<Http2Module['Http2ServerResponse']>).stream.close(2)
+  } else {
+    http1.destroy()
+  }
+}
+
 function requestPrototype(proto: object): object {
   const node = (http2 ??= require('node:http2') as Http2Module)
   const http = require('node:http') as typeof import('node:http')
@@ -106,4 +122,4 @@ function holder(from: object, key: PropertyKey): object | undefined {
   return undefined
 }
 
-export { isHttp2, requestPrototype, responsePrototype }
+export { breakOff, isHttp2, requestPrototype, responsePrototype }

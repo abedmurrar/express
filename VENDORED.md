@@ -550,6 +550,7 @@ Changes from the fork's `src/index.ts`:
 - `removeHeader()` asks `res.hasHeader()` only when the response has Node's own `removeHeader()`. Another one, such as a mock's, is always called, as by 2.1.1. In the fork: abedmurrar/finalhandler#19, merge commit `eaf7f5edd431854f1fbf71367bfb97e0347c4e88` (on its `3.x`: abedmurrar/finalhandler#20, merge commit `4cfb0bcce6bda4934f82564d4a3f7e8ea98849ab`).
 - `require('encodeurl')`, `require('escape-html')`, `require('on-finished')` and `require('parseurl')` are `require('../encodeurl')`, `require('../escape-html')`, `require('../on-finished')` and `require('../parseurl')`, our copies, which give the npm packages' results.
 - On the 6.x line, the error page's text and status message come from `STATUS_CODES`, from `require('node:http')`, where the fork uses `statuses.message`. The text is the same (see Dependencies).
+- On the 6.x line, a response that breaks off over HTTP/2 closes its stream with `INTERNAL_ERROR` (`breakOff` in `src/http2.ts`), where 2.1.1 and the fork destroy it without an error, which a client can't tell from a whole response. `send` does the same for a file that gets shorter. `test/fork-http2.ts` covers both.
 - `send()` writes the page at once for a request that has `readableEnded`, which 2.1.1 and the fork wait for: with Node's `optimizeEmptyRequests` option a request without a body starts out ended, before `complete` is set, and never emits `end`. `test/fork-empty-requests.ts` covers it.
 
 Where Express uses it:

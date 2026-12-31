@@ -24,6 +24,7 @@ const etag = require('../etag') as ETag
 const fresh = require('../fresh') as Fresh
 const fs = require('fs') as typeof import('fs')
 const http = require('node:http') as typeof import('node:http')
+const { breakOff } = require('../http2') as typeof import('../http2')
 const mime = require('../mime-types') as typeof import('../mime-types')
 const ms = require('ms') as typeof import('ms')
 const onFinished = require('../on-finished') as OnFinished
@@ -946,7 +947,7 @@ proto.stream = function stream(path, options, length = undefined) {
     // Content-Length promised until the connection times out. A stream of another
     // class, from a replaced fs.createReadStream, may not count its bytes
     if (length !== undefined && stream.bytesRead < length && stream instanceof fs.ReadStream) {
-      res.destroy()
+      breakOff(self.req, res, res)
       if (hasListeners(self, 'error')) {
         const err = new Error(
           `The file ended after ${stream.bytesRead} of ${length} bytes: it changed while it was sent`

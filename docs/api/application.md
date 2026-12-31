@@ -938,6 +938,11 @@ show on both, at any time. The differences from HTTP/1.1:
 - The body parsers read a body that comes without `Content-Length`, which
   HTTP/2 doesn't require: a request has one unless the client ended the
   stream with its headers.
+- When a handler fails after it has sent a part of its answer, Express closes
+  the stream with `INTERNAL_ERROR`, so the client sees that the answer isn't
+  whole, where it closes an HTTP/1.1 connection. To break off an answer of your
+  own, use `res.stream.close(http2.constants.NGHTTP2_INTERNAL_ERROR)`:
+  `res.destroy()` without an error ends the stream as a whole answer does.
 - `req.httpVersion` is `'2.0'`. The HTTP/1 internals Node's HTTP/2 classes
   don't have, such as `req._dump` and `res.setHeaders`, are those classes'
   own (`undefined`, or what they inherit). `req instanceof

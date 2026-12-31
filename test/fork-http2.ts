@@ -611,6 +611,30 @@ describe('HTTP/2 (fork)', function () {
       assert.strictEqual(result.body, 'true parent undefined /child/x')
     })
 
+    it("gives a caller that isn't an Express app, but sets req.app, its own prototypes back", async function () {
+      const inner = express()
+      let within: boolean | undefined
+      inner.use(function (req, res, next) {
+        within = Object.getPrototypeOf(Object.getPrototypeOf(req)) === inner.request && req.app === inner
+        next()
+      })
+      const server = http2.createServer(function (req, res) {
+        const own = Object.assign(req, { app: 'mine' })
+        const before = [Object.getPrototypeOf(req), Object.getPrototypeOf(res)]
+        inner(own as any, res as any, function () {
+          const after = [Object.getPrototypeOf(req), Object.getPrototypeOf(res)]
+          res.end(JSON.stringify([within, own.app, after[0] === before[0], after[1] === before[1]]))
+        })
+      })
+      const client = http2.connect('http://127.0.0.1:' + (await listen(server)))
+      try {
+        assert.deepStrictEqual(JSON.parse((await overHttp2(client, { path: '/' })).body), [true, 'mine', true, true])
+      } finally {
+        client.close()
+        await close(server)
+      }
+    })
+
     describe('with app.serverOptions()', function () {
       /** What the listeners of a server with the app's classes get for `req`: the listener, and its prototype. */
       async function seen(app, headers, listeners, path = '/text') {

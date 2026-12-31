@@ -350,10 +350,10 @@ function send(
       res.statusMessage = STATUS_CODES[status] as string
     }
 
-    // remove any content headers. Not in finalhandler 2.1.1: most 404s have no
-    // header yet, and asking once is quicker than removing each, above all over
-    // HTTP/2. A response made by hand may not be able to tell
-    const isNew = res.getHeaderNames?.().length === 0
+    // remove any content headers. Not in finalhandler 2.1.1: over HTTP/2, where
+    // removing one that isn't set costs as much, that's asked once for all. Most
+    // 404s have no header yet. A response made by hand may not be able to tell
+    const isNew = req.httpVersionMajor >= 2 && res.getHeaderNames?.().length === 0
     if (!isNew) {
       removeHeader(res, 'Content-Encoding')
       removeHeader(res, 'Content-Language')

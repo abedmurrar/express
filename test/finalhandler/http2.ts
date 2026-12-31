@@ -143,6 +143,20 @@ describe('HTTP/1 connection headers', function () {
     assert.deepStrictEqual(warnings, [])
   })
 
+  it("are taken from a response made by hand, which can't list its headers", async function () {
+    const removed: string[] = []
+    const page = await new Promise((resolve) => {
+      const res = { setHeader() {}, removeHeader: (name: string) => removed.push(name), end: resolve }
+      const req = { httpVersionMajor: 2, method: 'GET', complete: true, readableEnded: true, headers: {} }
+      finalhandler(req as any, res as any)()
+    })
+    assert.match(String(page), /<pre>Cannot GET/)
+    assert.deepStrictEqual(
+      removed.sort(),
+      ['Content-Encoding', 'Content-Language', 'Content-Range', 'Trailer', ...Object.keys(HTTP1_HEADERS)].sort()
+    )
+  })
+
   it('stay on HTTP/1', { timeout: 5000 }, async function () {
     const server = http.createServer(handler)
     const port = await listen(server)

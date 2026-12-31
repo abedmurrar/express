@@ -5,6 +5,7 @@ Unreleased (fork)
 
 * `app.path()` has one slash between two mount paths. For an app mounted at `/admin` inside an app mounted at `/`, it gave `//admin`, so `res.redirect(req.app.path() + '/login')` sent the browser to a host named `admin`. It now gives `/admin`. Express 5.3.0 has this bug too (upstream PR 7683).
 * `defaultCharset` works in any letter case. With `express.json({ defaultCharset: 'UTF-8' })`, each body without a charset got a 415, and `express.urlencoded({ defaultCharset: 'UTF-8' })` threw. Express 5.3.0 has this bug too (body-parser PR 764).
+* An app that runs `Object.freeze(Object.prototype)` before it loads Express, as protection against prototype pollution, starts again. Since 5.4.0 it stopped with `Cannot assign to read only property 'toString'`, in the fork's copy of `ipaddr.js`.
 
 ## 🧪 Tests
 

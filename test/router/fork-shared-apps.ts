@@ -271,6 +271,20 @@ describe('apps mounted at the same path', function () {
       const subs = mount(app)
       subs[1].use((req, res, next) => next())
       assert.strictEqual(await entered(app, '/api/c'), 2)
+
+      // as many as routers with only middleware for a path are passed through without going in
+      const prepare = function (app, lib) {
+        for (const name of ['a', 'b', 'c', 'd', 'e']) {
+          const sub = lib()
+          sub.use(record(name, sub))
+          sub.get('/' + name, (req, res) => void res.end(name))
+          app.use('/api', sub)
+        }
+      }
+      const [none, last] = await same(prepare, [['/api/none'], ['/api/e']])
+      assert.strictEqual(none!.trace.length, 5)
+      assert.strictEqual(none!.entered, 5)
+      assert.strictEqual(last!.entered, 5)
     })
 
     it('when one has a `handle` of its own, before or after the first request', async function () {

@@ -67,7 +67,7 @@ app.use('/admin', checkLogin);
 app.use(express.static('public')); // also has public/admin/report.pdf
 ```
 
-`app.use('/admin')` compares the path as the client wrote it, while `express.static()` decodes it and tidies it up first. Both `/%61dmin/report.pdf` and `//admin/report.pdf` are the file `public/admin/report.pdf`, but neither starts with `/admin`, so `checkLogin` never runs. This is so in every version of Express.
+`app.use('/admin')` compares the path as the client wrote it, while `express.static()` decodes it and tidies it up first. Both `/%61dmin/report.pdf` and `//admin/report.pdf` are the file `public/admin/report.pdf`, but neither starts with `/admin`, so `checkLogin` never runs. This is so in Express 5 and before. In the fork's 6.x line, from 6.0.0-rc.10 on, `express.static()` answers such paths with a 404.
 
 Give protected files a folder of their own, outside the public one, and serve it behind the check, on the same path:
 

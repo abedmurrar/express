@@ -32,6 +32,19 @@ type Http2Module = typeof import('node:http2')
 
 let http2: Http2Module | undefined
 
+/**
+ * The headers about an HTTP/1 connection, which HTTP/2's frames replace (RFC 9113
+ * section 8.2.2). `Connection` is one too: Node drops it when it's set.
+ */
+const CONNECTION_HEADERS = new Set([
+  'http2-settings',
+  'keep-alive',
+  'proxy-connection',
+  'te',
+  'transfer-encoding',
+  'upgrade'
+])
+
 /** The prototype made for each app prototype, so it is made once. */
 const made = new WeakMap<object, object>()
 
@@ -72,25 +85,55 @@ function responsePrototype(proto: object): object {
   const node = (http2 ??= require('node:http2') as Http2Module)
   const http = require('node:http') as typeof import('node:http')
   const own = require('./response') as typeof import('./response')
-  return prototypeFor(proto, own, node.Http2ServerResponse.prototype, [
-    http.ServerResponse.prototype,
-    http.OutgoingMessage.prototype
-  ])
+  return prototypeFor(
+    proto,
+    own,
+    node.Http2ServerResponse.prototype,
+    [http.ServerResponse.prototype, http.OutgoingMessage.prototype],
+    withoutConnectionHeaders
+  )
+}
+
+/**
+ * Lets `setHeader` and `appendHeader` drop the headers about the connection, as
+ * Node drops `Connection`. It takes the others and throws for them when the
+ * response is sent: a client got no answer to a HEAD request then, and for a
+ * file or another stream that's piped, nothing caught it and the process ended.
+ * An app that also runs on HTTP/1, or passes on the headers of another server,
+ * sets them.
+ */
+
+function withoutConnectionHeaders(own: PropertyDescriptorMap): void {
+  for (const method of ['setHeader', 'appendHeader']) {
+    const descriptor = own[method] as PropertyDescriptor
+    const node = descriptor.value as (this: unknown, name: string, value: unknown) => unknown
+    descriptor.value = function (this: unknown, name: string, value: unknown) {
+      if (typeof name === 'string' && CONNECTION_HEADERS.has(name.trim().toLowerCase())) return
+      return node.call(this, name, value)
+    }
+  }
 }
 
 /**
  * The prototype for HTTP/2 requests (or responses) of the app whose
  * prototype is `proto`: `http2Proto`'s own members over `proto`, but for those
  * that `expressProto` defines, with the members of `http1Protos` that
- * `http2Proto` lacks covered.
+ * `http2Proto` lacks covered. `change` can replace some of `http2Proto`'s.
  */
 
-function prototypeFor(proto: object, expressProto: object, http2Proto: object, http1Protos: object[]): object {
+function prototypeFor(
+  proto: object,
+  expressProto: object,
+  http2Proto: object,
+  http1Protos: object[],
+  change?: (own: PropertyDescriptorMap) => void
+): object {
   let layer = made.get(proto)
   if (layer !== undefined) return layer
 
   const own: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(http2Proto)
   for (const key of Reflect.ownKeys(expressProto)) delete own[key]
+  change?.(own)
   layer = Object.create(proto, own) as object
   const inherited = Object.getPrototypeOf(http2Proto) as object
 

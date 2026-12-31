@@ -471,6 +471,7 @@ For an HTTP/2 request:
 - Its prototype is made from `app.request`, with `Http2ServerRequest`'s own members over it, so `Object.getPrototypeOf(req) === app.request` is false; `Object.getPrototypeOf(Object.getPrototypeOf(req))` is `app.request`. The same goes for the response and `app.response`.
 - `req.host` and `req.hostname` come from the `:authority` pseudo-header when there is no trusted `X-Forwarded-Host`.
 - The body parsers read a body sent without `Content-Length`.
+- `res.set()` and `res.setHeader()` drop the headers about an HTTP/1 connection, such as `Transfer-Encoding` and `Keep-Alive`, which HTTP/2 doesn't allow.
 - An answer that breaks off because a handler failed closes the stream with `INTERNAL_ERROR`. The other streams of the connection go on.
 
 HTTP/1.1 requests, including those on an HTTP/2 server with `allowHTTP1: true`, are handled as before.

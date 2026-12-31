@@ -26,6 +26,14 @@ import serveStatic from '../lib/serve-static'
 
 const FIXTURES = path.join(__dirname, 'fixtures')
 const PER_CONNECTION = ['connection', 'keep-alive', 'transfer-encoding', 'date']
+const PER_HTTP1_CONNECTION = {
+  'Transfer-Encoding': 'chunked',
+  'Keep-Alive': 'timeout=5',
+  Upgrade: 'h2c',
+  'Proxy-Connection': 'keep-alive',
+  TE: 'gzip',
+  'HTTP2-Settings': 'AAMAAABkAARAAAAAAAIAAAAA'
+}
 
 function listen(server) {
   return new Promise<any>(function (resolve) {
@@ -214,10 +222,11 @@ describe('HTTP/2 (fork)', function () {
       const app = express()
       app.get('/set', function (req, res) {
         // Node throws when the response is sent; the error page dropped none
-        // of them and threw again outside the router, ending the process
-        res.set('Transfer-Encoding', 'chunked').set('Keep-Alive', 'timeout=5')
-        res.set('Upgrade', 'h2c').set('Proxy-Connection', 'keep-alive').set('TE', 'gzip')
-        res.set('HTTP2-Settings', 'AAMAAABkAARAAAAAAAIAAAAA').set('X-Kept', 'yes')
+        // of them and threw again outside the router, ending the process.
+        // Set as Node's own class does, past the response that Express gives
+        const { setHeader } = http2.Http2ServerResponse.prototype
+        for (const [name, value] of Object.entries(PER_HTTP1_CONNECTION)) setHeader.call(res, name, value)
+        res.set('X-Kept', 'yes')
         res.send('never sent')
       })
       app.get('/error', function (req, res, next) {
@@ -622,6 +631,39 @@ describe('HTTP/2 (fork)', function () {
       } finally {
         await client.close()
         fs.rmSync(path.dirname(big), { recursive: true })
+      }
+    })
+
+    // Node throws for them when a response is sent: a client got no answer to a HEAD
+    // request, and for a file or another piped stream the process ended
+    it('drops the headers about an HTTP/1 connection, as Node drops Connection', async function () {
+      const app = express().disable('etag')
+      app.use(function (req, res, next) {
+        for (const [name, value] of Object.entries(PER_HTTP1_CONNECTION)) {
+          res.set(name, value)
+          res.append(' ' + name.toLowerCase(), value)
+          res.appendHeader(name.toUpperCase(), value)
+        }
+        res.setHeader('Connection', 'close')
+        res.appendHeader('X-Kept', 'a')
+        res.appendHeader('X-Kept', 'b')
+        assert.deepStrictEqual(res.getHeaderNames(), ['x-kept'])
+        assert.throws(() => res.setHeader(undefined as any, 'x'), { code: 'ERR_INVALID_ARG_TYPE' })
+        next()
+      })
+      app.get('/send', (req, res) => res.send('text'))
+      app.get('/pipe', (req, res) => void fs.createReadStream(path.join(FIXTURES, 'name.txt')).pipe(res))
+      app.use(express.static(FIXTURES))
+      const client = await connect(app)
+      try {
+        for (const [url, body] of Object.entries({ '/send': 'text', '/pipe': 'tobi', '/name.txt': 'tobi' })) {
+          const res = await overHttp2(client.session, { path: url })
+          assert.deepStrictEqual([res.status, res.body, res.headers['x-kept']], [200, body, 'a, b'], url)
+          const head = await overHttp2(client.session, { method: 'HEAD', path: url })
+          assert.deepStrictEqual([head.status, head.body, head.headers], [200, '', res.headers], url)
+        }
+      } finally {
+        await client.close()
       }
     })
 

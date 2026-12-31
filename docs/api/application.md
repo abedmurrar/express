@@ -938,6 +938,10 @@ show on both, at any time. The differences from HTTP/1.1:
 - The body parsers read a body that comes without `Content-Length`, which
   HTTP/2 doesn't require: a request has one unless the client ended the
   stream with its headers.
+- `res.set()` and `res.setHeader()` drop the headers about an HTTP/1 connection
+  (`Connection`, `Transfer-Encoding`, `Keep-Alive`, `Upgrade`,
+  `Proxy-Connection`, `HTTP2-Settings` and `TE`), which HTTP/2 doesn't allow.
+  `res.writeHead()` throws for them, as Node.js does.
 - When a handler fails after it has sent a part of its answer, Express closes
   the stream with `INTERNAL_ERROR`, so the client sees that the answer isn't
   whole, where it closes an HTTP/1.1 connection. To break off an answer of your

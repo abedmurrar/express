@@ -6,7 +6,9 @@
 // that call next() once, and at most throw an Error.
 
 import assert from 'node:assert'
+import fs from 'node:fs'
 import http from 'node:http'
+import os from 'node:os'
 import path from 'node:path'
 import { setImmediate as turn } from 'node:timers/promises'
 import fc from 'fast-check'
@@ -14,7 +16,6 @@ import ours from '../..'
 import baseline from 'express-baseline'
 import finalhandler from '../../lib/finalhandler'
 import { FUZZ, timeout } from './support'
-import type { AddressInfo } from 'node:net'
 
 const errors: Record<string, () => unknown> = {
   error: () => new Error('plain'),
@@ -218,9 +219,15 @@ function add(express, target, entries, log: string[], prefix: string): void {
   }
 }
 
-function send(port: number, { method, path }, wait: number): Promise<unknown[]> {
+// Without ports: thousands of short connections use up those of a Windows runner
+let served = 0
+const FOLDER = fs.mkdtempSync(path.join(os.tmpdir(), 'express-failing-'))
+const socketPath = (): string =>
+  process.platform === 'win32' ? `\\\\.\\pipe\\${path.basename(FOLDER)}-${served++}` : path.join(FOLDER, `${served++}`)
+
+function send(socketPath: string, { method, path }, wait: number): Promise<unknown[]> {
   return new Promise((resolve) => {
-    const req = http.request({ host: '127.0.0.1', port, method, path, agent: false }, (res) => {
+    const req = http.request({ socketPath, method, path, agent: false }, (res) => {
       let body = ''
       res.setEncoding('utf8')
       res.on('data', (chunk) => (body += chunk))
@@ -256,10 +263,11 @@ async function run(express, entries, requests, wait: number): Promise<unknown[]>
   add(express, app, entries, log, '')
   // 5.3.0's own final handler ends the process when two calls of next() get to it
   const server = http.createServer((req, res) => app(req, res, finalhandler(req, res, { env: 'test' })))
-  await new Promise<void>((resolve) => void server.listen(0, '127.0.0.1', resolve))
+  const address = socketPath()
+  await new Promise<void>((resolve) => void server.listen(address, resolve))
   const results: unknown[] = []
   for (const r of requests) {
-    const answer = await send((server.address() as AddressInfo).port, r, wait)
+    const answer = await send(address, r, wait)
     // what still runs after the answer
     for (let i = 0; i < 3; i++) await turn()
     results.push({ answer, log: log.splice(0) })
@@ -271,6 +279,10 @@ async function run(express, entries, requests, wait: number): Promise<unknown[]>
 
 describe('handlers that fail, against Express 5.3.0', function () {
   this.timeout(timeout(FUZZ.numRuns, 80))
+
+  after(function () {
+    fs.rmSync(FOLDER, { recursive: true })
+  })
 
   it(`run in the same order and give the same answers, in ${FUZZ.numRuns} random apps`, async function () {
     await fc.assert(

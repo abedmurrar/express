@@ -47,6 +47,8 @@ if (kind === 'node') {
   app.use('/users', users)
   app.get('/mw', ...Array.from({ length: 10 }, () => (req, res, next) => next()), (req, res) => void res.type('text').send('Hello World!'))
   const inner = express()
+  // an app's own setting, which one inside another doesn't take over
+  if (!app.get('etag')) inner.disable('etag')
   inner.get('/:id', (req, res) => void res.type('text').send(req.params.id))
   app.use('/in', inner)
   const options = kind.startsWith('options') ? { ...app.serverOptions() } : {}

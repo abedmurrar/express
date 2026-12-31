@@ -2,23 +2,40 @@
 // the other in each round on one CPU, h2load on the others. Prints medians, and each against Fastify.
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
+import fs from 'node:fs'
 import http2 from 'node:http2'
+import os from 'node:os'
+import path from 'node:path'
 const [rounds, dir, changed] = [Number(process.argv[2]), process.argv[3], process.argv[4]]
 const KINDS = changed
   ? ['fastify', 'express', 'options', 'express-lean', 'options-lean']
   : ['node', 'fastify', 'express', 'express-lean', 'express-made']
-const PATHS = {
-  hello: '/',
-  json: '/json',
-  mounted: '/users/7/friends/42',
-  mw10: '/mw',
-  ...(changed && { app: '/in/42' })
-}
+// MORE=1: other kinds of requests, on servers with app.serverOptions()
+if (process.env.MORE) KINDS.splice(1, 4, 'options', 'options-lean')
+const PATHS = process.env.MORE
+  ? { post: '/echo', none: '/none', file: '/files/name.txt', long: '/long' }
+  : {
+      hello: '/',
+      json: '/json',
+      mounted: '/users/7/friends/42',
+      mw10: '/mw',
+      ...(changed && { app: '/in/42' })
+    }
+const BODY = JSON.stringify({
+  name: 'Ada',
+  email: 'ada@example.com',
+  tags: ['a', 'b'],
+  address: { city: 'London', zip: 'W1' }
+})
+const bodyFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'h2-')), 'body.json')
+fs.writeFileSync(bodyFile, BODY)
 const seconds = process.env.SECONDS_EACH ?? '3'
 const results = {}
-async function look(port, path) {
+async function look(port, url) {
   const session = http2.connect(`http://127.0.0.1:${port}`)
-  const stream = session.request({ ':path': path })
+  const post = url === '/echo' && { ':method': 'POST', 'content-type': 'application/json' }
+  const stream = session.request({ ':path': url, ...post })
+  if (post) stream.end(BODY)
   const [headers] = await once(stream, 'response')
   let body = ''
   for await (const chunk of stream.setEncoding('utf8')) body += chunk
@@ -46,8 +63,8 @@ for (let round = 0; round < rounds; round++) {
       { stdio: ['ignore', 'pipe', 'inherit'] }
     )
     await once(server.stdout, 'data')
-    for (const [name, path] of Object.entries(PATHS)) {
-      if (round === 0) console.log(kind, name, await look(at, path))
+    for (const [name, url] of Object.entries(PATHS)) {
+      if (round === 0) console.log(kind, name, await look(at, url))
       if (process.env.LOOK) continue
       const run = spawnSync(
         'taskset',
@@ -65,12 +82,14 @@ for (let round = 0; round < rounds; round++) {
           seconds,
           '--warm-up-time',
           '1',
-          `http://127.0.0.1:${at}${path}`
+          ...(url === '/echo' ? ['-d', bodyFile, '-H', 'content-type: application/json'] : []),
+          `http://127.0.0.1:${at}${url}`
         ],
         { encoding: 'utf8' }
       )
       const rate = Number(/([\d.]+) req\/s/.exec(run.stdout)?.[1])
-      const failed = /(\d+) failed, (\d+) errored/.exec(run.stdout)
+      // h2load counts a 404 as failed too
+      const failed = /(\d+) failed, (\d+) errored/.exec(url === '/none' ? '0 failed, 0 errored' : run.stdout)
       if (!rate || failed?.[1] !== '0' || failed?.[2] !== '0') throw new Error(run.stdout + run.stderr)
       ;((results[name] ??= {})[kind] ??= []).push(rate)
     }

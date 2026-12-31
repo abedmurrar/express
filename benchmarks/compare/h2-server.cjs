@@ -7,6 +7,8 @@ const http2 = require('node:http2')
 const [kind, dir, port] = process.argv.slice(2)
 const USERS = Array.from({ length: 10 }, (_, i) => ({ id: i, name: `User ${i}`, email: `user${i}@example.com`, tags: ['a', 'b'] }))
 const ROUTES = ['/', '/:user', '/:user/posts', '/:user/posts/:id', '/:user/friends', '/:user/friends/:id', '/:user/settings']
+const LONG = 'All work and no play makes Jack a dull boy. '.repeat(2400)
+const FILES = path.join(__dirname, '..', '..', 'test', 'fixtures')
 const listening = () => console.log('listening')
 // ends by itself, so that --cpu-prof writes its file
 process.on('SIGTERM', () => process.exit())
@@ -31,6 +33,9 @@ if (kind === 'node') {
     { prefix: '/users' }
   )
   app.get('/in/:id', (req, reply) => reply.send(req.params.id))
+  app.get('/long', (req, reply) => reply.send(LONG))
+  app.post('/echo', (req, reply) => reply.send(req.body))
+  app.register(require('@fastify/static'), { root: FILES, prefix: '/files/' })
   app.get('/mw', { onRequest: Array.from({ length: 10 }, () => (req, reply, done) => done()) }, (req, reply) => reply.send('Hello World!'))
   app.listen({ port: Number(port), host: '127.0.0.1' }, (err) => {
     if (err) throw err
@@ -46,6 +51,9 @@ if (kind === 'node') {
   for (const route of ROUTES) users.get(route, (req, res) => void res.type('text').send(String(req.params.id)))
   app.use('/users', users)
   app.get('/mw', ...Array.from({ length: 10 }, () => (req, res, next) => next()), (req, res) => void res.type('text').send('Hello World!'))
+  app.get('/long', (req, res) => void res.type('text').send(LONG))
+  app.post('/echo', express.json(), (req, res) => void res.json(req.body))
+  app.use('/files', express.static(FILES))
   const inner = express()
   // an app's own setting, which one inside another doesn't take over
   if (!app.get('etag')) inner.disable('etag')

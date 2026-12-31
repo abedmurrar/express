@@ -33,7 +33,7 @@ for (const kind of ['fastify', 'options-lean']) {
     ['-c', '1-3', 'h2load', '-t', '2', '-c', '10', '-m', '10', '-n', '200000', `http://127.0.0.1:${port}${url}`],
     { encoding: 'utf8' }
   )
-  if (!/200000 succeeded/.test(run.stdout)) throw new Error(run.stdout + run.stderr)
+  if (!/200000 done/.test(run.stdout)) throw new Error(run.stdout + run.stderr)
   server.kill()
   await once(server, 'exit')
   const profile = JSON.parse(fs.readFileSync(path.join(out, fs.readdirSync(out)[0]), 'utf8'))

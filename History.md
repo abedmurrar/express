@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* A `GET` that a middleware turns into an `OPTIONS` request gets the automatic answer with the methods from the same router as on Express 5.3.0. With four or more routers at one path that have middleware of their own, and a middleware that rewrote `req.url` on the way too, the request went on into the routers after it, since 5.5.17. Found by the random apps of `test/property/changing.ts`.
+
 ## 🧪 Tests
 
 * Random apps whose handlers change the request or the routes on the way call the same handlers as on Express 5.3.0: `test/property/changing.ts`. They rewrite the URL, the method, the parameters or the base URL, and add, remove, move, copy or wrap a layer of any router. In 15,000 such apps the only difference was the documented one, a `req.url` rewritten at the mount path itself.

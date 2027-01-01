@@ -167,6 +167,7 @@ describe('a response in one writeHead() call (fork)', () => {
       it(name, () => same(all(handler), true))
       it(name + ', to a POST', () => same(all(handler), true, 'POST / HTTP/1.1\r\n'))
       it(name + ', to a QUERY', () => same(all(handler), true, 'QUERY / HTTP/1.1\r\n'))
+      it(name + ', to a HEAD', () => same(all(handler), true, 'HEAD / HTTP/1.1\r\n'))
       it(name + ', without an ETag', () => same((app) => all(handler)(app.disable('etag')), true))
       for (const header of [
         'If-None-Match: *',
@@ -177,6 +178,7 @@ describe('a response in one writeHead() call (fork)', () => {
         it(name + ', to a QUERY with ' + header, () =>
           same(all(handler), true, 'QUERY / HTTP/1.1\r\n' + header + '\r\n')
         )
+        it(name + ', to a HEAD with ' + header, () => same(all(handler), true, 'HEAD / HTTP/1.1\r\n' + header + '\r\n'))
         it(name + ', without an ETag, with ' + header, () =>
           same((app) => all(handler)(app.disable('etag')), true, GET + header + '\r\n')
         )
@@ -201,11 +203,13 @@ describe('a response in one writeHead() call (fork)', () => {
       })
     }
 
-    it('with an ETag for a GET or a QUERY below 300 only', async () => {
+    it('with an ETag for a GET, a HEAD or a QUERY below 300 only', async () => {
       const text = (status: number) => all((_req, res) => res.status(status).send('Hello'))
       for (const [method, status, tag] of [
         ['GET', 200, true],
+        ['HEAD', 200, true],
         ['QUERY', 299, true],
+        ['HEAD', 404, false],
         ['GET', 300, false],
         ['GET', 404, false],
         ['PUT', 200, false]
@@ -216,7 +220,8 @@ describe('a response in one writeHead() call (fork)', () => {
           answer.bytes.slice(answer.bytes.indexOf('\r\n') + 2),
           'Content-Type: text/html; charset=utf-8\r\nContent-Length: 5\r\n' +
             (tag ? 'ETag: W/"5-9/+ei3uy4Jtwk1pdeF4MxdnQq/A"\r\n' : '') +
-            'Connection: close\r\n\r\nHello',
+            'Connection: close\r\n\r\n' +
+            (method === 'HEAD' ? '' : 'Hello'),
           method + ' ' + status
         )
       }
@@ -380,13 +385,6 @@ describe('a response in one writeHead() call (fork)', () => {
     }
 
     const text = all((_req, res) => res.send('Hello'))
-    it('for a HEAD request', () => same(text, false, 'HEAD / HTTP/1.1\r\n'))
-    it('for a redirect of a HEAD request', () =>
-      same(
-        all((_req, res) => res.redirect('/')),
-        false,
-        'HEAD / HTTP/1.1\r\n'
-      ))
     it('when res.status is replaced, which a 304 calls', () =>
       same(
         (app) => {

@@ -58,7 +58,7 @@ function add(title, seed, message) {
 }
 
 for (const [title, { seeds, message }] of found) {
-  console.log(`\n${title}\nseeds: ${seeds.join(', ')}\n${message.slice(0, 3000)}`)
+  console.log(`\n${title}\nseeds: ${seeds.join(', ')}\n${message.slice(0, 30000)}`)
 }
 console.log(`\n${files.length} files, ${count} seeds from ${first}: ${found.size} different failures`)
 process.exitCode = found.size > 0 ? 1 : 0

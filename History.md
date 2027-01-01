@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* Answers to `HEAD` requests from `res.send()`, `res.json()`, `res.sendStatus()` and `res.redirect()` leave with all their headers in one `writeHead()` call, as those to `GET` do: 3% to 10% less CPU for a small one. A `HEAD` cost more than the same `GET`.
+
 ## 🐞 Bug fixes
 
 * Over HTTP/2, `res.setHeaders()` works, such as with the headers of a `fetch()` answer. So do `res.getRawHeaderNames()`, `req.headersDistinct`, `req.trailersDistinct`, and `res.addTrailers()` with a list of pairs. Node.js has them over HTTP/1.1 only, so a handler that used one answered with a 500, got `undefined`, or sent a trailer named `0`.
@@ -8,6 +12,8 @@ Unreleased (fork)
 ## 🧪 Tests
 
 * Clients that leave at a random moment, in random apps: `test/property/leaving.ts`. Handlers, callbacks and error handlers get what they get on Express 5.3.0, every file is closed, and nothing ends the process, also with `compression`, `express-session`, `morgan` and `multer`. No difference in 2,100 such apps on 5.x, apart from what already depends on the moment in Express 5.3.0. On 6.x the clients also leave over HTTP/2, by canceling the request or with the connection.
+* The comparisons with Express 5.3.0 know that `req.query` is kept for the request on 6.x, so a package that changes it, such as `hpp`, is compared too. It does nothing on Express 5.3.0.
+* A random test that fails says what differed, not only which random app it was. And `test/property/changing.ts` leaves out the documented difference for a rewritten `req.url` also when a parameter's handler had changed it before.
 
 6.0.0-rc.14 / 2027-01-01
 ========================

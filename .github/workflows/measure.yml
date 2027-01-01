@@ -136,6 +136,9 @@ jobs:
             builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
             LABEL="kept connections" ONLY=json@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
             CLOSE=1 LABEL="a connection for each" ONLY=json@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+          elif [ "$SCENARIOS" = steady ]; then
+            builds=("5.3.0=${builds[0]#*=}/node_modules/express-baseline" "${builds[@]}")
+            RATES="json:5000,15000,25000 shop:5000,15000 app:3000,10000" node benchmarks/compare/rate.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = small ]; then
             ONLY=params@50,not-found@50,mw10@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = render ]; then

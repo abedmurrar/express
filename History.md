@@ -11,6 +11,10 @@ Unreleased (fork)
 * The random tests can run with any seed. With 72 other seeds, eight of them failed: one found the crash with malformed bodies that 5.5.21 fixes, and seven met differences from Express 5.3.0 that are documented, or cases of their own that they judged wrongly. These stopped each run before it could find more; 144 more seeds then found the difference in the answer above. Requests for a part of a file and for a type that the app doesn't have are now common enough to get some in every run.
 * A new workflow runs the random tests with other seeds every week, on 5.x and 6.x, and by hand: `.github/workflows/random-tests.yml`, or `node scripts/random-tests.js <first seed> <how many>`. It prints the smallest input that shows a failure, and its seed.
 
+## 📝 Docs
+
+* The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks) has the speed over HTTP/2 on `6.x`, next to Fastify's, and how much less work a request is than on Express 5.3.0 with each of 16 popular packages.
+
 5.5.21 / 2027-01-01
 ===================
 
@@ -22,10 +26,6 @@ Unreleased (fork)
 
 * Three parts of 5.5.20 could have broken without a test noticing, and each has a test now: a long answer with a strong `ETag` leaves in one write, `res.end()` gets no argument for a `HEAD` of a file, and a file that gets shorter while nothing listens for errors gives no error page after the headers.
 * A client can claim HTTP/2 in its request line, as in `GET / HTTP/2.0`, to an HTTP/1 server. 15 such requests to three kinds of servers get the same answers as with HTTP/1.1.
-
-## 📝 Docs
-
-* The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks) has the speed over HTTP/2 on `6.x`, next to Fastify's.
 
 5.5.20 / 2026-12-31
 ===================

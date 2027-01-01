@@ -316,3 +316,9 @@ By line of commit 950e339f (#377), which changed tests only: both timed out befo
 
 - 370: the matched pattern restored for every request: router 2.3.0 does that always. Only the speed.
 - 1037: `url.length === 0` forced false: as line 854 above, an empty string has no first character and no "://".
+
+By line of commit 43a465d6 (#382).
+
+### `src/router/lib/path-index.ts`
+
+- 600: `passesRouters` always true: after an error, the layers are gone through one by one also when none of them is a router, which finds the same ones. Only the speed.

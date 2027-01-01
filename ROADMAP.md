@@ -521,6 +521,22 @@ What it costs depends more on how much different code a request runs than on how
 
 So the two headers are 41% to 101% of the gap on `hello`, 72% on the EPYC 7763, and a change is worth trying when it removes code that a request runs once, such as a regular expression, rather than when it shortens a loop. To see it without timing anything: the addresses of one request's instructions, single-stepped, counted in 64-byte lines.
 
+Counted that way on 2027-01-01, replayed through an instruction cache of 32 KB, for `GET /users/7/friends/42` with the default settings. The last column is how often the processor has to fetch code again for one request:
+
+| App | | Instructions | Different code | Fetched again |
+|---|---|---|---|---|
+| The route in the app | 5.5.22 | 40,566 | 127 KB | 2,267 |
+| | 6.0.0-rc.15 | 31,739 | 118 KB | 1,989 |
+| | Fastify | 24,852 | 101 KB | 1,702 |
+| The route in a mounted router | 5.5.22 | 44,674 | 135 KB | 2,458 |
+| | 6.0.0-rc.15 | 35,526 | 128 KB | 2,191 |
+| | Fastify | 24,365 | 101 KB | 1,678 |
+| 16 routes in a mounted router | 5.5.22 | 47,380 | 147 KB | 2,745 |
+| | 6.0.0-rc.15 | 37,831 | 135 KB | 2,316 |
+| | Fastify | 24,745 | 100 KB | 1,674 |
+
+With the route in a mounted router, 6.x fetches 513 lines more than Fastify, and 286 of them are for the `ETag`'s SHA-1, most of it OpenSSL's code around a hash of two bytes. Mounting the router costs 202, for Fastify nothing: it puts the mount path in front of the routes when they're added.
+
 | Status | Item | Upstream | Line | Size | Proof | PR |
 |---|---|---|---|---|---|---|
 | [x] | `res.send` and `res.json`: an ASCII body leaves in one write with its headers. Express makes a Buffer of the body to hash it, and Node then writes the headers and the body as two pieces | | master | Small | test/fork-res-send-one-write.ts compares the bytes with those of a Buffer body for 14 kinds of response, HEAD and a 304, with latin1 header values; a replaced `res.end` and an app's own ETag function still get the Buffer. On one CI runner `hello` went from 54,912 to 60,872 requests per second (18.4 to 16.8 µs of CPU per request) | #295 |

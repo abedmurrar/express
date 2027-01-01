@@ -227,13 +227,19 @@ function keepPeer(own: PropertyDescriptorMap): void {
  * HEAD request at once, as no body follows, so it was false before the answer.
  * on-finished asks for it: `res.sendFile()` took the response for finished, and a client
  * got no answer when the file was missing, and morgan logged the request before its answer.
+ *
+ * It also lets `res.socket` stay when the client has left, as over HTTP/1, where it isn't
+ * writable then. Without one, on-finished takes the response for one that waits for its
+ * turn, and waits for an event that has passed: `res.sendFile()` never closed a file that
+ * it opened by then.
  */
 function keepWritable(own: PropertyDescriptorMap): void {
   const socket = own.socket as PropertyDescriptor
   const node = socket.get as (this: unknown) => { writable: boolean } | undefined
   socket.get = function (this: import('node:http2').Http2ServerResponse) {
     const ofStream = node.call(this)
-    if (!ofStream || ofStream.writable || this.writableEnded || this.stream.destroyed) return ofStream
+    if (!ofStream) return this.writableEnded ? ofStream : this.req.socket
+    if (ofStream.writable || this.writableEnded || this.stream.destroyed) return ofStream
     return Object.create(ofStream, { writable: { value: true } }) as object
   }
 }

@@ -830,6 +830,59 @@ describe('HTTP/2 (fork)', function () {
       }
     })
 
+    // Node takes the socket from a response then, and on-finished takes one without a socket
+    // for one that is still to be sent. The `send` of npm has on-finished from npm
+    it('closes the file of an answer whose client left before the file was opened', async function () {
+      const { createReadStream } = fs
+      const npmSend = require('send') as typeof send
+      for (const own of [false, true]) {
+        const opened: fs.ReadStream[] = []
+        fs.createReadStream = function (...args: Parameters<typeof createReadStream>) {
+          const stream = createReadStream(...args)
+          opened.push(stream)
+          return stream
+        }
+        const app = express()
+        const sockets: unknown[] = []
+        app.get('/whole', function (_req, res) {
+          res.once('close', () => setImmediate(() => sockets.push(res.socket)))
+          res.send('whole')
+        })
+        let leave: () => void
+        app.use(function (_req, res, next) {
+          res.once('close', () =>
+            setImmediate(function () {
+              sockets.push(res.socket?.writable)
+              next()
+            })
+          )
+          leave()
+        })
+        const called = new Promise<NodeJS.ErrnoException>(function (resolve) {
+          app.get('/name.txt', (_req, res) => res.sendFile('name.txt', { root: FIXTURES }, resolve))
+        })
+        app.get('/nums.txt', (req, res) => void npmSend(req, 'nums.txt', { root: FIXTURES }).pipe(res))
+        app.use(express.static(FIXTURES))
+        const client = await connect(app, own ? app.serverOptions() : {})
+        try {
+          for (const [i, path] of ['/name.txt', '/nums.txt', '/user.html'].entries()) {
+            const stream = client.session.request({ ':path': path })
+            leave = () => stream.close(http2.constants.NGHTTP2_CANCEL)
+            while (opened.length === i) await new Promise((resolve) => setTimeout(resolve, 5))
+            if (!opened[i]!.closed) await once(opened[i]!, 'close', { signal: AbortSignal.timeout(2000) })
+          }
+          assert.strictEqual((await called).code, 'ECONNABORTED')
+          client.session.request({ ':path': '/whole' }).resume()
+          while (sockets.length < 4) await new Promise((resolve) => setTimeout(resolve, 5))
+          // as over HTTP/1.1, and as in Node after a whole answer
+          assert.deepStrictEqual(sockets, [false, false, false, undefined])
+        } finally {
+          fs.createReadStream = createReadStream
+          await client.close()
+        }
+      }
+    })
+
     it('takes a request whose connection ended before it reached the app', async function () {
       const app = express()
       const seen = new Promise<unknown[]>(function (resolve) {

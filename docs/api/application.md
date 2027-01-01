@@ -966,6 +966,9 @@ show on both, at any time. The differences from HTTP/1.1:
   whole, where it closes an HTTP/1.1 connection. To break off an answer of your
   own, use `res.stream.close(http2.constants.NGHTTP2_INTERNAL_ERROR)`:
   `res.destroy()` without an error ends the stream as a whole answer does.
+- When the client has left before its answer, `res.socket` stays and isn't writable, as
+  over HTTP/1.1. Node.js takes it away. Packages such as `on-finished` and `send` ask
+  for it, and left files open without it.
 - `req.httpVersion` is `'2.0'`. The HTTP/1 internals Node's HTTP/2 classes
   don't have, such as `req._dump` and `res.setHeaders`, are those classes'
   own (`undefined`, or what they inherit). `req instanceof

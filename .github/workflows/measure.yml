@@ -96,7 +96,7 @@ jobs:
             mkdir -p "$RUNNER_TEMP/pb" && cp benchmarks/compare/pipe-block.cjs "$RUNNER_TEMP/pb/" && cd "$RUNNER_TEMP/pb"
             npm init -y > /dev/null
             npm install --no-audit --no-fund express@npm:@abedmurrar/express@5.5.22 express-baseline@npm:express@5.3.0 > /dev/null
-            node pipe-block.cjs; exit
+            cp "$GITHUB_WORKSPACE/benchmarks/compare/pipe-spin.cjs" . && node pipe-spin.cjs; exit
           fi
           cp benchmarks/compare/hang-win.cjs "$RUNNER_TEMP/"
           git checkout -q --detach "$AGAINST"

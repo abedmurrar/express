@@ -374,6 +374,24 @@ What a serverless cold start or a restart waits for after Node.js itself has sta
 
 "This fork" is the version after 5.5.10, which took 51.2 ms. To run it, start the Measure workflow with the task `start`: see [`benchmarks/compare`](https://github.com/abedmurrar/express/tree/master/benchmarks/compare#starting).
 
+### The first requests
+
+A new process also answers its first requests slowly, because V8 has yet to compile the code, and to find out what to optimize. This is the CPU time of a small API with two middleware and `express.json()`, which gets one request after the other:
+
+| | Express 5.3.0 | This fork, 5.x | This fork, `6.x` | Fastify |
+|---|---|---|---|---|
+| From the start of the process until it listens | 105 ms | 90 ms | 80 ms | 164 ms |
+| The first request | 6.8 ms | 6.4 ms | 7.3 ms | 5.6 ms |
+| Each of requests 11 to 100 | 312 µs | 248 µs | 235 µs | 200 µs |
+| Each of requests 1,001 to 10,000 | 85 µs | 61 µs | 59 µs | 51 µs |
+| The first 10,000 requests, without the start | 985 ms | 715 ms | 705 ms | 602 ms |
+
+Fastify answers with less CPU time from the first request on, but starts later. It has made up for that after 3,700 to 6,900 requests next to 5.x, and after 4,600 to 8,600 next to `6.x`, depending on the CPU. So a process that ends sooner, as many serverless ones do, takes less CPU time on this fork.
+
+The first request takes longer on `6.x` than on 5.x mostly because it does what 5.x has done before: the `debug` package, which 5.x loads, opens `stderr`, and with that Node.js sets up its code for sockets and streams. From the start of the process to the first answer, `6.x` takes 8% less CPU time than 5.x.
+
+Measured on 2027-01-01 with 5.5.22 and 6.0.0-rc.13 on Node.js 24.24.0: the first two rows on six of GitHub's runners, the others on six more, with the middle of 41 processes on each. The table has the middle of the six. The time includes what Node.js itself needs to start, and its other threads.
+
 ## Earlier runs
 
 On 2026-11-21, before any speed work, the first three changes (vendoring `router` and `send`, the coverage gate, Biome) were measured on a laptop (Intel Core i5-1135G7): every scenario was within about 3% of Express 5.3.0, the noise between runs. Those runs are the `foundation-*` files in `benchmarks/results`.

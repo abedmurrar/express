@@ -15,6 +15,7 @@ Unreleased (fork)
 * The benchmarks page has the work of a request that comes on a new connection, next to one on a kept connection, on Express 5.3.0, this fork and Fastify.
 * The benchmarks page has the time an answer takes when a server gets fewer requests than it could answer, on Express 5.3.0, this fork, Fastify and `node:http`. At 15,000 small JSON answers a second, 99 of 100 come within 108 µs on 5.x, 99 µs on `6.x`, 88 µs on Fastify and 278 µs on Express 5.3.0.
 * The benchmarks page has answers that wait 20 ms, as for a database, and the memory that connections take: with 1,000 connections 5.x serves 24% more of them than Express 5.3.0 and about as many as Fastify. It also has Fastify with a response schema, which on Node.js 24 makes its JSON slower for all but the smallest answer.
+* The benchmarks page has the CPU time of a new process until it listens and for its first 10,000 requests, which matters for serverless functions: Fastify has made up for its slower start after 3,700 to 6,900 requests.
 
 5.5.22 / 2027-01-01
 ===================

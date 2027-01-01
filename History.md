@@ -1,6 +1,15 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* Two differences from Express 5.3.0 after an error, in an app with several routers or apps mounted at the same path (since 5.5.15). A handler that wrote part of an answer and then called `next(err)` lost that part: the client got nothing before the connection closed. And with `X-Powered-By` off in the app around them, an error page had the header all the same when one of the apps at that path has it on. A request without an error still skips the routers and apps that have no route for it.
+
+## 🧪 Tests
+
+* The random tests can run with any seed. With 72 other seeds, eight of them failed: one found the crash with malformed bodies that 5.5.21 fixes, and seven met differences from Express 5.3.0 that are documented, or cases of their own that they judged wrongly. These stopped each run before it could find more; 144 more seeds then found the difference in the answer above. Requests for a part of a file and for a type that the app doesn't have are now common enough to get some in every run.
+* A new workflow runs the random tests with other seeds every week, on 5.x and 6.x, and by hand: `.github/workflows/random-tests.yml`, or `node scripts/random-tests.js <first seed> <how many>`. It prints the smallest input that shows a failure, and its seed.
+
 5.5.21 / 2027-01-01
 ===================
 
@@ -12,7 +21,6 @@ Unreleased (fork)
 
 * Three parts of 5.5.20 could have broken without a test noticing, and each has a test now: a long answer with a strong `ETag` leaves in one write, `res.end()` gets no argument for a `HEAD` of a file, and a file that gets shorter while nothing listens for errors gives no error page after the headers.
 * A client can claim HTTP/2 in its request line, as in `GET / HTTP/2.0`, to an HTTP/1 server. 15 such requests to three kinds of servers get the same answers as with HTTP/1.1.
-* The random tests can run with any seed. With 72 other seeds, eight of them failed: one found the crash with malformed bodies above, and seven met differences from Express 5.3.0 that are documented, or cases of their own that they judged wrongly. These stopped each run before it could find more. A random request for a part of a file is now common enough to get one in every run.
 
 5.5.20 / 2026-12-31
 ===================

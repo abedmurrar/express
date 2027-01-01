@@ -174,8 +174,11 @@ const getRequest = fc
     method: fc.constantFrom('GET', 'GET', 'GET', 'HEAD', 'OPTIONS', 'POST'),
     path: fc.constantFrom(...PATHS),
     headers: fc.record({
-      accept: damaged(
-        accepted('text/html', 'application/json', 'text/*', '*/*', 'image/png', 'text/plain', 'text', 'a/b;c="d,e"')
+      accept: fc.oneof(
+        damaged(
+          accepted('text/html', 'application/json', 'text/*', '*/*', 'image/png', 'text/plain', 'text', 'a/b;c="d,e"')
+        ),
+        fc.constantFrom('image/png', 'image/*, text/html;q=0')
       ),
       'accept-encoding': damaged(accepted('gzip', 'br', 'identity', '*', 'GZIP')),
       'accept-language': damaged(accepted('en', 'en-US', 'fr', 'fr-CA', '*', 'EN', 'x-y-z')),

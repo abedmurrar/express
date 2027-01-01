@@ -108,6 +108,7 @@ describe('apps mounted at the same path', function () {
       sensitive: rarely,
       late: rarely,
       read: rarely,
+      fails: rarely,
       routes: fc.array(route, { maxLength: 3 })
     })
     const tree = fc.record({
@@ -143,13 +144,21 @@ describe('apps mounted at the same path', function () {
           if (strip) app.use((req, res, next) => (res.removeHeader('X-Powered-By'), next()))
 
           subs.forEach(function (plan, i) {
-            if (plan.kind === 'middleware') return app.use(plan.at, record('middleware ' + i, app))
+            if (plan.kind === 'middleware') {
+              app.use(plan.at, record('middleware ' + i, app))
+              if (plan.fails) app.use(plan.at, (req, res, next) => next(new Error('by ' + i)))
+              // one that goes on after an error, and one that passes it on
+              if (plan.guard) app.use(plan.at, (err, req, res, next) => record('handler ' + i, app)(req, res, next))
+              if (plan.late) app.use(plan.at, (err, req, res, next) => next(err))
+              return
+            }
             const isApp = plan.kind === 'app'
             const inner = isApp ? lib() : lib.Router({ strict: plan.strict, caseSensitive: plan.sensitive })
             if (isApp && plan.quiet) inner.disable('x-powered-by')
             if (isApp && plan.strict) inner.enable('strict routing')
             if (isApp && plan.sensitive) inner.enable('case sensitive routing')
             if (plan.guard) inner.use(record('guard ' + i, isApp ? inner : app))
+            if (plan.guard && plan.fails) inner.use((req, res, next) => next(new Error('by ' + i)))
             const add = () =>
               plan.routes.forEach(({ method, path, ends }, j) =>
                 inner[method](
@@ -164,6 +173,7 @@ describe('apps mounted at the same path', function () {
             if (plan.read) void (isApp ? inner.router : inner).stack.length
           })
           app.use(record('end', app))
+          app.use((err, req, res, next) => void res.end(err.message))
         }
 
         const pair = [create(baseline), create()]
@@ -291,6 +301,46 @@ describe('apps mounted at the same path', function () {
       assert.deepStrictEqual([none!.entered, none!.headers['x-powered-by']], [0, 'Express'])
       assert.strictEqual(outside!.headers['x-powered-by'], 'me')
     })
+  })
+
+  // as in 5.3.0, where an app isn't started after an error
+  it('set no X-Powered-By after an error, until one is handled', async function () {
+    const fails = function (app, lib) {
+      app.disable('x-powered-by')
+      app.use((req, res, next) => next(new Error('failed')))
+      mount(app, '/api', lib)
+      app.use((err, req, res, next) => (req.url.includes('?on') ? next() : void res.end(err.message)))
+      mount(app, '/api', lib)
+    }
+    const [failed, handled] = await same(fails, [['/api/x'], ['/api/x?on']])
+    assert.deepStrictEqual([failed!.body, Object.keys(failed!.headers)], ['failed', []])
+    assert.strictEqual(handled!.headers['x-powered-by'], 'Express')
+  })
+
+  // The final handler closes the connection then. In 5.3.0 that is a turn after
+  // the error, in which Node.js sends what there is
+  it('let out what was written before an error', async function () {
+    for (const lib of [baseline, express]) {
+      const app = create(lib)
+      app.use(function (req, res, next) {
+        res.write('half an answer')
+        next(new Error('failed'))
+      })
+      mount(app, '/', lib)
+      const server = http.createServer(app)
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+      const answer = await new Promise(function (resolve) {
+        http
+          .get({ port: server.address().port, host: '127.0.0.1', agent: false }, function (res) {
+            let body = ''
+            res.on('data', (chunk) => (body += chunk))
+            res.on('error', (err) => resolve([res.statusCode, body, err.code]))
+          })
+          .on('error', (err) => resolve(err.message))
+      })
+      await new Promise((resolve) => server.close(resolve))
+      assert.deepStrictEqual(answer, [200, 'half an answer', 'ECONNRESET'])
+    }
   })
 
   describe('are gone into', function () {

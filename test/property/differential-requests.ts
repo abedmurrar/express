@@ -154,15 +154,19 @@ const date = fc.constantFrom(
   ...['2100-01-01', 'x', '0', '']
 )
 const position = fc.constantFrom('', '0', '1', '3', '5', '8', '9', '99', '-1', '1e1', ' 2', '99999999999999999999', 'x')
-const range = fc
-  .tuple(
-    fc.constantFrom('bytes=', 'bytes=', 'bytes=', 'BYTES=', 'items=', 'bytes ', 'bytes'),
-    listOf(
-      fc.tuple(position, fc.constantFrom('-', '-', '-', '', '--'), position).map((parts) => parts.join('')),
-      3
+// One range that the files have and one that they don't, each often enough for a 206 and a 416 in every run
+const range = fc.oneof(
+  fc
+    .tuple(
+      fc.constantFrom('bytes=', 'bytes=', 'bytes=', 'BYTES=', 'items=', 'bytes ', 'bytes'),
+      listOf(
+        fc.tuple(position, fc.constantFrom('-', '-', '-', '', '--'), position).map((parts) => parts.join('')),
+        3
+      )
     )
-  )
-  .map((parts) => parts.join(''))
+    .map((parts) => parts.join('')),
+  fc.constantFrom('bytes=1-3', 'bytes=99-')
+)
 
 const PATHS = [
   ...['/file/nums.txt', '/file/name.txt', '/file/empty.txt', '/file/none', '/file/%2e%2e%2fx', '/download', '/etag'],

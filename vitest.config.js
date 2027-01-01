@@ -19,7 +19,10 @@ function escapeRegExp(str) {
 module.exports = defineConfig({
   test: {
     globals: true,
-    pool: 'threads',
+    // Not in threads of one process, where on Windows a process that a test starts can
+    // inherit the output of one that another test starts at the same moment, which then
+    // waits for both to end.
+    pool: 'forks',
     include: ['test/**/*.ts'],
     exclude: [
       'test/**/support/**',

@@ -9,6 +9,12 @@ Unreleased (fork)
 
 * Random apps with several of 14 popular packages from npm, in any order, give the same answers over HTTP/2 as over HTTP/1.1 (6.x). `cookie-session` is left out, because it can't set a cookie over HTTP/2.
 * Random apps whose handlers change the request or the routes on the way call the same handlers as on Express 5.3.0: `test/property/changing.ts`. They rewrite the URL, the method, the parameters or the base URL, and add, remove, move, copy or wrap a layer of any router. In 15,000 such apps the only difference was the documented one, a `req.url` rewritten at the mount path itself.
+* Settings, and apps inside apps, are the same as on Express 5.3.0 after each step of random lists of steps: `test/property/settings.ts`. They change settings, mount apps, add engines and locals, give every request or response of an app something of its own, render views, and send requests in between. The only differences were four documented ones: a refused value isn't kept, `app.path()` has one slash between two mount paths, a router gives the request back to the outer app, and a cached view follows its settings.
+* Each test file runs in a process of its own (`pool: 'forks'` in `vitest.config.js`), not in a thread. On Windows a process that a test started could inherit the output of one that another test started at the same moment, which then waited for both to end: `test/fork-frozen-prototypes.ts` ran out of time for that twice.
+
+## 📝 Docs
+
+* The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks) has the speed over HTTP/2 on `6.x`, next to Fastify's, and how much less work a request is than on Express 5.3.0 with each of 16 popular middleware.
 
 6.0.0-rc.12 / 2027-01-01
 ========================

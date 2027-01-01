@@ -327,3 +327,16 @@ By line of commit d032f48e (#376), which didn't change the router: these four ti
 
 - 348 and 349: other texts to start with: both are read only after a mount path was removed, which sets them first.
 - 367 and 368: the matched pattern kept, and restored, for every request: router 2.3.0 does that always. Only the speed.
+
+By line of commit 950e339f (#377), which changed tests only: both timed out before, on slower machines.
+
+### `src/router/index.ts`
+
+- 370: the matched pattern restored for every request: router 2.3.0 does that always. Only the speed.
+- 1037: `url.length === 0` forced false: as line 854 above, an empty string has no first character and no "://".
+
+By line of commit 43a465d6 (#382).
+
+### `src/router/lib/path-index.ts`
+
+- 600: `passesRouters` always true: after an error, the layers are gone through one by one also when none of them is a router, which finds the same ones. Only the speed.

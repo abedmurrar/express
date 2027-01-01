@@ -86,7 +86,7 @@ Fastify makes no `ETag`, so its `304` is written by hand here and does less: it 
 
 ### HTTP/2 on the `6.x` line
 
-Measured on 2026-12-31 on the version after 6.0.0-rc.10, on twelve of GitHub's runners with four kinds of CPU (EPYC 9V74, 9V45 and 7763, Xeon 8573C), 7 rounds each: small answers over HTTP/2 without TLS, 10 connections with 10 requests at a time. The middle result, and the range:
+Measured on 2026-12-31 with the code of 6.0.0-rc.12, on twelve of GitHub's runners with four kinds of CPU (EPYC 9V74, 9V45 and 7763, Xeon 8573C), 7 rounds each: small answers over HTTP/2 without TLS, 10 connections with 10 requests at a time. The middle result, and the range:
 
 | Request | Gain with `app.serverOptions()` | Fastify was | Fastify is | With the same headers, Fastify is |
 |---|---|---|---|---|
@@ -145,6 +145,19 @@ With more packages, less of the time is Express's. This is the same app with [mo
 |---|---|---|
 | `GET` | +12% (9% to 15%) | +20% (14% to 22%) |
 | `POST` | +13% (11% to 15%) | +21% (13% to 26%) |
+
+No popular middleware makes the fork slower than Express 5.3.0. With each of these alone before a route that answers `GET /users/7` with a small JSON object, the fork runs fewer CPU instructions per request (counted on 2027-01-01 with the code of 5.5.22 on Node.js 24, where 19% fewer is the result without any of them):
+
+| Middleware | Fewer instructions | Middleware | Fewer instructions |
+|---|---|---|---|
+| express-session | 12% | cookie-parser | 19% |
+| express.static | 13% | vhost | 19% |
+| helmet | 15% | body-parser | 20% |
+| express-rate-limit | 15% | hpp | 20% |
+| morgan | 16% | multer | 20% |
+| cookie-session | 16% | express.json | 20% |
+| compression | 17% | method-override | 20% |
+| cors | 19% | passport | 21% |
 
 ## Larger answers
 

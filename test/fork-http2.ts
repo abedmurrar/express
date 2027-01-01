@@ -829,6 +829,36 @@ describe('HTTP/2 (fork)', function () {
       }
     })
 
+    it('takes a request whose connection ended before it reached the app', async function () {
+      const app = express()
+      const seen = new Promise<unknown[]>(function (resolve) {
+        app.get('/', function (req, res) {
+          resolve([(req as any).stream.session, req.ip, req.protocol, req.get('host')])
+          res.send('text')
+        })
+      })
+      const server = http2.createServer(app.serverOptions(), app)
+      server.prependListener('stream', (stream) => stream.session?.destroy())
+      const session = http2.connect('http://127.0.0.1:' + (await listen(server)))
+      try {
+        const stream = session.request({ ':path': '/', ':authority': 'example.com' })
+        stream.on('error', () => {})
+        session.on('error', () => {})
+        assert.deepStrictEqual(await seen, [undefined, undefined, 'http', 'example.com'])
+      } finally {
+        session.destroy()
+        await close(server)
+      }
+    })
+
+    it('gives one socket for the whole request, as over HTTP/1.1', async function () {
+      const app = express().get('/', function (req, res) {
+        res.json([req.socket === req.socket, req.connection === req.socket, res.socket === req.socket])
+      })
+      const [answer] = await same(app, [{ path: '/' }])
+      assert.strictEqual(answer.body, '[true,true,true]')
+    })
+
     // Node throws for them when a response is sent: a client got no answer to a HEAD
     // request, and for a file or another piped stream the process ended
     it('answers a HEAD request for a file, a folder and a file that is missing, as over HTTP/1.1', async function () {
@@ -961,6 +991,47 @@ describe('HTTP/2 (fork)', function () {
         process.off('warning', onWarning)
         await client.close()
       }
+    })
+
+    it('takes null for the headers of writeHead(), and refuses a list without the last value', async function () {
+      const app = express()
+      app.get(
+        '/null',
+        (_req, res) =>
+          void res
+            .set('X-A', '1')
+            .writeHead(201, null as any)
+            .end('text')
+      )
+      app.get('/message', (_req, res) => void res.writeHead(201, undefined, null as any).end('text'))
+      app.get('/odd', function (_req, res) {
+        assert.throws(() => res.writeHead(200, ['X-A', '1', 'X-B']), { code: 'ERR_INVALID_ARG_VALUE' })
+        res.end('refused')
+      })
+      const answers = await same(app, [{ path: '/null' }, { path: '/message' }, { path: '/odd' }])
+      assert.deepStrictEqual(
+        answers.map((answer) => [answer.status, answer.body]),
+        [
+          [201, 'text'],
+          [201, 'text'],
+          [200, 'refused']
+        ]
+      )
+    })
+
+    it('sends the headers with _implicitHeader(), which middleware can replace', async function () {
+      const app = express().get('/', function (_req, res: any) {
+        const { _implicitHeader } = res
+        res._implicitHeader = function () {
+          this.setHeader('X-Late', '1')
+          return _implicitHeader.call(this)
+        }
+        res.statusCode = 202
+        res._implicitHeader()
+        res.end(String(res.headersSent))
+      })
+      const [answer] = await same(app, [{ path: '/' }])
+      assert.deepStrictEqual([answer.status, answer.headers['x-late'], answer.body], [202, '1', 'true'])
     })
 
     it('returns the response from setHeader() and appendHeader(), as over HTTP/1.1', async function () {

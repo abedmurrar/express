@@ -76,8 +76,7 @@ const { appMethods, mountedApps, unusedRouterGetters } =
   require('./router/lib/list-routes') as typeof import('./router/lib/list-routes')
 const { configureRouter } = require('./router/lib/configure') as typeof import('./router/lib/configure')
 const { layersOf } = require('./router/lib/stack-watch') as typeof import('./router/lib/stack-watch')
-const { appPrototype, isHttp2, prepare, requestPrototype, responsePrototype } =
-  require('./http2') as typeof import('./http2')
+const { isHttp2, prepare, requestPrototype, responsePrototype } = require('./http2') as typeof import('./http2')
 const { addsNothing, inheritPrototypes, isUnread } = require('./app-prototypes') as typeof import('./app-prototypes')
 
 /**
@@ -346,7 +345,8 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
   const swaps =
     !nested ||
     !(isHttp2(req)
-      ? addsNothing(this, appPrototype(reqProto), appPrototype(resProto))
+      ? // the caller's own are right below the ones made from them
+        addsNothing(this, Object.getPrototypeOf(reqProto), Object.getPrototypeOf(resProto))
       : addsNothing(this, reqProto, resProto))
 
   if (nested) {

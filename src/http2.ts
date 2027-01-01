@@ -130,15 +130,6 @@ function responseClass(proto: object): Http2Class {
   )
 }
 
-/**
- * The `app.request` or `app.response` that `proto` was made from, when it was made
- * here, and else `proto` itself.
- */
-function appPrototype(proto: object | null): object | null {
-  const below = proto && (Object.getPrototypeOf(proto) as object | null)
-  return below && made.get(below)?.prototype === proto ? below : proto
-}
-
 /** The prototype for the HTTP/2 requests of an app whose `request` is `proto`. */
 function requestPrototype(proto: object): object {
   return (made.get(proto) ?? requestClass(proto)).prototype as object
@@ -212,9 +203,7 @@ function prepare(request: object): void {
 }
 
 function peerOf({ socket }: Session): PropertyDescriptorMap {
-  return Object.fromEntries(
-    PEER.map((key) => [key, { configurable: true, enumerable: true, value: socket[key], writable: true }])
-  )
+  return Object.fromEntries(PEER.map((key) => [key, { value: socket[key] }]))
 }
 
 /**
@@ -267,7 +256,8 @@ function checkHeader(name: unknown, value: unknown): void {
  * Returns them without those about the connection.
  */
 function checkHeaders(headers: unknown): unknown {
-  if (typeof headers !== 'object' || headers === null) return headers
+  // HTTP/1 takes null as none
+  if (typeof headers !== 'object' || headers === null) return headers ?? undefined
   const list = !Array.isArray(headers)
     ? Object.entries(headers).flat()
     : Array.isArray(headers[0])
@@ -309,15 +299,13 @@ function lowerCase(name: string): string {
 
 function asMiddlewareExpects(own: PropertyDescriptorMap): void {
   keepWritable(own)
+  const end = own.end as PropertyDescriptor
   own._implicitHeader = {
-    configurable: true,
-    enumerable: false,
-    writable: true,
+    ...end,
     value: function _implicitHeader(this: import('node:http2').Http2ServerResponse) {
       this.writeHead(this.statusCode)
     }
   }
-  const end = own.end as PropertyDescriptor
   const nodeEnd = end.value as (this: unknown, ...args: unknown[]) => unknown
   const nodeWrite = (own.write as PropertyDescriptor).value as (this: unknown, ...args: unknown[]) => unknown
   end.value = function (this: import('node:http2').Http2ServerResponse, ...args: unknown[]) {
@@ -387,7 +375,7 @@ const isSeveral = (value: unknown): value is unknown[] => Array.isArray(value) &
  * Makes `Class` the class for HTTP/2 requests (or responses) of the app whose
  * prototype is `proto`. Its prototype has `http2Proto`'s own members over `proto`,
  * but for those that `expressProto` defines, with the members of `http1Protos` that
- * `http2Proto` lacks covered. `change` can replace some of `http2Proto`'s.
+ * `http2Proto` lacks covered. `change` replaces some of `http2Proto`'s.
  */
 
 function classFor(
@@ -396,11 +384,11 @@ function classFor(
   expressProto: object,
   http2Proto: object,
   http1Protos: object[],
-  change?: (own: PropertyDescriptorMap) => void
+  change: (own: PropertyDescriptorMap) => void
 ): Http2Class {
   const own: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(http2Proto)
   for (const key of Reflect.ownKeys(expressProto)) delete own[key]
-  change?.(own)
+  change(own)
   const layer = Class.prototype as object
   Object.setPrototypeOf(layer, proto)
   Object.defineProperties(layer, own)
@@ -434,4 +422,4 @@ function holder(from: object, key: PropertyKey): object | undefined {
   return undefined
 }
 
-export { appPrototype, breakOff, http2Classes, isHttp2, prepare, requestPrototype, responsePrototype }
+export { breakOff, http2Classes, isHttp2, prepare, requestPrototype, responsePrototype }

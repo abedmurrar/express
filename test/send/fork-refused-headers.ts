@@ -115,23 +115,24 @@ describe('a header that Node refuses at the end of a response (fork)', function 
     assert.deepStrictEqual(errors, [])
   })
 
+  // once only, as express-session: a second try in Express would hide the error
   it('is an error for the app when a replaced res.end throws for a 304', async function () {
     const app = express()
     app.use((_req, res, next) => {
       const { end } = res
-      res.locals.end = end
       res.end = () => {
+        res.end = end
         throw new Error('from res.end')
       }
       next()
     })
+    app.get('/file', (_req, res) => res.sendFile('name.txt', { root: FIXTURES }))
     app.use(express.static(FIXTURES))
-    app.use((err, _req, res, _next) => {
-      res.end = res.locals.end
-      res.status(500).send(err.message)
-    })
-    const res = await get(app, 'GET', '/name.txt', { 'If-None-Match': '*' })
-    assert.deepStrictEqual(res, { status: 500, body: 'from res.end' })
+    app.use((err, _req, res, _next) => void res.status(500).send(err.message))
+    for (const url of ['/file', '/name.txt']) {
+      const res = await get(app, 'GET', url, { 'If-None-Match': '*' })
+      assert.deepStrictEqual(res, { status: 500, body: 'from res.end' }, url)
+    }
   })
 
   it("is a 500 from Express's own final handler, whose page has no Trailer", async function () {

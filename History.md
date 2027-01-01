@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* A body for `express.text()` with malformed bytes in `gb18030`, `gbk`, `gb2312`, `euc-jp` or `iso-2022-jp` no longer ends the process when it arrives in pieces. Node's `TextDecoder` throws for some of these bytes when it gets them in pieces, and nothing could catch that. Such a body is now decoded once, when it has all arrived, as `utf-8` already was, and the malformed bytes become `�`, as they did in a body that came in one piece. An app without `express.text()` isn't affected, nor one that gives it a `verify` function. Since 5.4.0; Express 5.3.0, which decodes with `iconv-lite`, doesn't have this bug.
+
 ## 🧪 Tests
 
 * Three parts of 5.5.20 could have broken without a test noticing, and each has a test now: a long answer with a strong `ETag` leaves in one write, `res.end()` gets no argument for a `HEAD` of a file, and a file that gets shorter while nothing listens for errors gives no error page after the headers.

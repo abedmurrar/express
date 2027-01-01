@@ -32,6 +32,11 @@
  * end(). A string after bytes, or a chunk that isn't a Uint8Array, switches
  * to a streaming TextDecoder fed the bytes kept so far, so those give the
  * same strings, and errors, as before.
+ *
+ * For the other labels, except `utf-16`, the bytes are kept and decoded once
+ * too, up to a string or the end. Fed in pieces, Node.js's TextDecoder throws
+ * for some malformed bytes in `gb18030`, `gbk`, `euc-jp` and `iso-2022-jp`,
+ * where it should give a replacement character, as it does for the whole.
  * @private
  */
 
@@ -74,10 +79,23 @@ export function getDecoder(label: string): Decoder {
   }
 
   const decoder = new TextDecoder(label)
+  let kept: Uint8Array[] = []
+
+  function end() {
+    const bytes = Buffer.concat(kept)
+    kept = []
+    return decoder.decode(bytes)
+  }
 
   return {
-    write: (chunk) => (typeof chunk === 'string' ? chunk : decoder.decode(chunk, STREAM)),
-    end: () => decoder.decode()
+    write(chunk) {
+      if (chunk instanceof Uint8Array) {
+        kept.push(chunk)
+        return ''
+      }
+      return end() + (typeof chunk === 'string' ? chunk : decoder.decode(chunk))
+    },
+    end
   }
 }
 

@@ -13,7 +13,7 @@ Unreleased (fork)
 
 ## 📝 Docs
 
-* The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks) has the speed over HTTP/2 on `6.x`, next to Fastify's, and how much less work a request is than on Express 5.3.0 with each of 16 popular packages.
+* The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks) has the speed over HTTP/2 on `6.x`, next to Fastify's, and how much less work a request is than on Express 5.3.0 with each of 16 popular middleware.
 
 5.5.21 / 2027-01-01
 ===================

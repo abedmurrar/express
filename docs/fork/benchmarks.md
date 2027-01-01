@@ -137,12 +137,12 @@ With more packages, less of the time is Express's. This is the same app with [mo
 | `GET` | +12% (9% to 15%) | +20% (14% to 22%) |
 | `POST` | +13% (11% to 15%) | +21% (13% to 26%) |
 
-No popular package makes the fork slower than Express 5.3.0. With each of these alone before a route that answers `GET /users/7` with a small JSON object, the fork runs fewer CPU instructions per request (counted on 2027-01-01 with the code of 5.5.22 on Node.js 24, where 20% fewer is the result without any of them):
+No popular middleware makes the fork slower than Express 5.3.0. With each of these alone before a route that answers `GET /users/7` with a small JSON object, the fork runs fewer CPU instructions per request (counted on 2027-01-01 with the code of 5.5.22 on Node.js 24, where 19% fewer is the result without any of them):
 
-| Package | Fewer instructions | Package | Fewer instructions |
+| Middleware | Fewer instructions | Middleware | Fewer instructions |
 |---|---|---|---|
 | express-session | 12% | cookie-parser | 19% |
-| express.static | 13% | vhost | 20% |
+| express.static | 13% | vhost | 19% |
 | helmet | 15% | body-parser | 20% |
 | express-rate-limit | 15% | hpp | 20% |
 | morgan | 16% | multer | 20% |

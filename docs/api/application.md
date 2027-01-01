@@ -969,8 +969,11 @@ show on both, at any time. The differences from HTTP/1.1:
 - When the client has left before its answer, `res.socket` stays and isn't writable, as
   over HTTP/1.1. Node.js takes it away. Packages such as `on-finished` and `send` ask
   for it, and left files open without it.
+- `res.setHeaders()`, `res.getRawHeaderNames()`, `req.headersDistinct` and
+  `req.trailersDistinct` are there, and `res.addTrailers()` takes a list of pairs, as over
+  HTTP/1.1. Node's HTTP/2 classes don't have them. The names of headers are lower-case.
 - `req.httpVersion` is `'2.0'`. The HTTP/1 internals Node's HTTP/2 classes
-  don't have, such as `req._dump` and `res.setHeaders`, are those classes'
+  don't have, such as `req._dump` and `res.assignSocket`, are those classes'
   own (`undefined`, or what they inherit). `req instanceof
   http.IncomingMessage` and `res instanceof http.ServerResponse` are still true,
   through `app.request` and `app.response`. `res._implicitHeader()` is there, as

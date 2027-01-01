@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+6.0.0-rc.15 / 2027-01-01
+========================
+
 ## ⚡ Performance
 
 * Answers to `HEAD` requests from `res.send()`, `res.json()`, `res.sendStatus()` and `res.redirect()` leave with all their headers in one `writeHead()` call, as those to `GET` do: 3% to 10% less CPU for a small one. A `HEAD` cost more than the same `GET`.

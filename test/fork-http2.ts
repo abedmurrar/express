@@ -504,8 +504,7 @@ describe('HTTP/2 (fork)', function () {
           dump: (req as any)._dump,
           destroy: req._destroy === http2Req._destroy,
           storeHeader: (res as any)._storeHeader,
-          // undefined before Node 27
-          setHeaders: res.setHeaders === (http2.Http2ServerResponse.prototype as any).setHeaders,
+          assignSocket: res.assignSocket,
           signal: req.signal instanceof AbortSignal && req.signal.aborted
         }
         res.end()
@@ -529,7 +528,7 @@ describe('HTTP/2 (fork)', function () {
         dump: undefined,
         destroy: true,
         storeHeader: undefined,
-        setHeaders: true,
+        assignSocket: undefined,
         signal: false
       })
     })
@@ -1111,6 +1110,116 @@ describe('HTTP/2 (fork)', function () {
         assert.deepStrictEqual(warnings, [])
       } finally {
         process.off('warning', onWarning)
+        await client.close()
+      }
+    })
+
+    it('takes the headers of a fetch() answer with setHeaders(), as over HTTP/1.1', async function () {
+      const pairs: [string, string][] = [
+        ['X-Up', '1 '],
+        ['Set-Cookie', 'a=1'],
+        ['Set-Cookie', 'b=2'],
+        ['Keep-Alive', 'timeout=5']
+      ]
+      const app = express().set('env', 'test').disable('etag')
+      app.get('/headers', (_req, res) => res.setHeaders(new Headers(pairs)).end('text'))
+      app.get('/map', (_req, res) =>
+        res
+          .setHeaders(
+            new Map<string, any>([
+              ['X-Up', 1],
+              ['set-cookie', ['a=1', 'b=2']]
+            ])
+          )
+          .end('text')
+      )
+      app.get('/refused', (_req, res) => res.setHeaders({ 'X-Up': '1' } as any).end('text'))
+      app.get('/line-break', (_req, res) => res.setHeaders(new Map([['X-Up', 'a\r\nb: c']])).end('text'))
+      app.use((err, _req, res, _next) => res.status(500).send(err.code))
+      const [headers, map, refused, lineBreak] = await same(app, [
+        { path: '/headers' },
+        { path: '/map' },
+        { path: '/refused' },
+        { path: '/line-break' }
+      ])
+      for (const res of [headers, map]) {
+        assert.deepStrictEqual([res.headers['x-up'], res.headers['set-cookie']], ['1', ['a=1', 'b=2']])
+      }
+      assert.deepStrictEqual([refused.body, lineBreak.body], ['ERR_INVALID_ARG_TYPE', 'ERR_INVALID_CHAR'])
+    })
+
+    it('has the names of the headers that are set in getRawHeaderNames()', async function () {
+      const app = express().disable('etag').disable('x-powered-by')
+      app.get('/', (_req, res) =>
+        res
+          .set('X-Up', '1')
+          .set('Vary', 'a')
+          .end((res as any).getRawHeaderNames().join())
+      )
+      const client = await connect(app)
+      try {
+        assert.strictEqual((await overHttp2(client.session, { path: '/' })).body, 'x-up,vary')
+      } finally {
+        await client.close()
+      }
+    })
+
+    it('takes a list of pairs for the trailers, as over HTTP/1.1', async function () {
+      const app = express().get('/', function (_req, res) {
+        res.addTrailers([
+          ['X-End', '1'],
+          ['Keep-Alive', 'timeout=5']
+        ])
+        res.end('text')
+      })
+      const client = await connect(app)
+      try {
+        const stream = client.session.request({ ':path': '/' })
+        const [trailers] = await once(stream.resume(), 'trailers')
+        assert.deepStrictEqual(Object.entries(trailers), [['x-end', '1']])
+      } finally {
+        await client.close()
+      }
+    })
+
+    it('lists the values of each header in req.headersDistinct and req.trailersDistinct', async function () {
+      const app = express()
+      app.use(function (req, _res, next) {
+        // one that's set before it's read stays
+        if (req.method === 'GET') req.headersDistinct = { mine: ['1'] }
+        next()
+      })
+      app.get('/', (req, res) => res.json(req.headersDistinct))
+      app.post('/', function (req, res) {
+        const { headersDistinct } = req
+        req.resume().on('end', function () {
+          const { trailersDistinct } = req
+          const same = headersDistinct === req.headersDistinct && trailersDistinct === req.trailersDistinct
+          const seen = [headersDistinct['x-many'], headersDistinct.host, headersDistinct.none, { ...trailersDistinct }]
+          req.headersDistinct = { mine: ['1'] }
+          res.json([...seen, same, req.headersDistinct])
+        })
+      })
+      const client = await connect(app)
+      try {
+        assert.strictEqual((await overHttp2(client.session, { path: '/' })).body, '{"mine":["1"]}')
+        const stream = client.session.request(
+          { ':method': 'POST', ':path': '/', ':authority': 'a.test', 'x-many': ['1', '2'] },
+          { waitForTrailers: true }
+        )
+        stream.on('wantTrailers', () => stream.sendTrailers({ 'x-end': ['1', '2'] }))
+        stream.end('text')
+        let body = ''
+        for await (const chunk of stream.setEncoding('utf8')) body += chunk
+        assert.deepStrictEqual(JSON.parse(body), [
+          ['1', '2'],
+          ['a.test'],
+          null,
+          { 'x-end': ['1', '2'] },
+          true,
+          { mine: ['1'] }
+        ])
+      } finally {
         await client.close()
       }
     })

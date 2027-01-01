@@ -28,7 +28,7 @@
  * @private
  */
 
-const { validateHeaderName, validateHeaderValue } = require('node:http') as typeof import('node:http')
+const { OutgoingMessage, validateHeaderName, validateHeaderValue } = require('node:http') as typeof import('node:http')
 const { isUint8Array } = require('node:util/types') as typeof import('node:util/types')
 
 type Http2Module = typeof import('node:http2')
@@ -113,7 +113,14 @@ function requestClass(proto: object): Http2Class {
   const http = require('node:http') as typeof import('node:http')
   const own = require('./request') as typeof import('./request')
   const Class = class Http2ServerRequest extends node.Http2ServerRequest {}
-  return classFor(Class, proto, own, node.Http2ServerRequest.prototype, [http.IncomingMessage.prototype], keepPeer)
+  return classFor(
+    Class,
+    proto,
+    own,
+    node.Http2ServerRequest.prototype,
+    [http.IncomingMessage.prototype],
+    asHandlersExpect
+  )
 }
 
 function responseClass(proto: object): Http2Class {
@@ -219,6 +226,37 @@ function keepPeer(own: PropertyDescriptorMap): void {
     const ofStream = node.call(this)
     const peer = this[kPeer]
     return this.stream.session || !peer ? ofStream : (Object.create(ofStream, peer) as object)
+  }
+}
+
+/**
+ * Adds `req.headersDistinct` and `req.trailersDistinct`, which Node has over HTTP/1 only:
+ * each header with a list of its values. As there, they're made when they're first read.
+ */
+function asHandlersExpect(own: PropertyDescriptorMap): void {
+  keepPeer(own)
+  for (const [name, from] of [
+    ['headersDistinct', 'rawHeaders'],
+    ['trailersDistinct', 'rawTrailers']
+  ] as const) {
+    const keep = (req: object, value: unknown) =>
+      Object.defineProperty(req, name, { configurable: true, enumerable: true, value, writable: true })
+    own[name] ??= {
+      configurable: true,
+      enumerable: false,
+      get(this: import('node:http2').Http2ServerRequest) {
+        const raw = this[from]
+        const distinct: NodeJS.Dict<string[]> = Object.create(null)
+        for (let i = 0; i < raw.length; i += 2) (distinct[raw[i] as string] ??= []).push(raw[i + 1] as string)
+        // see prepare()
+        if (distinct[':authority']) distinct.host = distinct[':authority']
+        keep(this, distinct)
+        return distinct
+      },
+      set(this: object, value: unknown) {
+        keep(this, value)
+      }
+    }
   }
 }
 
@@ -339,6 +377,10 @@ function lowerCase(name: string): string {
  * got the chunk twice.
  *
  * And has every header checked as over HTTP/1: see `checkHeader()`.
+ *
+ * And adds `setHeaders()`, which takes the headers of a `fetch()` answer, and
+ * `getRawHeaderNames()`, which Node has over HTTP/1 only, and lets `addTrailers()` take a
+ * list of pairs, as there.
  */
 
 function asMiddlewareExpects(own: PropertyDescriptorMap): void {
@@ -382,6 +424,15 @@ function asMiddlewareExpects(own: PropertyDescriptorMap): void {
     const value = checkHeader(name, given)
     if (!CONNECTION_HEADERS.has(lowerCase(name)))
       nodeTrailer.call(this, name, isSeveral(value) ? value.join(', ') : value)
+  }
+  // Node's only calls setHeader() for each
+  own.setHeaders ??= Object.getOwnPropertyDescriptor(OutgoingMessage.prototype, 'setHeaders') as PropertyDescriptor
+  // the names are lower-case here
+  own.getRawHeaderNames ??= own.getHeaderNames as PropertyDescriptor
+  const trailers = own.addTrailers as PropertyDescriptor
+  const nodeTrailers = trailers.value as (this: unknown, headers: object) => void
+  trailers.value = function addTrailers(headers: object) {
+    nodeTrailers.call(this, Array.isArray(headers) ? Object.fromEntries(headers) : headers)
   }
   const hints = own.writeEarlyHints as PropertyDescriptor
   const nodeHints = hints.value as (this: unknown, hints: object) => unknown

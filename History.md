@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* Over HTTP/2, `res.setHeaders()` works, such as with the headers of a `fetch()` answer. So do `res.getRawHeaderNames()`, `req.headersDistinct`, `req.trailersDistinct`, and `res.addTrailers()` with a list of pairs. Node.js has them over HTTP/1.1 only, so a handler that used one answered with a 500, got `undefined`, or sent a trailer named `0`.
+
 ## 🧪 Tests
 
 * Clients that leave at a random moment, in random apps: `test/property/leaving.ts`. Handlers, callbacks and error handlers get what they get on Express 5.3.0, every file is closed, and nothing ends the process, also with `compression`, `express-session`, `morgan` and `multer`. No difference in 2,100 such apps on 5.x, apart from what already depends on the moment in Express 5.3.0. On 6.x the clients also leave over HTTP/2, by canceling the request or with the connection.

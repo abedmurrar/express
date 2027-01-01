@@ -262,13 +262,30 @@ function dropBodyOfHead(own: PropertyDescriptorMap): void {
  * same errors. Over HTTP/2 it sends a line break in a value as it is, for a proxy that
  * speaks HTTP/1 with the client to make two headers of. A name that isn't allowed cut
  * the answer off, and ended the process when it was a trailer's.
+ *
+ * Returns the value without the blanks around it. HTTP/2 doesn't allow them (RFC 9113
+ * section 8.2.1), and a client such as Node's leaves the whole header out; over HTTP/1
+ * the client takes them off.
  */
-function checkHeader(name: unknown, value: unknown): void {
+function checkHeader(name: unknown, value: unknown): unknown {
   // Node refuses another type itself
-  if (typeof name !== 'string') return
+  if (typeof name !== 'string') return value
   // over HTTP/2 a name can have spaces around it
   if (!LOWER_CASE.has(name)) validateHeaderName(name.trim())
   validateHeaderValue(name, value as string)
+  return Array.isArray(value) ? value.map(withoutBlanks) : withoutBlanks(value)
+}
+
+// Only these two: trim() also takes characters that a header can have, such as U+00A0
+const isBlank = (code: number) => code === 0x20 || code === 0x09
+
+function withoutBlanks(value: unknown): unknown {
+  if (typeof value !== 'string') return value
+  let start = 0
+  let end = value.length
+  while (isBlank(value.charCodeAt(start))) start++
+  while (isBlank(value.charCodeAt(end - 1))) end--
+  return end - start === value.length ? value : value.slice(start, end)
 }
 
 /**
@@ -285,9 +302,10 @@ function checkHeaders(headers: unknown): unknown {
       : headers
   let kept: unknown[] | undefined
   for (let i = 1; i < list.length; i += 2) {
-    checkHeader(list[i - 1], list[i])
-    if (CONNECTION_HEADERS.has(lowerCase(list[i - 1]))) kept ??= list.slice(0, i - 1)
-    else kept?.push(list[i - 1], list[i])
+    const value = checkHeader(list[i - 1], list[i])
+    const drops = CONNECTION_HEADERS.has(lowerCase(list[i - 1]))
+    if (drops || value !== list[i]) kept ??= list.slice(0, i - 1)
+    if (!drops) kept?.push(list[i - 1], value)
   }
   return kept ?? headers
 }
@@ -346,8 +364,7 @@ function asMiddlewareExpects(own: PropertyDescriptorMap): void {
     descriptor.value = function (this: unknown, name: string, value: unknown) {
       const lower = lowerCase(name)
       if (!CONNECTION_HEADERS.has(lower)) {
-        checkHeader(name, value)
-        node.call(this, lower, value)
+        node.call(this, lower, checkHeader(name, value))
       }
       // as in HTTP/1, for `res.setHeader(name, value).end()`
       return this
@@ -355,8 +372,8 @@ function asMiddlewareExpects(own: PropertyDescriptorMap): void {
   }
   const trailer = own.setTrailer as PropertyDescriptor
   const nodeTrailer = trailer.value as (this: unknown, name: string, value: unknown) => void
-  trailer.value = function setTrailer(name: string, value: unknown) {
-    checkHeader(name, value)
+  trailer.value = function setTrailer(name: string, given: unknown) {
+    const value = checkHeader(name, given)
     if (!CONNECTION_HEADERS.has(lowerCase(name)))
       nodeTrailer.call(this, name, isSeveral(value) ? value.join(', ') : value)
   }

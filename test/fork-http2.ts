@@ -1022,10 +1022,10 @@ describe('HTTP/2 (fork)', function () {
     })
 
     it('drops them from writeHead() and the trailers too, as from the answer of another server', async function () {
-      const upstream = { Connection: 'keep-alive', ...PER_HTTP1_CONNECTION, 'X-Up': '1', Vary: ['a', 'b'] }
+      const upstream = { 'X-Up': '1', Connection: 'keep-alive', ...PER_HTTP1_CONNECTION, Vary: ['a', 'b'] }
       const ways: Record<string, (res: express.Response) => unknown> = {
         '/object': (res) => res.writeHead(203, upstream),
-        '/message': (res) => res.writeHead(203, undefined, upstream),
+        '/message': (res) => res.writeHead(203, undefined, { 'Keep-Alive': 'timeout=5', ...upstream }),
         '/list': (res) => res.writeHead(203, Object.entries(upstream).flat() as string[]),
         '/pairs': (res) => res.writeHead(203, Object.entries(upstream) as any),
         '/none': (res) => res.set('X-Up', '1').set('Vary', 'a, b').writeHead(203)
@@ -1033,7 +1033,7 @@ describe('HTTP/2 (fork)', function () {
       const app = express().disable('etag')
       app.use(function (req, res) {
         ways[req.path]?.(res)
-        res.addTrailers({ 'Keep-Alive': 'timeout=5', Connection: 'close', 'X-End': '1' })
+        res.addTrailers({ 'Keep-Alive': 'timeout=5', Connection: 'close', 'X-End': '1 ', 'X-None': [] as any })
         res.end('text')
       })
       const warnings: string[] = []
@@ -1101,6 +1101,39 @@ describe('HTTP/2 (fork)', function () {
       })
       const [answer] = await same(app, [{ path: '/' }])
       assert.deepStrictEqual([answer.status, answer.headers['x-late'], answer.body], [202, '1', 'true'])
+    })
+
+    // HTTP/2 doesn't allow them, and Node's client leaves out a header that has one
+    it('sends a header without the blanks around its value, as a client gets it over HTTP/1.1', async function () {
+      const policy = "default-src 'self'; "
+      const ways: Record<string, (res: express.Response) => unknown> = {
+        '/set': (res) => res.set({ 'X-A': ' \t a b\t ', 'X-B': ['b ', '\tc'], 'Content-Security-Policy': policy }),
+        '/setHeader': (res) => res.setHeader('X-A', '\ta').setHeader('X-B', ['b', 'c ']).setHeader('X-C', 1),
+        '/append': (res) => res.append('X-A', 'a ').append('X-A', ' b').appendHeader('X-B', ' c'),
+        '/blank': (res) => res.set({ 'X-A': ' \t ', 'X-B': '' }),
+        // U+00A0 isn't one of them, which each protocol encodes in its own way
+        '/other': (res) => res.set('X-A', '\u00a0a ').set('X-A', encodeURI(String(res.get('X-A')).trimEnd())),
+        '/object': (res) => res.writeHead(200, { 'X-First': '1', 'X-A': 'a ', 'X-B': [' b', 'c'], 'X-Last': '2' }),
+        '/list': (res) => res.writeHead(200, ['X-First', '1', 'X-A', ' a', 'X-Last', '2']),
+        '/pairs': (res) => res.writeHead(200, [['X-A', ' a']] as any)
+      }
+      const app = express().use((req, res) => void (ways[req.path]?.(res), res.end('text')))
+      const answers = await same(
+        app,
+        Object.keys(ways).map((path) => ({ path }))
+      )
+      const seen = answers.map(({ headers }) => [headers['x-a'], headers['x-b'], headers['x-last']])
+      assert.deepStrictEqual(seen, [
+        ['a b', 'b, c', undefined],
+        ['a', 'b, c', undefined],
+        ['a, b', 'c', undefined],
+        ['', '', undefined],
+        ['%C2%A0a', undefined, undefined],
+        ['a', 'b, c', '2'],
+        ['a', undefined, '2'],
+        ['a', undefined, undefined]
+      ])
+      assert.strictEqual(answers[0].headers['content-security-policy'], policy.trim())
     })
 
     it('returns the response from setHeader() and appendHeader(), as over HTTP/1.1', async function () {

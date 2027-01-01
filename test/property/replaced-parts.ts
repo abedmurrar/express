@@ -51,7 +51,9 @@ const parts: Parts = {
   ),
   'res.end changes the body': set((req, res) =>
     replace(res, 'end', function (own, [body, ...rest]) {
-      return own.call(this, typeof body === 'string' ? body.toUpperCase() : body, ...rest)
+      // on 6.x res.send() always gives it a Buffer (MIGRATING-6.md)
+      const changed = typeof body === 'string' || Buffer.isBuffer(body) ? String(body).toUpperCase() : body
+      return own.call(this, changed, ...rest)
     })
   ),
   'res.write changes the body': set((req, res) =>
@@ -317,7 +319,8 @@ function setup(c) {
       }
     }
 
-    const sub = express()
+    // without X-Powered-By: 5.3.0 sets it after flushHeaders() too, which throws
+    const sub = express().disable('x-powered-by')
     sub.set('env', 'test')
     const places = { app, router: express.Router(), sub }
     for (const [name, where] of c.parts) places[where].use(parts[name])

@@ -40,6 +40,7 @@ Only on 6.x, added on 2027-01-01, from pull request 378's run:
 - In `checkHeader()`, a name of `LOWER_CASE` checked too: these names are all allowed.
 - In `end()`, `this.write !== nodeWrite` left out: the two steps are what Node's own `end(chunk)` does.
 - In `writeEarlyHints()`, another text for `link`: it's only for the check, and isn't sent.
+- `isSeveral()` for a list of one value: joining it gives that value.
 - `requestPrototype()` and `responsePrototype()` without the class made before: it's made again, with the same members. Speed only.
 
 ### `src/server-classes.ts`

@@ -8,6 +8,7 @@ Unreleased (fork)
 ## 🐞 Bug fixes
 
 * Security: over HTTP/2, a header with several values that has one, such as `Location`, `ETag` or `Content-Language`, no longer ends the process (6.x). They're joined with commas, where HTTP/1.1 sends a line for each. Node.js throws for them when the answer is sent, and then for the error page too, as the header was still there. With `res.set('Location', req.query.to).send('ok')` a request with `?to=/a&to=/b` was enough, and with an array of the app's own, a 404 behind it. The error page takes `Content-Language` away, so with that one it took an answer from a callback, such as a database's.
+* Over HTTP/2, a header with a space or a tab at the start or end of its value arrives (6.x), such as a `Content-Security-Policy` that ends with `; `. HTTP/2 doesn't allow them there, and some clients, Node.js's own among them, left the whole header out. They are taken off, as a client does over HTTP/1.1. It costs about 1% of an HTTP/2 request's instructions.
 * Over HTTP/2, a `HEAD` request for a file that's missing, or a folder, gets its answer (6.x). `res.sendFile()` never went on, so the client waited, and the callback of `res.sendFile()` and `res.download()` got `ECONNABORTED` for every `HEAD` request. `morgan`, and other middleware that asks `on-finished`, logged such a request before its answer, as `HEAD / - -`. Node.js ends the stream of a `HEAD` request at once, so `res.socket.writable` was `false`; it's `true` now until the response ends.
 * Over HTTP/2, the answer to a `HEAD` request drops what is written or piped to it, as over HTTP/1.1 (6.x). With `fs.createReadStream(file).pipe(res)` the file stayed open after each `HEAD` request, which Express answers from every `GET` route, and `await pipeline(stream, res)` never went on. Node.js does the same without Express. `res.sendFile()` and `express.static()` weren't affected.
 * Over HTTP/2, `res.writeHead()` and `res.addTrailers()` drop the headers about an HTTP/1 connection too (6.x). `res.writeHead(upstream.statusCode, upstream.headers)`, to pass on the answer of another server, gave a 500 when it had a `Transfer-Encoding`, and such a trailer ended the process. And `res.writeHead(200, null)` works.
@@ -18,11 +19,16 @@ Unreleased (fork)
 * Over HTTP/2, `express-session` works (6.x). It calls `res._implicitHeader()`, which Node.js has for HTTP/1 only, so with a store that takes a moment, such as Redis, the client got a protocol error for every answer, and a 404 ended the process.
 * Over HTTP/2, `req.headers.host` and `req.get('host')` have the host (6.x), which HTTP/2 clients send as `:authority`. Both were `undefined`, so `vhost` and other middleware that reads them didn't find it. `:authority` replaces a `Host` that a client sends too, as RFC 9113 says.
 * Over HTTP/2, middleware that replaces both `res.write()` and `res.end()`, to log or count the body, gets the text of `res.end(text)` once (6.x). Node.js calls `res.write()` for it over HTTP/2 only.
+* After an error, in an app with several routers or apps mounted at the same path, a client gets what a handler wrote before it called `next(err)`, as on Express 5.3.0. Since 5.5.15 and 6.0.0-rc.8 it got nothing before the connection closed.
+* Everything in 5.5.21 (its section is further down): a body for `express.text()` with malformed bytes in `gb18030`, `gbk`, `gb2312`, `euc-jp` or `iso-2022-jp` no longer ends the process when it arrives in pieces.
+* `res.statusCode = Number(req.query.status)` no longer lets a client end the process. For `?status=x` that is `NaN`, which Node refuses when the response is sent, and refused again for the error page, where nothing catches it. The client gets a 500 now. Express 5.3.0 ends the process too; `res.status()` always refused such a number.
 
 ## 🧪 Tests
 
 * Random apps run over HTTP/1.1 and HTTP/2, and must give the same answers (6.x): 300 whose handlers set headers in every way, and 300 whose handlers fail in every way. They found the process that ended and the `HEAD` requests without an answer.
 * Popular middleware is compared over HTTP/1.1 and HTTP/2 (6.x): `express-session` with a store that answers later, `compression`, `passport`, `vhost`, `morgan`, `on-headers`, `multer` and `http-proxy-middleware`. The [HTTP/2 docs](https://github.com/abedmurrar/express/blob/6.x/docs/api/application.md#http2) name the packages that don't always work there: `cookies`, with `cookie-session`, and `multer`, `express-fileupload` and `formidable` for a form sent without a length.
+* The random tests can run with any seed. With 72 other seeds, eight of them failed: one found the crash with malformed bodies that 5.5.21 fixes, and seven met differences from Express 5.3.0 that are documented, or cases of their own that they judged wrongly. These stopped each run before it could find more; 144 more seeds then found the difference in the answer above. Requests for a part of a file and for a type that the app doesn't have are now common enough to get some in every run.
+* A new workflow runs the random tests with other seeds every week, on 5.x and 6.x, and by hand: `.github/workflows/random-tests.yml`, or `node scripts/random-tests.js <first seed> <how many>`. It prints the smallest input that shows a failure, and its seed.
 
 6.0.0-rc.11 / 2026-12-31
 ========================
@@ -235,6 +241,18 @@ See MIGRATING-6.md for what to change in an app.
 * A `json serializer` setting (6.x; #2422): a function, called as `serializer(value, res)`, that `res.json()`, `res.jsonp()` and `res.send(object)` use in place of `JSON.stringify`, such as a schema-compiled fast-json-stringify function, or one that reads `res.req` or `res.locals`. `json escape` still applies to what it returns; `json replacer` and `json spaces` are not used. Sub-apps inherit it.
 * Express apps run on Node's HTTP/2 compatibility API (6.x; #5462, discussions#407): `http2.createServer(app)` and `http2.createSecureServer({ allowHTTP1: true, ... }, app)`. An HTTP/2 request and response get prototypes made from `app.request` and `app.response` that keep `Http2ServerRequest`'s and `Http2ServerResponse`'s own members, where Express 5.3.0 replaced them and lost the request's URL (upstream PR #3730 by sogaani gave the app separate HTTP/2 objects instead). `req.host` reads the `:authority` pseudo-header, and the body parsers read a body sent without `Content-Length` (`hasBody` checks `Http2Stream#endAfterHeaders`, from jshttp/type-is#36 by sogaani). The types accept the app as an HTTP/2 request listener. The default error page leaves out the HTTP/1 connection headers HTTP/2 forbids (`Keep-Alive`, `Transfer-Encoding`, `Upgrade` and the like), so an app that set one gets the page instead of a second `ERR_HTTP2_INVALID_CONNECTION_HEADERS`, thrown where nothing caught it, ending the process.
 * Status messages come from Node's `http.STATUS_CODES` (6.x; [#169](https://github.com/abedmurrar/express/pull/169)): `res.sendStatus()`, the `res.redirect()` bodies, the default error page and its status message, and the static-file error pages, where Express 5 used the `statuses` package. The text is the same: the two tables match for all 63 codes on Node 22.23.4, 24.17.0 and 26.15.1, and Node already writes this text in the status line. `statuses` is no longer a dependency of Express; `http-errors` still installs it.
+
+5.5.21 / 2027-01-01
+===================
+
+## 🐞 Bug fixes
+
+* A body for `express.text()` with malformed bytes in `gb18030`, `gbk`, `gb2312`, `euc-jp` or `iso-2022-jp` no longer ends the process when it arrives in pieces. Node's `TextDecoder` throws for some of these bytes when it gets them in pieces, and nothing could catch that. Such a body is now decoded once, when it has all arrived, as `utf-8` already was, and the malformed bytes become `�`, as they did in a body that came in one piece. An app without `express.text()` isn't affected, nor one that gives it a `verify` function. Since 5.4.0; Express 5.3.0, which decodes with `iconv-lite`, doesn't have this bug.
+
+## 🧪 Tests
+
+* Three parts of 5.5.20 could have broken without a test noticing, and each has a test now: a long answer with a strong `ETag` leaves in one write, `res.end()` gets no argument for a `HEAD` of a file, and a file that gets shorter while nothing listens for errors gives no error page after the headers.
+* A client can claim HTTP/2 in its request line, as in `GET / HTTP/2.0`, to an HTTP/1 server. 15 such requests to three kinds of servers get the same answers as with HTTP/1.1.
 
 5.5.20 / 2026-12-31
 ===================

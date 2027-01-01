@@ -163,8 +163,13 @@ const settings = fc.uniqueArray(
   { maxLength: 3, selector: ([name]) => name }
 )
 
+// res.location('') leaves an empty value for res.append() as well
+const appends = (calls: [string, ...unknown[]][]) =>
+  calls.some(([name, url]) => name === 'location' && url === '') &&
+  calls.some(([name, header]) => name === 'append' && header === 'Location')
+
 const sent = fc.record({
-  before: fc.array(before, { maxLength: 3 }),
+  before: fc.array(before, { maxLength: 3 }).filter((calls) => !appends(calls)),
   answer,
   method: of('GET', 'GET', 'GET', 'GET', 'HEAD', 'POST'),
   query: of('', '', '?callback=f', '?callback=a.b[0]', '?cb=f&callback=g', '?callback=<x>&callback=y', '?callback='),
@@ -335,9 +340,20 @@ describe('differential fuzzing of the response methods against Express 5.3.0', f
     )
   })
 
+  // An HTTP/2 client drops the connection for a body after the app has said that there is none.
+  // Only Node's own end() and write() send one then: res.send() sets the length itself
+  const saysNone = (value: unknown) => JSON.stringify(value).includes('"Content-Length",0')
+  type Call = [string, ...unknown[]]
+  const isValid = ({ before, answer: [name] }: { before: Call[]; answer: Call }) =>
+    !(
+      (name === 'end' || name === 'write') &&
+      before.some((call) => saysNone(typeof call[1] === 'object' && call[1] ? Object.entries(call[1]) : call))
+    )
+
   it(`give the same answers over HTTP/2 as over HTTP/1.1, for ${FUZZ.numRuns} random apps`, async function () {
+    const five = fc.array(sent.filter(isValid), { minLength: 5, maxLength: 5 })
     await fc.assert(
-      fc.asyncProperty(settings, fc.array(sent, { minLength: 5, maxLength: 5 }), async function (set, requests) {
+      fc.asyncProperty(settings, five, async function (set, requests) {
         const [expected, actual] = await Promise.all([run(ours, set, requests), run(ours, set, requests, overHttp2)])
         for (const [n, answer] of actual.entries()) {
           const hasLength = answer.headers?.some((line) => line.startsWith('content-length: ')) ?? false

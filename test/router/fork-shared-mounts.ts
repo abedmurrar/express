@@ -289,8 +289,9 @@ describe('routers mounted at the same path', function () {
             for (const [url, method] of urls) {
               const [ours, tried, theirs] = await Promise.all(subjects.map(({ outer }) => run(outer, url, method)))
               assert.deepStrictEqual(ours!.trace, tried!.trace)
-              // #4059 takes whitespace, which no request has, for a rewritten URL too
-              if (!different && !/\s/.test(url)) {
+              // #4059 takes whitespace, which no request has, for a rewritten URL too, and with
+              // path-to-regexp 9 a route for / doesn't answer //
+              if (!different && !/\s|\/\/(\?|$)/.test(url)) {
                 assert.deepStrictEqual(ours!.trace, theirs!.trace)
                 compared++
               }
@@ -559,6 +560,26 @@ describe('routers mounted at the same path', function () {
           assert.strictEqual(last, 'done')
         }
         assert.deepStrictEqual(await trace(router, '/api/v2/c'), ['done'])
+      }
+    })
+
+    it('after an error, which takes a turn of the event loop', async function () {
+      for (const Router of [express.Router, baseline.Router] as any[]) {
+        const router = Router()
+        router.use((req, res, next) => next(new Error('failed')))
+        for (const name of ['a', 'b']) router.use('/api', Router().get('/' + name, assert.fail))
+        for (const [url, atOnce] of [
+          ['/api/d', false],
+          ['/other', true]
+        ]) {
+          const order: string[] = []
+          const ended = new Promise<void>((resolve) =>
+            router({ method: 'GET', url, headers: {} }, {}, (err) => resolve(void order.push(err.message)))
+          )
+          order.push('returned')
+          await ended
+          assert.deepStrictEqual(order, atOnce ? ['failed', 'returned'] : ['returned', 'failed'], url as string)
+        }
       }
     })
 

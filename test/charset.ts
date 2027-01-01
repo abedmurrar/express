@@ -156,6 +156,36 @@ describe('charset', function () {
       )
     })
 
+    // fed these in pieces, Node's TextDecoder throws, where it gives replacement characters
+    // for the whole
+    it('gives the same result for malformed bytes that arrive one at a time', function () {
+      const malformed: Record<string, number[]> = {
+        gb18030: [0x22, 0x81, 0x30, 0x00, 0x22],
+        gbk: [0x22, 0x81, 0x30, 0x00, 0x22],
+        'euc-jp': [0x22, 0x8f, 0xd8, 0x4a, 0x22],
+        'iso-2022-jp': [0x22, 0x1b, 0x24, 0xa3, 0x40, 0x22]
+      }
+      for (const [label, list] of Object.entries(malformed)) {
+        const buf = Uint8Array.from(list)
+        const whole = new TextDecoder(label).decode(buf)
+        assert.match(whole, /^".*\ufffd.*"$/s, label)
+        assert.strictEqual(
+          streamed(
+            label,
+            list.map((byte) => Uint8Array.of(byte))
+          ),
+          whole,
+          label
+        )
+      }
+    })
+
+    it('takes strings and ArrayBuffers between the bytes', function () {
+      const buffer = Uint8Array.of(0xc4, 0xe3).buffer
+      assert.strictEqual(streamed('gbk', [Uint8Array.of(0xc4), Uint8Array.of(0xe3), 'ü', buffer, 'x']), '你ü你x')
+      assert.throws(() => streamed('gbk', [42]), TypeError)
+    })
+
     it('throws a RangeError for a charset TextDecoder has not', function () {
       for (const label of UNSUPPORTED) {
         assert.throws(() => charset.decode(Buffer.from('x'), label), RangeError)

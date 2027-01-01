@@ -93,7 +93,9 @@ function errorHandler(entry, log) {
 }
 
 function describe(err) {
-  if (!err) return err
+  // no error is null after next('route') and undefined otherwise; where a router with
+  // nothing for the request comes after that, upstream's gives undefined
+  if (err == null) return undefined
   return { message: err.message, status: err.status }
 }
 

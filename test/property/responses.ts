@@ -156,8 +156,13 @@ const settings = fc.uniqueArray(
   { maxLength: 3, selector: ([name]) => name }
 )
 
+// res.location('') leaves an empty value for res.append() as well
+const appends = (calls: [string, ...unknown[]][]) =>
+  calls.some(([name, url]) => name === 'location' && url === '') &&
+  calls.some(([name, header]) => name === 'append' && header === 'Location')
+
 const sent = fc.record({
-  before: fc.array(before, { maxLength: 3 }),
+  before: fc.array(before, { maxLength: 3 }).filter((calls) => !appends(calls)),
   answer,
   method: of('GET', 'GET', 'GET', 'GET', 'HEAD', 'POST'),
   query: of('', '', '?callback=f', '?callback=a.b[0]', '?cb=f&callback=g', '?callback=<x>&callback=y', '?callback='),

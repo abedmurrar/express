@@ -580,6 +580,13 @@ function passedUntil({ mount, size, starts }: Group, nth: number, path: string, 
 
 class Cursor {
   index: PathIndex | undefined
+  /**
+   * Whether it skips routers and apps. After an error the router doesn't use it
+   * then: Express 5.3.0 goes past them one by one, and leaves a turn later than
+   * it would if there were none. Meanwhile Node.js sends what a handler wrote
+   * before it failed.
+   */
+  passesRouters: boolean
   match: IndexedLayer['match']
   watch: StackWatch | undefined
   baseUrl: string
@@ -590,6 +597,7 @@ class Cursor {
 
   constructor(index: PathIndex, match: IndexedLayer['match'], watch: StackWatch | undefined, baseUrl: string) {
     this.index = index
+    this.passesRouters = index.inner.length !== 0
     this.match = match
     this.watch = watch
     this.baseUrl = baseUrl

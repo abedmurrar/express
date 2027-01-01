@@ -317,7 +317,8 @@ function setup(c) {
       }
     }
 
-    const sub = express()
+    // without X-Powered-By: 5.3.0 sets it after flushHeaders() too, which throws
+    const sub = express().disable('x-powered-by')
     sub.set('env', 'test')
     const places = { app, router: express.Router(), sub }
     for (const [name, where] of c.parts) places[where].use(parts[name])

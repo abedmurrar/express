@@ -32,6 +32,16 @@ Mutants that turned out to be missing tests, added on 2026-12-26 and 2026-12-27:
 - 71: the `__proto__` half: assigning a string to `__proto__` on a plain object does nothing.
 - 106 and 107: the shortcuts in `decode`: replacing no "+", or decoding text with no `%`, gives the same text.
 
+### `src/http2.ts`
+
+Only on 6.x, added on 2027-01-01, from pull request 378's run:
+
+- `LOWER_CASE`, its entries, and the wrappers of `getHeader`, `hasHeader` and `removeHeader` that read it: Node makes the name lower-case itself. Speed only.
+- In `checkHeader()`, a name of `LOWER_CASE` checked too: these names are all allowed.
+- In `end()`, `this.write !== nodeWrite` left out: the two steps are what Node's own `end(chunk)` does.
+- In `writeEarlyHints()`, another text for `link`: it's only for the check, and isn't sent.
+- `requestPrototype()` and `responsePrototype()` without the class made before: it's made again, with the same members. Speed only.
+
 ### `src/server-classes.ts`
 
 Added on 2026-12-29, by name, since `mutation-baseline.md` is older than this file:

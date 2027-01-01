@@ -96,6 +96,8 @@ app.put('/notes/:id', async (req, res) => {
 
 When a middleware replaces `res.end`, `res.send()`, `res.json()` and `res.jsonp()` always call it with a `Buffer`. Express 5 does so too, unless it makes no `ETag`: with `app.disable('etag')`, or an `ETag` the app set, a body of less than 1,000 characters came as a string and its encoding.
 
+So a header with letters outside ASCII, such as `res.set('X-Name', 'José')`, always leaves in Latin-1. In those two cases Express 5 sent it in UTF-8, as Node.js does when the headers leave together with a string, and a client read `JosÃ©`.
+
 A middleware that reads the body in `res.end` has to take both on Express 5, and still works. One that was only tried with `etag` off and takes strings alone needs this:
 
 ```js
@@ -472,7 +474,8 @@ For an HTTP/2 request:
 - The host comes from the `:authority` pseudo-header, also in `req.headers.host` and `req.get('host')`, unless `req.host` finds a trusted `X-Forwarded-Host`.
 - `cookie-session` and the `cookies` package can't set a cookie over HTTP/2. Use `express-session`.
 - The body parsers read a body sent without `Content-Length`.
-- `res.set()` and `res.setHeader()` drop the headers about an HTTP/1 connection, such as `Transfer-Encoding` and `Keep-Alive`, which HTTP/2 doesn't allow.
+- `res.set()`, `res.setHeader()` and `res.writeHead()` drop the headers about an HTTP/1 connection, such as `Transfer-Encoding` and `Keep-Alive`, which HTTP/2 doesn't allow.
+- Several values of a header that has one, such as `Location`, are joined with commas. HTTP/1.1 sends a line for each.
 - A header with a name or value that isn't allowed throws, as over HTTP/1.1: `ERR_INVALID_HTTP_TOKEN` or `ERR_INVALID_CHAR`. Node.js itself checks that over HTTP/1.1 only.
 - An answer that breaks off because a handler failed closes the stream with `INTERNAL_ERROR`. The other streams of the connection go on.
 

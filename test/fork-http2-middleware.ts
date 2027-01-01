@@ -255,6 +255,20 @@ describe('middleware over HTTP/2 (fork)', function () {
     })
   })
 
+  // Node ends the stream of a HEAD request at once, which on-finished took for the end of the answer
+  it('morgan logs a HEAD request after its answer', async function () {
+    const lines: string[] = []
+    const stream = { write: (line: string) => lines.push(line) }
+    await same(
+      (app) => {
+        app.use(morgan(':method :url :status :res[x-late]', { stream }))
+        app.use((_req, res) => void setTimeout(() => res.set('X-Late', '1').status(201).send('text'), 5))
+      },
+      { method: 'HEAD' }
+    )
+    assert.deepStrictEqual(lines, Array(3).fill('HEAD / 201 1\n'))
+  })
+
   it('morgan logs the same line, on-headers sets a header late', async function () {
     const lines: string[] = []
     const stream = { write: (line: string) => lines.push(line) }

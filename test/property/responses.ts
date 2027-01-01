@@ -10,14 +10,18 @@
 // nothing to add, a redirect with a bad status, ArrayBuffers and DataViews, a JSONP
 // callback name with no allowed character, Transfer-Encoding, and a 204 or 205 for a
 // client that has the ETag of the body that is dropped.
+//
+// The same apps then run over HTTP/2, against the fork itself over HTTP/1.1.
 
 import assert from 'node:assert'
 import { Buffer } from 'node:buffer'
+import http2 from 'node:http2'
+import type { AddressInfo } from 'node:net'
 import fc from 'fast-check'
 import baseline from 'express-baseline'
 import mime from 'mime-types-3.0.2'
 import ours from '../..'
-import { close, onSixX, request, serve, useFixedClock } from '../differential/support'
+import { close, normaliseBody, onSixX, request, serve, useFixedClock } from '../differential/support'
 import { FUZZ, timeout } from './support'
 
 // by name, for a counterexample that can be read, and made anew for each copy
@@ -183,12 +187,76 @@ const functions = {
 
 // Node.js words one of these after the argument's name, which differs, and the fork
 // says which method was called after the headers were sent
-const unworded = new Set(['ERR_INVALID_ARG_TYPE', 'ERR_HTTP_HEADERS_SENT'])
+const unworded = new Set(['ERR_INVALID_ARG_TYPE', 'ERR_HTTP_HEADERS_SENT', 'ERR_HTTP2_HEADERS_SENT'])
 
 function told(value) {
   if (!(value instanceof Error)) return typeof value === 'object' ? 'object' : String(value)
   const { name, message, code, status } = value as Error & { code?: string; status?: number }
   return `${name} ${status} ${unworded.has(code) ? code : message}`
+}
+
+/** An HTTP/2 server for `run()`, every second one with the app's own classes, and its client. */
+let servers = 0
+const overHttp2 = {
+  async serve(express, setup) {
+    const app = express()
+    setup(app)
+    const server = http2.createServer(servers++ % 2 === 0 ? app.serverOptions() : {}, app)
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    return { server, client: http2.connect(`http://127.0.0.1:${(server.address() as AddressInfo).port}`) }
+  },
+  request: ({ client }, { method, path, headers }) =>
+    new Promise<any>((resolve) => {
+      const stream = client.request({ ':method': method, ':path': path, ':authority': 'localhost', ...headers })
+      const answer = { status: 0, headers: [] as string[], body: '', rawHeaders: {} }
+      const chunks: Buffer[] = []
+      stream.on('response', (head, _flags, raw: string[]) => {
+        answer.status = head[':status']
+        for (let i = 0; i < raw.length; i += 2) {
+          if (raw[i] !== ':status' && raw[i] !== 'date') answer.headers.push(`${raw[i]}: ${raw[i + 1]}`)
+        }
+      })
+      stream.on('data', (chunk) => chunks.push(chunk))
+      stream.on('error', (err) => resolve({ error: err.code }))
+      stream.on('end', () => resolve({ ...answer, body: normaliseBody(Buffer.concat(chunks).toString('latin1')) }))
+      stream.end()
+    }),
+  close({ server, client }) {
+    client.close()
+    return close(server)
+  }
+}
+
+/**
+ * A header outside ASCII, which Node writes as UTF-8 when a text body leaves with it. Express
+ * 5.3.0 gives Node a text when the app has set an ETag, and 6.x always bytes.
+ */
+function asText(header: string): string {
+  const utf8 = Buffer.from(header, 'latin1').toString()
+  return utf8.includes('\ufffd') ? header : utf8
+}
+
+/**
+ * What must be the same over both protocols. Not the headers of an HTTP/1 connection, on
+ * how many lines a header is, or whether Node adds a length (HTTP/2 doesn't need one).
+ */
+function overAny({ error, status, headers = [], body, log }, hasLength: boolean) {
+  const lines = new Map<string, string>()
+  for (const line of headers) {
+    const at = line.indexOf(': ')
+    const name = line.slice(0, at)
+    const value = asText(line.slice(at + 2))
+    lines.set(name, lines.has(name) ? `${lines.get(name)}, ${value}` : value)
+  }
+  for (const name of ['connection', 'transfer-encoding']) lines.delete(name)
+  if (lines.has('content-length')) {
+    // with a stack in the page, the lengths differ
+    if (!hasLength) lines.delete('content-length')
+    else if (body.includes('<pre>') || status >= 400) lines.set('content-length', 'some')
+  }
+  // whether write() asks to wait depends on the stream below
+  const said = log.map((line) => line.replace('ERR_HTTP2_', 'ERR_HTTP_').replace(/^write (true|false)/, 'write'))
+  return { failed: error !== undefined, status, headers: [...lines], body, log: said }
 }
 
 describe('differential fuzzing of the response methods against Express 5.3.0', function () {
@@ -240,19 +308,19 @@ describe('differential fuzzing of the response methods against Express 5.3.0', f
     }
   }
 
-  async function run(express, set, requests) {
+  async function run(express, set, requests, over: any = { serve, request, close }) {
     const log: string[] = []
-    const server = await serve(express, setup(set, requests, log))
+    const server = await over.serve(express, setup(set, requests, log))
     const results = []
     for (const [n, { method, query, headers }] of requests.entries()) {
-      const { rawHeaders, ...response } = await request(server, { method, path: `/${n}${query}`, headers })
+      const { rawHeaders, ...response } = await over.request(server, { method, path: `/${n}${query}`, headers })
       // the fork makes no ETag for an answer without a body
       if ([204, 205, 304].includes(response.status)) {
         response.headers = response.headers.filter((header) => !header.startsWith('etag: '))
       }
       results.push({ ...response, log: log.splice(0) })
     }
-    await close(server)
+    await over.close(server)
     return results
   }
 
@@ -260,9 +328,27 @@ describe('differential fuzzing of the response methods against Express 5.3.0', f
     await fc.assert(
       fc.asyncProperty(settings, fc.array(sent, { minLength: 5, maxLength: 5 }), async function (set, requests) {
         const [expected, actual] = await Promise.all([run(onSixX(baseline), set, requests), run(ours, set, requests)])
+        for (const answer of [...expected, ...actual]) answer.headers = answer.headers?.map(asText)
         assert.deepStrictEqual(actual, expected)
       }),
       runs
+    )
+  })
+
+  it(`give the same answers over HTTP/2 as over HTTP/1.1, for ${FUZZ.numRuns} random apps`, async function () {
+    await fc.assert(
+      fc.asyncProperty(settings, fc.array(sent, { minLength: 5, maxLength: 5 }), async function (set, requests) {
+        const [expected, actual] = await Promise.all([run(ours, set, requests), run(ours, set, requests, overHttp2)])
+        for (const [n, answer] of actual.entries()) {
+          const hasLength = answer.headers?.some((line) => line.startsWith('content-length: ')) ?? false
+          const over1 = overAny(expected[n], hasLength)
+          const over2 = overAny(answer, hasLength)
+          // a client of HTTP/1.1 refuses a length that isn't one; one of HTTP/2 may not
+          if (over1.failed) assert.deepStrictEqual(over2.log, over1.log)
+          else assert.deepStrictEqual(over2, over1)
+        }
+      }),
+      { ...FUZZ, seed: FUZZ.seed + 1 }
     )
   })
 })

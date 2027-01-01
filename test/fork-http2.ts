@@ -14,11 +14,13 @@ import assert from 'node:assert'
 import { Buffer } from 'node:buffer'
 import { execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
+import { once } from 'node:events'
 import fs from 'node:fs'
 import os from 'node:os'
 import http from 'node:http'
 import http2 from 'node:http2'
 import path from 'node:path'
+import { pipeline } from 'node:stream/promises'
 import express from '../'
 import finalhandler from '../lib/finalhandler'
 import Router from '../lib/router'
@@ -828,8 +830,136 @@ describe('HTTP/2 (fork)', function () {
       }
     })
 
+    it('takes a request whose connection ended before it reached the app', async function () {
+      const app = express()
+      const seen = new Promise<unknown[]>(function (resolve) {
+        app.get('/', function (req, res) {
+          resolve([(req as any).stream.session, req.ip, req.protocol, req.get('host')])
+          res.send('text')
+        })
+      })
+      const server = http2.createServer(app.serverOptions(), app)
+      server.prependListener('stream', (stream) => stream.session?.destroy())
+      const session = http2.connect('http://127.0.0.1:' + (await listen(server)))
+      try {
+        const stream = session.request({ ':path': '/', ':authority': 'example.com' })
+        stream.on('error', () => {})
+        session.on('error', () => {})
+        assert.deepStrictEqual(await seen, [undefined, undefined, 'http', 'example.com'])
+      } finally {
+        session.destroy()
+        await close(server)
+      }
+    })
+
+    it('gives one socket for the whole request, as over HTTP/1.1', async function () {
+      const app = express().get('/', function (req, res) {
+        res.json([req.socket === req.socket, req.connection === req.socket, res.socket === req.socket])
+      })
+      const [answer] = await same(app, [{ path: '/' }])
+      assert.strictEqual(answer.body, '[true,true,true]')
+    })
+
+    // Node has ended the stream by then: the write failed, a file that was piped stayed
+    // open, and pipeline() never settled
+    it('drops what is written or piped to the answer of a HEAD request, as over HTTP/1.1', async function () {
+      const open = () => fs.createReadStream(path.join(FIXTURES, 'name.txt'))
+      const ways: Record<string, (res: any, seen: string[]) => Promise<unknown>> = {
+        '/pipeline': (res) => pipeline(open(), res),
+        '/pipe': function (res) {
+          const file = open()
+          file.pipe(res)
+          return once(file, 'close')
+        },
+        '/write': async function (res, seen) {
+          const closed = once(res, 'close')
+          res.on('error', () => {})
+          const write = (...args: unknown[]) =>
+            new Promise((resolve) => res.write(...args, (err: any) => resolve(seen.push(err?.code ?? 'written'))))
+          res.statusCode = 203
+          assert.deepStrictEqual([res.write('a'), res.headersSent], [true, true])
+          await write(Buffer.from('b'))
+          await write('c', 'utf8')
+          assert.throws(() => res.write({}), { code: 'ERR_INVALID_ARG_TYPE' })
+          res.end('d')
+          await closed
+          await write('late')
+        },
+        '/replaced': function (res, seen) {
+          const closed = once(res, 'close')
+          const { write } = res
+          res.write = function (...args: unknown[]) {
+            seen.push('replaced')
+            return write.apply(this, args)
+          }
+          res.end('text')
+          return closed
+        }
+      }
+      const all: Record<string, string[][]> = {}
+      const handled: Promise<unknown>[] = []
+      const app = express().use(function (req, res) {
+        const seen: string[] = []
+        ;(all[req.path] ??= []).push(seen)
+        res.on('finish', () => seen.push('finish')).on('close', () => seen.push('close'))
+        handled.push(ways[req.path]!(res, seen).then(() => seen.push('settled')))
+      })
+      const answers = await same(
+        app,
+        Object.keys(ways).map((path) => ({ method: 'HEAD', path }))
+      )
+      await Promise.all(handled)
+      assert.deepStrictEqual(
+        answers.map((answer) => [answer.status, answer.body]),
+        [
+          [200, ''],
+          [200, ''],
+          [203, ''],
+          [200, '']
+        ]
+      )
+      // over HTTP/1.1, and over HTTP/2 without and with the app's own classes
+      const three = (...seen: string[]) => Array(3).fill(seen)
+      assert.deepStrictEqual(all, {
+        '/pipeline': three('finish', 'close', 'settled'),
+        '/pipe': three('finish', 'close', 'settled'),
+        '/write': three('written', 'written', 'finish', 'close', 'ERR_STREAM_WRITE_AFTER_END', 'settled'),
+        '/replaced': three('finish', 'close', 'settled')
+      })
+    })
+
     // Node throws for them when a response is sent: a client got no answer to a HEAD
     // request, and for a file or another piped stream the process ended
+    it('answers a HEAD request for a file, a folder and a file that is missing, as over HTTP/1.1', async function () {
+      const FILES = { file: 'name.txt', folder: 'blog', missing: 'none.txt' }
+      let ended: string[] = []
+      const app = express().set('env', 'test')
+      for (const [name, file] of Object.entries(FILES)) {
+        app.get(`/${name}`, (_req, res) => res.sendFile(file, { root: FIXTURES }))
+        app.get(`/${name}/callback`, function (_req, res) {
+          res.sendFile(file, { root: FIXTURES }, function (err: any) {
+            ended.push(`${name} ${err?.code}`)
+            if (!res.headersSent) res.status(202).send('from the callback')
+          })
+        })
+      }
+      const paths = Object.keys(FILES).flatMap((name) => [`/${name}`, `/${name}/callback`])
+      const answers = await same(
+        app,
+        paths.map((path) => ({ method: 'HEAD', path }))
+      )
+      assert.deepStrictEqual(
+        answers.map((answer) => answer.status),
+        [200, 200, 404, 202, 404, 202]
+      )
+      // over HTTP/1.1, and over HTTP/2 without and with the app's own classes
+      ended = ended.sort()
+      assert.deepStrictEqual(
+        ended,
+        ['file undefined', 'folder EISDIR', 'missing ENOENT'].flatMap((line) => Array(3).fill(line))
+      )
+    })
+
     it('drops the headers about an HTTP/1 connection, as Node drops Connection', async function () {
       const app = express().disable('etag')
       app.use(function (req, res, next) {
@@ -889,6 +1019,177 @@ describe('HTTP/2 (fork)', function () {
       })
       const answers = await same(app, [{ path: '/' }])
       assert.strictEqual(JSON.parse(answers[0].body).length, NAMES.length * 3 * 7)
+    })
+
+    it('drops them from writeHead() and the trailers too, as from the answer of another server', async function () {
+      const upstream = { Connection: 'keep-alive', ...PER_HTTP1_CONNECTION, 'X-Up': '1', Vary: ['a', 'b'] }
+      const ways: Record<string, (res: express.Response) => unknown> = {
+        '/object': (res) => res.writeHead(203, upstream),
+        '/message': (res) => res.writeHead(203, undefined, upstream),
+        '/list': (res) => res.writeHead(203, Object.entries(upstream).flat() as string[]),
+        '/pairs': (res) => res.writeHead(203, Object.entries(upstream) as any),
+        '/none': (res) => res.set('X-Up', '1').set('Vary', 'a, b').writeHead(203)
+      }
+      const app = express().disable('etag')
+      app.use(function (req, res) {
+        ways[req.path]?.(res)
+        res.addTrailers({ 'Keep-Alive': 'timeout=5', Connection: 'close', 'X-End': '1' })
+        res.end('text')
+      })
+      const warnings: string[] = []
+      const onWarning = (warning: Error) => warnings.push(warning.message)
+      process.on('warning', onWarning)
+      const client = await connect(app)
+      try {
+        for (const path of Object.keys(ways)) {
+          const stream = client.session.request({ ':path': path })
+          const trailers = once(stream, 'trailers')
+          const [head] = await once(stream, 'response')
+          assert.deepStrictEqual([head[':status'], headersOf(head)], [203, { 'x-up': '1', vary: 'a, b' }], path)
+          assert.deepStrictEqual(
+            { ...(await trailers)[0], [http2.sensitiveHeaders]: 0 },
+            {
+              'x-end': '1',
+              [http2.sensitiveHeaders]: 0
+            }
+          )
+          stream.resume()
+        }
+        assert.deepStrictEqual(warnings, [])
+      } finally {
+        process.off('warning', onWarning)
+        await client.close()
+      }
+    })
+
+    it('takes null for the headers of writeHead(), and refuses a list without the last value', async function () {
+      const app = express()
+      app.get(
+        '/null',
+        (_req, res) =>
+          void res
+            .set('X-A', '1')
+            .writeHead(201, null as any)
+            .end('text')
+      )
+      app.get('/message', (_req, res) => void res.writeHead(201, undefined, null as any).end('text'))
+      app.get('/odd', function (_req, res) {
+        assert.throws(() => res.writeHead(200, ['X-A', '1', 'X-B']), { code: 'ERR_INVALID_ARG_VALUE' })
+        res.end('refused')
+      })
+      const answers = await same(app, [{ path: '/null' }, { path: '/message' }, { path: '/odd' }])
+      assert.deepStrictEqual(
+        answers.map((answer) => [answer.status, answer.body]),
+        [
+          [201, 'text'],
+          [201, 'text'],
+          [200, 'refused']
+        ]
+      )
+    })
+
+    it('sends the headers with _implicitHeader(), which middleware can replace', async function () {
+      const app = express().get('/', function (_req, res: any) {
+        const { _implicitHeader } = res
+        res._implicitHeader = function () {
+          this.setHeader('X-Late', '1')
+          return _implicitHeader.call(this)
+        }
+        res.statusCode = 202
+        res._implicitHeader()
+        res.end(String(res.headersSent))
+      })
+      const [answer] = await same(app, [{ path: '/' }])
+      assert.deepStrictEqual([answer.status, answer.headers['x-late'], answer.body], [202, '1', 'true'])
+    })
+
+    it('returns the response from setHeader() and appendHeader(), as over HTTP/1.1', async function () {
+      const app = express().get('/', function (_req, res) {
+        res.setHeader('X-A', '1').appendHeader('X-A', '2').setHeader('Connection', 'close').end('text')
+      })
+      const [answer] = await same(app, [{ path: '/' }])
+      assert.deepStrictEqual([answer.status, answer.headers['x-a'], answer.body], [200, '1, 2', 'text'])
+    })
+
+    // Over HTTP/1.1 they go on a line each. Node refuses to send them over HTTP/2, and the
+    // header was still there for the error page, so that failed too and the process ended
+    describe('several values of a header that has one', function () {
+      const TWO = ['/a', '/b']
+      const error = (_res: unknown) => assert.fail('mine')
+      const handlers: Record<string, [number, (req, res, next) => unknown]> = {
+        'res.set() with a query parameter': [200, (req, res) => res.set('Location', req.query.to).send('ok')],
+        'res.append()': [200, (_req, res) => res.append('Location', '/a').append('Location', '/b').json({})],
+        'res.setHeader()': [200, (_req, res) => void res.setHeader('Location', TWO).end()],
+        'res.writeHead() with an object': [201, (_req, res) => res.writeHead(201, { Location: TWO }).end()],
+        'res.writeHead() with a list': [201, (_req, res) => res.writeHead(201, ['Location', TWO]).end('text')],
+        'res.sendFile()': [200, (_q, res) => res.set('Location', TWO).sendFile(path.join(FIXTURES, 'name.txt'))],
+        'a later answer': [202, (_req, res) => void setImmediate(() => res.status(202).set('Location', TWO).end())],
+        'the 404 page': [404, (_req, res, next) => next(void res.set('Location', TWO))],
+        'an error page': [500, (_req, res) => error(res.set('Location', TWO))]
+      }
+      for (const [name, [status, handler]] of Object.entries(handlers)) {
+        it('are joined with commas: ' + name, async function () {
+          const app = express().set('env', 'test').get('/', handler)
+          for (const options of [{}, app.serverOptions()]) {
+            const client = await connect(app, options)
+            try {
+              for (const method of ['GET', 'HEAD']) {
+                const res = await overHttp2(client.session, { method, path: '/?to=/a&to=/b' })
+                assert.deepStrictEqual([res.status, res.headers.location], [status, '/a, /b'], method)
+              }
+            } finally {
+              await client.close()
+            }
+          }
+        })
+      }
+
+      it('are joined next to cookies and headers that may have several, which stay as they are', async function () {
+        const app = express().disable('etag')
+        app.get('/', function (_req, res) {
+          res.setHeader('ETag', ['"1"', '"2"'])
+          res.setHeader('Age', ['1', '2'])
+          res.cookie('a', '1').cookie('b', '2').append('Vary', 'A').append('Link', ['</a>', '</b>'])
+          res.addTrailers({ 'Content-MD5': ['1', '2'] } as any)
+          res.status(201).end('text')
+        })
+        const client = await connect(app)
+        try {
+          const stream = client.session.request({ ':path': '/' })
+          const trailers = once(stream, 'trailers')
+          const [head] = await once(stream, 'response')
+          stream.resume()
+          assert.deepStrictEqual(
+            [head[':status'], headersOf(head)],
+            [
+              201,
+              {
+                age: '1, 2',
+                etag: '"1", "2"',
+                link: '</a>, </b>',
+                'set-cookie': ['a=1; Path=/', 'b=2; Path=/'],
+                vary: 'A'
+              }
+            ]
+          )
+          assert.strictEqual((await trailers)[0]['content-md5'], '1, 2')
+        } finally {
+          await client.close()
+        }
+      })
+
+      it('go on a line each when the server allows that', async function () {
+        const app = express().get('/', (_req, res) => void res.setHeader('ETag', ['"1"', '"2"']).end())
+        const client = await connect(app, { strictSingleValueFields: false })
+        try {
+          const stream = client.session.request({ ':path': '/' })
+          const [, , raw] = await once(stream, 'response')
+          stream.resume()
+          assert.deepStrictEqual(raw.slice(2, 6), ['etag', '"1"', 'etag', '"2"'])
+        } finally {
+          await client.close()
+        }
+      })
     })
 
     // Node checks them over HTTP/1.1 only. A proxy that speaks HTTP/1.1 with the client

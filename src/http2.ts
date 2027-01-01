@@ -29,6 +29,7 @@
  */
 
 const { validateHeaderName, validateHeaderValue } = require('node:http') as typeof import('node:http')
+const { isUint8Array } = require('node:util/types') as typeof import('node:util/types')
 
 type Http2Module = typeof import('node:http2')
 
@@ -36,9 +37,10 @@ let http2: Http2Module | undefined
 
 /**
  * The headers about an HTTP/1 connection, which HTTP/2's frames replace (RFC 9113
- * section 8.2.2). `Connection` is one too: Node drops it when it's set.
+ * section 8.2.2). Node drops `Connection` too, with a warning each time.
  */
 const CONNECTION_HEADERS = new Set([
+  'connection',
   'http2-settings',
   'keep-alive',
   'proxy-connection',
@@ -129,15 +131,6 @@ function responseClass(proto: object): Http2Class {
   )
 }
 
-/**
- * The `app.request` or `app.response` that `proto` was made from, when it was made
- * here, and else `proto` itself.
- */
-function appPrototype(proto: object | null): object | null {
-  const below = proto && (Object.getPrototypeOf(proto) as object | null)
-  return below && made.get(below)?.prototype === proto ? below : proto
-}
-
 /** The prototype for the HTTP/2 requests of an app whose `request` is `proto`. */
 function requestPrototype(proto: object): object {
   return (made.get(proto) ?? requestClass(proto)).prototype as object
@@ -211,9 +204,7 @@ function prepare(request: object): void {
 }
 
 function peerOf({ socket }: Session): PropertyDescriptorMap {
-  return Object.fromEntries(
-    PEER.map((key) => [key, { configurable: true, enumerable: true, value: socket[key], writable: true }])
-  )
+  return Object.fromEntries(PEER.map((key) => [key, { value: socket[key] }]))
 }
 
 /**
@@ -232,6 +223,41 @@ function keepPeer(own: PropertyDescriptorMap): void {
 }
 
 /**
+ * Lets `res.socket.writable` stay true until a response ends. Node ends the stream of a
+ * HEAD request at once, as no body follows, so it was false before the answer.
+ * on-finished asks for it: `res.sendFile()` took the response for finished, and a client
+ * got no answer when the file was missing, and morgan logged the request before its answer.
+ */
+function keepWritable(own: PropertyDescriptorMap): void {
+  const socket = own.socket as PropertyDescriptor
+  const node = socket.get as (this: unknown) => { writable: boolean } | undefined
+  socket.get = function (this: import('node:http2').Http2ServerResponse) {
+    const ofStream = node.call(this)
+    if (!ofStream || ofStream.writable || this.writableEnded || this.stream.destroyed) return ofStream
+    return Object.create(ofStream, { writable: { value: true } }) as object
+  }
+}
+
+/**
+ * Lets `write()` drop the body of the answer to a HEAD request, as over HTTP/1. Node has
+ * ended the stream by then, so the write failed and what was piped to the response
+ * stopped: a file stayed open for each request, and `pipeline()` never settled.
+ */
+function dropBodyOfHead(own: PropertyDescriptorMap): void {
+  const write = own.write as PropertyDescriptor
+  const nodeWrite = write.value as (this: unknown, ...args: unknown[]) => boolean
+  write.value = function (this: import('node:http2').Http2ServerResponse, ...args: unknown[]) {
+    const { headRequest } = this.stream as { headRequest?: boolean }
+    // Node refuses it after end(), and when it isn't text or bytes
+    if (!headRequest || this.writableEnded || !isBody(args[0])) return nodeWrite.apply(this, args)
+    if (!this.headersSent) this.writeHead(this.statusCode)
+    const callback = args.find((arg) => typeof arg === 'function')
+    if (callback) process.nextTick(callback)
+    return true
+  }
+}
+
+/**
  * Makes Node's own checks of a header, which it makes over HTTP/1 only, and throws the
  * same errors. Over HTTP/2 it sends a line break in a value as it is, for a proxy that
  * speaks HTTP/1 with the client to make two headers of. A name that isn't allowed cut
@@ -245,24 +271,43 @@ function checkHeader(name: unknown, value: unknown): void {
   validateHeaderValue(name, value as string)
 }
 
-/** The same for an object of headers, a list of names and values, or a list of pairs. */
-function checkHeaders(headers: unknown): void {
-  if (typeof headers !== 'object' || headers === null) return
+/**
+ * The same for an object of headers, a list of names and values, or a list of pairs.
+ * Returns them without those about the connection.
+ */
+function checkHeaders(headers: unknown): unknown {
+  // HTTP/1 takes null as none
+  if (typeof headers !== 'object' || headers === null) return headers ?? undefined
   const list = !Array.isArray(headers)
     ? Object.entries(headers).flat()
     : Array.isArray(headers[0])
       ? headers.flat()
       : headers
-  for (let i = 1; i < list.length; i += 2) checkHeader(list[i - 1], list[i])
+  let kept: unknown[] | undefined
+  for (let i = 1; i < list.length; i += 2) {
+    checkHeader(list[i - 1], list[i])
+    if (CONNECTION_HEADERS.has(lowerCase(list[i - 1]))) kept ??= list.slice(0, i - 1)
+    else kept?.push(list[i - 1], list[i])
+  }
+  return kept ?? headers
+}
+
+function lowerCase(name: string): string {
+  return LOWER_CASE.get(name) ?? (typeof name === 'string' ? name.trim().toLowerCase() : name)
 }
 
 /**
- * Lets `setHeader` and `appendHeader` drop the headers about the connection, as
- * Node drops `Connection`. It takes the others and throws for them when the
- * response is sent: a client got no answer to a HEAD request then, and for a
- * file or another stream that's piped, nothing caught it and the process ended.
- * An app that also runs on HTTP/1, or passes on the headers of another server,
- * sets them.
+ * Lets `setHeader`, `appendHeader`, `writeHead` and `setTrailer` drop the headers
+ * about the connection. Node drops `Connection` only, and throws for the others when the
+ * response is sent: a client got no answer to a HEAD request then, and for
+ * a file or another stream that's piped, nothing caught it and the process ended. An app
+ * that also runs on HTTP/1, or passes on the headers of another server, sets them.
+ *
+ * Several values of a header that has one, such as `Location`, are joined with commas,
+ * which means the same as the lines that HTTP/1 sends for them (RFC 9110 section 5.3).
+ * Node throws for them when the response is sent, and the header stayed, so it threw for
+ * the error page too and the process ended. Only Node knows which headers have one value,
+ * and an option of the server changes it (`strictSingleValueFields`).
  *
  * And adds `_implicitHeader()`, which sends the headers in Node's HTTP/1 response:
  * express-session calls it for every answer. `end(chunk)` doesn't call a `write()`
@@ -273,15 +318,15 @@ function checkHeaders(headers: unknown): void {
  */
 
 function asMiddlewareExpects(own: PropertyDescriptorMap): void {
+  keepWritable(own)
+  dropBodyOfHead(own)
+  const end = own.end as PropertyDescriptor
   own._implicitHeader = {
-    configurable: true,
-    enumerable: false,
-    writable: true,
+    ...end,
     value: function _implicitHeader(this: import('node:http2').Http2ServerResponse) {
       this.writeHead(this.statusCode)
     }
   }
-  const end = own.end as PropertyDescriptor
   const nodeEnd = end.value as (this: unknown, ...args: unknown[]) => unknown
   const nodeWrite = (own.write as PropertyDescriptor).value as (this: unknown, ...args: unknown[]) => unknown
   end.value = function (this: import('node:http2').Http2ServerResponse, ...args: unknown[]) {
@@ -297,26 +342,43 @@ function asMiddlewareExpects(own: PropertyDescriptorMap): void {
   }
   for (const method of ['setHeader', 'appendHeader']) {
     const descriptor = own[method] as PropertyDescriptor
-    const node = descriptor.value as (this: unknown, name: string, value: unknown) => unknown
+    const node = descriptor.value as (this: unknown, name: string, value: unknown) => void
     descriptor.value = function (this: unknown, name: string, value: unknown) {
-      const lower = LOWER_CASE.get(name) ?? (typeof name === 'string' ? name.trim().toLowerCase() : name)
-      if (CONNECTION_HEADERS.has(lower)) return
-      checkHeader(name, value)
-      return node.call(this, lower, value)
+      const lower = lowerCase(name)
+      if (!CONNECTION_HEADERS.has(lower)) {
+        checkHeader(name, value)
+        node.call(this, lower, value)
+      }
+      // as in HTTP/1, for `res.setHeader(name, value).end()`
+      return this
     }
   }
-  const checks = {
-    setTrailer: checkHeader,
-    writeHead: (_status: unknown, message: unknown, headers: unknown) => checkHeaders(headers ?? message),
-    // Node checks the link itself
-    writeEarlyHints: (hints: object) => checkHeaders({ ...hints, link: '' })
+  const trailer = own.setTrailer as PropertyDescriptor
+  const nodeTrailer = trailer.value as (this: unknown, name: string, value: unknown) => void
+  trailer.value = function setTrailer(name: string, value: unknown) {
+    checkHeader(name, value)
+    if (!CONNECTION_HEADERS.has(lowerCase(name)))
+      nodeTrailer.call(this, name, isSeveral(value) ? value.join(', ') : value)
   }
-  for (const [method, check] of Object.entries(checks) as [string, (...args: unknown[]) => void][]) {
-    const descriptor = own[method] as PropertyDescriptor
-    const node = descriptor.value as (this: unknown, ...args: unknown[]) => unknown
-    descriptor.value = function (this: unknown, ...args: unknown[]) {
-      check(...args)
-      return node.apply(this, args)
+  const hints = own.writeEarlyHints as PropertyDescriptor
+  const nodeHints = hints.value as (this: unknown, hints: object) => unknown
+  hints.value = function writeEarlyHints(hints: object) {
+    // Node checks the link itself
+    checkHeaders({ ...hints, link: '' })
+    return nodeHints.call(this, hints)
+  }
+  const head = own.writeHead as PropertyDescriptor
+  const nodeHead = head.value as (this: unknown, status: number, ...rest: unknown[]) => unknown
+  head.value = function writeHead(this: import('node:http2').Http2ServerResponse, status: number, ...rest: unknown[]) {
+    try {
+      return nodeHead.call(this, status, ...rest.map(checkHeaders))
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ERR_HTTP2_HEADER_SINGLE_VALUE') throw err
+      for (const [name, value] of Object.entries(this.getHeaders())) {
+        if (isSeveral(value) && name !== 'set-cookie') this.setHeader(name, value.join(', '))
+      }
+      // it has the status and the headers already
+      return nodeHead.call(this, this.statusCode)
     }
   }
   for (const method of ['getHeader', 'hasHeader', 'removeHeader']) {
@@ -328,11 +390,15 @@ function asMiddlewareExpects(own: PropertyDescriptorMap): void {
   }
 }
 
+const isBody = (chunk: unknown) => typeof chunk === 'string' || isUint8Array(chunk)
+
+const isSeveral = (value: unknown): value is unknown[] => Array.isArray(value) && value.length > 1
+
 /**
  * Makes `Class` the class for HTTP/2 requests (or responses) of the app whose
  * prototype is `proto`. Its prototype has `http2Proto`'s own members over `proto`,
  * but for those that `expressProto` defines, with the members of `http1Protos` that
- * `http2Proto` lacks covered. `change` can replace some of `http2Proto`'s.
+ * `http2Proto` lacks covered. `change` replaces some of `http2Proto`'s.
  */
 
 function classFor(
@@ -341,11 +407,11 @@ function classFor(
   expressProto: object,
   http2Proto: object,
   http1Protos: object[],
-  change?: (own: PropertyDescriptorMap) => void
+  change: (own: PropertyDescriptorMap) => void
 ): Http2Class {
   const own: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(http2Proto)
   for (const key of Reflect.ownKeys(expressProto)) delete own[key]
-  change?.(own)
+  change(own)
   const layer = Class.prototype as object
   Object.setPrototypeOf(layer, proto)
   Object.defineProperties(layer, own)
@@ -379,4 +445,4 @@ function holder(from: object, key: PropertyKey): object | undefined {
   return undefined
 }
 
-export { appPrototype, breakOff, http2Classes, isHttp2, prepare, requestPrototype, responsePrototype }
+export { breakOff, http2Classes, isHttp2, prepare, requestPrototype, responsePrototype }

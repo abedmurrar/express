@@ -475,6 +475,7 @@ For an HTTP/2 request:
 - `cookie-session` and the `cookies` package can't set a cookie over HTTP/2. Use `express-session`.
 - The body parsers read a body sent without `Content-Length`.
 - `res.set()`, `res.setHeader()` and `res.writeHead()` drop the headers about an HTTP/1 connection, such as `Transfer-Encoding` and `Keep-Alive`, which HTTP/2 doesn't allow.
+- A header's value leaves without spaces and tabs around it, so `res.set('Content-Security-Policy', "default-src 'self'; ")` arrives. HTTP/2 doesn't allow them, and some clients, such as Node.js's own, leave the whole header out. Over HTTP/1.1 the client takes them off.
 - Several values of a header that has one, such as `Location`, are joined with commas. HTTP/1.1 sends a line for each.
 - A header with a name or value that isn't allowed throws, as over HTTP/1.1: `ERR_INVALID_HTTP_TOKEN` or `ERR_INVALID_CHAR`. Node.js itself checks that over HTTP/1.1 only.
 - An answer that breaks off because a handler failed closes the stream with `INTERNAL_ERROR`. The other streams of the connection go on.

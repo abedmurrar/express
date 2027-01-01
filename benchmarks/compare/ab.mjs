@@ -54,7 +54,9 @@ const ALL = FLAGS
             { SLOT: s, HOW: 'function' }
           ])
         : []),
-      ['fastify', F, []]
+      ['fastify', F, []],
+      // SCHEMAS=1: Fastify again, with a schema for its JSON answers
+      ...(process.env.SCHEMAS ? [['fastify-schema', F, [], { SCHEMA: '1' }]] : [])
     ]
 const SETS = {
   'post-json': ALL,

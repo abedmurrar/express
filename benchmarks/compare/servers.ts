@@ -255,6 +255,49 @@ const users = Array.from({ length: ITEMS }, (_, i) => ({
 export const PAYLOAD: object = ITEMS
   ? { users }
   : { hello: 'world', n: 42, list: [1, 2, 3], nested: { a: true, b: 'x' } }
+// SCHEMA=1: Fastify gets a schema for the JSON answer
+const string = { type: 'string' }
+const integer = { type: 'integer' }
+const boolean = { type: 'boolean' }
+const PAYLOAD_SCHEMA = ITEMS
+  ? {
+      type: 'object',
+      properties: {
+        users: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              id: integer,
+              name: string,
+              email: string,
+              active: boolean,
+              score: { type: 'number' },
+              tags: { type: 'array', items: string }
+            }
+          }
+        }
+      }
+    }
+  : {
+      type: 'object',
+      properties: {
+        hello: string,
+        n: integer,
+        list: { type: 'array', items: integer },
+        nested: { type: 'object', properties: { a: boolean, b: string } }
+      }
+    }
+// WAIT=ms: the JSON handlers wait first, as for a database, with one timer for all requests
+const WAIT = Number(process.env.WAIT ?? 0)
+const held: { due: number; go: () => void }[] = []
+if (WAIT)
+  setInterval(() => {
+    const now = performance.now()
+    const count = held.findIndex(({ due }) => due > now)
+    for (const { go } of held.splice(0, count === -1 ? held.length : count)) go()
+  }, 1)
+const later = () => new Promise<void>((go) => void held.push({ due: performance.now() + WAIT, go }))
 const POST_BODY = JSON.stringify(ITEMS ? PAYLOAD : { user: 'tobi', tags: ['a', 'b'], n: 7 })
 // A flat query string. Express reads it with the extended ("qs") parser; the
 // other frameworks with their own, which give the same object for it.
@@ -739,9 +782,17 @@ const express: Start = async (scenario, port, dir) => {
         void res.status(500).json({ error: err.message })
     )
   if (scenario === 'json' || scenario === 'json-304')
-    app.get('/', (req: Request, res: Response) => {
-      res.json(PAYLOAD)
-    })
+    app.get(
+      '/',
+      WAIT
+        ? async (req: Request, res: Response) => {
+            await later()
+            res.json(PAYLOAD)
+          }
+        : (req: Request, res: Response) => {
+            res.json(PAYLOAD)
+          }
+    )
   if (scenario === 'post-count')
     app.post('/count', createApp.json({ limit: '1mb' }), (req: Request, res: Response) => {
       res.json({ n: req.body.users.length })
@@ -1118,7 +1169,19 @@ const fastify: Start = async (scenario, port) => {
   }
   if (scenario === 'k-error' || scenario === 'k-async-error')
     app.setErrorHandler((err: any, req, reply) => reply.code(500).send({ error: err.message }))
-  if (scenario === 'json') app.get('/', async () => PAYLOAD)
+  if (scenario === 'json') {
+    const options = process.env.SCHEMA ? { schema: { response: { 200: PAYLOAD_SCHEMA } } } : {}
+    app.get(
+      '/',
+      options,
+      WAIT
+        ? async () => {
+            await later()
+            return PAYLOAD
+          }
+        : async () => PAYLOAD
+    )
+  }
   // written by hand: Fastify has no ETag of its own
   if (scenario === 'json-304') app.get('/', async (req, reply) => reply.code(304).send())
   if (scenario === 'post-json') app.post('/echo', async (req) => req.body)

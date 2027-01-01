@@ -10,7 +10,7 @@ import fc from 'fast-check'
 import express from '../../'
 import baseline from 'express-baseline'
 import { normaliseBody } from '../differential/support'
-import { FUZZ, listen, timeout } from './support'
+import { addLine, FUZZ, listen, timeout } from './support'
 
 const APPS = 4
 
@@ -220,7 +220,7 @@ async function run(express, server, list, first) {
       own: [req.own, res.own],
       fresh: req.fresh
     }
-    log.push(seen)
+    addLine(log, seen)
     if (how === 'send') res.send(`from ${req.app.nr}`)
     else if (how === 'json') res.json({ a: 1, list: ['<&>'], b: 2 })
     else if (how === 'jsonp') res.jsonp({ a: 1, list: ['<&>'] })
@@ -229,7 +229,7 @@ async function run(express, server, list, first) {
     else next()
   }
   const passed = (req, _res, next) => {
-    log.push(['after', req.app.nr, req.baseUrl, req.ip, req.own])
+    addLine(log, ['after', req.app.nr, req.baseUrl, req.ip, req.own])
     next()
   }
 

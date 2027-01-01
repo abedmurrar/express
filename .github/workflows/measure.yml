@@ -51,7 +51,7 @@ concurrency:
 jobs:
   measure:
     name: ${{ inputs.task }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.scenarios == 'spawn' && 'windows-latest' || 'ubuntu-latest' }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -74,13 +74,18 @@ jobs:
         with:
           node-version: ${{ contains(inputs.scenarios, 'node22') && 22 || contains(inputs.scenarios, 'node26') && 26 || 24 }}
 
+      - name: Processes started at the same moment
+        if: inputs.scenarios == 'spawn'
+        run: node benchmarks/compare/spawn-race.cjs
+
       - name: Install dependencies and build
+        if: inputs.scenarios != 'spawn'
         run: |
           npm install --no-audit --no-fund --no-package-lock
           npm run build
 
       - name: Ladder
-        if: inputs.task == 'ladder'
+        if: inputs.task == 'ladder' && inputs.scenarios != 'spawn'
         run: |
           npm --prefix benchmarks/compare install --no-audit --no-fund --no-package-lock
           builds=()

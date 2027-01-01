@@ -43,7 +43,16 @@ function adopt<T extends object>(Base: AnyConstructor, Class: AnyConstructor, pa
 }
 
 type UpgradeCheck = (this: object, req: object) => boolean
-type UpgradingServer = import('node:http').Server & { shouldUpgradeCallback?: UpgradeCheck }
+type UpgradingServer = import('node:http').Server & {
+  shouldUpgradeCallback?: UpgradeCheck
+  [noOthers]?: boolean | undefined
+}
+
+/** The listeners for requests that don't go to the app. */
+const OTHERS = new Set<string | symbol>(['upgrade', 'connect', 'checkContinue', 'checkExpectation'])
+
+/** On a server: whether it has none of OTHERS, which watchListeners() keeps up to date. */
+const noOthers = Symbol('express.noOtherListeners')
 
 /** The upgrade checks made by returnsUpgrades(). */
 const upgradeChecks = new WeakSet<object>()
@@ -82,13 +91,43 @@ function returnsUpgrades(server: UpgradingServer): boolean {
 
 function hasOtherListeners(socket?: object): boolean {
   const server = (socket as { server?: UpgradingServer | null } | undefined)?.server
-  return (
-    typeof server?.listenerCount === 'function' &&
-    ((server.listenerCount('upgrade') > 0 && !returnsUpgrades(server)) ||
-      server.listenerCount('connect') > 0 ||
-      server.listenerCount('checkContinue') > 0 ||
-      server.listenerCount('checkExpectation') > 0)
-  )
+  if (server?.[noOthers] === true || typeof server?.listenerCount !== 'function') return false
+  if (
+    server.listenerCount('connect') > 0 ||
+    server.listenerCount('checkContinue') > 0 ||
+    server.listenerCount('checkExpectation') > 0
+  ) {
+    return true
+  }
+  if (server.listenerCount('upgrade') > 0) return !returnsUpgrades(server)
+  watchListeners(server)
+  return false
+}
+
+/**
+ * Remember that `server` has none of the listeners above until it gets one: to ask for
+ * all four takes 800 machine instructions, 2% of a small request (Node.js 24).
+ *
+ * @private
+ */
+
+function watchListeners(server: UpgradingServer): void {
+  if (server[noOthers] !== undefined) {
+    server[noOthers] = true
+    return
+  }
+  const added = (type: string | symbol) => {
+    if (OTHERS.has(type)) server[noOthers] = false
+  }
+  const removed = (_type: string | symbol, listener: unknown) => {
+    if (listener !== added) return
+    // with server.removeAllListeners(), for one
+    server[noOthers] = undefined
+    server.off('removeListener', removed)
+  }
+  Object.defineProperty(server, noOthers, { value: true, writable: true, configurable: true })
+  server.on('newListener', added)
+  server.on('removeListener', removed)
 }
 
 // Each object is checked as it's made: if the app's prototype no longer

@@ -90,6 +90,18 @@ const survives = (entries) =>
     some(entries, (e) => e.kind === 'param' && late(e.act)) && some(entries, (e) => e.acts?.some(twice) || twice(e.act))
   )
 
+// Two calls of next() in one request, and a handler that goes on later, all in a router with a
+// path: both walks then change the same req.url, and which one is first depends on the turns
+// that each copy takes
+const acts = (e) => e.acts ?? [e.act]
+const calls = (entries, test: (a: Act) => boolean) => some(entries, (e) => !e.stack && acts(e).some(test))
+const races = (entries) =>
+  some(
+    entries,
+    (e) =>
+      e.stack && (e.at ?? '/') !== '/' && calls(e.stack, twice) && calls(e.stack, (a) => /later|promise/.test(`${a}`))
+  )
+
 const at = fc.constantFrom(undefined, '/', '/a', '/:p', '/:p', '/a/:p', '/:p/:q')
 
 function stack(depth: number, act: fc.Arbitrary<Act>) {
@@ -191,6 +203,9 @@ function perform(what: Act, text: string, res, next) {
       return void next(new Error('half way'))
   }
 }
+
+/** Those that wait for the disk, or that do something else once the headers are sent. */
+const WAITS = /^(sendFile|download|static|render|an invalid header)/
 
 function add(express, target, entries, log: string[], prefix: string): void {
   for (const [i, e] of entries.entries()) {
@@ -329,7 +344,7 @@ describe('handlers that fail, against Express 5.3.0', function () {
   it(`run in the same order and give the same answers, in ${FUZZ.numRuns} random apps`, async function () {
     await fc.assert(
       fc.asyncProperty(
-        stack(2, act).filter(survives),
+        stack(2, act).filter((entries) => survives(entries) && !races(entries)),
         fc.array(request, { minLength: 2, maxLength: 4 }),
         async function (entries, requests) {
           const both = (wait: number) =>
@@ -365,9 +380,12 @@ describe('handlers that fail, against Express 5.3.0', function () {
       } = headers ?? {}
       return { answer: [status, others, hasLength && length, ...rest], log }
     }
-    // Which of two answers is first, one of them a file or a view, is up to the disk
+    // Whether the disk or the client is first, when a file or a view comes after an answer or
+    // after a second next(). And a header that isn't allowed, after the headers are sent, is
+    // refused for the one reason or the other
+    const goesOn = (act: Act) => /^(next|answer|half an answer|sendFile), |^half an answer/.test(`${act}`)
     const does = (entries, test: (act: Act) => boolean) => some(entries, (e) => e.acts?.some(test) || test(e.act))
-    const isRace = (entries) => does(entries, twice) && does(entries, (act) => `${act}` in own)
+    const isRace = (entries) => does(entries, goesOn) && does(entries, (act) => WAITS.test(`${act}`))
     await fc.assert(
       fc.asyncProperty(
         stack(2, any).filter((entries) => !isRace(entries)),
@@ -384,6 +402,10 @@ describe('handlers that fail, against Express 5.3.0', function () {
               const expected = overAny(one[i], isHead, hasLength)
               const actual = overAny(over2, isHead, hasLength)
               if (expected.answer === 'any') actual.answer = 'any'
+              // res.destroy() without an error ends an HTTP/2 stream as if it were whole
+              if (expected.answer === 'cut off' && does(entries, (act) => act === 'closed connection')) {
+                actual.answer = 'cut off'
+              }
               assert.deepStrictEqual(actual, expected)
             }
           }

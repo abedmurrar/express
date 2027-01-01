@@ -18,11 +18,14 @@ Unreleased (fork)
 * Over HTTP/2, `express-session` works (6.x). It calls `res._implicitHeader()`, which Node.js has for HTTP/1 only, so with a store that takes a moment, such as Redis, the client got a protocol error for every answer, and a 404 ended the process.
 * Over HTTP/2, `req.headers.host` and `req.get('host')` have the host (6.x), which HTTP/2 clients send as `:authority`. Both were `undefined`, so `vhost` and other middleware that reads them didn't find it. `:authority` replaces a `Host` that a client sends too, as RFC 9113 says.
 * Over HTTP/2, middleware that replaces both `res.write()` and `res.end()`, to log or count the body, gets the text of `res.end(text)` once (6.x). Node.js calls `res.write()` for it over HTTP/2 only.
+* A body for `express.text()` with malformed bytes in `gb18030`, `gbk`, `gb2312`, `euc-jp` or `iso-2022-jp` no longer ends the process when it arrives in pieces. Node's `TextDecoder` throws for some of these bytes when it gets them in pieces, and nothing could catch that. Such a body is now decoded once, when it has all arrived, as `utf-8` already was, and the malformed bytes become `�`, as they did in a body that came in one piece. An app without `express.text()` isn't affected, nor one that gives it a `verify` function. Since 5.4.0; Express 5.3.0, which decodes with `iconv-lite`, doesn't have this bug.
 
 ## 🧪 Tests
 
 * Random apps run over HTTP/1.1 and HTTP/2, and must give the same answers (6.x): 300 whose handlers set headers in every way, and 300 whose handlers fail in every way. They found the process that ended and the `HEAD` requests without an answer.
 * Popular middleware is compared over HTTP/1.1 and HTTP/2 (6.x): `express-session` with a store that answers later, `compression`, `passport`, `vhost`, `morgan`, `on-headers`, `multer` and `http-proxy-middleware`. The [HTTP/2 docs](https://github.com/abedmurrar/express/blob/6.x/docs/api/application.md#http2) name the packages that don't always work there: `cookies`, with `cookie-session`, and `multer`, `express-fileupload` and `formidable` for a form sent without a length.
+* Three parts of 5.5.20 could have broken without a test noticing, and each has a test now: a long answer with a strong `ETag` leaves in one write, `res.end()` gets no argument for a `HEAD` of a file, and a file that gets shorter while nothing listens for errors gives no error page after the headers.
+* The random tests can run with any seed. With 72 other seeds, eight of them failed: one found the crash with malformed bodies above, and seven met differences from Express 5.3.0 that are documented, or cases of their own that they judged wrongly. These stopped each run before it could find more. A random request for a part of a file is now common enough to get one in every run.
 
 6.0.0-rc.11 / 2026-12-31
 ========================

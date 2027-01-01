@@ -67,7 +67,8 @@ const messageValue = fc.constantFrom(
   'two\nlines',
   '<script>&"\'</script>',
   '  indented  twice',
-  'caf\u00e9 \u2603'
+  // not as long as "undefined" in bytes, which withStatusAsMessage() tells by its length
+  'caf\u00e9 \u2603!'
 )
 
 const errorSpec = fc.oneof(

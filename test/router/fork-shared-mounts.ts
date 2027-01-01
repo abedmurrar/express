@@ -289,8 +289,9 @@ describe('routers mounted at the same path', function () {
             for (const [url, method] of urls) {
               const [ours, tried, theirs] = await Promise.all(subjects.map(({ outer }) => run(outer, url, method)))
               assert.deepStrictEqual(ours!.trace, tried!.trace)
-              // #4059 takes whitespace, which no request has, for a rewritten URL too
-              if (!different && !/\s/.test(url)) {
+              // #4059 takes whitespace, which no request has, for a rewritten URL too, and with
+              // path-to-regexp 9 a route for / doesn't answer //
+              if (!different && !/\s|\/\/(\?|$)/.test(url)) {
                 assert.deepStrictEqual(ours!.trace, theirs!.trace)
                 compared++
               }

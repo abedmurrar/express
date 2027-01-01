@@ -96,10 +96,14 @@ describe('property: what goes in comes back', function () {
       )
     ))
 
+  // express.json() refuses this key (MIGRATING-6.md), and a browser that runs the answer of
+  // res.jsonp() as JavaScript sets an object's prototype with it
+  const withoutProto = fc.jsonValue().filter((value) => !JSON.stringify(value).includes('"__proto__"'))
+
   it('a JSON body, compressed or not', () =>
     check(
       fc.asyncProperty(
-        fc.jsonValue(),
+        withoutProto,
         fc.constantFrom<(keyof typeof compress)[]>('identity', 'gzip', 'deflate', 'br'),
         async (value, encoding) => {
           const parse = express.json({ strict: false })
@@ -189,7 +193,7 @@ describe('property: what goes in comes back', function () {
 
   it('the value of res.jsonp(), for the callback', () =>
     check(
-      fc.asyncProperty(fc.jsonValue(), async (value) => {
+      fc.asyncProperty(withoutProto, async (value) => {
         handler = (_req, res) => res.jsonp(value)
         const res = await client.request({ path: '/?callback=cb' })
         const found = []

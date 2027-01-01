@@ -404,7 +404,7 @@ app.get('/:a-:b', handler)
 
 Where two parameters share a segment and the text between them can appear more than once, give the first one only what it should match, or split the value in the handler. Also:
 
-- A path that ends with a `/` no longer gets another optional `/` after it, so `router.get('//', handler)` answers `//` but no longer `///`.
+- A path that ends with a `/` no longer gets another optional `/` after it. `app.get('/', handler)` no longer answers `GET //`, which comes from a link that joins `https://example.com/` and `/`, and gets a 404 now.
 - An empty array inside a route's array of paths (`app.get(['/a', []], handler)`) matches nothing, where Express 5 matched `/`.
 - `req.params` is an instance of path-to-regexp's null-object class: it still has no `hasOwnProperty`, `toString` or other inherited properties, and `JSON.stringify(req.params)` is the same, but `Object.getPrototypeOf(req.params)` is that class's empty prototype, not `null`, and `util.inspect()` prints `C <[Object: null prototype] {}> { id: '1' }`.
 

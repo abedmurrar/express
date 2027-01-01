@@ -278,7 +278,8 @@ const overHttp2 = {
           stream.on('error', reject)
           stream.end(body)
         }),
-      close: () => session.close()
+      // every answer is there by now, and over a pipe on Windows close() takes 50 ms more
+      close: () => session.destroy()
     }
   }
 }

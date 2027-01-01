@@ -102,7 +102,7 @@ const load = (s, d, conns = 50) => {
   return autocannon({
     url: `http://127.0.0.1:${PORT}${c.path}`,
     method: c.method,
-    // CLOSE=1: a new connection for each request, as nginx makes them by default
+    // CLOSE=1: a new connection for each request, as nginx made them by default before 1.29.7
     headers: {
       ...extra,
       ...(process.env.CLOSE ? { connection: 'close' } : {}),

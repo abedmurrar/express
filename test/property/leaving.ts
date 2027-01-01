@@ -250,10 +250,19 @@ async function serve(express, entries: Entry[], request: Request): Promise<strin
   })
   await new Promise<void>((resolve) => void server.listen(address, resolve))
 
+  // a wait without an end would keep the whole test run from ending
+  const end = Date.now() + 5000
+  async function another(what: string): Promise<void> {
+    if (Date.now() > end) {
+      const active = process.getActiveResourcesInfo().join(' ')
+      throw new Error(`${what} after 5 seconds: ${active}; ${JSON.stringify(log)}`)
+    }
+    await turn()
+  }
   // all is done when nothing happens for some turns and no file is being read
   async function quiet(): Promise<void> {
     for (let same = 0, last = ''; same < 10; ) {
-      await turn()
+      await another('still busy')
       const now = `${log.length} ${client.bytesRead} ${process.getActiveResourcesInfo().filter((name) => /^FSReq|ZLIB/.test(name)).length}`
       same = now === last && now.endsWith(' 0') ? same + 1 : 0
       last = now
@@ -261,11 +270,13 @@ async function serve(express, entries: Entry[], request: Request): Promise<strin
   }
   client.on('error', () => {}).resume()
   client.connect(address, () => void client.write(textOf(request)))
-  while (!gone) await turn()
+  while (!gone) await another('no request')
   await quiet()
   // a client that no handler sent away
   client.destroy()
-  await gone
+  let closed = false
+  void gone.then(() => (closed = true))
+  while (!closed) await another('the connection is still open')
   await quiet()
   await new Promise((resolve) => server.close(resolve))
   return log

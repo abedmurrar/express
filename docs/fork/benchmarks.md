@@ -251,6 +251,68 @@ What an app also answers, on 5.5.12. Each app gives the same answer in Express a
 | `DELETE`, answered with a 204 | +34% (27% to 38%) | 1.10× (1.04 to 1.13) |
 | A small JSON answer to a request with a browser's 13 headers | +61% (43% to 67%) | 1.20× (1.14 to 1.21) |
 
+## Answer times below full load
+
+The requests per second on this page are of servers that get as many requests as they can answer. Most servers get far fewer, and then the time an answer takes matters more.
+
+Here requests come at random moments, at a set average rate, over 100 kept connections. Each time is counted from the moment the request was due, so a pause of the server counts for every request that waits for it. A small JSON answer at 15,000 requests a second:
+
+| | Half of the answers within | 99 of 100 within | The server's CPU time for each |
+|---|---|---|---|
+| Express 5.3.0 | 47 µs | 278 µs | 27.8 µs |
+| This fork, 5.x | 34 µs | 108 µs | 20.4 µs |
+| This fork, `6.x` | 32 µs | 99 µs | 18.9 µs |
+| Fastify | 30 µs | 88 µs | 17.7 µs |
+| `node:http` | 28 µs | 84 µs | 16.6 µs |
+
+The time that 99 of 100 answers take at most, for other rates and apps:
+
+| App | Requests a second | Express 5.3.0 | 5.x | `6.x` | Fastify |
+|---|---|---|---|---|---|
+| A small JSON answer | 5,000 | 140 µs | 88 µs | 84 µs | 87 µs |
+| | 25,000 | 486 µs | 141 µs | 130 µs | 108 µs |
+| An API in six routers | 5,000 | 129 µs | 93 µs | 87 µs | 83 µs |
+| | 15,000 | 266 µs | 116 µs | 98 µs | 86 µs |
+| A small JSON answer with helmet and cors | 3,000 | 168 µs | 123 µs | 116 µs | 130 µs |
+| | 10,000 | 302 µs | 144 µs | 131 µs | 149 µs |
+
+Measured on 2027-01-01 with 5.5.22 and 6.0.0-rc.13, on six of GitHub's runners with five kinds of CPU, 7 rounds of 5 seconds each; the middle of all 42 rounds. Every framework has its default headers. 5.5.22 was in each run twice, and the two came out up to 11 µs apart in the second table, so smaller differences there say nothing.
+
+- **Against Express 5.3.0**, the slowest answers gain the most: at 25,000 requests a second, 99 of 100 come within 141 µs in place of 486.
+- **Against Fastify**, half of the answers are 3 to 5 µs later on 5.x and 1 to 3 µs later on `6.x`. With helmet and cors, 5.x is level with it, and `6.x` ahead.
+- **CPU time.** 5.x uses 1.15 to 1.20 times as much as Fastify for the two small apps and 1.01 to 1.02 times with helmet and cors; `6.x` 1.07 to 1.11 and 0.95 to 0.96 times. For the small JSON answer that's about Fastify's lead at full load: 1.17 to 1.21 times here and 1.18 to 1.21 there on an EPYC 9V74, and 1.06 to 1.10 here and 1.11 to 1.15 there on a 9V45. Every server needs more time for a request when fewer come: `node:http` 19.9 µs at 5,000 a second, and 15.1 µs at 25,000.
+
+## Answers that wait
+
+Most handlers wait for something before they answer, such as a database. Here the handler waits 20 ms and then sends a small JSON answer. A client with 50 connections can't get more than 2,500 answers a second then, whatever the framework:
+
+| | 50 connections: answers a second | CPU time, next to Fastify's | 1,000 connections: answers a second | CPU time, next to Fastify's |
+|---|---|---|---|---|
+| Express 5.3.0 | 2,382 | 1.44× (1.39 to 1.46) | 34,116 | 1.70× (1.56 to 2.01) |
+| This fork, 5.x | 2,391 | 1.15× (1.10 to 1.18) | 41,604 | 1.16× (1.13 to 1.22) |
+| This fork, `6.x` | 2,394 | 1.10× (1.08 to 1.18) | 41,293 | 1.10× (1.06 to 1.14) |
+| Fastify | 2,399 | 1 | 42,065 | 1 |
+
+With 1,000 connections the server is close to its limit, and there 5.x serves 24% more answers than Express 5.3.0 (15% to 63%), and about as many as Fastify (9% fewer to 1% more). What a framework saves in such an app is CPU time, not waiting time.
+
+Memory isn't different either. On Node.js 24, an open connection without a request takes 2.6 KB in every one of them, and a request that waits 6.3 KB on 5.x, 5.9 KB on `6.x`, 6.2 KB on Express 5.3.0, 5.4 KB on Fastify and 4.6 KB on `node:http`.
+
+The times are from 2027-01-01, with 5.5.22 and 6.0.0-rc.13, on six of GitHub's runners for each column, 7 rounds each: the middle result, and the range.
+
+## Fastify with a response schema
+
+Fastify's guide says that a schema for the response makes its JSON 2 to 3 times faster. The other numbers on this page are without one, as Express has no such schema. With one, for three sizes of answer:
+
+| JSON answer | Fastify with a schema, against Fastify without | This fork on 5.x, against Fastify with a schema |
+|---|---|---|
+| 67 bytes | 2% more requests per second (0% to 8% more) | 22% fewer requests per second (19% to 32% fewer) |
+| 20 users, 2 KB | 11% fewer (2% to 16% fewer) | 10% fewer (3% to 22% fewer) |
+| 200 users, 21 KB | 25% fewer (15% to 31% fewer) | 10% more (1% fewer to 18% more) |
+
+So on Node.js 24 a schema doesn't make Fastify faster, except a little for the smallest answer: `JSON.stringify()` is faster now than the code that Fastify makes from the schema. A schema still has its other use: a field that isn't in it stays out of the answer.
+
+Measured on 2027-01-01 with Fastify 5.12.8 and Node.js 24.24.0, on six of GitHub's runners with three kinds of CPU, 7 rounds each: the middle result, and the range.
+
 ## A new connection for each request
 
 The other speeds on this page are for connections that stay open and carry one request after the other. Some clients and proxies open a new one for each request instead. nginx did so by default before version 1.29.7.
@@ -311,6 +373,24 @@ What a serverless cold start or a restart waits for after Node.js itself has sta
 | `node:http` | 0 | 13.9 ms | 14.0 ms |
 
 "This fork" is the version after 5.5.10, which took 51.2 ms. To run it, start the Measure workflow with the task `start`: see [`benchmarks/compare`](https://github.com/abedmurrar/express/tree/master/benchmarks/compare#starting).
+
+### The first requests
+
+A new process also answers its first requests slowly, because V8 has yet to compile the code, and to find out what to optimize. This is the CPU time of a small API with two middleware and `express.json()`, which gets one request after the other:
+
+| | Express 5.3.0 | This fork, 5.x | This fork, `6.x` | Fastify |
+|---|---|---|---|---|
+| From the start of the process until it listens | 105 ms | 90 ms | 80 ms | 164 ms |
+| The first request | 6.8 ms | 6.4 ms | 7.3 ms | 5.6 ms |
+| Each of requests 11 to 100 | 312 µs | 248 µs | 235 µs | 200 µs |
+| Each of requests 1,001 to 10,000 | 85 µs | 61 µs | 59 µs | 51 µs |
+| The first 10,000 requests, without the start | 985 ms | 715 ms | 705 ms | 602 ms |
+
+Fastify answers with less CPU time from the first request on, but starts later. It has made up for that after 3,700 to 6,900 requests next to 5.x, and after 4,600 to 8,600 next to `6.x`, depending on the CPU. So a process that ends sooner, as many serverless ones do, takes less CPU time on this fork.
+
+The first request takes longer on `6.x` than on 5.x mostly because it does what 5.x has done before: the `debug` package, which 5.x loads, opens `stderr`, and with that Node.js sets up its code for sockets and streams. From the start of the process to the first answer, `6.x` takes 8% less CPU time than 5.x.
+
+Measured on 2027-01-01 with 5.5.22 and 6.0.0-rc.13 on Node.js 24.24.0: the first two rows on six of GitHub's runners, the others on six more, with the middle of 41 processes on each. The table has the middle of the six. The time includes what Node.js itself needs to start, and its other threads.
 
 ## Earlier runs
 

@@ -13,6 +13,9 @@ Unreleased (fork)
 * The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks) has the speed over HTTP/2 on `6.x`, next to Fastify's, and how much less work a request is than on Express 5.3.0 with each of 16 popular middleware.
 * A new part of [Express behind proxies](https://abedmurrar.github.io/express/guide/behind-proxies#keep-the-connections-between-the-proxy-and-the-app) is about keeping the connections between a proxy and the app: how an nginx before 1.29.7 does it, and why `server.keepAliveTimeout` has to be longer than the proxy's limit, which is 60 seconds for nginx and 5 for Node.js.
 * The benchmarks page has the work of a request that comes on a new connection, next to one on a kept connection, on Express 5.3.0, this fork and Fastify.
+* The benchmarks page has the time an answer takes when a server gets fewer requests than it could answer, on Express 5.3.0, this fork, Fastify and `node:http`. At 15,000 small JSON answers a second, 99 of 100 come within 108 µs on 5.x, 99 µs on `6.x`, 88 µs on Fastify and 278 µs on Express 5.3.0.
+* The benchmarks page has answers that wait 20 ms, as for a database, and the memory that connections take: with 1,000 connections 5.x serves 24% more of them than Express 5.3.0 and about as many as Fastify. It also has Fastify with a response schema, which on Node.js 24 makes its JSON slower for all but the smallest answer.
+* The benchmarks page has the CPU time of a new process until it listens and for its first 10,000 requests, which matters for serverless functions: Fastify has made up for its slower start after 3,700 to 6,900 requests.
 
 5.5.22 / 2027-01-01
 ===================
@@ -34,7 +37,7 @@ Unreleased (fork)
 
 ## 🐞 Bug fixes
 
-* A body for `express.text()` with malformed bytes in `gb18030`, `gbk`, `gb2312`, `euc-jp` or `iso-2022-jp` no longer ends the process when it arrives in pieces. Node's `TextDecoder` throws for some of these bytes when it gets them in pieces, and nothing could catch that. Such a body is now decoded once, when it has all arrived, as `utf-8` already was, and the malformed bytes become `�`, as they did in a body that came in one piece. An app without `express.text()` isn't affected, nor one that gives it a `verify` function. Since 5.4.0; Express 5.3.0, which decodes with `iconv-lite`, doesn't have this bug.
+* A body for `express.text()` with malformed bytes in `gb18030`, `gbk`, `gb2312`, `euc-jp` or `iso-2022-jp` no longer ends the process when it arrives in pieces. Node's `TextDecoder` throws for some of these bytes when it gets them in pieces, and nothing could catch that. Such a body is now decoded once, when it has all arrived, as `utf-8` already was, and the malformed bytes become `�`, as they did in a body that came in one piece. An app without `express.text()` isn't affected, nor one that gives it a `verify` function. Since 5.4.0; Express 5.3.0, which decodes with `iconv-lite`, doesn't have this bug. The security notice: [GHSA-3hxg-j9f5-qr9h](https://github.com/abedmurrar/express/security/advisories/GHSA-3hxg-j9f5-qr9h).
 
 ## 🧪 Tests
 

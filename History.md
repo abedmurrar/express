@@ -5,11 +5,13 @@ Unreleased (fork)
 
 * Two differences from Express 5.3.0 after an error, in an app with several routers or apps mounted at the same path (since 5.5.15). A handler that wrote part of an answer and then called `next(err)` lost that part: the client got nothing before the connection closed. And with `X-Powered-By` off in the app around them, an error page had the header all the same when one of the apps at that path has it on. A request without an error still skips the routers and apps that have no route for it.
 * `res.statusCode = Number(req.query.status)` no longer lets a client end the process. For `?status=x` that is `NaN`, which Node refuses when the response is sent, and refused again for the error page, where nothing catches it. The client gets a 500 now. Express 5.3.0 ends the process too; `res.status()` always refused such a number.
+* An error that a `res.end()` of middleware throws for a 304 of `res.sendFile()` or `express.static()` reaches the app's error handler (since 5.5.20). Express tried the answer a second time and the error was lost: with `express-session` the client got no answer, and nothing was logged. Express 5.3.0 ends the process.
 
 ## 🧪 Tests
 
 * The random tests can run with any seed. With 72 other seeds, eight of them failed: one found the crash with malformed bodies that 5.5.21 fixes, and seven met differences from Express 5.3.0 that are documented, or cases of their own that they judged wrongly. These stopped each run before it could find more; 144 more seeds then found the difference in the answer above. Requests for a part of a file and for a type that the app doesn't have are now common enough to get some in every run.
 * A new workflow runs the random tests with other seeds every week, on 5.x and 6.x, and by hand: `.github/workflows/random-tests.yml`, or `node scripts/random-tests.js <first seed> <how many>`. It prints the smallest input that shows a failure, and its seed.
+* Random apps with one to five of 15 popular packages from npm in any order, such as `compression`, `express-session`, `helmet`, `cors`, `passport` and `multer`, give the same answers as on Express 5.3.0: `test/property/middleware.ts`. 33,000 such apps differ only where the docs say so.
 
 5.5.21 / 2027-01-01
 ===================

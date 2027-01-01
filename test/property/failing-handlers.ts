@@ -90,17 +90,14 @@ const survives = (entries) =>
     some(entries, (e) => e.kind === 'param' && late(e.act)) && some(entries, (e) => e.acts?.some(twice) || twice(e.act))
   )
 
-// Two calls of next() in one request, and a handler that goes on later, all in a router with a
-// path: both walks then change the same req.url, and which one is first depends on the turns
-// that each copy takes
+// Two calls of next() in one request, and a handler that goes on later in a router with a path:
+// both walks then change the same req.url, and which one is first depends on the turns that
+// each copy takes
 const acts = (e) => e.acts ?? [e.act]
 const calls = (entries, test: (a: Act) => boolean) => some(entries, (e) => !e.stack && acts(e).some(test))
 const races = (entries) =>
-  some(
-    entries,
-    (e) =>
-      e.stack && (e.at ?? '/') !== '/' && calls(e.stack, twice) && calls(e.stack, (a) => /later|promise/.test(`${a}`))
-  )
+  calls(entries, twice) &&
+  some(entries, (e) => e.stack && (e.at ?? '/') !== '/' && calls(e.stack, (a) => /later|promise/.test(`${a}`)))
 
 const at = fc.constantFrom(undefined, '/', '/a', '/:p', '/:p', '/a/:p', '/:p/:q')
 

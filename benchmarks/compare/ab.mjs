@@ -220,3 +220,5 @@ for (const name of (process.env.ONLY ?? 'post-json@50,post-json@50@browser').spl
 }
 console.log(lines.join('\n'))
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n')
+// autocannon leaves a timer running when answers take their time
+process.exit()

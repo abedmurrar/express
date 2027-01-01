@@ -150,7 +150,7 @@ jobs:
             RATES="json:5000,15000,25000 shop:5000,15000 app:3000,10000" node benchmarks/compare/rate.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = waiting ]; then
             builds+=("5.3.0=${builds[0]#*=}/node_modules/express-baseline")
-            for n in 50 1000; do
+            for n in 1000; do
               WAIT=20 LABEL="answers after 20 ms" ONLY=json@$n node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
             done
             LABEL="at once" ONLY=json@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"

@@ -8,6 +8,7 @@ Unreleased (fork)
 ## 🧪 Tests
 
 * Random apps with several of 14 popular packages from npm, in any order, give the same answers over HTTP/2 as over HTTP/1.1 (6.x). `cookie-session` is left out, because it can't set a cookie over HTTP/2.
+* Random apps whose handlers change the request or the routes on the way call the same handlers as on Express 5.3.0: `test/property/changing.ts`. They rewrite the URL, the method, the parameters or the base URL, and add, remove, move, copy or wrap a layer of any router. In 15,000 such apps the only difference was the documented one, a `req.url` rewritten at the mount path itself.
 
 6.0.0-rc.12 / 2027-01-01
 ========================

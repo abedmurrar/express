@@ -723,6 +723,8 @@ function passThrough(
 ): void {
   const { url } = req
   const parentUrl = req.baseUrl as string
+  // as in handle(): a middleware before this router may have changed the method
+  const methods = req.method === 'OPTIONS' ? [] : undefined
   const stack = watch.layers
   let at = 0
   let idx = 0
@@ -745,7 +747,7 @@ function passThrough(
     if (++sync > 100) return setImmediate(next, err)
 
     if (req.url !== url || stack.length !== length || watch.touched) {
-      rest = walk(router as Router, req, res, done, parentParams, parentUrl, '', undefined, false, idx)
+      rest = walk(router as Router, req, res, done, parentParams, parentUrl, '', methods, false, idx)
       if (req.next === next) req.next = rest
       return void rest(err)
     }

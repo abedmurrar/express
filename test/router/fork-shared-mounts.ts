@@ -13,6 +13,7 @@ import { parse } from 'node:url'
 import { format } from 'node:util'
 import fc from 'fast-check'
 import baseline from 'express-baseline'
+import request from 'supertest'
 import createDebug from 'debug'
 import express from '../..'
 import Layer from '../../lib/router/lib/layer'
@@ -1318,6 +1319,32 @@ describe('routers mounted at the same path', function () {
       assert.strictEqual(ran, 9000)
       assert.ok(deepest > 0 && deepest < 1000, `${deepest} calls deep in one router`)
     }, 20000)
+
+    it('for a request that a middleware made an OPTIONS one, and another gave a path with a route', async function () {
+      const ran = await Promise.all(
+        [express, baseline].map(async function (express: any) {
+          const app = express()
+          const lines: string[] = []
+          for (const name of ['a', 'b', 'c', 'd', 'e']) {
+            const mounted = express.Router()
+            mounted.use(function (req, res, next) {
+              addLine(lines, `${name} ${req.method} ${req.url}`)
+              if (name === 'a') req.method = 'OPTIONS'
+              if (name === 'b') req.url = '/x'
+              next()
+            })
+            mounted.get('/x', (req, res) => res.send(name))
+            app.use(mounted)
+          }
+          const { status, text, headers } = await request(app).get('/none')
+          return { lines, status, text, allow: headers.allow }
+        })
+      )
+      assert.deepStrictEqual(ran[0], ran[1])
+      // b's own answer: no router after it is asked
+      assert.deepStrictEqual(ran[0]!.lines, ['a GET /none', 'b OPTIONS /none'])
+      assert.strictEqual(ran[0]!.allow, 'GET, HEAD')
+    })
 
     it('for OPTIONS, which answers with the methods of the routes it comes to', async function () {
       const router = express.Router()

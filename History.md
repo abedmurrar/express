@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+6.0.0-rc.12 / 2027-01-01
+========================
+
 ## ⚡ Performance
 
 * An HTTP/2 server with `app.serverOptions()` serves 10% to 15% more small answers per second, and 27% more from an app inside another (6.x; the middle of twelve machines, from 3% fewer to 34% more). The options now have `Http2ServerRequest` and `Http2ServerResponse` classes with the app's prototypes, so none is changed for each request: `http2.createSecureServer({ key, cert, allowHTTP1: true, ...app.serverOptions() }, app)`. And the names of common headers are no longer made lower-case again for each answer. Fastify was 1.32 to 1.65 times as fast over HTTP/2 and is 1.14 to 1.31 times; with the same headers it's 1.02 to 1.14 times. A 404 asks once whether a header is set, where it removed ten, and gets 5% more requests per second (from 4% fewer to 11% more), as many as Fastify's. See the [benchmarks](https://github.com/abedmurrar/express/blob/6.x/docs/fork/benchmarks.md#http2-on-the-6x-line).

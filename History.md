@@ -4,11 +4,15 @@ Unreleased (fork)
 ## 🧪 Tests
 
 * Several requests at once in random apps don't get in each other's way: `test/property/interleaved.ts`. Two to six requests are in an app at the same time and go on in a random order, from one wait of their handlers to the next. Each must see and answer exactly what it does alone, down to its URL, parameters, body, `res.locals` and headers: on 5.x what it does alone on Express 5.3.0, and on 6.x what it does alone on 6.x, also with all requests on one HTTP/2 connection.
+* Random tests that keep a line for each call of a handler stop at 1,000 lines. The mutation run plants mistakes that send a request round without end, and two of these tests then filled the memory of the machine.
 
 ## 📝 Docs
 
 * A new part of [Express behind proxies](https://abedmurrar.github.io/express/guide/behind-proxies#keep-the-connections-between-the-proxy-and-the-app) is about keeping the connections between a proxy and the app: how an nginx before 1.29.7 does it, and why `server.keepAliveTimeout` has to be longer than the proxy's limit, which is 60 seconds for nginx and 5 for Node.js.
 * The benchmarks page has the work of a request that comes on a new connection, next to one on a kept connection, on Express 5.3.0, this fork and Fastify.
+* The benchmarks page has the time an answer takes when a server gets fewer requests than it could answer, on Express 5.3.0, this fork, Fastify and `node:http`. At 15,000 small JSON answers a second, 99 of 100 come within 108 µs on 5.x, 99 µs on `6.x`, 88 µs on Fastify and 278 µs on Express 5.3.0.
+* The benchmarks page has answers that wait 20 ms, as for a database, and the memory that connections take: with 1,000 connections 5.x serves 24% more of them than Express 5.3.0 and about as many as Fastify. It also has Fastify with a response schema, which on Node.js 24 makes its JSON slower for all but the smallest answer.
+* The benchmarks page has the CPU time of a new process until it listens and for its first 10,000 requests, which matters for serverless functions: Fastify has made up for its slower start after 3,700 to 6,900 requests.
 
 6.0.0-rc.13 / 2027-01-01
 ========================
@@ -37,7 +41,7 @@ Unreleased (fork)
 
 ## 🐞 Bug fixes
 
-* Security: over HTTP/2, a header with several values that has one, such as `Location`, `ETag` or `Content-Language`, no longer ends the process (6.x). They're joined with commas, where HTTP/1.1 sends a line for each. Node.js throws for them when the answer is sent, and then for the error page too, as the header was still there. With `res.set('Location', req.query.to).send('ok')` a request with `?to=/a&to=/b` was enough, and with an array of the app's own, a 404 behind it. The error page takes `Content-Language` away, so with that one it took an answer from a callback, such as a database's.
+* Security: over HTTP/2, a header with several values that has one, such as `Location`, `ETag` or `Content-Language`, no longer ends the process (6.x). They're joined with commas, where HTTP/1.1 sends a line for each. Node.js throws for them when the answer is sent, and then for the error page too, as the header was still there. With `res.set('Location', req.query.to).send('ok')` a request with `?to=/a&to=/b` was enough, and with an array of the app's own, a 404 behind it. The error page takes `Content-Language` away, so with that one it took an answer from a callback, such as a database's. The security notice: [GHSA-mx52-vjvx-cwpg](https://github.com/abedmurrar/express/security/advisories/GHSA-mx52-vjvx-cwpg).
 * Over HTTP/2, a header with a space or a tab at the start or end of its value arrives (6.x), such as a `Content-Security-Policy` that ends with `; `. HTTP/2 doesn't allow them there, and some clients, Node.js's own among them, left the whole header out. They are taken off, as a client does over HTTP/1.1. It costs about 1% of an HTTP/2 request's instructions.
 * Over HTTP/2, a `HEAD` request for a file that's missing, or a folder, gets its answer (6.x). `res.sendFile()` never went on, so the client waited, and the callback of `res.sendFile()` and `res.download()` got `ECONNABORTED` for every `HEAD` request. `morgan`, and other middleware that asks `on-finished`, logged such a request before its answer, as `HEAD / - -`. Node.js ends the stream of a `HEAD` request at once, so `res.socket.writable` was `false`; it's `true` now until the response ends.
 * Over HTTP/2, the answer to a `HEAD` request drops what is written or piped to it, as over HTTP/1.1 (6.x). With `fs.createReadStream(file).pipe(res)` the file stayed open after each `HEAD` request, which Express answers from every `GET` route, and `await pipeline(stream, res)` never went on. Node.js does the same without Express. `res.sendFile()` and `express.static()` weren't affected.
@@ -50,7 +54,7 @@ Unreleased (fork)
 * Over HTTP/2, `req.headers.host` and `req.get('host')` have the host (6.x), which HTTP/2 clients send as `:authority`. Both were `undefined`, so `vhost` and other middleware that reads them didn't find it. `:authority` replaces a `Host` that a client sends too, as RFC 9113 says.
 * Over HTTP/2, middleware that replaces both `res.write()` and `res.end()`, to log or count the body, gets the text of `res.end(text)` once (6.x). Node.js calls `res.write()` for it over HTTP/2 only.
 * After an error, in an app with several routers or apps mounted at the same path, a client gets what a handler wrote before it called `next(err)`, as on Express 5.3.0. Since 5.5.15 and 6.0.0-rc.8 it got nothing before the connection closed.
-* Everything in 5.5.21 (its section is further down): a body for `express.text()` with malformed bytes in `gb18030`, `gbk`, `gb2312`, `euc-jp` or `iso-2022-jp` no longer ends the process when it arrives in pieces.
+* Everything in 5.5.21 (its section is further down): a body for `express.text()` with malformed bytes in `gb18030`, `gbk`, `gb2312`, `euc-jp` or `iso-2022-jp` no longer ends the process when it arrives in pieces. The security notice: [GHSA-3hxg-j9f5-qr9h](https://github.com/abedmurrar/express/security/advisories/GHSA-3hxg-j9f5-qr9h).
 * `res.statusCode = Number(req.query.status)` no longer lets a client end the process. For `?status=x` that is `NaN`, which Node refuses when the response is sent, and refused again for the error page, where nothing catches it. The client gets a 500 now. Express 5.3.0 ends the process too; `res.status()` always refused such a number.
 
 ## 🧪 Tests
@@ -292,7 +296,7 @@ See MIGRATING-6.md for what to change in an app.
 
 ## 🐞 Bug fixes
 
-* A body for `express.text()` with malformed bytes in `gb18030`, `gbk`, `gb2312`, `euc-jp` or `iso-2022-jp` no longer ends the process when it arrives in pieces. Node's `TextDecoder` throws for some of these bytes when it gets them in pieces, and nothing could catch that. Such a body is now decoded once, when it has all arrived, as `utf-8` already was, and the malformed bytes become `�`, as they did in a body that came in one piece. An app without `express.text()` isn't affected, nor one that gives it a `verify` function. Since 5.4.0; Express 5.3.0, which decodes with `iconv-lite`, doesn't have this bug.
+* A body for `express.text()` with malformed bytes in `gb18030`, `gbk`, `gb2312`, `euc-jp` or `iso-2022-jp` no longer ends the process when it arrives in pieces. Node's `TextDecoder` throws for some of these bytes when it gets them in pieces, and nothing could catch that. Such a body is now decoded once, when it has all arrived, as `utf-8` already was, and the malformed bytes become `�`, as they did in a body that came in one piece. An app without `express.text()` isn't affected, nor one that gives it a `verify` function. Since 5.4.0; Express 5.3.0, which decodes with `iconv-lite`, doesn't have this bug. The security notice: [GHSA-3hxg-j9f5-qr9h](https://github.com/abedmurrar/express/security/advisories/GHSA-3hxg-j9f5-qr9h).
 
 ## 🧪 Tests
 

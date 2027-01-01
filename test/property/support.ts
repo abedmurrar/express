@@ -10,6 +10,7 @@
 // FUZZ_SEED=$RANDOM npm test. A failure prints the seed and path that
 // reproduce it.
 
+import assert from 'node:assert'
 import http from 'node:http'
 import { Buffer } from 'node:buffer'
 import { createRequire } from 'node:module'
@@ -177,4 +178,14 @@ function qsChanged(str: string): boolean {
   return !isDeepStrictEqual(qs1.parse(str, options), qs.parse(str, options))
 }
 
-export { check, timeout, listen, PROPERTY, FUZZ, URL_CHARS, QUERY_CHARS, queryString, qsChanged }
+/**
+ * Add a line to what a test has seen, up to a number that only a request that never ends comes to.
+ * A planted mistake can make one, and its lines fill the memory, or the message of the failed
+ * comparison does.
+ */
+function addLine(lines: unknown[], line: unknown): void {
+  assert.ok(lines.length < 1000, 'the request runs in circles')
+  lines.push(line)
+}
+
+export { addLine, check, timeout, listen, PROPERTY, FUZZ, URL_CHARS, QUERY_CHARS, queryString, qsChanged }

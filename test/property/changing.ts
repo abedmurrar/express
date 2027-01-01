@@ -9,7 +9,7 @@ import fc from 'fast-check'
 import express from '../../'
 import baseline from 'express-baseline'
 import { close, request, serve } from '../differential/support'
-import { FUZZ, timeout } from './support'
+import { addLine, FUZZ, timeout } from './support'
 
 const PATHS = ['/a', '/b', '/:p', '/a/:p', '/:p/:q', '/a/b', '/*rest', '/a{/:o}', '/']
 const URLS = ['/a', '/b', '/a/b', '/a/1', '/b/2?x=1', '/A', '/a/', '/', '/a/b/c?y', '/c%20d', '/a/%zz', '/b?q=/a']
@@ -83,7 +83,7 @@ function build(express, app, entries, log: string[]): void {
 
   const called = (tag: string, req, about = '') => {
     const { method, baseUrl, url, params, route } = req
-    log.push(`${tag} ${method} ${baseUrl} ${url} ${req.path} ${JSON.stringify(params)} ${route?.path} ${about}`)
+    addLine(log, `${tag} ${method} ${baseUrl} ${url} ${req.path} ${JSON.stringify(params)} ${route?.path} ${about}`)
   }
   const added = (name: string) => (req, _res, next) => {
     called(name, req)

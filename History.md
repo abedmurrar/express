@@ -1,6 +1,15 @@
 Unreleased (fork)
 =================
 
+## 🧪 Tests
+
+* Several requests at once in random apps don't get in each other's way: `test/property/interleaved.ts`. Two to six requests are in an app at the same time and go on in a random order, from one wait of their handlers to the next. Each must see and answer exactly what it does alone, down to its URL, parameters, body, `res.locals` and headers: on 5.x what it does alone on Express 5.3.0, and on 6.x what it does alone on 6.x, also with all requests on one HTTP/2 connection.
+
+## 📝 Docs
+
+* A new part of [Express behind proxies](https://abedmurrar.github.io/express/guide/behind-proxies#keep-the-connections-between-the-proxy-and-the-app) is about keeping the connections between a proxy and the app: how an nginx before 1.29.7 does it, and why `server.keepAliveTimeout` has to be longer than the proxy's limit, which is 60 seconds for nginx and 5 for Node.js.
+* The benchmarks page has the work of a request that comes on a new connection, next to one on a kept connection, on Express 5.3.0, this fork and Fastify.
+
 6.0.0-rc.13 / 2027-01-01
 ========================
 

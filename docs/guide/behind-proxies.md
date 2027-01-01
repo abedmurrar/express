@@ -84,3 +84,46 @@ Enabling `trust proxy` will have the following impact:
 - When `X-Forwarded-Proto` or `X-Forwarded-Host` has several comma-separated values (a proxy that appends rather than replaces), `req.protocol` and `req.host` use the value the outermost trusted proxy wrote, counting trusted proxies the same way as `req.ip`. A value the client sent ahead of them is ignored. Express 5 used the first value.
 
 The `trust proxy` setting is implemented using the [proxy-addr](https://github.com/abedmurrar/proxy-addr) package. For more information, see its documentation.
+
+## Keep the connections between the proxy and the app
+
+A proxy can open a new connection to the app for each request, or keep some open and use them again. Keeping them is much less work for the app: see [the numbers](/fork/benchmarks#a-new-connection-for-each-request).
+
+nginx keeps them by default since version 1.29.7. An older one needs three lines:
+
+```nginx
+upstream app {
+  server 127.0.0.1:3000;
+  keepalive 32;
+}
+
+server {
+  location / {
+    proxy_pass http://app;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+  }
+}
+```
+
+The app then has to keep an idle connection for longer than the proxy does. Otherwise it may close one at the very moment the proxy sends the next request on it, and that request can fail with a `502`. Node.js closes an idle connection after 5 to 6 seconds, and nginx keeps it for 60 seconds ([`keepalive_timeout`](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#keepalive_timeout)), so raise the app's limit above the proxy's:
+
+::: code-group
+
+```js [JavaScript]
+const server = app.listen(3000);
+// longer than the proxy's 60 seconds
+server.keepAliveTimeout = 65_000;
+```
+
+```ts [TypeScript]
+const server = app.listen(3000);
+// longer than the proxy's 60 seconds
+server.keepAliveTimeout = 65_000;
+```
+
+:::
+
+Other proxies and load balancers have such a limit as well: look up theirs, and make the app's the longer one. The setting applies to connections made after it.
+
+`server.close()` waits for a connection that was just in use until that limit has passed, so an app that stops with it alone now takes up to 65 seconds. The [recipe for a graceful shutdown](/advanced/healthcheck-graceful-shutdown#recipe) doesn't wait for it. Without a proxy in front, leave the setting as it is.

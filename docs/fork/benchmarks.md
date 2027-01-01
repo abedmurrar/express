@@ -260,6 +260,23 @@ What an app also answers, on 5.5.12. Each app gives the same answer in Express a
 | `DELETE`, answered with a 204 | +34% (27% to 38%) | 1.10× (1.04 to 1.13) |
 | A small JSON answer to a request with a browser's 13 headers | +61% (43% to 67%) | 1.20× (1.14 to 1.21) |
 
+## A new connection for each request
+
+The other speeds on this page are for connections that stay open and carry one request after the other. Some clients and proxies open a new one for each request instead. nginx did so by default before version 1.29.7.
+
+A small JSON answer, on 5.5.22 and 6.0.0-rc.12 with 5.5.22's fixes. Measured on 2027-01-01 on six of GitHub's runners with three kinds of CPU, 5 rounds each, both kinds of connection in the same run. The time is the server's CPU time for one request; the middle result, and the range:
+
+| | On a kept connection | On a new connection | That is |
+|---|---|---|---|
+| Express 5.3.0 | 41 µs (18 to 69) | 124 µs (47 to 150) | 2.6× (2.2 to 3.3) |
+| This fork, 5.x | 23 µs (13 to 40) | 88 µs (40 to 117) | 3.0× (2.8 to 3.8) |
+| This fork, `6.x` | 22 µs (12 to 36) | 86 µs (39 to 112) | 3.1× (3.1 to 4.0) |
+| Fastify | 19 µs (12 to 30) | 76 µs (38 to 103) | 3.4× (3.2 to 4.1) |
+
+Opening and closing a connection is work for Node.js and the operating system, whatever the framework. So the frameworks are closer together than on kept connections: 5.x serves 24% (12% to 35%) more requests per second than Express 5.3.0, in place of 69% (37% to 76%), and Fastify is 1.06 times faster than 5.x (1.03 to 1.09), in place of 1.19 (1.11 to 1.36).
+
+Keeping the connections saves more than any choice of framework here. [Express behind proxies](/guide/behind-proxies#keep-the-connections-between-the-proxy-and-the-app) has the settings for it.
+
 ## Files
 
 `express.static()` and `res.sendFile()` next to Fastify's `@fastify/static`, on 5.5.12. Express is ahead here, and most of all for a file the browser already has, which it asks for with the `ETag` and gets a `304 Not Modified` for. Measured on 2026-12-28 on six of GitHub's runners with three or four kinds of CPU, 9 rounds each, one server after the other; the middle result, and the range:

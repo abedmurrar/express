@@ -102,7 +102,13 @@ const load = (s, d, conns = 50) => {
   return autocannon({
     url: `http://127.0.0.1:${PORT}${c.path}`,
     method: c.method,
-    headers: { ...extra, ...(c.body ? { 'content-type': 'application/json' } : {}), ...c.headers },
+    // CLOSE=1: a new connection for each request, as nginx makes them by default
+    headers: {
+      ...extra,
+      ...(process.env.CLOSE ? { connection: 'close' } : {}),
+      ...(c.body ? { 'content-type': 'application/json' } : {}),
+      ...c.headers
+    },
     ...(c.body ? { body: c.body } : {}),
     ...(c.requests ? { requests: c.requests.map(({ status, ...request }) => request) } : {}),
     connections: conns,

@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* Answers to `HEAD` requests from `res.send()`, `res.json()`, `res.sendStatus()` and `res.redirect()` leave with all their headers in one `writeHead()` call, as those to `GET` do: 3% to 11% less CPU for a small one. A `HEAD` cost more than the same `GET`.
+
 ## 🐞 Bug fixes
 
 * Over HTTP/2, `res.setHeaders()` works, such as with the headers of a `fetch()` answer. So do `res.getRawHeaderNames()`, `req.headersDistinct`, `req.trailersDistinct`, and `res.addTrailers()` with a list of pairs. Node.js has them over HTTP/1.1 only, so a handler that used one answered with a 500, got `undefined`, or sent a trailer named `0`.

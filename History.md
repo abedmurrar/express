@@ -20,6 +20,7 @@ Unreleased (fork)
 * Over HTTP/2, middleware that replaces both `res.write()` and `res.end()`, to log or count the body, gets the text of `res.end(text)` once (6.x). Node.js calls `res.write()` for it over HTTP/2 only.
 * After an error, in an app with several routers or apps mounted at the same path, a client gets what a handler wrote before it called `next(err)`, as on Express 5.3.0. Since 5.5.15 and 6.0.0-rc.8 it got nothing before the connection closed.
 * Everything in 5.5.21 (its section is further down): a body for `express.text()` with malformed bytes in `gb18030`, `gbk`, `gb2312`, `euc-jp` or `iso-2022-jp` no longer ends the process when it arrives in pieces.
+* `res.statusCode = Number(req.query.status)` no longer lets a client end the process. For `?status=x` that is `NaN`, which Node refuses when the response is sent, and refused again for the error page, where nothing catches it. The client gets a 500 now. Express 5.3.0 ends the process too; `res.status()` always refused such a number.
 
 ## 🧪 Tests
 

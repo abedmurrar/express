@@ -291,8 +291,8 @@ function getResourceName(req: IncomingMessage): string | null {
 function getResponseStatusCode(res: ServerResponse): number {
   let status: unknown = res.statusCode
 
-  // default status code to 500 if outside valid range
-  if (typeof status !== 'number' || status < 400 || status > 599) {
+  // default status code to 500 if outside valid range, NaN included: Node throws for it
+  if (typeof status !== 'number' || !(status >= 400 && status <= 599)) {
     status = 500
   }
 

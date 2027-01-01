@@ -1,5 +1,6 @@
 // warm-server.cjs <express dir | fastify>: a small API. Answers a message with the CPU time used so far, in µs.
 const [dir] = process.argv.slice(2)
+if (process.env.STDERR) void process.stderr
 const USER = { id: 7, name: 'Ada', email: 'ada@example.com', tags: ['a', 'b'], address: { city: 'London' } }
 const ready = (server) => {
   process.on('message', () => {

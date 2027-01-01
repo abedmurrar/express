@@ -8,7 +8,8 @@ import os from 'node:os'
 import { fileURLToPath } from 'node:url'
 const rounds = Number(process.argv[2])
 const targets = [...process.argv.slice(3).map((a) => a.split('=')), ['fastify', 'fastify']]
-const UNTIL = [0, 1, 10, 100, 1000, 10_000]
+// UNTIL=0,1,10: fewer requests. STDERR=1: the server has opened stderr before, as the debug package does
+const UNTIL = (process.env.UNTIL ?? '0,1,10,100,1000,10000').split(',').map(Number)
 const server = fileURLToPath(new URL('warm-server.cjs', import.meta.url))
 const BODY = JSON.stringify({ name: 'Ada', tags: ['a', 'b'] })
 const KINDS = [
@@ -31,6 +32,7 @@ const ask = (agent, port, [method, path, body]) =>
     req.end(body)
   })
 const got = targets.map(() => UNTIL.slice(1).map(() => []))
+const start = targets.map(() => [])
 for (let round = 0; round < rounds; round++)
   for (let i = 0; i < targets.length; i++) {
     const t = (i + round) % targets.length
@@ -42,6 +44,7 @@ for (let round = 0; round < rounds; round++)
       return (await once(child, 'message'))[0]
     }
     let before = await used()
+    start[t].push(before)
     for (let b = 1; b < UNTIL.length; b++) {
       for (let n = UNTIL[b - 1]; n < UNTIL[b]; n++) await ask(agent, port, KINDS[n % KINDS.length])
       const now = await used()
@@ -58,13 +61,16 @@ const lines = [
   '',
   `| Requests | ${targets.map(([name]) => name).join(' | ')} |`,
   `|---|${targets.map(() => '---').join('|')}|`,
+  `| from the start of the process until it listens, ms | ${start.map((list) => (median(list) / 1000).toFixed(1)).join(' | ')} |`,
   ...UNTIL.slice(1).map(
     (to, b) =>
       `| ${UNTIL[b] + 1} to ${to} | ${targets.map((_, t) => median(got[t][b]).toFixed(to > 100 ? 1 : 0)).join(' | ')} |`
   ),
-  `| all ${UNTIL.at(-1)}, ms | ${targets
+  `| all ${UNTIL.at(-1)} without the start, ms | ${targets
     .map((_, t) =>
-      (got[t].reduce((sum, list, b) => sum + median(list) * (UNTIL[b + 1] - UNTIL[b]), 0) / 1000).toFixed(0)
+      (got[t].reduce((sum, list, b) => sum + median(list) * (UNTIL[b + 1] - UNTIL[b]), 0) / 1000).toFixed(
+        UNTIL.at(-1) > 100 ? 0 : 2
+      )
     )
     .join(' | ')} |`
 ]

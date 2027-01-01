@@ -45,7 +45,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: "${{ github.workflow }} ✨ ${{ github.ref }} ${{ (inputs.scenarios == 'pipe' || inputs.scenarios == 'trace') && inputs.scenarios || inputs.task }}"
+  group: "${{ github.workflow }} ✨ ${{ github.ref }} ${{ (inputs.scenarios == 'pipe' || inputs.scenarios == 'trace' || inputs.scenarios == 'lines') && inputs.scenarios || inputs.task }}"
   cancel-in-progress: false
 
 jobs:
@@ -56,7 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        try: ${{ fromJSON(startsWith(inputs.scenarios, 'hang') && '[1, 2, 3]' || contains(fromJSON('["pipe", "trace"]'), inputs.scenarios) && '[1]' || '[1, 2, 3, 4, 5, 6]') }}
+        try: ${{ fromJSON(startsWith(inputs.scenarios, 'hang') && '[1, 2, 3]' || contains(fromJSON('["pipe", "trace", "lines"]'), inputs.scenarios) && '[1]' || '[1, 2, 3, 4, 5, 6]') }}
     env:
       AGAINST: ${{ inputs.against }}
       SCENARIOS: ${{ inputs.scenarios }}
@@ -196,6 +196,9 @@ jobs:
           elif [ "$SCENARIOS" = trace ]; then
             mkdir -p ~/Dev/express-wt && ln -s "$GITHUB_WORKSPACE" ~/Dev/express-wt/lab
             bash benchmarks/trace/mix.sh "${builds[@]}"
+          elif [ "$SCENARIOS" = lines ]; then
+            mkdir -p ~/Dev/express-wt && ln -s "$GITHUB_WORKSPACE" ~/Dev/express-wt/lab
+            bash benchmarks/trace/lines.sh "${builds[@]}"
           elif [ "$SCENARIOS" = hash ]; then
             node benchmarks/compare/hash.mjs
           elif [ "$SCENARIOS" = static ]; then

@@ -285,7 +285,7 @@ function withoutBlanks(value: unknown): unknown {
   let end = value.length
   while (isBlank(value.charCodeAt(start))) start++
   while (isBlank(value.charCodeAt(end - 1))) end--
-  return end - start === value.length ? value : value.slice(start, end)
+  return value.slice(start, end)
 }
 
 /**

@@ -10,6 +10,7 @@
 
 import type { EventEmitter } from 'node:events'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
+import type { Http2ServerRequest, Http2ServerResponse } from 'node:http2'
 import type { ListenOptions } from 'node:net'
 import type { Request } from './request'
 import type { ExpressResponse, RenderCallback, RenderOptions } from './response'
@@ -75,7 +76,8 @@ const { appMethods, mountedApps, unusedRouterGetters } =
   require('./router/lib/list-routes') as typeof import('./router/lib/list-routes')
 const { configureRouter } = require('./router/lib/configure') as typeof import('./router/lib/configure')
 const { layersOf } = require('./router/lib/stack-watch') as typeof import('./router/lib/stack-watch')
-const { isHttp2, requestPrototype, responsePrototype } = require('./http2') as typeof import('./http2')
+const { appPrototype, isHttp2, prepare, requestPrototype, responsePrototype } =
+  require('./http2') as typeof import('./http2')
 const { addsNothing, inheritPrototypes, isUnread } = require('./app-prototypes') as typeof import('./app-prototypes')
 
 /**
@@ -136,7 +138,12 @@ export interface Application extends EventEmitter, Omit<HttpMethods<ApplicationM
   /** Not in Express 5.3.0: defined by `src/express` on each app, not on this prototype object. */
   listRoutes(): RouteInfo[]
   /** Not in Express 5.3.0: defined by `src/express` on each app, not on this prototype object. */
-  serverOptions(): { IncomingMessage: typeof IncomingMessage; ServerResponse: typeof ServerResponse }
+  serverOptions(): {
+    IncomingMessage: typeof IncomingMessage
+    ServerResponse: typeof ServerResponse
+    Http2ServerRequest: typeof Http2ServerRequest
+    Http2ServerResponse: typeof Http2ServerResponse
+  }
   route(path: PathParams): Route
   engine(ext: string, fn: Engine): this
   param(name: string | string[], fn: ParamCallback): this
@@ -336,7 +343,11 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
   const nested = callback !== undefined && 'app' in req
   // 6.x: when this app's prototypes only add `app` to the caller's, req and res
   // get that (setApp) and keep the caller's prototypes, which are slow to change
-  const swaps = !nested || !addsNothing(this, reqProto, resProto)
+  const swaps =
+    !nested ||
+    !(isHttp2(req)
+      ? addsNothing(this, appPrototype(reqProto), appPrototype(resProto))
+      : addsNothing(this, reqProto, resProto))
 
   if (nested) {
     const reqApp = req.app
@@ -357,8 +368,10 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
   // prototypes made from the app's that keep its class's members (src/http2.ts)
   if (swaps) {
     if (reqProto !== this.request && isHttp2(req)) {
-      Object.setPrototypeOf(req, requestPrototype(this.request))
-      Object.setPrototypeOf(res, responsePrototype(this.response))
+      const http2Req = requestPrototype(this.request)
+      const http2Res = responsePrototype(this.response)
+      if (reqProto !== http2Req) Object.setPrototypeOf(req, http2Req)
+      if (resProto !== http2Res) Object.setPrototypeOf(res, http2Res)
     } else {
       if (reqProto !== this.request) Object.setPrototypeOf(req, this.request)
       if (resProto !== this.response) {
@@ -367,6 +380,9 @@ app.handle = function handle(this: Application, req: Request, res: ExpressRespon
       }
     }
   }
+  // once, by the first app: middleware may change the host for an app further in
+  if (req.originalUrl === undefined && isHttp2(req)) prepare(req)
+
   // reading this.request would make it, for an app that never needs one
   const unread = !swaps && isUnread(this)
   setApp(req, unread ? this : this.request.app)

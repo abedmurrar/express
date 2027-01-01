@@ -1,6 +1,23 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* An HTTP/2 server with `app.serverOptions()` serves 10% to 15% more small answers per second, and 27% more from an app inside another (6.x; the middle of twelve machines, from 3% fewer to 34% more). The options now have `Http2ServerRequest` and `Http2ServerResponse` classes with the app's prototypes, so none is changed for each request: `http2.createSecureServer({ key, cert, allowHTTP1: true, ...app.serverOptions() }, app)`. And the names of common headers are no longer made lower-case again for each answer. Fastify was 1.32 to 1.65 times as fast over HTTP/2 and is 1.14 to 1.31 times; with the same headers it's 1.02 to 1.14 times. A 404 asks once whether a header is set, where it removed ten, and gets 5% more requests per second (from 4% fewer to 11% more), as many as Fastify's. See the [benchmarks](https://github.com/abedmurrar/express/blob/6.x/docs/fork/benchmarks.md#http2-on-the-6x-line).
+
+## 🐞 Bug fixes
+
+* Security: over HTTP/2, a header that isn't allowed throws the same error as over HTTP/1.1 (6.x). Node.js checks headers over HTTP/1.1 only. With `res.set('X-Name', req.query.name)` a client could put a line break in the answer, for a proxy that turns it into HTTP/1.1 to make two headers of. With a name from the client, such as `res.set(req.query.name, 'yes')`, a bad one cut the answer off, and ended the process when it was a trailer's. This is for `res.set()`, `res.append()`, `res.setHeader()`, `res.appendHeader()`, `res.writeHead()`, `res.writeEarlyHints()` and `res.addTrailers()`.
+* Over HTTP/2, `req.signal` aborts when the client leaves before the end of the answer, and only then (6.x). It aborted after every whole answer to a GET or POST, never for a HEAD request, and not when it was first read after the client had left.
+* Over HTTP/2, `req.ip` and `req.protocol` are right in the response's `'finish'` and `'close'` too, where access logs read them (6.x). Node.js takes the connection from the request before these events, so they were `undefined` and `http`, also over TLS. `req.socket` keeps the addresses, the ports and `encrypted`.
+* Over HTTP/2, `express-session` works (6.x). It calls `res._implicitHeader()`, which Node.js has for HTTP/1 only, so with a store that takes a moment, such as Redis, the client got a protocol error for every answer, and a 404 ended the process.
+* Over HTTP/2, `req.headers.host` and `req.get('host')` have the host (6.x), which HTTP/2 clients send as `:authority`. Both were `undefined`, so `vhost` and other middleware that reads them didn't find it. `:authority` replaces a `Host` that a client sends too, as RFC 9113 says.
+* Over HTTP/2, middleware that replaces both `res.write()` and `res.end()`, to log or count the body, gets the text of `res.end(text)` once (6.x). Node.js calls `res.write()` for it over HTTP/2 only.
+
+## 🧪 Tests
+
+* Popular middleware is compared over HTTP/1.1 and HTTP/2 (6.x): `express-session` with a store that answers later, `compression`, `passport`, `vhost`, `morgan`, `on-headers`, `multer` and `http-proxy-middleware`. The [HTTP/2 docs](https://github.com/abedmurrar/express/blob/6.x/docs/api/application.md#http2) name the packages that don't always work there: `cookies`, with `cookie-session`, and `multer`, `express-fileupload` and `formidable` for a form sent without a length.
+
 6.0.0-rc.11 / 2026-12-31
 ========================
 
@@ -10,7 +27,7 @@ Unreleased (fork)
 
 ## 🐞 Bug fixes
 
-* Security: update if you use an earlier 6.0.0 candidate. A request that claims HTTP/2 in its request line, on an HTTP/1 server, is answered as one of HTTP/1.1 (6.x), as Express 5.3.0 and 5.x do.
+* Security: update if you use an earlier 6.0.0 candidate. A request that claims HTTP/2 in its request line, on an HTTP/1 server, is answered as one of HTTP/1.1 (6.x), as Express 5.3.0 and 5.x do. Before, one such request could end the process: [GHSA-w4f8-cj4g-pq35](https://github.com/abedmurrar/express/security/advisories/GHSA-w4f8-cj4g-pq35).
 * Security: `express.static()` doesn't deliver a file for a path that disguises it, such as `/%61dmin/report.pdf` or `//admin/report.pdf` for `/admin/report.pdf` (6.x). On Express 5 such a request got the file past an `app.use('/admin', checkLogin)` in front, which is compared with the path as it was written. A link with a doubled slash, such as `/static//app.css`, is a 404 now: see [MIGRATING-6.md](https://github.com/abedmurrar/express/blob/6.x/MIGRATING-6.md#expressstatic-takes-plain-paths-only).
 * Over HTTP/2, `res.set()`, `res.append()`, `res.setHeader()` and `res.appendHeader()` drop the headers about an HTTP/1 connection: `Transfer-Encoding`, `Keep-Alive`, `Upgrade`, `Proxy-Connection`, `HTTP2-Settings` and `TE` (6.x). Node.js drops `Connection` itself, but throws for these when the answer is sent. An app that sets one, as when it passes on the headers of another server, got a 500 for its answers, no answer at all to a `HEAD` request, and for a file or another stream that's piped the process ended.
 * Over HTTP/2, an answer that breaks off is an error for the client (6.x). When a handler failed after it had sent a part of its answer, the stream was closed as after a whole one, so the client took the part for all of it. Now it's closed with `INTERNAL_ERROR`, also for a file that gets shorter while it's sent. The other streams of the connection go on. Over HTTP/1.1 the connection is closed, as before.

@@ -464,14 +464,16 @@ For code that uses the `view` setting:
 
 ## Apps run on HTTP/2
 
-Express 5 couldn't route a request from Node's HTTP/2 compatibility API: it replaced the request's prototype with `app.request`, and `Http2ServerRequest` keeps `url`, `method` and `headers` on its prototype. An app can now be given to `http2.createServer()` or `http2.createSecureServer({ allowHTTP1: true, ... })` directly ([HTTP/2 in the `app.listen()` docs](docs/api/application.md#http2)). Code that worked around that, for example by calling `app(req, res, next)` and answering on `res.stream`, can be dropped.
+Express 5 couldn't route a request from Node's HTTP/2 compatibility API: it replaced the request's prototype with `app.request`, and `Http2ServerRequest` keeps `url`, `method` and `headers` on its prototype. An app can now be given to `http2.createServer(app.serverOptions(), app)` or `http2.createSecureServer({ allowHTTP1: true, ...app.serverOptions(), ... }, app)` directly ([HTTP/2 in the `app.listen()` docs](docs/api/application.md#http2)). Code that worked around that, for example by calling `app(req, res, next)` and answering on `res.stream`, can be dropped.
 
 For an HTTP/2 request:
 
 - Its prototype is made from `app.request`, with `Http2ServerRequest`'s own members over it, so `Object.getPrototypeOf(req) === app.request` is false; `Object.getPrototypeOf(Object.getPrototypeOf(req))` is `app.request`. The same goes for the response and `app.response`.
-- `req.host` and `req.hostname` come from the `:authority` pseudo-header when there is no trusted `X-Forwarded-Host`.
+- The host comes from the `:authority` pseudo-header, also in `req.headers.host` and `req.get('host')`, unless `req.host` finds a trusted `X-Forwarded-Host`.
+- `cookie-session` and the `cookies` package can't set a cookie over HTTP/2. Use `express-session`.
 - The body parsers read a body sent without `Content-Length`.
 - `res.set()` and `res.setHeader()` drop the headers about an HTTP/1 connection, such as `Transfer-Encoding` and `Keep-Alive`, which HTTP/2 doesn't allow.
+- A header with a name or value that isn't allowed throws, as over HTTP/1.1: `ERR_INVALID_HTTP_TOKEN` or `ERR_INVALID_CHAR`. Node.js itself checks that over HTTP/1.1 only.
 - An answer that breaks off because a handler failed closes the stream with `INTERNAL_ERROR`. The other streams of the connection go on.
 
 HTTP/1.1 requests, including those on an HTTP/2 server with `allowHTTP1: true`, are handled as before.

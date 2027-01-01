@@ -111,6 +111,9 @@ declare global {
       serverOptions(): {
         IncomingMessage: typeof import('http').IncomingMessage
         ServerResponse: typeof import('http').ServerResponse
+        /** For `http2.createServer()` and `http2.createSecureServer()`. */
+        Http2ServerRequest: typeof import('http2').Http2ServerRequest
+        Http2ServerResponse: typeof import('http2').Http2ServerResponse
       }
     }
   }

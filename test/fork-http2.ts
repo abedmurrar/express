@@ -12,6 +12,7 @@
 
 import assert from 'node:assert'
 import { Buffer } from 'node:buffer'
+import { execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -118,8 +119,10 @@ async function same(handler, requests) {
 
   const h1 = http.createServer(handler)
   const h2 = http2.createServer(handler)
-  const [port1, port2] = await Promise.all([listen(h1), listen(h2)])
-  const client = http2.connect('http://127.0.0.1:' + port2)
+  // an app also with its own classes for req and res
+  const own = http2.createServer(handler.serverOptions?.() ?? {}, handler)
+  const [port1, port2, port3] = await Promise.all([listen(h1), listen(h2), listen(own)])
+  const clients = [port2, port3].map((port) => http2.connect('http://127.0.0.1:' + port))
   const results = []
 
   // An error page has the stack trace, whose last calls are the server's own
@@ -130,15 +133,17 @@ async function same(handler, requests) {
   try {
     for (const req of requests) {
       const one = await overHttp1(port1, req)
-      const two = await overHttp2(client, req)
-      if (!('content-length' in two.headers)) delete one.headers['content-length']
-      assert.deepStrictEqual(two, one, (req.method || 'GET') + ' ' + req.path)
+      for (const client of clients) {
+        const two = await overHttp2(client, req)
+        if (!('content-length' in two.headers)) delete one.headers['content-length']
+        assert.deepStrictEqual(two, one, (req.method || 'GET') + ' ' + req.path)
+      }
       results.push(one)
     }
   } finally {
     Error.stackTraceLimit = stackTraceLimit
-    client.close()
-    await Promise.all([close(h1), close(h2)])
+    for (const client of clients) client.close()
+    await Promise.all([close(h1), close(h2), close(own)])
     process.removeListener('warning', onWarning)
   }
 
@@ -606,6 +611,108 @@ describe('HTTP/2 (fork)', function () {
       assert.strictEqual(result.body, 'true parent undefined /child/x')
     })
 
+    it("gives a caller that isn't an Express app, but sets req.app, its own prototypes back", async function () {
+      const inner = express()
+      let within: boolean | undefined
+      inner.use(function (req, res, next) {
+        within = Object.getPrototypeOf(Object.getPrototypeOf(req)) === inner.request && req.app === inner
+        next()
+      })
+      const server = http2.createServer(function (req, res) {
+        const own = Object.assign(req, { app: 'mine' })
+        const before = [Object.getPrototypeOf(req), Object.getPrototypeOf(res)]
+        inner(own as any, res as any, function () {
+          const after = [Object.getPrototypeOf(req), Object.getPrototypeOf(res)]
+          res.end(JSON.stringify([within, own.app, after[0] === before[0], after[1] === before[1]]))
+        })
+      })
+      const client = http2.connect('http://127.0.0.1:' + (await listen(server)))
+      try {
+        assert.deepStrictEqual(JSON.parse((await overHttp2(client, { path: '/' })).body), [true, 'mine', true, true])
+      } finally {
+        client.close()
+        await close(server)
+      }
+    })
+
+    describe('with app.serverOptions()', function () {
+      /** What the listeners of a server with the app's classes get for `req`: the listener, and its prototype. */
+      async function seen(app, headers, listeners, path = '/text') {
+        const server = http2.createServer(app.serverOptions(), app)
+        const got = []
+        for (const event of listeners) {
+          server.on(event, function (req, res) {
+            got.push([event, Object.getPrototypeOf(req) === http2.Http2ServerRequest.prototype])
+            res.end()
+          })
+        }
+        const client = http2.connect('http://127.0.0.1:' + (await listen(server)))
+        const { setPrototypeOf } = Object
+        try {
+          await overHttp2(client, { path })
+          Object.setPrototypeOf = function (o, proto) {
+            got.push(['changed', o.constructor.name])
+            return setPrototypeOf(o, proto)
+          }
+          await overHttp2(client, { path, headers })
+        } finally {
+          Object.setPrototypeOf = setPrototypeOf
+          client.close()
+          await close(server)
+        }
+        return got
+      }
+
+      it('makes requests and responses with the prototypes of the app, so none is changed', async function () {
+        assert.deepStrictEqual(await seen(app(), {}, []), [])
+      })
+
+      it('changes none for an app inside another either, unless one of them has added something', async function () {
+        const outer = express()
+        const inner = express()
+        inner.get('/text', (req, res) => void res.send(String(req.app === inner)))
+        outer.use('/in', inner)
+        assert.deepStrictEqual(await seen(outer, {}, [], '/in/text'), [])
+        ;(inner.request as any).mine = 'own'
+        const changed = [
+          ['changed', 'Http2ServerRequest'],
+          ['changed', 'Http2ServerResponse']
+        ]
+        assert.deepStrictEqual(await seen(outer, {}, [], '/in/text'), changed)
+      })
+
+      it('gives a listener for other requests the ones of Node, as its handler may assign to req.query', async function () {
+        const expect = { expect: '100-continue' }
+        assert.deepStrictEqual(await seen(app(), expect, ['checkContinue']), [['checkContinue', true]])
+        const other = await seen(app(), { expect: 'other' }, ['checkExpectation'])
+        assert.deepStrictEqual(other, [['checkExpectation', true]])
+        const [first] = await seen(app(), {}, ['connect'])
+        assert.deepStrictEqual(first, ['changed', 'Http2ServerRequest'])
+      })
+
+      it('takes an app.request that is put in the place of the first', async function () {
+        const app = express()
+        const options = app.serverOptions()
+        app.request = Object.create(app.request, { mine: { value: 'own' } })
+        app.get('/', (req, res) => void res.send((req as any).mine))
+        const server = http2.createServer(options, app)
+        const client = http2.connect('http://127.0.0.1:' + (await listen(server)))
+        assert.strictEqual((await overHttp2(client, { path: '/' })).body, 'own')
+        client.close()
+        await close(server)
+      })
+
+      it("doesn't load node:http2 for a server of HTTP/1", function () {
+        const code = `
+          const app = require('./')()
+          const http = require('node:http')
+          http.createServer(app.serverOptions(), app)
+          process.stdout.write(String(process.moduleLoadList.includes('NativeModule internal/http2/core')))`
+        const options = { cwd: path.join(__dirname, '..'), encoding: 'utf8' as const }
+        assert.strictEqual(execFileSync(process.execPath, ['-e', code], options), 'false')
+      })
+    })
+
     it('ends res.sendFile with ECONNABORTED and aborts req.signal when the client cancels the stream', async function () {
       const big = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'express-http2-')), 'big.bin')
       fs.writeFileSync(big, Buffer.alloc(8 * 1024 * 1024))
@@ -631,6 +738,93 @@ describe('HTTP/2 (fork)', function () {
       } finally {
         await client.close()
         fs.rmSync(path.dirname(big), { recursive: true })
+      }
+    })
+
+    // Node closes the stream of a whole response too, and says that the response to HEAD
+    // has finished from the start: the signal aborted for the first and not for the second
+    it('aborts req.signal when the client leaves before the end, and only then', async function () {
+      for (const own of [false, true]) {
+        for (const method of ['GET', 'HEAD', 'POST']) {
+          for (const leaves of [false, true]) {
+            const app = express()
+            const seen = new Promise<unknown[]>(function (resolve) {
+              app.all('/early', function (req, res) {
+                const signal = req.signal
+                req.on('close', () => setImmediate(() => resolve([signal.aborted, req.signal === signal])))
+                if (!leaves) res.send('whole')
+              })
+            })
+            const seenLate = new Promise<boolean>(function (resolve) {
+              app.all('/late', function (req, res) {
+                req.on('close', () => setImmediate(() => resolve(req.signal.aborted)))
+                if (!leaves) res.send('whole')
+              })
+            })
+            const client = await connect(app, own ? app.serverOptions() : {})
+            try {
+              for (const path of ['/early', '/late']) {
+                const stream = client.session.request({ ':method': method, ':path': path })
+                stream.resume().end()
+                if (leaves) stream.on('ready', () => setTimeout(() => stream.close(http2.constants.NGHTTP2_CANCEL), 20))
+              }
+              const name = `${method}, ${leaves ? 'leaves' : 'stays'}, ${own ? 'with' : 'without'} app.serverOptions()`
+              assert.deepStrictEqual(await seen, [leaves, true], name)
+              assert.strictEqual(await seenLate, leaves, name + ', first read afterwards')
+            } finally {
+              await client.close()
+            }
+          }
+        }
+      }
+    })
+
+    // Node takes the connection from the stream before them, and loggers read req.ip there
+    it("keeps the address of the client for the response's finish and close", async function () {
+      const app = express()
+      const seen: unknown[][] = []
+      const wanted: unknown[][] = []
+      app.get('/', function (req, res) {
+        function read() {
+          const { socket } = req
+          return [req.ip, req.protocol, socket.remoteAddress, socket.remotePort, socket.localPort, typeof socket.on]
+        }
+        wanted.push(read(), read())
+        res.on('finish', () => seen.push(read()))
+        res.on('close', () => seen.push(read()))
+        res.end()
+      })
+      for (const options of [{}, app.serverOptions()]) {
+        const client = await connect(app, options)
+        try {
+          await overHttp2(client.session, { path: '/' })
+          await overHttp2(client.session, { path: '/' })
+        } finally {
+          await client.close()
+        }
+      }
+      assert.strictEqual(seen.length, 8)
+      assert.deepStrictEqual(seen, wanted)
+      assert.deepStrictEqual(seen[0]?.slice(0, 3), ['127.0.0.1', 'http', '127.0.0.1'])
+    })
+
+    it('takes a request whose client has left already', async function () {
+      const app = express()
+      const seen = new Promise<unknown[]>(function (resolve) {
+        app.use(function (req, res) {
+          resolve([req.ip, req.protocol, req.get('host'), req.signal.aborted])
+          res.end()
+        })
+      })
+      const client = await connect(function (req, res) {
+        req.on('close', () => setImmediate(() => app(req, res)))
+      })
+      try {
+        const stream = client.session.request({ ':path': '/', ':authority': 'example.com' })
+        stream.on('ready', () => setTimeout(() => stream.close(http2.constants.NGHTTP2_CANCEL), 20))
+        assert.deepStrictEqual(await seen, [undefined, 'http', 'example.com', true])
+      } finally {
+        await client.close()
       }
     })
 
@@ -665,6 +859,93 @@ describe('HTTP/2 (fork)', function () {
       } finally {
         await client.close()
       }
+    })
+
+    it('takes the name of a header in any letter case, as over HTTP/1.1', async function () {
+      const NAMES = ['Content-Type', 'ETag', 'Cache-Control', 'Vary', 'X-Kept', 'x-lower', ' Location ']
+      const app = express()
+      app.get('/', function (req, res) {
+        const seen: unknown[] = []
+        for (const name of NAMES) {
+          const forms = [name, name.toLowerCase(), name.toUpperCase()]
+          for (const set of forms) {
+            // HTTP/1.1 refuses a name with spaces, which HTTP/2 trims
+            const as = (form: string) => (req.httpVersionMajor === 1 ? form.trim() : form)
+            res.setHeader(as(set), 'a')
+            res.appendHeader(as(set), 'b')
+            seen.push(res.getHeaderNames())
+            for (const form of forms)
+              seen.push([res.hasHeader(as(form)), String(res.getHeader(as(form))), String(res.get(as(form)))])
+            res.removeHeader(as(set))
+            seen.push(res.getHeaderNames(), res.hasHeader(as(name)), res.getHeader(as(name)) === undefined)
+          }
+        }
+        for (const method of ['getHeader', 'hasHeader', 'removeHeader']) {
+          for (const name of [undefined, 1, null]) {
+            assert.throws(() => (res as any)[method](name), { code: 'ERR_INVALID_ARG_TYPE' }, method)
+          }
+        }
+        res.set('ETag', '"1"').set('CACHE-CONTROL', 'no-cache').set('vary', 'Accept').json(seen)
+      })
+      const answers = await same(app, [{ path: '/' }])
+      assert.strictEqual(JSON.parse(answers[0].body).length, NAMES.length * 3 * 7)
+    })
+
+    // Node checks them over HTTP/1.1 only. A proxy that speaks HTTP/1.1 with the client
+    // could make two headers of a value with a line break, a bad name cut the answer off,
+    // and a bad trailer name ended the process
+    it('refuses the names and values of headers that HTTP/1.1 refuses', async function () {
+      const HEADERS: [string, any, number][] = [
+        ['X-V', 'plain', 200],
+        ['X-V', ['a', 'b'], 200],
+        ['X-V', 'a\r\nX-Evil: 1', 400],
+        ['X-V', 'a\nb', 400],
+        ['X-V', 'a\0b', 400],
+        ['X-V', 'a\u010ab', 400],
+        ['X-V', ['a', 'b\n'], 400],
+        ['', 'v', 400],
+        ['bad name', 'v', 400],
+        ['X-V:', 'v', 400],
+        [':status', 'v', 400],
+        ['X-V\r\nX-Evil', 'v', 400],
+        ['é', 'v', 400]
+      ]
+      const WAYS: Record<string, (res: express.Response, name: string, value: any) => unknown> = {
+        set: (res, name, value) => res.set(name, value),
+        append: (res, name, value) => res.append(name, value),
+        setHeader: (res, name, value) => res.setHeader(name, value),
+        appendHeader: (res, name, value) => res.appendHeader(name, value),
+        addTrailers: (res, name, value) => res.addTrailers({ [name]: value }),
+        writeEarlyHints: (res, name, value) => res.writeEarlyHints({ link: '</a>; rel=preload', [name]: value }),
+        'writeHead with an object': (res, name, value) => res.writeHead(200, { [name]: value }),
+        'writeHead with a list': (res, name, value) => res.writeHead(200, [name, value]),
+        'writeHead with pairs': (res, name, value) => res.writeHead(200, [[name, value]] as any)
+      }
+      const app = express()
+      app.get('/:way/:header', function (req, res) {
+        const [name, value] = HEADERS[Number(req.params.header)] as (typeof HEADERS)[0]
+        try {
+          WAYS[req.params.way]?.(res, name, value)
+          res.end('sent')
+        } catch (err: any) {
+          res.status(400).send(err.code)
+        }
+      })
+      app.get('/missing', function (_req, res) {
+        assert.throws(() => res.setHeader('X-V', undefined as any), { code: 'ERR_HTTP_INVALID_HEADER_VALUE' })
+        assert.throws(() => res.writeEarlyHints(undefined as any), { code: 'ERR_INVALID_ARG_TYPE' })
+        res.end()
+      })
+      for (const way of Object.keys(WAYS)) {
+        const paths = HEADERS.map((_header, i) => ({ path: `/${encodeURIComponent(way)}/${i}` }))
+        const statuses = (await same(app, paths)).map((res) => res.status)
+        assert.deepStrictEqual(
+          statuses,
+          HEADERS.map(([, , status]) => status),
+          way
+        )
+      }
+      await same(app, [{ path: '/missing' }])
     })
 
     // a stream destroyed without an error ends for the client as a whole answer does
@@ -722,55 +1003,66 @@ describe('HTTP/2 (fork)', function () {
       }
     })
 
-    it('answers HTTP/2 and HTTP/1.1 on http2.createSecureServer({ allowHTTP1: true })', async function () {
-      // TLS with a pre-shared key needs no certificate (as in test/app.listen.js)
-      const psk = crypto.randomBytes(32)
-      const tls = { ciphers: 'PSK-AES128-GCM-SHA256', maxVersion: 'TLSv1.2' as const }
-      const server = express()
-      server.get('/', function (req, res) {
-        res.json({ version: req.httpVersion, protocol: req.protocol, secure: req.secure, host: req.host })
+    for (const [name, options] of [
+      ['', () => ({})],
+      [', with app.serverOptions()', (app) => app.serverOptions()]
+    ] as const) {
+      it('answers HTTP/2 and HTTP/1.1 on http2.createSecureServer({ allowHTTP1: true })' + name, async function () {
+        // TLS with a pre-shared key needs no certificate (as in test/app.listen.js)
+        const psk = crypto.randomBytes(32)
+        const tls = { ciphers: 'PSK-AES128-GCM-SHA256', maxVersion: 'TLSv1.2' as const }
+        const server = express()
+        const logged: unknown[] = []
+        server.get('/', function (req, res) {
+          res.on('finish', () => logged.push([req.ip, req.protocol, req.secure]))
+          res.json({ version: req.httpVersion, protocol: req.protocol, secure: req.secure, host: req.host })
+        })
+        const secure = http2.createSecureServer(
+          { ...tls, allowHTTP1: true, pskCallback: () => psk, ...options(server) },
+          server
+        )
+        const port = await listen(secure)
+        const clientTls = {
+          ...tls,
+          pskCallback: () => ({ psk, identity: 'test' }),
+          checkServerIdentity: () => undefined
+        }
+        const session = http2.connect('https://127.0.0.1:' + port, clientTls)
+        try {
+          const two = await overHttp2(session, { path: '/', headers: { host: 'example.com' } })
+          const one = await new Promise<any>(function (resolve, reject) {
+            const https = require('node:https')
+            https
+              .get(
+                { host: '127.0.0.1', port, path: '/', headers: { host: 'example.com' }, agent: false, ...clientTls },
+                function (res) {
+                  let body = ''
+                  res.setEncoding('utf8')
+                  res.on('data', (chunk) => (body += chunk))
+                  res.on('end', () => resolve(JSON.parse(body)))
+                }
+              )
+              .on('error', reject)
+          })
+          assert.deepStrictEqual(JSON.parse(two.body), {
+            version: '2.0',
+            protocol: 'https',
+            secure: true,
+            host: 'example.com'
+          })
+          assert.deepStrictEqual(one, { version: '1.1', protocol: 'https', secure: true, host: 'example.com' })
+        } finally {
+          session.close()
+          await close(secure)
+        }
+        assert.deepStrictEqual(logged, Array(2).fill(['127.0.0.1', 'https', true]))
       })
-      const secure = http2.createSecureServer({ ...tls, allowHTTP1: true, pskCallback: () => psk }, server)
-      const port = await listen(secure)
-      const clientTls = {
-        ...tls,
-        pskCallback: () => ({ psk, identity: 'test' }),
-        checkServerIdentity: () => undefined
-      }
-      const session = http2.connect('https://127.0.0.1:' + port, clientTls)
-      try {
-        const two = await overHttp2(session, { path: '/', headers: { host: 'example.com' } })
-        const one = await new Promise<any>(function (resolve, reject) {
-          const https = require('node:https')
-          https
-            .get(
-              { host: '127.0.0.1', port, path: '/', headers: { host: 'example.com' }, agent: false, ...clientTls },
-              function (res) {
-                let body = ''
-                res.setEncoding('utf8')
-                res.on('data', (chunk) => (body += chunk))
-                res.on('end', () => resolve(JSON.parse(body)))
-              }
-            )
-            .on('error', reject)
-        })
-        assert.deepStrictEqual(JSON.parse(two.body), {
-          version: '2.0',
-          protocol: 'https',
-          secure: true,
-          host: 'example.com'
-        })
-        assert.deepStrictEqual(one, { version: '1.1', protocol: 'https', secure: true, host: 'example.com' })
-      } finally {
-        session.close()
-        await close(secure)
-      }
-    })
+    }
   })
 })
 
-async function connect(handler) {
-  const server = http2.createServer(handler)
+async function connect(handler, options = {}) {
+  const server = http2.createServer(options, handler)
   const port = await listen(server)
   const session = http2.connect('http://127.0.0.1:' + port)
   return {

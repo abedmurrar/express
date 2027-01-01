@@ -920,11 +920,19 @@ const fs = require('node:fs');
 
 http2
   .createSecureServer(
-    { key: fs.readFileSync('key.pem'), cert: fs.readFileSync('cert.pem'), allowHTTP1: true },
+    {
+      key: fs.readFileSync('key.pem'),
+      cert: fs.readFileSync('cert.pem'),
+      allowHTTP1: true,
+      ...app.serverOptions(),
+    },
     app
   )
   .listen(443);
 ```
+
+[`app.serverOptions()`](#appserveroptions) may be left out. The answers are the same then, and take the
+server longer.
 
 An HTTP/2 request gets a prototype made from `app.request`, with
 `Http2ServerRequest`'s own members (`url`, `method`, `headers`, `stream`,
@@ -933,8 +941,10 @@ An HTTP/2 request gets a prototype made from `app.request`, with
 `createPushResponse()`. Members added to `app.request` and `app.response`
 show on both, at any time. The differences from HTTP/1.1:
 
-- `req.host` and `req.hostname` come from the `:authority` pseudo-header when
-  the request has no `X-Forwarded-Host` that `trust proxy` accepts.
+- The host comes from the `:authority` pseudo-header, which HTTP/2 clients send
+  instead of `Host`. Express puts it in `req.headers.host` as well, so
+  `req.get('host')` and middleware find it there. It replaces a `Host` that a
+  client sends too.
 - The body parsers read a body that comes without `Content-Length`, which
   HTTP/2 doesn't require: a request has one unless the client ended the
   stream with its headers.
@@ -951,7 +961,48 @@ show on both, at any time. The differences from HTTP/1.1:
   don't have, such as `req._dump` and `res.setHeaders`, are those classes'
   own (`undefined`, or what they inherit). `req instanceof
   http.IncomingMessage` and `res instanceof http.ServerResponse` are still true,
-  through `app.request` and `app.response`.
+  through `app.request` and `app.response`. `res._implicitHeader()` is there, as
+  `express-session` needs it.
+
+`express-session`, `compression`, `helmet`, `cors`, `morgan`, `passport`, `cookie-parser`,
+`express-rate-limit`, `vhost` and `http-proxy-middleware` give the same answers over
+HTTP/2 as over HTTP/1.1. These packages don't always:
+
+- **`cookies`, and `cookie-session`, which uses it,** can't set a cookie over HTTP/2.
+  They call the `setHeader()` of Node's HTTP/1 response on every response of an
+  Express app. `cookies` throws, and `cookie-session` loses the session without an
+  error. Use `express-session`.
+- **`multer`, `express-fileupload` and `formidable`** read a form only when the request
+  has a `Content-Length`, which browsers send. Without one, the first two find no form,
+  and `formidable` fails.
+- **`express-minify`** sends no body.
+- **Packages that make a Fetch `Request` or `Headers` from `req.headers`,** such as
+  `@react-router/express` and `better-sse`, throw: `Headers` refuses the names Node.js adds
+  for HTTP/2, such as `:method`. This hides them from a copy, and `req.headers[':method']`
+  still works:
+
+  ```js
+  app.use((req, res, next) => {
+    for (const name of Object.keys(req.headers)) {
+      if (name[0] === ':') Object.defineProperty(req.headers, name, { enumerable: false });
+    }
+    next();
+  });
+  ```
+
+Some monitoring tools see less of an app on an HTTP/2 server than on an HTTP/1.1 one. The
+reasons are in the tools (tried on 2026-12-31 with `@sentry/node` 11.28.0, `dd-trace` 6.31.0,
+`elastic-apm-node` 4.20.0 and `@opentelemetry/instrumentation-http` 0.303.0):
+
+- **Sentry** records the same routes, spans and errors.
+- **Datadog** loses the trace of a request that a handler answers without calling `next()`,
+  unless its spans for middleware are off: `tracer.use('router', { middleware: false })`.
+  Its App and API Protection blocks the same requests.
+- **Elastic APM** records each request as `GET unknown route`.
+- **OpenTelemetry**'s HTTP instrumentation doesn't watch HTTP/2 servers.
+
+Behind a proxy that speaks HTTP/2 with the browser and HTTP/1.1 with the app, none of this
+applies.
 
 ### app.listRoutes()
 
@@ -1571,9 +1622,10 @@ app
 
 This is a fork addition; Express 5.3.0 has no `app.serverOptions()`.
 
-Returns `{ IncomingMessage, ServerResponse }`: the classes `app.listen()` gives its server, which make
-each request's `req` and `res` with the app's prototypes. Pass them to `http.createServer()` or
-`https.createServer()` along with the app:
+Returns `{ IncomingMessage, ServerResponse, Http2ServerRequest, Http2ServerResponse }`: classes that make
+each request's `req` and `res` with the app's prototypes. `app.listen()` gives its server the first two,
+and the last two are for HTTP/2 (6.x). Pass them all to the function that makes your server, along with
+the app; it takes the ones it needs:
 
 ```js
 const http = require('node:http');
@@ -1583,6 +1635,12 @@ http.createServer(app.serverOptions(), app).listen(80);
 https.createServer({ key, cert, ...app.serverOptions() }, app).listen(443);
 ```
 
+```js
+const http2 = require('node:http2');
+
+http2.createSecureServer({ key, cert, allowHTTP1: true, ...app.serverOptions() }, app).listen(443);
+```
+
 Without them, Node.js makes `req` and `res` with its own classes, and the app changes their prototypes
 on every request. On Node.js 24 that takes about 2.5 µs per request: timed on a CI runner on 2026-12-27
 (Node.js 24.24, without the network or HTTP parsing), a route that sends "Hello World!" took 7.8 µs,
@@ -1590,8 +1648,9 @@ against 5.3 µs with the app's classes. On Node.js 20 to 23 it makes a small app
 [about four times slower](/fork/benchmarks#on-nodejs-22). Responses are the same either way.
 
 `http.createServer(app)` needs no options: the app gives the server its classes on the first request. It
-does that only when it is the server's one `request` listener. So use `app.serverOptions()` when a
-function of yours calls the app:
+does that only when it is the server's one `request` listener. An HTTP/2 server always needs them, as
+Node.js looks at its options once, before the first request. So use `app.serverOptions()` for HTTP/2, and
+when a function of yours calls the app:
 
 ```js
 http.createServer(app.serverOptions(), (req, res) => {

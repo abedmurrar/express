@@ -12,11 +12,15 @@ import express from '../..'
 
 const FIXTURES = path.join(__dirname, '..', 'fixtures')
 const JSON_BODY = 'Content-Type: application/json\r\nContent-Length: 7\r\n\r\n{"a":1}'
+const HALF_A_BODY = 'Content-Length: 6\r\n\r\nabc'
 
-/** Sends `text` as it is and returns all that comes back until the end of the connection. */
-function exchange(port: number, text: string) {
+/** Sends `text` as it is, and `later` when the server has it, and returns all that comes back. */
+function exchange(port: number, text: string, later = '') {
   return new Promise<string>((resolve, reject) => {
-    const socket = net.connect(port, '127.0.0.1', () => socket.write(text))
+    const socket = net.connect(port, '127.0.0.1', () => {
+      socket.write(text)
+      if (later) setTimeout(() => socket.write(later), 20)
+    })
     let answer = ''
     socket.on('data', (chunk) => {
       answer += chunk
@@ -35,7 +39,7 @@ function createApp() {
     res.write('part')
     next(new Error('after a part'))
   })
-  app.get('/thrown', () => {
+  app.all('/thrown', () => {
     throw Object.assign(new Error('refused'), { status: 403, headers: { 'X-Reason': 'none' } })
   })
   app.use('/files', express.static(FIXTURES))
@@ -65,7 +69,7 @@ describe('a request line that claims HTTP/2 (fork)', function () {
         server.close(done)
       })
 
-      for (const [line, rest = '\r\n'] of [
+      for (const [line, rest = '\r\n', later] of [
         ['GET /text'],
         ['HEAD /text'],
         ['GET /host'],
@@ -80,12 +84,15 @@ describe('a request line that claims HTTP/2 (fork)', function () {
         ['GET /thrown'],
         ['GET /part'],
         ['POST /json', JSON_BODY],
-        ['POST /none', JSON_BODY]
+        ['POST /none', JSON_BODY],
+        // the final handler waits for the rest of the body: 6.0.0-rc.10 ended the process
+        ['POST /none', HALF_A_BODY, 'def'],
+        ['POST /thrown', HALF_A_BODY, 'def']
       ]) {
-        it(line, async function () {
+        it(later ? line + ', the body in two parts' : line, async function () {
           const { port } = server.address() as AddressInfo
           const ask = (version: string) =>
-            exchange(port, `${line} HTTP/${version}\r\nHost: a.test\r\nConnection: close\r\n${rest}`)
+            exchange(port, `${line} HTTP/${version}\r\nHost: a.test\r\nConnection: close\r\n${rest}`, later)
           const answer = await ask('2.0')
           assert.strictEqual(answer, await ask('1.1'))
           if (line !== 'GET /part') assert.match(answer, /^HTTP\/1\.1 \d{3} /)

@@ -251,6 +251,37 @@ What an app also answers, on 5.5.12. Each app gives the same answer in Express a
 | `DELETE`, answered with a 204 | +34% (27% to 38%) | 1.10× (1.04 to 1.13) |
 | A small JSON answer to a request with a browser's 13 headers | +61% (43% to 67%) | 1.20× (1.14 to 1.21) |
 
+## Answer times below full load
+
+The requests per second on this page are of servers that get as many requests as they can answer. Most servers get far fewer, and then the time an answer takes matters more.
+
+Here requests come at random moments, at a set average rate, over 100 kept connections. Each time is counted from the moment the request was due, so a pause of the server counts for every request that waits for it. A small JSON answer at 15,000 requests a second:
+
+| | Half of the answers within | 99 of 100 within | The server's CPU time for each |
+|---|---|---|---|
+| Express 5.3.0 | 47 µs | 278 µs | 27.8 µs |
+| This fork, 5.x | 34 µs | 108 µs | 20.4 µs |
+| This fork, `6.x` | 32 µs | 99 µs | 18.9 µs |
+| Fastify | 30 µs | 88 µs | 17.7 µs |
+| `node:http` | 28 µs | 84 µs | 16.6 µs |
+
+The time that 99 of 100 answers take at most, for other rates and apps:
+
+| App | Requests a second | Express 5.3.0 | 5.x | `6.x` | Fastify |
+|---|---|---|---|---|---|
+| A small JSON answer | 5,000 | 140 µs | 88 µs | 84 µs | 87 µs |
+| | 25,000 | 486 µs | 141 µs | 130 µs | 108 µs |
+| An API in six routers | 5,000 | 129 µs | 93 µs | 87 µs | 83 µs |
+| | 15,000 | 266 µs | 116 µs | 98 µs | 86 µs |
+| A small JSON answer with helmet and cors | 3,000 | 168 µs | 123 µs | 116 µs | 130 µs |
+| | 10,000 | 302 µs | 144 µs | 131 µs | 149 µs |
+
+Measured on 2027-01-01 with 5.5.22 and 6.0.0-rc.13, on six of GitHub's runners with five kinds of CPU, 7 rounds of 5 seconds each; the middle of all 42 rounds. Every framework has its default headers. 5.5.22 was in each run twice, and the two came out up to 11 µs apart in the second table, so smaller differences there say nothing.
+
+- **Against Express 5.3.0**, the slowest answers gain the most: at 25,000 requests a second, 99 of 100 come within 141 µs in place of 486.
+- **Against Fastify**, half of the answers are 3 to 5 µs later on 5.x and 1 to 3 µs later on `6.x`. With helmet and cors, 5.x is level with it, and `6.x` ahead.
+- **CPU time.** 5.x uses 1.15 to 1.20 times as much as Fastify for the two small apps and 1.01 to 1.02 times with helmet and cors; `6.x` 1.07 to 1.11 and 0.95 to 0.96 times. For the small JSON answer that's about Fastify's lead at full load: 1.17 to 1.21 times here and 1.18 to 1.21 there on an EPYC 9V74, and 1.06 to 1.10 here and 1.11 to 1.15 there on a 9V45. Every server needs more time for a request when fewer come: `node:http` 19.9 µs at 5,000 a second, and 15.1 µs at 25,000.
+
 ## A new connection for each request
 
 The other speeds on this page are for connections that stay open and carry one request after the other. Some clients and proxies open a new one for each request instead. nginx did so by default before version 1.29.7.

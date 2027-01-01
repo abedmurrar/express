@@ -13,6 +13,7 @@ Unreleased (fork)
 * The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks) has the speed over HTTP/2 on `6.x`, next to Fastify's, and how much less work a request is than on Express 5.3.0 with each of 16 popular middleware.
 * A new part of [Express behind proxies](https://abedmurrar.github.io/express/guide/behind-proxies#keep-the-connections-between-the-proxy-and-the-app) is about keeping the connections between a proxy and the app: how an nginx before 1.29.7 does it, and why `server.keepAliveTimeout` has to be longer than the proxy's limit, which is 60 seconds for nginx and 5 for Node.js.
 * The benchmarks page has the work of a request that comes on a new connection, next to one on a kept connection, on Express 5.3.0, this fork and Fastify.
+* The benchmarks page has the time an answer takes when a server gets fewer requests than it could answer, on Express 5.3.0, this fork, Fastify and `node:http`. At 15,000 small JSON answers a second, 99 of 100 come within 108 µs on 5.x, 99 µs on `6.x`, 88 µs on Fastify and 278 µs on Express 5.3.0.
 
 5.5.22 / 2027-01-01
 ===================

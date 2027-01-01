@@ -96,6 +96,8 @@ app.put('/notes/:id', async (req, res) => {
 
 When a middleware replaces `res.end`, `res.send()`, `res.json()` and `res.jsonp()` always call it with a `Buffer`. Express 5 does so too, unless it makes no `ETag`: with `app.disable('etag')`, or an `ETag` the app set, a body of less than 1,000 characters came as a string and its encoding.
 
+So a header with letters outside ASCII, such as `res.set('X-Name', 'José')`, always leaves in Latin-1. In those two cases Express 5 sent it in UTF-8, as Node.js does when the headers leave together with a string, and a client read `JosÃ©`.
+
 A middleware that reads the body in `res.end` has to take both on Express 5, and still works. One that was only tried with `etag` off and takes strings alone needs this:
 
 ```js

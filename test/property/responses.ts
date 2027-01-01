@@ -228,6 +228,15 @@ const overHttp2 = {
 }
 
 /**
+ * A header outside ASCII, which Node writes as UTF-8 when a text body leaves with it. Express
+ * 5.3.0 gives Node a text when the app has set an ETag, and 6.x always bytes.
+ */
+function asText(header: string): string {
+  const utf8 = Buffer.from(header, 'latin1').toString()
+  return utf8.includes('\ufffd') ? header : utf8
+}
+
+/**
  * What must be the same over both protocols. Not the headers of an HTTP/1 connection, on
  * how many lines a header is, or whether Node adds a length (HTTP/2 doesn't need one).
  */
@@ -236,9 +245,7 @@ function overAny({ error, status, headers = [], body, log }, hasLength: boolean)
   for (const line of headers) {
     const at = line.indexOf(': ')
     const name = line.slice(0, at)
-    // Node writes a header outside ASCII as UTF-8 when the body leaves with it
-    const utf8 = Buffer.from(line.slice(at + 2), 'latin1').toString()
-    const value = utf8.includes('\ufffd') ? line.slice(at + 2) : utf8
+    const value = asText(line.slice(at + 2))
     lines.set(name, lines.has(name) ? `${lines.get(name)}, ${value}` : value)
   }
   for (const name of ['connection', 'transfer-encoding']) lines.delete(name)
@@ -321,6 +328,7 @@ describe('differential fuzzing of the response methods against Express 5.3.0', f
     await fc.assert(
       fc.asyncProperty(settings, fc.array(sent, { minLength: 5, maxLength: 5 }), async function (set, requests) {
         const [expected, actual] = await Promise.all([run(onSixX(baseline), set, requests), run(ours, set, requests)])
+        for (const answer of [...expected, ...actual]) answer.headers = answer.headers?.map(asText)
         assert.deepStrictEqual(actual, expected)
       }),
       runs

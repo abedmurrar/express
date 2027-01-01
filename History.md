@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* Over HTTP/2, `res.sendFile()`, `res.download()` and `express.static()` close the file when the client has left before it was opened (6.x). It stayed open until the process ended, and enough canceled requests could use up the files a process may open. Node.js takes `res.socket` away then, so the response looked like one that is still to be sent. It now stays, and isn't writable, as over HTTP/1.1, which also helps packages from npm that serve files with `send` or `serve-static`. HTTP/1.1, 5.x and Express 5.3.0 don't have this bug.
+
 ## 🧪 Tests
 
 * Several requests at once in random apps don't get in each other's way: `test/property/interleaved.ts`. Two to six requests are in an app at the same time and go on in a random order, from one wait of their handlers to the next. Each must see and answer exactly what it does alone, down to its URL, parameters, body, `res.locals` and headers: on 5.x what it does alone on Express 5.3.0, and on 6.x what it does alone on 6.x, also with all requests on one HTTP/2 connection.

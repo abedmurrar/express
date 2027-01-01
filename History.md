@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.22 / 2027-01-01
+===================
+
 ## 🐞 Bug fixes
 
 * Two differences from Express 5.3.0 after an error, in an app with several routers or apps mounted at the same path (since 5.5.15). A handler that wrote part of an answer and then called `next(err)` lost that part: the client got nothing before the connection closed. And with `X-Powered-By` off in the app around them, an error page had the header all the same when one of the apps at that path has it on. A request without an error still skips the routers and apps that have no route for it.

@@ -377,12 +377,13 @@ describe('handlers that fail, against Express 5.3.0', function () {
       } = headers ?? {}
       return { answer: [status, others, hasLength && length, ...rest], log }
     }
-    // Whether the disk or the client is first, when a file or a view comes after an answer or
-    // after a second next(). And a header that isn't allowed, after the headers are sent, is
+    // Whether the disk or the client is first, when a file, a view or a request's body comes after
+    // an answer or after a second next(). And a header that isn't allowed, after the headers are sent, is
     // refused for the one reason or the other
     const goesOn = (act: Act) => /^(next|answer|half an answer|sendFile), |^half an answer/.test(`${act}`)
     const does = (entries, test: (act: Act) => boolean) => some(entries, (e) => e.acts?.some(test) || test(e.act))
-    const isRace = (entries) => does(entries, goesOn) && does(entries, (act) => WAITS.test(`${act}`))
+    const isRace = (entries) =>
+      does(entries, goesOn) && does(entries, (act) => WAITS.test(`${act}`) || /parser$/.test(`${act}`))
     await fc.assert(
       fc.asyncProperty(
         stack(2, any).filter((entries) => !isRace(entries)),

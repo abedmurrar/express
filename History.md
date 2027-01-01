@@ -9,6 +9,7 @@ Unreleased (fork)
 
 * Three parts of 5.5.20 could have broken without a test noticing, and each has a test now: a long answer with a strong `ETag` leaves in one write, `res.end()` gets no argument for a `HEAD` of a file, and a file that gets shorter while nothing listens for errors gives no error page after the headers.
 * A client can claim HTTP/2 in its request line, as in `GET / HTTP/2.0`, to an HTTP/1 server. 15 such requests to three kinds of servers get the same answers as with HTTP/1.1.
+* The random tests can run with any seed. With 72 other seeds, eight of them failed: one found the crash with malformed bodies above, and seven met differences from Express 5.3.0 that are documented, or cases of their own that they judged wrongly. These stopped each run before it could find more. A random request for a part of a file is now common enough to get one in every run.
 
 5.5.20 / 2026-12-31
 ===================

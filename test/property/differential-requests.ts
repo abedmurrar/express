@@ -180,7 +180,7 @@ const getRequest = fc
       'accept-encoding': damaged(accepted('gzip', 'br', 'identity', '*', 'GZIP')),
       'accept-language': damaged(accepted('en', 'en-US', 'fr', 'fr-CA', '*', 'EN', 'x-y-z')),
       'accept-charset': damaged(accepted('utf-8', 'UTF-8', 'iso-8859-1', '*', 'x')),
-      range: damaged(range),
+      range: fc.oneof(damaged(range), fc.constantFrom('bytes=0-3', 'bytes=2-', 'bytes=-3')),
       'if-none-match': damaged(listOf(etag, 3)),
       'if-match': damaged(listOf(etag, 2)),
       'if-modified-since': damaged(date),

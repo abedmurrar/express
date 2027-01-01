@@ -25,6 +25,7 @@ Unreleased (fork)
 
 * Several requests at once in random apps don't get in each other's way: `test/property/interleaved.ts`. Two to six requests are in an app at the same time and go on in a random order, from one wait of their handlers to the next. Each must see and answer exactly what it does alone, down to its URL, parameters, body, `res.locals` and headers: on 5.x what it does alone on Express 5.3.0, and on 6.x what it does alone on 6.x, also with all requests on one HTTP/2 connection.
 * Random tests that keep a line for each call of a handler stop at 1,000 lines. The mutation run plants mistakes that send a request round without end, and two of these tests then filled the memory of the machine.
+* A random test that fails says what differed, not only which random app it was. And `test/property/changing.ts` leaves out the documented difference for a rewritten `req.url` also when a parameter's handler had changed it before.
 
 ## 📝 Docs
 

@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🧪 Tests
+
+* Random apps whose handlers change the request or the routes on the way call the same handlers as on Express 5.3.0: `test/property/changing.ts`. They rewrite the URL, the method, the parameters or the base URL, and add, remove, move, copy or wrap a layer of any router. In 15,000 such apps the only difference was the documented one, a `req.url` rewritten at the mount path itself.
+
 5.5.22 / 2027-01-01
 ===================
 

@@ -4,6 +4,9 @@ Unreleased (fork)
 ## 🧪 Tests
 
 * Random apps whose handlers change the request or the routes on the way call the same handlers as on Express 5.3.0: `test/property/changing.ts`. They rewrite the URL, the method, the parameters or the base URL, and add, remove, move, copy or wrap a layer of any router. In 15,000 such apps the only difference was the documented one, a `req.url` rewritten at the mount path itself.
+## 📝 Docs
+
+* The [benchmarks page](https://abedmurrar.github.io/express/fork/benchmarks) has the speed over HTTP/2 on `6.x`, next to Fastify's, and how much less work a request is than on Express 5.3.0 with each of 16 popular middleware.
 
 5.5.22 / 2027-01-01
 ===================

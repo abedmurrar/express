@@ -51,12 +51,12 @@ concurrency:
 jobs:
   measure:
     name: ${{ inputs.task }}
-    runs-on: ${{ contains(fromJSON('["spawn", "pipe"]'), inputs.scenarios) && 'windows-latest' || 'ubuntu-latest' }}
+    runs-on: ${{ contains(fromJSON('["spawn", "pipe", "hang-node22", "hang-node24"]'), inputs.scenarios) && 'windows-latest' || 'ubuntu-latest' }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        try: ${{ fromJSON(inputs.scenarios == 'pipe' && '[1]' || '[1, 2, 3, 4, 5, 6]') }}
+        try: ${{ fromJSON(startsWith(inputs.scenarios, 'hang') && '[1, 2, 3]' || inputs.scenarios == 'pipe' && '[1]' || '[1, 2, 3, 4, 5, 6]') }}
     env:
       AGAINST: ${{ inputs.against }}
       SCENARIOS: ${{ inputs.scenarios }}
@@ -87,14 +87,25 @@ jobs:
           npm install --no-audit --no-fund express@npm:@abedmurrar/express@6.0.0-rc.13
           node pipe-close.cjs node_modules/express
 
+      - name: The test that hangs
+        if: startsWith(inputs.scenarios, 'hang')
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          cp benchmarks/compare/hang-win.cjs "$RUNNER_TEMP/"
+          git checkout -q --detach "$AGAINST"
+          npm install --no-audit --no-fund --no-package-lock > /dev/null
+          npm run -s build
+          node "$RUNNER_TEMP/hang-win.cjs" .
+
       - name: Install dependencies and build
-        if: inputs.scenarios != 'spawn' && inputs.scenarios != 'pipe'
+        if: inputs.scenarios != 'spawn' && inputs.scenarios != 'pipe' && !startsWith(inputs.scenarios, 'hang')
         run: |
           npm install --no-audit --no-fund --no-package-lock
           npm run build
 
       - name: Ladder
-        if: inputs.task == 'ladder' && inputs.scenarios != 'spawn' && inputs.scenarios != 'pipe'
+        if: inputs.task == 'ladder' && inputs.scenarios != 'spawn' && inputs.scenarios != 'pipe' && !startsWith(inputs.scenarios, 'hang')
         run: |
           npm --prefix benchmarks/compare install --no-audit --no-fund --no-package-lock
           builds=()

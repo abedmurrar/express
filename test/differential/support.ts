@@ -23,6 +23,8 @@ function asOnSixX(app) {
 
   forwardedGettersOnSixX(app.request)
 
+  keptQueryOnSixX(app.request)
+
   // "Cookies are written as cookie 2.0.2 writes them"
   app.response.cookie = cookieOnSixX
 
@@ -160,6 +162,26 @@ function forwardedGettersOnSixX(request) {
         val = forwardedOnSixX(this, trust, val)
       }
       return val || undefined
+    }
+  })
+}
+
+// "req.query is kept for the request", until the query string or the parser changes
+function keptQueryOnSixX(request) {
+  const { get } = Object.getOwnPropertyDescriptor(baseline.request, 'query')!
+  const kept = new WeakMap()
+  Object.defineProperty(request, 'query', {
+    configurable: true,
+    enumerable: true,
+    get: function query() {
+      const parser = this.app.get('query parser fn')
+      const from = this.url.indexOf('?')
+      const text = from === -1 ? '' : this.url.slice(from)
+      const last = kept.get(this)
+      if (last && last.parser === parser && last.text === text) return last.value
+      const value = get!.call(this)
+      kept.set(this, { parser, text, value })
+      return value
     }
   })
 }

@@ -69,7 +69,10 @@ export function canSendWhole(res: ExpressResponse, status: number = res.statusCo
     status !== 205 &&
     status !== 304 &&
     res.statusMessage === undefined &&
-    !res.headersSent
+    !res.headersSent &&
+    // Node sends nothing to a client that has left, and doesn't count the headers as
+    // sent, so a second answer does nothing. writeHead() would make it throw
+    !res.destroyed
   )
 }
 

@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* A second answer to a client that has left does nothing, as on Express 5.3.0 and 5.x (6.x). After `res.send()`, `res.json()`, `res.sendStatus()` or `res.redirect()` to such a client, `res.headersSent` was `true`, and the next answer or header threw `ERR_HTTP_HEADERS_SENT`. Found by the random apps of `test/property/leaving.ts`.
+
 6.0.0-rc.15 / 2027-01-01
 ========================
 

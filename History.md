@@ -9,6 +9,7 @@ Unreleased (fork)
 * Clients that leave at a random moment, in random apps: `test/property/leaving.ts`. Handlers, callbacks and error handlers get what they get on Express 5.3.0, every file is closed, and nothing ends the process, also with `compression`, `express-session`, `morgan` and `multer`. No difference in 2,100 such apps, apart from what already depends on the moment in Express 5.3.0.
 * Each test file runs in a process of its own (`pool: 'forks'` in `vitest.config.js`), not in a thread. On Windows a process that a test started could inherit the output of one that another test started at the same moment, which then waited for both to end: `test/fork-frozen-prototypes.ts` ran out of time for that twice.
 * Random tests that keep a line for each call of a handler stop at 1,000 lines. The mutation run plants mistakes that send a request round without end, and two of these tests then filled the memory of the machine.
+* A random test that fails says what differed, not only which random app it was. And `test/property/changing.ts` leaves out the documented difference for a rewritten `req.url` also when a parameter's handler had changed it before.
 
 ## 📝 Docs
 

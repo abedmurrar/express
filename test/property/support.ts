@@ -21,6 +21,9 @@ import type { AddressInfo } from 'node:net'
 
 const DEFAULT_SEED = 20261121
 
+// A failure says what differed, not only which input it was
+fc.configureGlobal({ includeErrorInReport: true })
+
 function envInt(name, fallback, min) {
   const value = process.env[name]
   if (value === undefined || value === '') return fallback

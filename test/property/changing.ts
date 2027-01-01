@@ -90,14 +90,18 @@ function build(express, app, entries, log: string[]): void {
     next()
   }
 
-  function perform({ change, then }, tag: string, req, res, next): void {
+  function perform({ change, then }, tag: string, req, res, next, ofParam = false): void {
     // a layer that moves or copies itself would be called forever
     const { what, to, layer } = log.length < 30 ? change : { what: 'nothing' }
-    // not at the mount path itself, where 5.3.0 drops the first character of the new URL
-    // afterwards (docs/fork/differences.md)
-    if (what === 'url' && /^\/(\?|$)/.test(req.url)) log.push('not rewritten')
-    else if (what === 'url' || what === 'method' || what === 'baseUrl') req[what] = to
-    else if (what === 'params') req.params = { p: 'set' }
+    // not where the router may have put a slash in front of the URL, which 5.3.0 takes from
+    // the new one afterwards (docs/fork/differences.md): at the mount path itself, and when
+    // what is left after it is from the URL that a parameter's handler has set
+    if (what === 'url' && (/^\/(\?|$)/.test(req.url) || (req.ofParam && !ofParam))) {
+      log.push('not rewritten')
+    } else if (what === 'url' || what === 'method' || what === 'baseUrl') {
+      req[what] = to
+      req.ofParam ||= ofParam && what === 'url'
+    } else if (what === 'params') req.params = { p: 'set' }
     else if (what === 'param') req.params.p = 'changed'
     else if (what === 'no param') delete req.params.p
     else if (what === 'use') targets[to % targets.length].use(change.at, added(`${tag}+`))
@@ -149,7 +153,7 @@ function build(express, app, entries, log: string[]): void {
       } else if (e.kind === 'param') {
         target.param(e.name, (req, res, next, value, name) => {
           called(tag, req, `${name}=${value}`)
-          perform(e.act, tag, req, res, next)
+          perform(e.act, tag, req, res, next, true)
         })
       } else if (e.kind === 'routers') {
         for (const [n, stack] of e.routers.entries()) {

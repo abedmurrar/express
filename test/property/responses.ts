@@ -343,7 +343,8 @@ describe('differential fuzzing of the response methods against Express 5.3.0', f
   // An HTTP/2 client drops the connection for a body after the app has said that there is none.
   // Only Node's own end() and write() send one then: res.send() sets the length itself
   const saysNone = (value: unknown) => JSON.stringify(value).includes('"Content-Length",0')
-  const isValid = ({ before, answer: [name] }) =>
+  type Call = [string, ...unknown[]]
+  const isValid = ({ before, answer: [name] }: { before: Call[]; answer: Call }) =>
     !(
       (name === 'end' || name === 'write') &&
       before.some((call) => saysNone(typeof call[1] === 'object' && call[1] ? Object.entries(call[1]) : call))

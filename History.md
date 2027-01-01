@@ -7,6 +7,7 @@ Unreleased (fork)
 * Settings, and apps inside apps, are the same as on Express 5.3.0 after each step of random lists of steps: `test/property/settings.ts`. They change settings, mount apps, add engines and locals, give every request or response of an app something of its own, render views, and send requests in between. The only differences were four documented ones: a refused value isn't kept, `app.path()` has one slash between two mount paths, a router gives the request back to the outer app, and a cached view follows its settings.
 * Several requests at once in random apps don't get in each other's way: `test/property/interleaved.ts`. Two to six requests are in an app at the same time and go on in a random order, from one wait of their handlers to the next. Each must see and answer exactly what it does alone on Express 5.3.0, down to its URL, parameters, body, `res.locals` and headers. No difference in 13,900 such apps.
 * Each test file runs in a process of its own (`pool: 'forks'` in `vitest.config.js`), not in a thread. On Windows a process that a test started could inherit the output of one that another test started at the same moment, which then waited for both to end: `test/fork-frozen-prototypes.ts` ran out of time for that twice.
+* Random tests that keep a line for each call of a handler stop at 1,000 lines. The mutation run plants mistakes that send a request round without end, and two of these tests then filled the memory of the machine.
 
 ## 📝 Docs
 

@@ -18,7 +18,7 @@ import { setImmediate as turn } from 'node:timers/promises'
 import fc from 'fast-check'
 import ours from '../..'
 import baseline from 'express-baseline'
-import { FUZZ, timeout } from './support'
+import { addLine, FUZZ, timeout } from './support'
 
 const FIXTURES = path.join(__dirname, '../fixtures')
 const NAME = path.join(FIXTURES, 'name.txt')
@@ -134,7 +134,7 @@ interface Run {
 
 function perform({ waits, act }, tag: string, run: Run, req, res, next): unknown {
   const id = numberOf(req)
-  const log = (when: string) => run.logs[id].push(`${tag} ${when} ${seen(req, res)}`)
+  const log = (when: string) => addLine(run.logs[id], `${tag} ${when} ${seen(req, res)}`)
   log('start')
   const go = (): unknown => {
     switch (act) {
@@ -181,7 +181,7 @@ function add(express, target, entries, run: Run, prefix: string): void {
     const handlers = e.steps?.map((s, n: number) => (req, res, next) => perform(s, `${tag}.${n}`, run, req, res, next))
     if (e.kind === 'error') {
       target.use(e.at, (err, req, res, next) => {
-        run.logs[numberOf(req)].push(`${tag} error ${err}`)
+        addLine(run.logs[numberOf(req)], `${tag} error ${err}`)
         return perform(e.steps[0], tag, run, req, res, next)
       })
     } else if (e.kind === 'param') {

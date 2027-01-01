@@ -15,7 +15,7 @@ import fc from 'fast-check'
 import ours from '../..'
 import baseline from 'express-baseline'
 import finalhandler from '../../lib/finalhandler'
-import { FUZZ, timeout } from './support'
+import { addLine, FUZZ, timeout } from './support'
 
 const errors: Record<string, () => unknown> = {
   error: () => new Error('plain'),
@@ -197,7 +197,8 @@ function add(express, target, entries, log: string[], prefix: string): void {
   for (const [i, e] of entries.entries()) {
     const tag = prefix + i
     const called = (name: string, req, res, about = '') =>
-      log.push(
+      addLine(
+        log,
         `${name} ${req.baseUrl} ${req.url} ${JSON.stringify(req.params)} ${res.statusCode} ${res.headersSent} ${about}`
       )
     const path = e.at === undefined ? [] : [e.at]

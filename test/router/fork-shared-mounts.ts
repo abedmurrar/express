@@ -17,7 +17,7 @@ import createDebug from 'debug'
 import express from '../..'
 import Layer from '../../lib/router/lib/layer'
 import { requestChannel } from '../../lib/router/lib/tracing'
-import { check, timeout } from '../property/support'
+import { addLine, check, timeout } from '../property/support'
 
 const { PROPERTY_RUNS } = process.env
 const RUNS = PROPERTY_RUNS ? Number(PROPERTY_RUNS) : 300
@@ -65,15 +65,6 @@ function stackDepth(): number {
 
 const trace = async (router, url, method?) => (await run(router, url, method)).trace
 const entered = async (router, url, method?) => (await run(router, url, method)).entered
-
-/**
- * Add a line, up to a number that only a request that never ends comes to: the message of a
- * failed comparison takes gigabytes for the lines of one.
- */
-function addLine(lines: string[], line: string) {
-  assert.ok(lines.length < 1000, 'the request runs in circles')
-  lines.push(line)
-}
 
 function record(name, argument?) {
   return function (req, res, next) {

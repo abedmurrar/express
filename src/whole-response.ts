@@ -41,8 +41,8 @@ const nodesOwn =
   )
 
 /**
- * Whether `res` can be sent with sendWhole() or sendRedirect(), with `status`: a
- * body goes with it, and nobody has set a header or a status message, or has
+ * Whether `res` can be sent with sendWhole() or sendRedirect(), with `status`: it
+ * is one that has a body, and nobody has set a header or a status message, or has
  * replaced a method that would see them.
  *
  * What rules out most responses comes first, so that they lose little time here.
@@ -68,7 +68,6 @@ export function canSendWhole(res: ExpressResponse, status: number = res.statusCo
     status !== 204 &&
     status !== 205 &&
     status !== 304 &&
-    res.req.method !== 'HEAD' &&
     res.statusMessage === undefined &&
     !res.headersSent
   )
@@ -121,6 +120,10 @@ export function sendRedirect(res: ExpressResponse, address: string, type: string
 
 function write(res: ExpressResponse, headers: string[], body: string, length: number): void {
   res.writeHead(res.statusCode, headers)
+  if (res.req.method === 'HEAD') {
+    res.end()
+    return
+  }
   // as many bytes as characters means ASCII, which is the same in latin1
   res.end(body, length === body.length ? 'latin1' : 'utf8')
 }

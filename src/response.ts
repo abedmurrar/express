@@ -467,7 +467,7 @@ function sentWhole(res: ExpressResponse, type: string, body: string): boolean {
   let tag = res.app.get('etag fn') as ETagFunction | undefined
   if (tag !== undefined && tag !== weakETag && tag !== strongETag) return false
   const method = res.req.method
-  if ((method !== 'GET' && method !== 'QUERY') || res.statusCode >= 300) tag = undefined
+  if ((method !== 'GET' && method !== 'HEAD' && method !== 'QUERY') || res.statusCode >= 300) tag = undefined
   sendWhole(res, type, body, tag)
   return true
 }

@@ -29,6 +29,7 @@
  */
 
 const { validateHeaderName, validateHeaderValue } = require('node:http') as typeof import('node:http')
+const { isUint8Array } = require('node:util/types') as typeof import('node:util/types')
 
 type Http2Module = typeof import('node:http2')
 
@@ -238,6 +239,25 @@ function keepWritable(own: PropertyDescriptorMap): void {
 }
 
 /**
+ * Lets `write()` drop the body of the answer to a HEAD request, as over HTTP/1. Node has
+ * ended the stream by then, so the write failed and what was piped to the response
+ * stopped: a file stayed open for each request, and `pipeline()` never settled.
+ */
+function dropBodyOfHead(own: PropertyDescriptorMap): void {
+  const write = own.write as PropertyDescriptor
+  const nodeWrite = write.value as (this: unknown, ...args: unknown[]) => boolean
+  write.value = function (this: import('node:http2').Http2ServerResponse, ...args: unknown[]) {
+    const { headRequest } = this.stream as { headRequest?: boolean }
+    // Node refuses it after end(), and when it isn't text or bytes
+    if (!headRequest || this.writableEnded || !isBody(args[0])) return nodeWrite.apply(this, args)
+    if (!this.headersSent) this.writeHead(this.statusCode)
+    const callback = args.find((arg) => typeof arg === 'function')
+    if (callback) process.nextTick(callback)
+    return true
+  }
+}
+
+/**
  * Makes Node's own checks of a header, which it makes over HTTP/1 only, and throws the
  * same errors. Over HTTP/2 it sends a line break in a value as it is, for a proxy that
  * speaks HTTP/1 with the client to make two headers of. A name that isn't allowed cut
@@ -299,6 +319,7 @@ function lowerCase(name: string): string {
 
 function asMiddlewareExpects(own: PropertyDescriptorMap): void {
   keepWritable(own)
+  dropBodyOfHead(own)
   const end = own.end as PropertyDescriptor
   own._implicitHeader = {
     ...end,
@@ -368,6 +389,8 @@ function asMiddlewareExpects(own: PropertyDescriptorMap): void {
     }
   }
 }
+
+const isBody = (chunk: unknown) => typeof chunk === 'string' || isUint8Array(chunk)
 
 const isSeveral = (value: unknown): value is unknown[] => Array.isArray(value) && value.length > 1
 

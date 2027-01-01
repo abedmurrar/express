@@ -953,6 +953,11 @@ show on both, at any time. The differences from HTTP/1.1:
   `Proxy-Connection`, `HTTP2-Settings` and `TE`), which HTTP/2 doesn't allow. So
   `res.writeHead(upstream.statusCode, upstream.headers)` can pass on the answer of
   another server.
+- The answer to a `HEAD` request drops what is written or piped to it, as over
+  HTTP/1.1. Node.js leaves the stream that's piped open. `req.signal` aborts once the
+  client has the headers, as nobody waits for the rest.
+- `req.destroy()` only stops reading the body, as Node.js does it, and the client keeps
+  waiting. Answer the request, or call `res.destroy()`.
 - Several values of a header that has one, such as `Location` or `ETag`, are joined
   with commas, where HTTP/1.1 sends a line for each. Node.js throws for them, unless
   the server has its `strictSingleValueFields` option set to `false`.

@@ -20,6 +20,7 @@ import os from 'node:os'
 import http from 'node:http'
 import http2 from 'node:http2'
 import path from 'node:path'
+import { pipeline } from 'node:stream/promises'
 import express from '../'
 import finalhandler from '../lib/finalhandler'
 import Router from '../lib/router'
@@ -857,6 +858,74 @@ describe('HTTP/2 (fork)', function () {
       })
       const [answer] = await same(app, [{ path: '/' }])
       assert.strictEqual(answer.body, '[true,true,true]')
+    })
+
+    // Node has ended the stream by then: the write failed, a file that was piped stayed
+    // open, and pipeline() never settled
+    it('drops what is written or piped to the answer of a HEAD request, as over HTTP/1.1', async function () {
+      const open = () => fs.createReadStream(path.join(FIXTURES, 'name.txt'))
+      const ways: Record<string, (res: any, seen: string[]) => Promise<unknown>> = {
+        '/pipeline': (res) => pipeline(open(), res),
+        '/pipe': function (res) {
+          const file = open()
+          file.pipe(res)
+          return once(file, 'close')
+        },
+        '/write': async function (res, seen) {
+          const closed = once(res, 'close')
+          res.on('error', () => {})
+          const write = (...args: unknown[]) =>
+            new Promise((resolve) => res.write(...args, (err: any) => resolve(seen.push(err?.code ?? 'written'))))
+          res.statusCode = 203
+          assert.deepStrictEqual([res.write('a'), res.headersSent], [true, true])
+          await write(Buffer.from('b'))
+          await write('c', 'utf8')
+          assert.throws(() => res.write({}), { code: 'ERR_INVALID_ARG_TYPE' })
+          res.end('d')
+          await closed
+          await write('late')
+        },
+        '/replaced': function (res, seen) {
+          const closed = once(res, 'close')
+          const { write } = res
+          res.write = function (...args: unknown[]) {
+            seen.push('replaced')
+            return write.apply(this, args)
+          }
+          res.end('text')
+          return closed
+        }
+      }
+      const all: Record<string, string[][]> = {}
+      const handled: Promise<unknown>[] = []
+      const app = express().use(function (req, res) {
+        const seen: string[] = []
+        ;(all[req.path] ??= []).push(seen)
+        res.on('finish', () => seen.push('finish')).on('close', () => seen.push('close'))
+        handled.push(ways[req.path]!(res, seen).then(() => seen.push('settled')))
+      })
+      const answers = await same(
+        app,
+        Object.keys(ways).map((path) => ({ method: 'HEAD', path }))
+      )
+      await Promise.all(handled)
+      assert.deepStrictEqual(
+        answers.map((answer) => [answer.status, answer.body]),
+        [
+          [200, ''],
+          [200, ''],
+          [203, ''],
+          [200, '']
+        ]
+      )
+      // over HTTP/1.1, and over HTTP/2 without and with the app's own classes
+      const three = (...seen: string[]) => Array(3).fill(seen)
+      assert.deepStrictEqual(all, {
+        '/pipeline': three('finish', 'close', 'settled'),
+        '/pipe': three('finish', 'close', 'settled'),
+        '/write': three('written', 'written', 'finish', 'close', 'ERR_STREAM_WRITE_AFTER_END', 'settled'),
+        '/replaced': three('finish', 'close', 'settled')
+      })
     })
 
     // Node throws for them when a response is sent: a client got no answer to a HEAD

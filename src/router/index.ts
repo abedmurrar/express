@@ -483,6 +483,15 @@ function walk(
       layer = stack[idx++] as LayerInstance
       route = layer.route
 
+      // a route for other methods: its path needn't be looked at, unless that
+      // could answer something (HEAD, OPTIONS, a path that can't be decoded)
+      let hasMethod = false
+      if (route !== undefined && !layerError) {
+        const method = req.method
+        hasMethod = route._handlesMethod(method)
+        if (!hasMethod && method !== 'HEAD' && method !== 'OPTIONS' && path.indexOf('%') === -1) continue
+      }
+
       try {
         match =
           noSlash && route !== undefined
@@ -524,7 +533,6 @@ function walk(
       }
 
       const method = req.method
-      const hasMethod = route._handlesMethod(method)
 
       // build up automatic options response
       if (!hasMethod && method === 'OPTIONS' && methods) {

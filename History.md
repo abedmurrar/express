@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🧪 Tests
+
+* Clients that leave at a random moment, in random apps: `test/property/leaving.ts`. Handlers, callbacks and error handlers get what they get on Express 5.3.0, every file is closed, and nothing ends the process, also with `compression`, `express-session`, `morgan` and `multer`. No difference in 2,100 such apps on 5.x, apart from what already depends on the moment in Express 5.3.0. On 6.x the clients also leave over HTTP/2, by canceling the request or with the connection.
+
 6.0.0-rc.14 / 2027-01-01
 ========================
 

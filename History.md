@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+6.0.0-rc.13 / 2027-01-01
+========================
+
 ## 🐞 Bug fixes
 
 * Everything in 5.5.22 (its section is further down): an error that a `res.end()` of middleware throws for a 304 of `res.sendFile()` or `express.static()` reaches the app's error handler. The rest of it is in 6.0.0-rc.12 already.

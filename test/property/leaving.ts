@@ -105,8 +105,7 @@ function perform(act: string, tag: string, run: Run, req, res, next): unknown {
     case 'next later':
       return void setImmediate(next)
     case 'type':
-      // the headers of an answer to a client that has left count as sent on 6.x only
-      return next(void (res.headersSent || res.type('txt')))
+      return next(void res.type('txt'))
     case 'flush':
       return next(void res.flushHeaders())
     case 'write':

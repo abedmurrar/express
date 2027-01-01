@@ -399,6 +399,32 @@ describe('a response in one writeHead() call (fork)', () => {
         GET + 'If-None-Match: *\r\n'
       ))
 
+    // Node sends nothing then, and doesn't count the headers as sent
+    for (const method of ['send', 'json', 'sendStatus', 'redirect'] as const) {
+      it(`for res.${method}() to a client that has left, so a second answer does nothing`, async () => {
+        const app = express()
+        const { promise, resolve } = Promise.withResolvers<unknown>()
+        let client: net.Socket
+        app.get('/', (req, res) => {
+          res.on('close', () => {
+            const answer = () => (method === 'sendStatus' ? res.sendStatus(404) : res[method]('/x'))
+            const sent = attempt(() => (answer(), res.headersSent))
+            resolve([sent, attempt(() => (answer(), res.type('txt'), res.headersSent))])
+          })
+          client.destroy()
+        })
+        const server = app.listen(0, '127.0.0.1', () => {
+          const { port } = server.address() as AddressInfo
+          client = net.connect(port, '127.0.0.1', () => client.write(GET + 'Host: a\r\n\r\n'))
+        })
+        try {
+          assert.deepStrictEqual(await promise, [false, false])
+        } finally {
+          server.close()
+        }
+      })
+    }
+
     it("for a response that isn't Node's", () => {
       const calls: string[] = []
       const req = { method: 'GET', headers: {}, app: express() }

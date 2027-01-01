@@ -1,6 +1,11 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* A second answer to a client that has left does nothing, as on Express 5.3.0 and 5.x (6.x). After `res.send()`, `res.json()`, `res.sendStatus()` or `res.redirect()` to such a client, `res.headersSent` was `true`, and the next answer or header threw `ERR_HTTP_HEADERS_SENT`. Found by the random apps of `test/property/leaving.ts`.
+* A `GET` that a middleware turns into an `OPTIONS` request gets the automatic answer with the methods from the same router as on Express 5.3.0. With four or more routers at one path that have middleware of their own, and a middleware that rewrote `req.url` on the way too, the request went on into the routers after it, since 5.5.17. Found by the random apps of `test/property/changing.ts`.
+
 6.0.0-rc.15 / 2027-01-01
 ========================
 

@@ -6,12 +6,14 @@ import fs from 'node:fs'
 import http2 from 'node:http2'
 import os from 'node:os'
 import path from 'node:path'
-const [rounds, dir, changed] = [Number(process.argv[2]), process.argv[3], process.argv[4]]
+const [rounds, dir, changed, control] = [Number(process.argv[2]), ...process.argv.slice(3)]
 const KINDS = changed
   ? ['fastify', 'express', 'options', 'express-lean', 'options-lean']
   : ['node', 'fastify', 'express', 'express-lean', 'express-made']
 // MORE=1: other kinds of requests, on servers with app.serverOptions(). "before" is the first of the two
 if (process.env.MORE) KINDS.splice(1, 4, 'before', 'options', 'options-lean')
+// SAME=1: two versions and a control copy of the second, each on a server with app.serverOptions()
+if (process.env.SAME) KINDS.splice(1, 4, 'before', 'options', 'control')
 const PATHS = process.env.MORE
   ? { post: '/echo', none: '/none', file: '/files/name.txt', long: '/long' }
   : {
@@ -19,7 +21,8 @@ const PATHS = process.env.MORE
       json: '/json',
       mounted: '/users/7/friends/42',
       mw10: '/mw',
-      ...(changed && { app: '/in/42' })
+      ...(changed && { app: '/in/42' }),
+      ...(process.env.SAME && { file: '/files/name.txt' })
     }
 const BODY = JSON.stringify({
   name: 'Ada',
@@ -56,8 +59,8 @@ for (let round = 0; round < rounds; round++) {
         '0',
         process.execPath,
         new URL('h2-server.cjs', import.meta.url).pathname,
-        kind === 'before' ? 'options' : kind,
-        kind.startsWith('options') ? changed : dir,
+        kind === 'before' || kind === 'control' ? 'options' : kind,
+        kind === 'control' ? control : kind.startsWith('options') ? changed : dir,
         String(at)
       ],
       { stdio: ['ignore', 'pipe', 'inherit'] }

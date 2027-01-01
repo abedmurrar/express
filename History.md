@@ -14,6 +14,7 @@ Unreleased (fork)
 * A new part of [Express behind proxies](https://abedmurrar.github.io/express/guide/behind-proxies#keep-the-connections-between-the-proxy-and-the-app) is about keeping the connections between a proxy and the app: how an nginx before 1.29.7 does it, and why `server.keepAliveTimeout` has to be longer than the proxy's limit, which is 60 seconds for nginx and 5 for Node.js.
 * The benchmarks page has the work of a request that comes on a new connection, next to one on a kept connection, on Express 5.3.0, this fork and Fastify.
 * The benchmarks page has the time an answer takes when a server gets fewer requests than it could answer, on Express 5.3.0, this fork, Fastify and `node:http`. At 15,000 small JSON answers a second, 99 of 100 come within 108 µs on 5.x, 99 µs on `6.x`, 88 µs on Fastify and 278 µs on Express 5.3.0.
+* The benchmarks page has answers that wait 20 ms, as for a database, and the memory that connections take: with 1,000 connections 5.x serves 24% more of them than Express 5.3.0 and about as many as Fastify. It also has Fastify with a response schema, which on Node.js 24 makes its JSON slower for all but the smallest answer.
 
 5.5.22 / 2027-01-01
 ===================

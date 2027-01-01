@@ -282,6 +282,37 @@ Measured on 2027-01-01 with 5.5.22 and 6.0.0-rc.13, on six of GitHub's runners w
 - **Against Fastify**, half of the answers are 3 to 5 µs later on 5.x and 1 to 3 µs later on `6.x`. With helmet and cors, 5.x is level with it, and `6.x` ahead.
 - **CPU time.** 5.x uses 1.15 to 1.20 times as much as Fastify for the two small apps and 1.01 to 1.02 times with helmet and cors; `6.x` 1.07 to 1.11 and 0.95 to 0.96 times. For the small JSON answer that's about Fastify's lead at full load: 1.17 to 1.21 times here and 1.18 to 1.21 there on an EPYC 9V74, and 1.06 to 1.10 here and 1.11 to 1.15 there on a 9V45. Every server needs more time for a request when fewer come: `node:http` 19.9 µs at 5,000 a second, and 15.1 µs at 25,000.
 
+## Answers that wait
+
+Most handlers wait for something before they answer, such as a database. Here the handler waits 20 ms and then sends a small JSON answer. A client with 50 connections can't get more than 2,500 answers a second then, whatever the framework:
+
+| | 50 connections: answers a second | CPU time, next to Fastify's | 1,000 connections: answers a second | CPU time, next to Fastify's |
+|---|---|---|---|---|
+| Express 5.3.0 | 2,382 | 1.44× (1.39 to 1.46) | 34,116 | 1.70× (1.56 to 2.01) |
+| This fork, 5.x | 2,391 | 1.15× (1.10 to 1.18) | 41,604 | 1.16× (1.13 to 1.22) |
+| This fork, `6.x` | 2,394 | 1.10× (1.08 to 1.18) | 41,293 | 1.10× (1.06 to 1.14) |
+| Fastify | 2,399 | 1 | 42,065 | 1 |
+
+With 1,000 connections the server is close to its limit, and there 5.x serves 24% more answers than Express 5.3.0 (15% to 63%), and about as many as Fastify (9% fewer to 1% more). What a framework saves in such an app is CPU time, not waiting time.
+
+Memory isn't different either. On Node.js 24, an open connection without a request takes 2.6 KB in every one of them, and a request that waits 6.3 KB on 5.x, 5.9 KB on `6.x`, 6.2 KB on Express 5.3.0, 5.4 KB on Fastify and 4.6 KB on `node:http`.
+
+The times are from 2027-01-01, with 5.5.22 and 6.0.0-rc.13, on six of GitHub's runners for each column, 7 rounds each: the middle result, and the range.
+
+## Fastify with a response schema
+
+Fastify's guide says that a schema for the response makes its JSON 2 to 3 times faster. The other numbers on this page are without one, as Express has no such schema. With one, for three sizes of answer:
+
+| JSON answer | Fastify with a schema, against Fastify without | This fork on 5.x, against Fastify with a schema |
+|---|---|---|
+| 67 bytes | 2% more requests per second (0% to 8% more) | 22% fewer requests per second (19% to 32% fewer) |
+| 20 users, 2 KB | 11% fewer (2% to 16% fewer) | 10% fewer (3% to 22% fewer) |
+| 200 users, 21 KB | 25% fewer (15% to 31% fewer) | 10% more (1% fewer to 18% more) |
+
+So on Node.js 24 a schema doesn't make Fastify faster, except a little for the smallest answer: `JSON.stringify()` is faster now than the code that Fastify makes from the schema. A schema still has its other use: a field that isn't in it stays out of the answer.
+
+Measured on 2027-01-01 with Fastify 5.12.8 and Node.js 24.24.0, on six of GitHub's runners with three kinds of CPU, 7 rounds each: the middle result, and the range.
+
 ## A new connection for each request
 
 The other speeds on this page are for connections that stay open and carry one request after the other. Some clients and proxies open a new one for each request instead. nginx did so by default before version 1.29.7.

@@ -1,6 +1,15 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* Everything in 5.5.22 (its section is further down): an error that a `res.end()` of middleware throws for a 304 of `res.sendFile()` or `express.static()` reaches the app's error handler. The rest of it is in 6.0.0-rc.12 already.
+
+## 🧪 Tests
+
+* Random apps with several of 14 popular packages from npm, in any order, give the same answers over HTTP/2 as over HTTP/1.1 (6.x). `cookie-session` is left out, because it can't set a cookie over HTTP/2.
+* Random apps whose handlers change the request or the routes on the way call the same handlers as on Express 5.3.0: `test/property/changing.ts`. They rewrite the URL, the method, the parameters or the base URL, and add, remove, move, copy or wrap a layer of any router. In 15,000 such apps the only difference was the documented one, a `req.url` rewritten at the mount path itself.
+
 6.0.0-rc.12 / 2027-01-01
 ========================
 
@@ -244,6 +253,21 @@ See MIGRATING-6.md for what to change in an app.
 * A `json serializer` setting (6.x; #2422): a function, called as `serializer(value, res)`, that `res.json()`, `res.jsonp()` and `res.send(object)` use in place of `JSON.stringify`, such as a schema-compiled fast-json-stringify function, or one that reads `res.req` or `res.locals`. `json escape` still applies to what it returns; `json replacer` and `json spaces` are not used. Sub-apps inherit it.
 * Express apps run on Node's HTTP/2 compatibility API (6.x; #5462, discussions#407): `http2.createServer(app)` and `http2.createSecureServer({ allowHTTP1: true, ... }, app)`. An HTTP/2 request and response get prototypes made from `app.request` and `app.response` that keep `Http2ServerRequest`'s and `Http2ServerResponse`'s own members, where Express 5.3.0 replaced them and lost the request's URL (upstream PR #3730 by sogaani gave the app separate HTTP/2 objects instead). `req.host` reads the `:authority` pseudo-header, and the body parsers read a body sent without `Content-Length` (`hasBody` checks `Http2Stream#endAfterHeaders`, from jshttp/type-is#36 by sogaani). The types accept the app as an HTTP/2 request listener. The default error page leaves out the HTTP/1 connection headers HTTP/2 forbids (`Keep-Alive`, `Transfer-Encoding`, `Upgrade` and the like), so an app that set one gets the page instead of a second `ERR_HTTP2_INVALID_CONNECTION_HEADERS`, thrown where nothing caught it, ending the process.
 * Status messages come from Node's `http.STATUS_CODES` (6.x; [#169](https://github.com/abedmurrar/express/pull/169)): `res.sendStatus()`, the `res.redirect()` bodies, the default error page and its status message, and the static-file error pages, where Express 5 used the `statuses` package. The text is the same: the two tables match for all 63 codes on Node 22.23.4, 24.17.0 and 26.15.1, and Node already writes this text in the status line. `statuses` is no longer a dependency of Express; `http-errors` still installs it.
+
+5.5.22 / 2027-01-01
+===================
+
+## 🐞 Bug fixes
+
+* Two differences from Express 5.3.0 after an error, in an app with several routers or apps mounted at the same path (since 5.5.15). A handler that wrote part of an answer and then called `next(err)` lost that part: the client got nothing before the connection closed. And with `X-Powered-By` off in the app around them, an error page had the header all the same when one of the apps at that path has it on. A request without an error still skips the routers and apps that have no route for it.
+* `res.statusCode = Number(req.query.status)` no longer lets a client end the process. For `?status=x` that is `NaN`, which Node refuses when the response is sent, and refused again for the error page, where nothing catches it. The client gets a 500 now. Express 5.3.0 ends the process too; `res.status()` always refused such a number.
+* An error that a `res.end()` of middleware throws for a 304 of `res.sendFile()` or `express.static()` reaches the app's error handler (since 5.5.20). Express tried the answer a second time and the error was lost: with `express-session` the client got no answer, and nothing was logged. Express 5.3.0 ends the process.
+
+## 🧪 Tests
+
+* The random tests can run with any seed. With 72 other seeds, eight of them failed: one found the crash with malformed bodies that 5.5.21 fixes, and seven met differences from Express 5.3.0 that are documented, or cases of their own that they judged wrongly. These stopped each run before it could find more; 144 more seeds then found the difference in the answer above. Requests for a part of a file and for a type that the app doesn't have are now common enough to get some in every run.
+* A new workflow runs the random tests with other seeds every week, on 5.x and 6.x, and by hand: `.github/workflows/random-tests.yml`, or `node scripts/random-tests.js <first seed> <how many>`. It prints the smallest input that shows a failure, and its seed.
+* Random apps with one to five of 15 popular packages from npm in any order, such as `compression`, `express-session`, `helmet`, `cors`, `passport` and `multer`, give the same answers as on Express 5.3.0: `test/property/middleware.ts`. 33,000 such apps differ only where the docs say so.
 
 5.5.21 / 2027-01-01
 ===================

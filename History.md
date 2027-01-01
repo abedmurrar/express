@@ -18,14 +18,15 @@ Unreleased (fork)
 * Over HTTP/2, `express-session` works (6.x). It calls `res._implicitHeader()`, which Node.js has for HTTP/1 only, so with a store that takes a moment, such as Redis, the client got a protocol error for every answer, and a 404 ended the process.
 * Over HTTP/2, `req.headers.host` and `req.get('host')` have the host (6.x), which HTTP/2 clients send as `:authority`. Both were `undefined`, so `vhost` and other middleware that reads them didn't find it. `:authority` replaces a `Host` that a client sends too, as RFC 9113 says.
 * Over HTTP/2, middleware that replaces both `res.write()` and `res.end()`, to log or count the body, gets the text of `res.end(text)` once (6.x). Node.js calls `res.write()` for it over HTTP/2 only.
-* A body for `express.text()` with malformed bytes in `gb18030`, `gbk`, `gb2312`, `euc-jp` or `iso-2022-jp` no longer ends the process when it arrives in pieces. Node's `TextDecoder` throws for some of these bytes when it gets them in pieces, and nothing could catch that. Such a body is now decoded once, when it has all arrived, as `utf-8` already was, and the malformed bytes become `�`, as they did in a body that came in one piece. An app without `express.text()` isn't affected, nor one that gives it a `verify` function. Since 5.4.0; Express 5.3.0, which decodes with `iconv-lite`, doesn't have this bug.
+* After an error, in an app with several routers or apps mounted at the same path, a client gets what a handler wrote before it called `next(err)`, as on Express 5.3.0. Since 5.5.15 and 6.0.0-rc.8 it got nothing before the connection closed.
+* Everything in 5.5.21 (its section is further down): a body for `express.text()` with malformed bytes in `gb18030`, `gbk`, `gb2312`, `euc-jp` or `iso-2022-jp` no longer ends the process when it arrives in pieces.
 
 ## 🧪 Tests
 
 * Random apps run over HTTP/1.1 and HTTP/2, and must give the same answers (6.x): 300 whose handlers set headers in every way, and 300 whose handlers fail in every way. They found the process that ended and the `HEAD` requests without an answer.
 * Popular middleware is compared over HTTP/1.1 and HTTP/2 (6.x): `express-session` with a store that answers later, `compression`, `passport`, `vhost`, `morgan`, `on-headers`, `multer` and `http-proxy-middleware`. The [HTTP/2 docs](https://github.com/abedmurrar/express/blob/6.x/docs/api/application.md#http2) name the packages that don't always work there: `cookies`, with `cookie-session`, and `multer`, `express-fileupload` and `formidable` for a form sent without a length.
-* Three parts of 5.5.20 could have broken without a test noticing, and each has a test now: a long answer with a strong `ETag` leaves in one write, `res.end()` gets no argument for a `HEAD` of a file, and a file that gets shorter while nothing listens for errors gives no error page after the headers.
-* The random tests can run with any seed. With 72 other seeds, eight of them failed: one found the crash with malformed bodies above, and seven met differences from Express 5.3.0 that are documented, or cases of their own that they judged wrongly. These stopped each run before it could find more. A random request for a part of a file is now common enough to get one in every run.
+* The random tests can run with any seed. With 72 other seeds, eight of them failed: one found the crash with malformed bodies that 5.5.21 fixes, and seven met differences from Express 5.3.0 that are documented, or cases of their own that they judged wrongly. These stopped each run before it could find more; 144 more seeds then found the difference in the answer above. Requests for a part of a file and for a type that the app doesn't have are now common enough to get some in every run.
+* A new workflow runs the random tests with other seeds every week, on 5.x and 6.x, and by hand: `.github/workflows/random-tests.yml`, or `node scripts/random-tests.js <first seed> <how many>`. It prints the smallest input that shows a failure, and its seed.
 
 6.0.0-rc.11 / 2026-12-31
 ========================
@@ -238,6 +239,18 @@ See MIGRATING-6.md for what to change in an app.
 * A `json serializer` setting (6.x; #2422): a function, called as `serializer(value, res)`, that `res.json()`, `res.jsonp()` and `res.send(object)` use in place of `JSON.stringify`, such as a schema-compiled fast-json-stringify function, or one that reads `res.req` or `res.locals`. `json escape` still applies to what it returns; `json replacer` and `json spaces` are not used. Sub-apps inherit it.
 * Express apps run on Node's HTTP/2 compatibility API (6.x; #5462, discussions#407): `http2.createServer(app)` and `http2.createSecureServer({ allowHTTP1: true, ... }, app)`. An HTTP/2 request and response get prototypes made from `app.request` and `app.response` that keep `Http2ServerRequest`'s and `Http2ServerResponse`'s own members, where Express 5.3.0 replaced them and lost the request's URL (upstream PR #3730 by sogaani gave the app separate HTTP/2 objects instead). `req.host` reads the `:authority` pseudo-header, and the body parsers read a body sent without `Content-Length` (`hasBody` checks `Http2Stream#endAfterHeaders`, from jshttp/type-is#36 by sogaani). The types accept the app as an HTTP/2 request listener. The default error page leaves out the HTTP/1 connection headers HTTP/2 forbids (`Keep-Alive`, `Transfer-Encoding`, `Upgrade` and the like), so an app that set one gets the page instead of a second `ERR_HTTP2_INVALID_CONNECTION_HEADERS`, thrown where nothing caught it, ending the process.
 * Status messages come from Node's `http.STATUS_CODES` (6.x; [#169](https://github.com/abedmurrar/express/pull/169)): `res.sendStatus()`, the `res.redirect()` bodies, the default error page and its status message, and the static-file error pages, where Express 5 used the `statuses` package. The text is the same: the two tables match for all 63 codes on Node 22.23.4, 24.17.0 and 26.15.1, and Node already writes this text in the status line. `statuses` is no longer a dependency of Express; `http-errors` still installs it.
+
+5.5.21 / 2027-01-01
+===================
+
+## 🐞 Bug fixes
+
+* A body for `express.text()` with malformed bytes in `gb18030`, `gbk`, `gb2312`, `euc-jp` or `iso-2022-jp` no longer ends the process when it arrives in pieces. Node's `TextDecoder` throws for some of these bytes when it gets them in pieces, and nothing could catch that. Such a body is now decoded once, when it has all arrived, as `utf-8` already was, and the malformed bytes become `�`, as they did in a body that came in one piece. An app without `express.text()` isn't affected, nor one that gives it a `verify` function. Since 5.4.0; Express 5.3.0, which decodes with `iconv-lite`, doesn't have this bug.
+
+## 🧪 Tests
+
+* Three parts of 5.5.20 could have broken without a test noticing, and each has a test now: a long answer with a strong `ETag` leaves in one write, `res.end()` gets no argument for a `HEAD` of a file, and a file that gets shorter while nothing listens for errors gives no error page after the headers.
+* A client can claim HTTP/2 in its request line, as in `GET / HTTP/2.0`, to an HTTP/1 server. 15 such requests to three kinds of servers get the same answers as with HTTP/1.1.
 
 5.5.20 / 2026-12-31
 ===================

@@ -1,0 +1,63 @@
+name: random tests
+
+# Runs the random tests with other seeds than the fixed ones of ci.yml, which
+# give the same inputs on every run. On 2027-01-01 other seeds found a request
+# that ended the process (History.md, 5.5.21). Every week, and by hand.
+#
+# A failure prints its seed and the smallest input that shows it. To repeat it:
+#   FUZZ_SEED=<seed> PROPERTY_SEED=<seed> npx vitest run <file>
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/random-tests.yml'
+      - 'scripts/random-tests.js'
+  schedule:
+    - cron: '30 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      seeds:
+        description: Seeds per machine
+        default: '12'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }} ${{ github.head_ref || github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3, 4]
+        # Scheduled workflows run on the default branch only, so name 6.x here
+        ref: ${{ fromJSON(github.event_name == 'schedule' && '["master", "6.x"]' || format('["{0}"]', github.ref)) }}
+
+    name: Machine ${{ matrix.machine }} - ${{ matrix.ref }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build
+        run: npm run build
+
+      - name: Run the random tests
+        env:
+          MACHINE: ${{ matrix.machine }}
+          SEEDS: ${{ inputs.seeds || (github.event_name == 'pull_request' && '2' || '12') }}
+        run: node scripts/random-tests.js "$((GITHUB_RUN_NUMBER * 10000 + MACHINE * 1000))" "$SEEDS"

@@ -475,7 +475,7 @@ function walk(
     let route: RouteInstance | undefined
 
     while (!match && idx < stack.length) {
-      if (cursor !== undefined) {
+      if (cursor !== undefined && !(layerError && cursor.passesRouters)) {
         idx = cursor.next(stack, idx, path, protohost === '' ? req.url : undefined, req.baseUrl, req, res)
         if (idx === stack.length) break
       }

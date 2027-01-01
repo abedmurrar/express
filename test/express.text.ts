@@ -440,6 +440,15 @@ describe('express.text()', function () {
       test.expect(200, '"name is нет"', done)
     })
 
+    // Node's TextDecoder throws for these when it is fed them in pieces
+    it('should parse malformed bytes that arrive in separate chunks', function (done) {
+      const test = request(this.app).post('/')
+      test.set('Content-Type', 'text/plain; charset=gb18030')
+      test.set('Transfer-Encoding', 'chunked')
+      for (const byte of [0x61, 0x81, 0x30, 0x00, 0x62]) test.write(Buffer.of(byte))
+      test.expect(200, '"a\ufffd0\\u0000b"', done)
+    })
+
     it('should parse when content-length != char length', function (done) {
       const test = request(this.app).post('/')
       test.set('Content-Type', 'text/plain; charset=utf-8')

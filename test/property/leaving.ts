@@ -24,8 +24,11 @@ import baseline from 'express-baseline'
 import { addLine, FUZZ, timeout } from './support'
 
 const FOLDER = fs.mkdtempSync(path.join(os.tmpdir(), 'express-leaving-'))
+// Node.js 22 on Windows stops for good, without Express too, when client and server share a
+// process that never pauses and a file of 200 KB or more goes over a pipe. 100 KB is fine
+const PIPE_STOPS = process.platform === 'win32' && process.versions.node.startsWith('22.')
 // more than the connection takes at once, so the client leaves in the middle of it
-const SIZES = { 'small.txt': 10, 'big.txt': 1_000_000 }
+const SIZES = { 'small.txt': 10, 'big.txt': PIPE_STOPS ? 100_000 : 1_000_000 }
 
 /** What a handler does. These go on. */
 const GOES_ON = ['next', 'next', 'next', 'next later', 'type', 'flush', 'write', 'static missing']

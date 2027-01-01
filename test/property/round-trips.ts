@@ -187,9 +187,12 @@ describe('property: what goes in comes back', function () {
       )
     ))
 
+  // a browser runs the answer as JavaScript, where this key sets an object's prototype
+  const withoutProto = fc.jsonValue().filter((value) => !JSON.stringify(value).includes('"__proto__"'))
+
   it('the value of res.jsonp(), for the callback', () =>
     check(
-      fc.asyncProperty(fc.jsonValue(), async (value) => {
+      fc.asyncProperty(withoutProto, async (value) => {
         handler = (_req, res) => res.jsonp(value)
         const res = await client.request({ path: '/?callback=cb' })
         const found = []

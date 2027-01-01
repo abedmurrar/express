@@ -533,6 +533,22 @@ const topDescribe = function (type, createServer) {
         wrapper(request(server).get('/foo')).expect(500, done)
       })
 
+      it('should convert to 500 when NaN', function (done) {
+        // http2 throws when it is set
+        if (type === 'http2') {
+          done()
+          return
+        }
+
+        const server = createServer(function (req, res) {
+          const done = finalhandler(req, res)
+          res.statusCode = Number('x')
+          done(new Error('oops'))
+        })
+
+        wrapper(request(server).get('/foo')).expect(500, /Error: oops/, done)
+      })
+
       it('should override with err.status', function (done) {
         const server = createServer(function (req, res) {
           const done = finalhandler(req, res)

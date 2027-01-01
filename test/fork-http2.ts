@@ -1022,10 +1022,10 @@ describe('HTTP/2 (fork)', function () {
     })
 
     it('drops them from writeHead() and the trailers too, as from the answer of another server', async function () {
-      const upstream = { Connection: 'keep-alive', ...PER_HTTP1_CONNECTION, 'X-Up': '1', Vary: ['a', 'b'] }
+      const upstream = { 'X-Up': '1', Connection: 'keep-alive', ...PER_HTTP1_CONNECTION, Vary: ['a', 'b'] }
       const ways: Record<string, (res: express.Response) => unknown> = {
         '/object': (res) => res.writeHead(203, upstream),
-        '/message': (res) => res.writeHead(203, undefined, upstream),
+        '/message': (res) => res.writeHead(203, undefined, { 'Keep-Alive': 'timeout=5', ...upstream }),
         '/list': (res) => res.writeHead(203, Object.entries(upstream).flat() as string[]),
         '/pairs': (res) => res.writeHead(203, Object.entries(upstream) as any),
         '/none': (res) => res.set('X-Up', '1').set('Vary', 'a, b').writeHead(203)
@@ -1033,7 +1033,7 @@ describe('HTTP/2 (fork)', function () {
       const app = express().disable('etag')
       app.use(function (req, res) {
         ways[req.path]?.(res)
-        res.addTrailers({ 'Keep-Alive': 'timeout=5', Connection: 'close', 'X-End': '1' })
+        res.addTrailers({ 'Keep-Alive': 'timeout=5', Connection: 'close', 'X-End': '1', 'X-None': [] as any })
         res.end('text')
       })
       const warnings: string[] = []

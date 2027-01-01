@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+6.0.0-rc.14 / 2027-01-01
+========================
+
 ## 🐞 Bug fixes
 
 * Over HTTP/2, `res.sendFile()`, `res.download()` and `express.static()` close the file when the client has left before it was opened (6.x). It stayed open until the process ended, and enough canceled requests could use up the files a process may open. Node.js takes `res.socket` away then, so the response looked like one that is still to be sent. It now stays, and isn't writable, as over HTTP/1.1, which also helps packages from npm that serve files with `send` or `serve-static`. HTTP/1.1, 5.x and Express 5.3.0 don't have this bug.

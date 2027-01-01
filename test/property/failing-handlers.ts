@@ -321,8 +321,8 @@ async function run(express, entries, requests, wait: number, overHttp2 = false):
   const results: Result[] = []
   for (const r of requests) {
     const answer = await (client ? sendHttp2(client, r, wait) : send(address, r, wait))
-    // what still runs after the answer
-    for (let i = 0; i < 3; i++) await turn()
+    // what still runs after the answer, one turn for each handler that goes on later
+    for (let i = 0; i < wait / 10; i++) await turn()
     results.push({ answer, log: log.splice(0) })
   }
   if (client) client.destroy()

@@ -177,11 +177,19 @@ const sep = path.sep
 const BYTES_RANGE_REGEXP = /^ *bytes=/
 
 /**
- * The headers about the content, which a 304 doesn't have.
+ * The headers about the content, which a 304 doesn't have. `Trailer` is not in send
+ * 1.2.1: Node refuses it for a response without a body, which has no use for it.
  * @private
  */
 
-const CONTENT_HEADERS = ['Content-Encoding', 'Content-Language', 'Content-Length', 'Content-Range', 'Content-Type']
+const CONTENT_HEADERS = [
+  'Content-Encoding',
+  'Content-Language',
+  'Content-Length',
+  'Content-Range',
+  'Content-Type',
+  'Trailer'
+]
 const nodeRemoveHeader = http.ServerResponse.prototype.removeHeader
 
 /**
@@ -474,16 +482,7 @@ proto.notModified = function notModified() {
   debug('not modified')
   this.removeContentHeaderFields()
   res.statusCode = 304
-
-  // Not in send 1.2.1: Node refuses a Trailer here, which a response without a body
-  // has no use for, and keeps the response without a body: a page for an error
-  // would never arrive
-  try {
-    res.end()
-  } catch {
-    res.removeHeader('Trailer')
-    end(this)
-  }
+  end(this)
 }
 
 /**

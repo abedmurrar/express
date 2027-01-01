@@ -22,6 +22,7 @@ Unreleased (fork)
 * After an error, in an app with several routers or apps mounted at the same path, a client gets what a handler wrote before it called `next(err)`, as on Express 5.3.0. Since 5.5.15 and 6.0.0-rc.8 it got nothing before the connection closed.
 * Everything in 5.5.21 (its section is further down): a body for `express.text()` with malformed bytes in `gb18030`, `gbk`, `gb2312`, `euc-jp` or `iso-2022-jp` no longer ends the process when it arrives in pieces.
 * `res.statusCode = Number(req.query.status)` no longer lets a client end the process. For `?status=x` that is `NaN`, which Node refuses when the response is sent, and refused again for the error page, where nothing catches it. The client gets a 500 now. Express 5.3.0 ends the process too; `res.status()` always refused such a number.
+* An error that a `res.end()` of middleware throws for a 304 of `res.sendFile()` or `express.static()` reaches the app's error handler (since 5.5.20). Express tried the answer a second time and the error was lost: with `express-session` the client got no answer, and nothing was logged. Express 5.3.0 ends the process.
 
 ## 🧪 Tests
 
@@ -29,6 +30,8 @@ Unreleased (fork)
 * Popular middleware is compared over HTTP/1.1 and HTTP/2 (6.x): `express-session` with a store that answers later, `compression`, `passport`, `vhost`, `morgan`, `on-headers`, `multer` and `http-proxy-middleware`. The [HTTP/2 docs](https://github.com/abedmurrar/express/blob/6.x/docs/api/application.md#http2) name the packages that don't always work there: `cookies`, with `cookie-session`, and `multer`, `express-fileupload` and `formidable` for a form sent without a length.
 * The random tests can run with any seed. With 72 other seeds, eight of them failed: one found the crash with malformed bodies that 5.5.21 fixes, and seven met differences from Express 5.3.0 that are documented, or cases of their own that they judged wrongly. These stopped each run before it could find more; 144 more seeds then found the difference in the answer above. Requests for a part of a file and for a type that the app doesn't have are now common enough to get some in every run.
 * A new workflow runs the random tests with other seeds every week, on 5.x and 6.x, and by hand: `.github/workflows/random-tests.yml`, or `node scripts/random-tests.js <first seed> <how many>`. It prints the smallest input that shows a failure, and its seed.
+* Random apps with one to five of 15 popular packages from npm in any order, such as `compression`, `express-session`, `helmet`, `cors`, `passport` and `multer`, give the same answers as on Express 5.3.0: `test/property/middleware.ts`. 33,000 such apps differ only where the docs say so.
+* Such apps also give the same answers over HTTP/2 as over HTTP/1.1 (6.x), without `cookie-session`, which can't set a cookie over HTTP/2.
 
 6.0.0-rc.11 / 2026-12-31
 ========================

@@ -2898,9 +2898,6 @@ if (Number.parseInt(process.versions.node, 10) < 27) {
     "fixed in the fork: `req.get` gave Object.prototype's `constructor` and `__proto__` for a missing header (upstream issue 7658)"
 }
 
-allowed['req.query changed, then read again'] =
-  '6.x: req.query is kept for the request, so the change sticks (upstream PR #7517; MIGRATING-6.md)'
-
 allowed['res.set Content-Type shorthand'] =
   '6.x: res.set sets Content-Type as given, with no extension lookup or added charset (MIGRATING-6.md)'
 

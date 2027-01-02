@@ -10,7 +10,7 @@ Move the app to Node.js 24 or 26 first, then to 6.x. Nothing in the app's code c
 
 ## X-Powered-By is no longer sent
 
-Express 6 sends no `X-Powered-By: Express` header, and the `x-powered-by` setting is gone: `app.enable('x-powered-by')` and `app.disable('x-powered-by')` have no effect, and `app.get('x-powered-by')` is `undefined`. The header only told clients which framework answered (from upstream PR #7554 by Ulises Gascón).
+Express 6 sends no `X-Powered-By: Express` header, and the `x-powered-by` setting is gone: `app.enable('x-powered-by')` and `app.disable('x-powered-by')` only store a value that nothing reads, and `app.get('x-powered-by')` is `undefined` until the app sets it. The header only told clients which framework answered (from upstream PR #7554 by Ulises Gascón).
 
 An app that wants the header sets it in a middleware:
 
@@ -490,12 +490,15 @@ Express's 4xx and 5xx errors (a body the parsers can't read, a file `res.sendFil
 const createError = require('http-errors')
 
 app.use(function (err, req, res, next) {
-  err instanceof createError.HttpError   // Express 5: true; Express 6: false
-  err instanceof createError.NotFound    // Express 5: true for a 404; Express 6: false
-  createError.isHttpError(err)           // true in both
-  err.status                             // 404 in both
+  // a body over the limit
+  err instanceof createError.HttpError         // Express 5: true; Express 6: false
+  err instanceof createError.PayloadTooLarge   // Express 5: true; Express 6: false
+  createError.isHttpError(err)                 // true in both
+  err.status                                   // 413 in both
 })
 ```
+
+Some of these errors were never instances on Express 5 either: the ones made from another error, such as the 404 of a missing file and the 400 of broken JSON. `createError.isHttpError(err)` is true for them too, in both.
 
 Check an error with `createError.isHttpError(err)`, or read `err.status` (or `err.statusCode`) and `err.expose`, instead of `instanceof`. Errors an app makes itself with `require('http-errors')` are unchanged.
 
@@ -503,7 +506,7 @@ Check an error with `createError.isHttpError(err)`, or read `err.status` (or `er
 
 When no route answers, or an error reaches no error handler, the page is written at once if the whole request has arrived: a request with no body (no `Transfer-Encoding` and no `Content-Length` other than `0`, or an HTTP/2 stream the client ended with its headers), or one whose body the server has received. Express 5 wrote it in the request's `'end'` event, after resuming the request. The status, headers and body are the same, and a request whose body is still arriving still waits for it.
 
-What changes is the order: a `req.on('end')` listener now runs after the page is sent. One that sets a header or writes to the response throws `ERR_HTTP_HEADERS_SENT`; do that work in the handler before calling `next()`.
+What changes is the order: a `req.on('end')` listener now runs after the page is sent, unless something read the request before, such as a body parser or `req.resume()`. One that sets a header or writes to the response throws `ERR_HTTP_HEADERS_SENT`; do that work in the handler before calling `next()`.
 
 ## Some security and monitoring tools stop at Express 5
 

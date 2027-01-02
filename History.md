@@ -1,10 +1,18 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* After an error, a router goes past the routers and apps in it at once, as it does without one, when none of them has anything for the request (6.x). It still leaves on the same turn of the event loop as Express 5.3.0.
+
 ## 🧪 Tests
 
 * Body parsers, static files, `res.sendFile()`, `res.render()`, routers and apps call back inside the call or on a later turn of the event loop, whichever they do on Express 5.3.0: `test/fork-callback-turns.ts`. The bug that 5.5.24 fixed was one of that kind, and no comparison of answers showed it.
 * `test/property/failing-handlers.ts` knows that a slash which Express 5.3.0 cuts off a `req.url` stays on the fork, also when a second call of `next()` brings the request back to it.
+
+## 📝 Docs
+
+* MIGRATING-6.md, after running about 110 of its claims on Express 5.3.0 and on 6.x: which of Express's errors were instances of the npm `http-errors` classes on Express 5, when a `req.on('end')` listener still runs before a 404 or error page, and what `app.get('x-powered-by')` returns once the app has set it.
 
 6.0.0-rc.17 / 2027-01-02
 ========================

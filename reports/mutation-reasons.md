@@ -335,14 +335,17 @@ By line of commit 950e339f (#377), which changed tests only: both timed out befo
 - 370: the matched pattern restored for every request: router 2.3.0 does that always. Only the speed.
 - 1037: `url.length === 0` forced false: as line 854 above, an empty string has no first character and no "://".
 
-By line of commit 43a465d6 (#382).
-
-### `src/router/lib/path-index.ts`
-
-- 600: `passesRouters` always true: after an error, the layers are gone through one by one also when none of them is a router, which finds the same ones. Only the speed.
-
 Added on 2027-01-02, by name:
 
 ### `src/router/index.ts`
 
 - In `passThrough()`, `walk()` told that debugging is on: the router's messages go to `debug()`, which is off, and the routers that follow are entered one by one, which finds the same layers. Only the speed.
+
+### `src/router/lib/layer.ts`
+
+- In `loosen()`, the check for `'/'` left out: the path `/` loses its slash, and the line that keeps paths of slashes only gives it back.
+
+### `src/router/lib/path-index.ts`
+
+- In `describe()`, `some` for `every`: a path whose optional group holds its first slash is indexed too. The form without that slash matches no request, as every path in the index is asked for with its first slash.
+- In `expand()`, no limit on the groups: paths with more of them are indexed too. Only the speed.

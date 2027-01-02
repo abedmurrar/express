@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.24 / 2027-01-02
+===================
+
 ## 🐞 Bug fixes
 
 * A request leaves a router on the next turn of the event loop when the last thing in it is a router or an app with nothing for the request, as on Express 5.3.0 (since 5.5.15). With two or more of them mounted at the same path it left at once, so a handler after that router ran before the code that a middleware has after its `next()`, such as `next(); req.late = true`.

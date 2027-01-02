@@ -6,6 +6,10 @@ Unreleased (fork)
 * Body parsers, static files, `res.sendFile()`, `res.render()`, routers and apps call back inside the call or on a later turn of the event loop, whichever they do on Express 5.3.0: `test/fork-callback-turns.ts`. The bug that 5.5.24 fixed was one of that kind, and no comparison of answers showed it.
 * `test/property/failing-handlers.ts` knows that a slash which Express 5.3.0 cuts off a `req.url` stays on the fork, also when a second call of `next()` brings the request back to it.
 
+## 📝 Docs
+
+* The [benchmark page](https://abedmurrar.github.io/express/fork/benchmarks) shows what the `ETag` costs on 6.x: without it, one route needs as much CPU time as in Fastify, and a mounted router 7% to 13% more.
+
 5.5.24 / 2027-01-02
 ===================
 

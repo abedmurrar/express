@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.25 / 2027-01-02
+===================
+
 ## 🚀 Improvements
 
 * `app.use()` warns when a mounted app's routes ignore `case sensitive routing`, `strict routing` or `strict mount routing`, because they were added before the app got the setting. 6.x applies it to them, where a request that is answered now can get a 404. Nothing else changes on 5.x.

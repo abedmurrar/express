@@ -75,6 +75,23 @@ The ranges are smaller than those of 5.5.14 were, because the CPUs are others. S
 
 With its defaults, `6.x` serves 42% to 156% more requests per second than Express 5.3.0, and 34% to 54% more 404s, and Fastify is 0.96 to 1.41 times as fast. [The files](https://github.com/abedmurrar/express/tree/master/benchmarks/results) of the four runs start with `6.0.0-rc.9`.
 
+### What the `ETag` costs on the `6.x` line
+
+Measured on 2027-01-02 with 6.0.0-rc.17 on six of GitHub's runners with four kinds of CPU (EPYC 9V45 and 9V74, Xeon 6973P-C and 6975P-C), 9 rounds each, 50 connections. Here the numbers are CPU time per request, divided by Fastify's, from the lowest to the highest of the six: below 1, Express needs less.
+
+| App | With its defaults | With `ETag` turned off |
+|---|---|---|
+| One route, a short text | 1.07 to 1.13 | 1.00 to 1.03 |
+| One route, a small JSON answer | 1.06 to 1.13 | 1.00 to 1.03 |
+| One route with a parameter | 1.07 to 1.13 | 0.99 to 1.03 |
+| helmet, cors, a JSON parser and a router | 0.88 to 0.95 | 0.81 to 0.85 |
+| Six routers with five routes each | 1.10 to 1.19 | 1.04 to 1.08 |
+| An API with many kinds of requests at once | 1.10 to 1.18 | 1.08 to 1.11 |
+| 16 routes in a mounted router | 1.14 to 1.24 | 1.07 to 1.13 |
+| A router inside a mounted router | 1.16 to 1.28 | 1.10 to 1.14 |
+
+So without the `ETag`, one route costs what it costs in Fastify. What is left is the way into a mounted router, 4% to 14%: Express enters each router while it handles the request, and Fastify puts the mount path in front of the routes when they are added. The `ETag` is what lets a browser or a cache get a `304 Not Modified` in place of an answer it already has, so it stays on by default. An API whose clients never ask that way can [turn it off](/advanced/best-practice-performance).
+
 ### HTTP/2 on the `6.x` line
 
 Measured on 2026-12-31 with the code of 6.0.0-rc.12, on twelve of GitHub's runners with four kinds of CPU (EPYC 9V74, 9V45 and 7763, Xeon 8573C), 7 rounds each: small answers over HTTP/2 without TLS, 10 connections with 10 requests at a time. The middle result, and the range:

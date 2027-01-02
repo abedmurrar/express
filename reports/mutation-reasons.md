@@ -322,3 +322,9 @@ By line of commit 43a465d6 (#382).
 ### `src/router/lib/path-index.ts`
 
 - 600: `passesRouters` always true: after an error, the layers are gone through one by one also when none of them is a router, which finds the same ones. Only the speed.
+
+Added on 2027-01-02, by name:
+
+### `src/router/index.ts`
+
+- In `passThrough()`, `walk()` told that debugging is on: the router's messages go to `debug()`, which is off, and the routers that follow are entered one by one, which finds the same layers. Only the speed.

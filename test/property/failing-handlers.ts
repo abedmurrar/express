@@ -91,6 +91,17 @@ const races = (entries) =>
   calls(entries, twice) &&
   some(entries, (e) => e.stack && (e.at ?? '/') !== '/' && calls(e.stack, (a) => /later|promise/.test(`${a}`)))
 
+// When one of two such walks comes back to the slash that the other one's path left, Express 5.3.0
+// cuts it off and the fork keeps it, as for a req.url that a handler rewrites
+// (docs/fork/differences.md): "/b/a/" and "/ba/". What the request does from there may differ
+type Result = { answer: unknown; log: string[] }
+const wholeUrl = (line = '') => line.split(' ').slice(1, 3).join('')
+function keptSlash(ours: Result, theirs: Result): boolean {
+  const i = ours.log.findIndex((line, at) => line !== theirs.log[at])
+  const [url, other] = [wholeUrl(ours.log[i]), wholeUrl(theirs.log[i])]
+  return url.length > other.length && url.replaceAll('/', '') === other.replaceAll('/', '')
+}
+
 const at = fc.constantFrom(undefined, '/', '/a', '/:p', '/:p', '/a/:p', '/:p/:q')
 
 function stack(depth: number, act: fc.Arbitrary<Act>) {
@@ -262,7 +273,7 @@ function send(socketPath: string, { method, path }, wait: number): Promise<unkno
   })
 }
 
-async function run(express, entries, requests, wait: number): Promise<unknown[]> {
+async function run(express, entries, requests, wait: number): Promise<Result[]> {
   const log: string[] = []
   const app = express().disable('x-powered-by').set('env', 'test')
   app.set('views', FIXTURES).set('view engine', 'txt')
@@ -275,7 +286,7 @@ async function run(express, entries, requests, wait: number): Promise<unknown[]>
   const server = http.createServer((req, res) => app(req, res, finalhandler(req, res, { env: 'test' })))
   const address = socketPath()
   await new Promise<void>((resolve) => void server.listen(address, resolve))
-  const results: unknown[] = []
+  const results: Result[] = []
   for (const r of requests) {
     const answer = await send(address, r, wait)
     // what still runs after the answer, one turn for each handler that goes on later
@@ -302,13 +313,20 @@ describe('handlers that fail, against Express 5.3.0', function () {
         async function (entries, requests) {
           const both = (wait: number) =>
             Promise.all([run(ours, entries, requests, wait), run(baseline, entries, requests, wait)])
+          const same = (actual: Result[], expected: Result[]) => {
+            const known = actual.map((r, i) => calls(entries, twice) && keptSlash(r, expected[i]!))
+            assert.deepStrictEqual(
+              actual.filter((_r, i) => !known[i]),
+              expected.filter((_r, i) => !known[i])
+            )
+          }
           let [actual, expected] = await both(100)
           try {
-            assert.deepStrictEqual(actual, expected)
+            same(actual, expected)
           } catch {
             // a handler may never answer; on a slow machine, one that does may need longer
             ;[actual, expected] = await both(1000)
-            assert.deepStrictEqual(actual, expected)
+            same(actual, expected)
           }
         }
       ),

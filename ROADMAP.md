@@ -535,7 +535,7 @@ Counted that way on 2027-01-01, replayed through an instruction cache of 32 KB, 
 | | 6.0.0-rc.15 | 37,831 | 135 KB | 2,316 |
 | | Fastify | 24,745 | 100 KB | 1,674 |
 
-With the route in a mounted router, 6.x fetches 513 lines more than Fastify, and 286 of them are for the `ETag`'s SHA-1, most of it OpenSSL's code around a hash of two bytes. Mounting the router costs 202, for Fastify nothing: it puts the mount path in front of the routes when they're added. The 3,784 instructions that the mount adds in 6.x have no large part left: 1,275 in the second router's `next()`, 808 to go into it, 682 to cut the path, 250 to match the mount path, and the rest in many places. So only one walk for both routers would change much, and that was built and dropped before.
+With the route in a mounted router, 6.x fetches 513 lines more than Fastify, and 286 of them are for the `ETag`'s SHA-1, most of it OpenSSL's code around a hash of two bytes. Mounting the router costs 202, for Fastify nothing: it puts the mount path in front of the routes when they're added. The 3,784 instructions that the mount adds in 6.x have no large part left: 1,275 in the second router's `next()`, 808 to go into it, 682 to cut the path, 250 to match the mount path, and the rest in many places.
 
 | Status | Item | Upstream | Line | Size | Proof | PR |
 |---|---|---|---|---|---|---|

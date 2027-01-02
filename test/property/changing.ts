@@ -114,7 +114,8 @@ function build(express, app, entries, log: string[]): void {
         stack.unshift(stack.pop())
       } else if (what === 'remove') stack.splice(index, 1)
       else if (what === 'move') stack.push(...stack.splice(index, 1))
-      else if (what === 'copy') stack.splice(index, 0, stack[index])
+      // a router without layers has none to copy, and 5.3.0 fails on `undefined` among them
+      else if (what === 'copy') stack.splice(index, 0, ...stack.slice(index, index + 1))
       else if (stack[index] && stack[index].handle.length < 4) {
         const { handle } = stack[index]
         stack[index].handle = function (req, res, next) {
@@ -129,6 +130,8 @@ function build(express, app, entries, log: string[]): void {
     else if (then === 'error') next(new Error(tag))
     else if (then === 'next') next()
     else next(then)
+    // what runs inside next(), and what on a later turn
+    addLine(log, `${tag} is back`)
   }
 
   ;(function add(target, entries, prefix) {

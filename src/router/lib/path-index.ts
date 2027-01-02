@@ -653,6 +653,17 @@ class Cursor {
   }
 
   /**
+   * Whether the last layer, which next() skipped with those before it, is a router
+   * or an app mounted where `path` is under, with nothing for it.
+   */
+
+  endsInRouter(path: string): boolean {
+    const { inner, layers } = this.index as PathIndex
+    const last = layers.length - 1
+    return inner.at(-1)?.position === last && layers[last]!.match(path)
+  }
+
+  /**
    * The router at `position`, mounted where `path` is under, when all it has for
    * `path` is middleware for every path. `url` as for next().
    */

@@ -479,7 +479,11 @@ function walk(
     while (!match && idx < stack.length) {
       if (cursor !== undefined && !(layerError && cursor.passesRouters)) {
         idx = cursor.next(stack, idx, path, protohost === '' ? req.url : undefined, req.baseUrl, req, res)
-        if (idx === stack.length) break
+        if (idx === stack.length) {
+          // Express 5.3.0 goes into the last layer and out of it, and then it's past the end, as above
+          if (cursor.endsInRouter(path)) return setImmediate(done, layerError)
+          break
+        }
       }
 
       layer = stack[idx++] as LayerInstance

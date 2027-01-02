@@ -334,13 +334,14 @@ describe('clients that leave, in random apps', function () {
   it(`give handlers, callbacks and error handlers what Express 5.3.0 does, in ${FUZZ.numRuns} apps`, async function () {
     await fc.assert(
       fc.asyncProperty(stackOf(act), requestOf(BODIES, TYPES), async function (entries, request) {
-        // a file may be open before or after the server knows that the client has left
+        // a file may be open before or after the server knows that the client has left. On a busy
+        // machine one of the two can be rare: 20 tries missed it twice in 86,000 apps
         const results = [new Set<string>(), new Set<string>()]
-        for (let i = 0; i < 20; i++) {
+        for (let i = 0; i < 200; i++) {
           const both = [await serve(ours, entries, request), await serve(baseline, entries, request)]
           for (const [n, log] of both.entries()) results[n]!.add(log.join('\n'))
           if ([...results[0]!].some((log) => results[1]!.has(log))) return
-          if (i === 19) assert.deepStrictEqual(both[0], both[1])
+          if (i === 199) assert.deepStrictEqual(both[0], both[1])
         }
       }),
       FUZZ

@@ -81,6 +81,7 @@ const Router = require('./router') as RouterConstructor
 const { withCode } = require('./error-code') as typeof import('./error-code')
 const { appMethods, mountedApps, unusedRouterGetters } =
   require('./router/lib/list-routes') as typeof import('./router/lib/list-routes')
+const { layersOf } = require('./router/lib/stack-watch') as typeof import('./router/lib/stack-watch')
 
 /**
  * The settings read with a known type: the defaults `defaultConfiguration()`
@@ -203,6 +204,7 @@ const trustProxyDefaultSymbol = '@@symbol:trust_proxy_default'
  */
 
 app.init = function init(this: Application) {
+  const self = this
   let router: RouterInstance | null = null
 
   this.cache = Object.create(null)
@@ -229,6 +231,7 @@ app.init = function init(this: Application) {
         strict: this.enabled('strict routing'),
         strictMount: this.enabled('strict mount routing')
       })
+      createdRouters.set(self, router)
     }
 
     return router
@@ -426,6 +429,9 @@ app.use = function use(this: Application, fn: unknown) {
     fn.emit!('mount', this)
   }, this)
 
+  // not in the loop above: depd finds no call site behind forEach()
+  for (const fn of fns) warnRoutingSettings(fn as Application)
+
   return this
 }
 
@@ -593,6 +599,42 @@ function compileTrustSetting(val: unknown): ReturnType<typeof compileTrust> {
   }
 
   return compileTrust(val)
+}
+
+/** The router of each app that has one. */
+const createdRouters = new WeakMap<Application, RouterInstance>()
+
+/**
+ * Warn when routes that `app`, just mounted, already has ignore a routing
+ * setting that it has now: its router was made before the app inherited the
+ * setting or set it itself. In 6.x they follow it (#2564). Not in Express 5.3.0.
+ * @private
+ */
+
+function warnRoutingSettings(app: Application): void {
+  const router = createdRouters.get(app)
+
+  // layersOf(), as reading router.stack tells the router that something outside uses it
+  if (router === undefined || layersOf(router).length === 0) return
+
+  const { caseSensitive, strict, strictMount } = router
+  const made = {
+    'case sensitive routing': caseSensitive,
+    'strict routing': strict,
+    'strict mount routing': strictMount
+  }
+
+  // `settings` itself, as a tool that wraps app.enabled() must see only the calls 5.3.0 makes
+  const ignored = Object.entries(made).filter(([setting, value]) => Boolean(app.settings[setting]) !== Boolean(value))
+
+  // one warning for all of them, as depd prints one for each call site
+  if (ignored.length !== 0) {
+    deprecate(
+      'app.use(): the routes that the mounted app already has ignore ' +
+        ignored.map(([setting]) => "'" + setting + "'").join(' and ') +
+        '; in 6.x they follow the setting it has now'
+    )
+  }
 }
 
 /**

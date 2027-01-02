@@ -172,6 +172,55 @@ describe('deprecations', function () {
     })
   })
 
+  describe('app.use(subApp) whose routes ignore a routing setting', function () {
+    const SUB = "function sub() { const s = express(); s.get('/Post', (req, res) => res.send('post')); return s }"
+
+    it('warns for a setting the sub-app inherits or set late, and the routes still ignore it', function () {
+      const lines = run(
+        [
+          SUB,
+          'const app = express()',
+          'const early = sub()',
+          "app.enable('case sensitive routing')",
+          "app.use('/early', early)",
+          "const late = sub(); late.enable('strict routing')",
+          'express().use(late)',
+          "const both = express(); both.enable('strict routing').enable('strict mount routing')",
+          'both.use(express().use(sub()))',
+          "await request(app).get('/early/post').expect(200, 'post')"
+        ].join('\n')
+      )
+      const warning = (names) =>
+        `app.use(): the routes that the mounted app already has ignore ${names}; in 6.x they follow the setting it has now`
+      assert.deepStrictEqual(messages(lines), [
+        warning("'case sensitive routing'"),
+        warning("'strict routing'"),
+        warning("'strict routing' and 'strict mount routing'")
+      ])
+      // the line that mounts the app, not one of Express's own
+      for (const line of lines) assert.match(line, / at \[eval\]:\d+:\d+$/)
+    })
+
+    it('does not warn when the routes follow the setting, or there are none', function () {
+      const lines = run(
+        [
+          SUB,
+          'express().use(sub())',
+          "const app = express(); app.enable('strict routing')",
+          "const own = express(); own.enable('strict routing'); own.get('/', (req, res) => res.end())",
+          'app.use(own)',
+          "const off = sub(); off.disable('strict routing')",
+          'app.use(off)',
+          'const empty = express(); empty.router',
+          'app.use(empty)',
+          "const after = express(); app.use(after); after.get('/', (req, res) => res.end())",
+          'app.use(express.Router(), (req, res, next) => next())'
+        ].join('\n')
+      )
+      assert.deepStrictEqual(lines, [])
+    })
+  })
+
   describe("req.get('referer')", function () {
     it('warns once per process when Referer and Referrer differ, and still returns Referrer', function () {
       const lines = run(

@@ -1346,6 +1346,35 @@ describe('routers mounted at the same path', function () {
       assert.strictEqual(ran[0]!.allow, 'GET, HEAD')
     })
 
+    it('for a request that one middleware gave a path with a route and made an OPTIONS one', async function () {
+      const ran = await Promise.all(
+        [express, baseline].map(async function (express: any) {
+          const app = express()
+          const lines: string[] = []
+          for (const name of ['a', 'b', 'c', 'd', 'e']) {
+            const mounted = express.Router()
+            mounted.use(function (req, res, next) {
+              addLine(lines, `${name} ${req.method} ${req.url}`)
+              if (name === 'b') {
+                req.method = 'OPTIONS'
+                req.url = '/x'
+              }
+              next()
+            })
+            if (name === 'c') mounted.post('/x', (req, res) => res.send(name))
+            else mounted.get('/x', (req, res) => res.send(name))
+            app.use(mounted)
+          }
+          const { status, text, headers } = await request(app).get('/none')
+          return { lines, status, text, allow: headers.allow }
+        })
+      )
+      assert.deepStrictEqual(ran[0], ran[1])
+      // b was entered with a GET, so the answer is c's
+      assert.deepStrictEqual(ran[0]!.lines, ['a GET /none', 'b GET /none', 'c OPTIONS /x'])
+      assert.strictEqual(ran[0]!.allow, 'POST')
+    })
+
     it('for OPTIONS, which answers with the methods of the routes it comes to', async function () {
       const router = express.Router()
       quiet(express.Router, router)

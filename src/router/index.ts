@@ -475,7 +475,7 @@ function walk(
     let route: RouteInstance | undefined
 
     while (!match && idx < stack.length) {
-      if (cursor !== undefined && !(layerError && cursor.passesRouters)) {
+      if (cursor !== undefined) {
         idx = cursor.next(stack, idx, path, protohost === '' ? req.url : undefined, req.baseUrl, req, res)
         if (idx === stack.length) {
           // Express 5.3.0 goes into the last layer and out of it, and then it's past the end, as above

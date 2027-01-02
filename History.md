@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## ⚡ Performance
+
+* After an error, a router goes past the routers and apps in it at once, as it does without one, when none of them has anything for the request (6.x). It still leaves on the same turn of the event loop as Express 5.3.0.
+
 ## 🧪 Tests
 
 * Body parsers, static files, `res.sendFile()`, `res.render()`, routers and apps call back inside the call or on a later turn of the event loop, whichever they do on Express 5.3.0: `test/fork-callback-turns.ts`. The bug that 5.5.24 fixed was one of that kind, and no comparison of answers showed it.

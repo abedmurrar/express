@@ -240,10 +240,8 @@ function asHandlersExpect(own: PropertyDescriptorMap): void {
     ['trailersDistinct', 'rawTrailers']
   ] as const) {
     const keep = (req: object, value: unknown) =>
-      Object.defineProperty(req, name, { configurable: true, enumerable: true, value, writable: true })
+      Object.defineProperty(req, name, { configurable: true, value, writable: true })
     own[name] ??= {
-      configurable: true,
-      enumerable: false,
       get(this: import('node:http2').Http2ServerRequest) {
         const raw = this[from]
         const distinct: NodeJS.Dict<string[]> = Object.create(null)

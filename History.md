@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🐞 Bug fixes
+
+* Over HTTP/2, `Object.keys(req)` no longer lists `headersDistinct` and `trailersDistinct` after they were read, as over HTTP/1.1 (6.x).
+
 6.0.0-rc.16 / 2027-01-02
 ========================
 

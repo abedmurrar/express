@@ -1182,6 +1182,26 @@ describe('HTTP/2 (fork)', function () {
       }
     })
 
+    it("has the client's Host in req.headersDistinct when it sends no :authority", async function () {
+      const app = express()
+      app.get('/', function (req, res) {
+        const { headersDistinct } = req
+        // as over HTTP/1.1: not listed, and an app can still define its own
+        const listed = Object.keys(req).includes('headersDistinct')
+        Object.defineProperty(req, 'headersDistinct', { get: () => 'own' })
+        res.json([headersDistinct.host, ':authority' in headersDistinct, listed, req.headersDistinct])
+      })
+      const client = await connect(app)
+      try {
+        // overHttp2() sends the host as ":authority"
+        let body = ''
+        for await (const chunk of client.session.request({ host: 'b.test' }).setEncoding('utf8')) body += chunk
+        assert.deepStrictEqual(JSON.parse(body), [['b.test'], false, false, 'own'])
+      } finally {
+        await client.close()
+      }
+    })
+
     it('lists the values of each header in req.headersDistinct and req.trailersDistinct', async function () {
       const app = express()
       app.use(function (req, _res, next) {

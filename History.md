@@ -4,6 +4,11 @@ Unreleased (fork)
 ## 🐞 Bug fixes
 
 * Over HTTP/2, `Object.keys(req)` no longer lists `headersDistinct` and `trailersDistinct` after they were read, as over HTTP/1.1 (6.x).
+* A request leaves a router on the next turn of the event loop when the last thing in it is a router or an app with nothing for the request, as on Express 5.3.0 (since 6.0.0-rc.8). With two or more of them mounted at the same path it left at once, so a handler after that router ran before the code that a middleware has after its `next()`, such as `next(); req.late = true`.
+
+## 🧪 Tests
+
+* `test/property/changing.ts` also compares what runs inside `next()` and what on a later turn with Express 5.3.0. It no longer makes apps that Express 5.3.0 itself fails on, and `test/property/leaving.ts` has more tries for the two orders in which a file and a leaving client can come.
 
 6.0.0-rc.16 / 2027-01-02
 ========================

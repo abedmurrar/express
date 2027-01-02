@@ -12,5 +12,5 @@ for w in "${!kinds[@]}"; do
   echo "$line"
 done
 last=${builds[-2]%%=*}
-for w in 0 4; do echo "== ${kinds[w]}: fastify, then $last"; python3 "$here/diff.py" "$out/fastify-$w" "$out/$last-$w" | head -n 40 | cut -c1-190; done
+for w in 5 2; do echo "== ${kinds[w]}: fastify, then $last"; python3 "$here/diff.py" "$out/fastify-$w" "$out/$last-$w" | head -n 60 | cut -c1-190; done
 grep -L ' instructions, ' "$out"/*.log | while read -r f; do echo "NO COUNT: $f"; tail -n 3 "$f"; done

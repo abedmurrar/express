@@ -188,7 +188,7 @@ jobs:
           elif [ "$SCENARIOS" = small ]; then
             ONLY=params@50,not-found@50,mw10@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = route-first ]; then
-            ONLY=mix@50,shop@50,n-nested@50,app@50,params@50,hello@50,not-found@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
+            ONLY=mix@50,shop@50,api-mounted@50,n-nested@50,app@50,params@50,hello@50,not-found@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = head ]; then
             ONLY=n-head@50,hello@50 node benchmarks/compare/ab.mjs "$RUNS" "${builds[@]}"
           elif [ "$SCENARIOS" = render ]; then

@@ -10,4 +10,5 @@ last=${builds[-2]%%=*}
 for a in "${apps[@]}"; do for b in "${builds[@]}"; do echo "LINES $a ${b%%=*}: $(python3 "$here/cache.py" "$out/${b%%=*}-$a" | head -n 1 | cut -d: -f2-)"; done; done
 for a in "${apps[@]}"; do echo "== $a: $last, then fastify"; python3 "$here/cache.py" "$out/$last-$a" "$out/fastify-$a" | tail -n +3; done
 for b in "$last" fastify; do echo "== $b: mounted, then flat"; python3 "$here/cache.py" "$out/$b-mounted" "$out/$b-flat" | tail -n +3; done
+echo "== instructions, $last: flat, then mounted"; python3 "$here/diff.py" "$out/$last-flat" "$out/$last-mounted" | head -n 90 | cut -c1-190
 grep -L ' instructions, ' "$out"/*.log | while read -r f; do echo "NO COUNT: $f"; tail -n 3 "$f"; done

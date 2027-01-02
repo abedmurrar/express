@@ -694,9 +694,82 @@ function walk(
       }
       const done = restoreRequest(next, req)
       passThrough(guarded, req, res, done, req.params, layerPath === mount ? follow : undefined)
-    } else {
+    } else if (keepPattern || debugging || methods !== undefined || !runRoute(layer, req, res, next)) {
       layer.handleRequest(req, res, next)
     }
+  }
+}
+
+/**
+ * Run the route of a mounted router that a request comes to first, without going into the
+ * router: what that sets up is for the layers after the route, which only its `next()` needs.
+ * False when something else comes first, or something may see the difference.
+ *
+ * @private
+ */
+
+function runRoute(mount: LayerInstance, req: RouterRequest, res: RouterResponse, out: NextFunction): boolean {
+  const router = mount.handle as unknown as Router
+  const watch = watchOf(router)
+  if (watch === undefined || watch.router !== router || watch.touched || router.handle !== routerHandle) return false
+  const stack = watch.layers
+  if (stack.length === 0 || stack[0]!.route === undefined || router.strict) return false
+  if (mount.handleRequest !== handoff.handleRequest || methodReplaced(Layer.prototype)) return false
+
+  const url = req.url as string
+  const path = getPathname(req)
+  if (path == null || url[0] !== '/') return false
+
+  const parentUrl = req.baseUrl as string
+  const cursor =
+    stack.length >= pathIndex.MIN_INDEXED
+      ? pathIndex.cursorFor(stack, layerMatch, watch, undefined, parentUrl)
+      : undefined
+  let idx = 0
+  for (;;) {
+    if (cursor !== undefined) idx = cursor.next(stack, idx, path, url, parentUrl, req, res)
+    if (idx >= stack.length) return false
+    const layer = stack[idx++] as LayerInstance
+    const { route } = layer
+    if (route === undefined) return false
+    try {
+      if (!layer.match(path)) continue
+    } catch {
+      return false
+    }
+    if (!route._handlesMethod(req.method)) {
+      if (req.method === 'HEAD') return false
+      continue
+    }
+    if (hasParamCallback(router.params, layer.keys)) return false
+
+    const layerParams = layer.params as Params
+    const { next: outerNext, params: parentParams } = req
+    let rest: NextFunction | undefined
+    const next: NextFunction = function (err?: unknown) {
+      if (rest === undefined) {
+        const done = function (err?: unknown) {
+          req.baseUrl = parentUrl
+          req.next = outerNext
+          req.params = parentParams
+          return out(err)
+        } as NextFunction
+        rest = walk(router, req, res, done, parentParams, parentUrl, '', undefined, false, idx)
+        if (req.next === next) req.next = rest
+      }
+      return rest(err)
+    } as NextFunction
+    req.next = next
+    req.route = route
+    ;(req as RouterRequest & MatchedRequest)[routeMatch] = {
+      layer,
+      path,
+      noSlash: false,
+      parent: (req as RouterRequest & MatchedRequest)[mountMatch]
+    }
+    req.params = router.mergeParams ? mergeParams(layerParams, parentParams) : layerParams
+    layer.handleRequest(req, res, next)
+    return true
   }
 }
 

@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🚀 Improvements
+
+* `app.use()` warns when a mounted app's routes ignore `case sensitive routing`, `strict routing` or `strict mount routing`, because they were added before the app got the setting. 6.x applies it to them, where a request that is answered now can get a 404. Nothing else changes on 5.x.
+
 ## 🧪 Tests
 
 * Body parsers, static files, `res.sendFile()`, `res.render()`, routers and apps call back inside the call or on a later turn of the event loop, whichever they do on Express 5.3.0: `test/fork-callback-turns.ts`. The bug that 5.5.24 fixed was one of that kind, and no comparison of answers showed it.

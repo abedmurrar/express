@@ -1375,6 +1375,31 @@ describe('routers mounted at the same path', function () {
       assert.strictEqual(ran[0]!.allow, 'POST')
     })
 
+    it('and leaves the router around them on the next turn, when one of them comes last', async function () {
+      for (const last of ['/x', undefined, 'app', '/other', 'route']) {
+        const ran = await Promise.all(
+          [express, baseline].map(async function (express: any) {
+            const app = express()
+            const around = express.Router()
+            around.use(function (req, res, next) {
+              next()
+              req.late = true
+            })
+            for (const name of ['/b', '/c']) around.use('/a', express.Router().get(name, assert.fail))
+            if (last === 'app') around.use('/a', express().get('/d', assert.fail))
+            else if (last === 'route') around.get('/d', assert.fail)
+            else if (last) around.use(last, express.Router().get('/d', assert.fail))
+            app.use(around)
+            app.use((req, res) => res.json({ late: req.late === true }))
+            return (await request(app).get('/a/none')).text
+          })
+        )
+        assert.strictEqual(ran[0], ran[1], `last: ${last}`)
+        // a layer whose path doesn't match isn't gone into
+        assert.strictEqual(ran[0], `{"late":${last === undefined || last === 'app'}}`, `last: ${last}`)
+      }
+    })
+
     it('for OPTIONS, which answers with the methods of the routes it comes to', async function () {
       const router = express.Router()
       quiet(express.Router, router)

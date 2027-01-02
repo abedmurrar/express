@@ -103,6 +103,8 @@ export type Scenario =
   | 'n-headers'
   | 'n-form'
   | 'n-401'
+  | 'n-fail'
+  | 'n-fail-24'
   | 'n-head'
   | 'n-preflight'
   | 'n-spa'
@@ -191,6 +193,8 @@ export const SCENARIOS: readonly Scenario[] = [
   'n-headers',
   'n-form',
   'n-401',
+  'n-fail',
+  'n-fail-24',
   'n-head',
   'n-preflight',
   'n-spa',
@@ -441,6 +445,9 @@ export const CHECKS: Record<Scenario, Check> = {
   },
   // no token: the login check answers, and the route isn't reached
   'n-401': { path: '/api/users/7', method: 'GET', status: 401, json: { error: 'unauthorized' } },
+  // a login check that passes an error on, before 6 or 24 routers, and an error handler
+  'n-fail': { path: '/api/reviews/7', method: 'GET', status: 401, json: { error: 'unauthorized' } },
+  'n-fail-24': { path: '/api/reviews/7', method: 'GET', status: 401, json: { error: 'unauthorized' } },
   // a health check or a crawler
   'n-head': { path: '/', method: 'HEAD', status: 200 },
   // what a browser asks before a request to another origin
@@ -589,6 +596,7 @@ function listen(server: http.Server, port: number): Promise<void> {
 const VIEWS = path.join(import.meta.dirname, 'views')
 const PEOPLE = Array.from({ length: 20 }, (_, i) => ({ id: i, name: `User <${i}>`, email: `user${i}@example.com` }))
 const RESOURCES = ['users', 'products', 'carts', 'reviews', 'tags', 'orders']
+const UNAUTHORIZED = Object.assign(new Error('unauthorized'), { status: 401 })
 const SHOP = ['auth', 'users', 'products', 'orders', 'carts', 'reviews']
 
 function wantsHello(scenario: Scenario): boolean {
@@ -984,6 +992,18 @@ const express: Start = async (scenario, port, dir) => {
       res.set('Vary', 'Accept')
       res.json(PAYLOAD)
     })
+  if (scenario === 'n-fail' || scenario === 'n-fail-24') {
+    app.use((req, res, next) => next(req.headers.authorization ? undefined : UNAUTHORIZED))
+    for (let i = scenario === 'n-fail' ? 1 : 4; i > 0; i--)
+      for (const name of SHOP) {
+        const router = createApp.Router()
+        router.get('/:id', (req, res) => void res.json(PAYLOAD))
+        app.use(i === 1 ? `/api/${name}` : `/api/v${i}/${name}`, router)
+      }
+    app.use((err: any, req: Request, res: Response, next: () => void) => {
+      res.status(err.status).json({ error: err.message })
+    })
+  }
   if (scenario === 'n-401') {
     app.use('/api', (req, res, next) => {
       if (req.headers.authorization === 'Bearer abcdef') return next()
@@ -1367,6 +1387,17 @@ const fastify: Start = async (scenario, port) => {
       reply.header('Vary', 'Accept')
       return PAYLOAD
     })
+  if (scenario === 'n-fail' || scenario === 'n-fail-24') {
+    app.addHook('onRequest', async (req: any) => {
+      if (!req.headers.authorization) throw UNAUTHORIZED
+    })
+    app.setErrorHandler((err: any, req: any, reply: any) => reply.code(err.status).send({ error: err.message }))
+    for (let i = scenario === 'n-fail' ? 1 : 4; i > 0; i--)
+      for (const name of SHOP)
+        app.register(async (r) => void r.get('/:id', async () => PAYLOAD), {
+          prefix: i === 1 ? `/api/${name}` : `/api/v${i}/${name}`
+        })
+  }
   if (scenario === 'n-401')
     app.register(
       async (api) => {

@@ -1,6 +1,10 @@
 Unreleased (fork)
 =================
 
+## 🧪 Tests
+
+* Body parsers, static files, `res.sendFile()`, `res.render()`, routers and apps call back inside the call or on a later turn of the event loop, whichever they do on Express 5.3.0: `test/fork-callback-turns.ts`. The bug that 5.5.24 fixed was one of that kind, and no comparison of answers showed it.
+
 5.5.24 / 2027-01-02
 ===================
 

@@ -226,6 +226,27 @@ describe('a response in one writeHead() call (fork)', () => {
         )
       }
     })
+    it('with no ETag for a 300 after another header was set', async () => {
+      const { answer, whole } = await run(
+        all((_req, res) => res.set('X-Own', '1').status(300).send('Hello')),
+        GET
+      )
+      assert.strictEqual(whole, false)
+      assert.deepStrictEqual(answer.logged[0]?.names, ['x-own', 'content-type', 'content-length'])
+    })
+    it("with a redirect whose body isn't given to an app's own res.end() for a HEAD", async () => {
+      const bodies: unknown[] = []
+      const redirect = all((_req, res) => {
+        const { end } = res
+        res.end = function (this: Res, ...args: unknown[]) {
+          bodies.push(args[0])
+          return end.apply(this, args as [])
+        } as Res['end']
+        res.redirect('/there')
+      })
+      for (const method of ['HEAD', 'GET']) await run(redirect, method + ' / HTTP/1.1\r\n')
+      assert.deepStrictEqual([bodies[0], typeof bodies[1]], [undefined, 'string'])
+    })
     it('with a strong ETag', () =>
       same((app) => all((_req, res) => res.send('Hello'))(app.set('etag', 'strong')), true))
     it('with a 304 for the ETag the client has', async () => {

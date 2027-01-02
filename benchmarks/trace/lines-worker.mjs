@@ -1,4 +1,4 @@
-// lines-worker.mjs <express dir | fastify> <flat | mounted | api | api-mounted> <n>: a GET of one route, traced
+// lines-worker.mjs <express dir | fastify> <flat | mounted | nested | nested-read | api | api-mounted> <n>: a GET of one route, traced
 import { createRequire } from 'node:module'
 import { Duplex } from 'node:stream'
 import http from 'node:http'
@@ -25,11 +25,22 @@ const USERS = [
 const api = mode.startsWith('api')
 const ROUTES = api ? USERS : [['get', '/:user/friends/:id']]
 const mounted = mode.endsWith('mounted')
+// a router in a router, which gets the outer one's parameter too; nested-read sends both
+const nested = mode.startsWith('nested')
+const answer = (req) => (mode === 'nested-read' ? req.params : req.params.id)
 const REQUESTS = [['GET', '/users/7/friends/42', 200]]
 async function express() {
   const e = createRequire(import.meta.url)(dir),
     app = e()
   app.set('env', 'test')
+  if (nested) {
+    const users = e.Router()
+    const friends = e.Router({ mergeParams: true })
+    friends.get('/:id', (req, res) => void res.send(answer(req)))
+    users.use('/:user/friends', friends)
+    app.use('/users', users)
+    return [app, app.serverOptions?.() ?? http]
+  }
   const target = mounted ? e.Router() : app
   for (const [method, path] of ROUTES)
     target[method](mounted ? path : ('/users' + path).replace(/\/$/, ''), (req, res) => void res.send(req.params.id))
@@ -44,7 +55,15 @@ async function fastify() {
     for (const [method, path] of ROUTES)
       target[method]((start + path).replace(/(.)\/$/, '$1'), async (req) => req.params.id)
   }
-  if (mounted) app.register(async (users) => add(users, ''), { prefix: '/users' })
+  if (nested)
+    app.register(
+      async (users) =>
+        void users.register(async (friends) => void friends.get('/:id', async (req) => answer(req)), {
+          prefix: '/:user/friends'
+        }),
+      { prefix: '/users' }
+    )
+  else if (mounted) app.register(async (users) => add(users, ''), { prefix: '/users' })
   else add(app, '/users')
   await app.ready()
   return [(req, res) => app.routing(req, res), http]

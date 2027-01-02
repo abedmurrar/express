@@ -1,6 +1,9 @@
 Unreleased (fork)
 =================
 
+5.5.23 / 2027-01-01
+===================
+
 ## 🐞 Bug fixes
 
 * A `GET` that a middleware turns into an `OPTIONS` request gets the automatic answer with the methods from the same router as on Express 5.3.0. With four or more routers at one path that have middleware of their own, and a middleware that rewrote `req.url` on the way too, the request went on into the routers after it, since 5.5.17. Found by the random apps of `test/property/changing.ts`.
